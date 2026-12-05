@@ -1,5 +1,7 @@
 # Hirnreiche — Der Wettstreit um die goldene Wissenskrone
 
+**[Aktueller Entwicklungsplan ab Version 0.4](ENTWICKLUNGSPLAN.md)** – Multiplayer, eigene Wächter und lokale KI.
+
 **Spielkonzept 0.3 · Überarbeitete spielbare Fassung 0.4**
 
 **[Spielanleitung und Implementierungsstand](SPIELEN.md) · [Scratch-Spiel herunterladen](Hirnreiche.sb3)**
