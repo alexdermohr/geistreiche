@@ -67,7 +67,7 @@ def art(g):
     return scenes
 
 def install(g):
-    b,v,item,eq,gt,lt,not_,both,either,join,choose=[g[k] for k in ('b','v','item','eq','gt','lt','not_','both','either','join','choose')]
+    b,v,item,eq,gt,lt,not_,both,either,join,menu,note=[g[k] for k in ('b','v','item','eq','gt','lt','not_','both','either','join','menu','note')]
     P='Dein Programm'
     def cmd(i):return item(P,i)
     def allowed():
@@ -132,10 +132,12 @@ def install(g):
             *hide()]
     def edit():
         # The list remains visible; select a line, then a small bounded edit.
-        return [b.set('Phase','BlockBearbeiten'),b.ask('Welche Zeile? Nummer 1–12, 0 zurück.'),
-            b.set('BlockIndex',b.ans()),
+        return [b.set('Phase','BlockBearbeiten'),b.set('MenüErlaubt','|0|'),b.set('BlockIndex',1),
+            b.repeat(b.llen(P),[b.set('MenüErlaubt',join(v('MenüErlaubt'),v('BlockIndex'),'|')),b.change('BlockIndex',1)]),
+            *menu('BlockZeile',allowed=False),b.set('BlockIndex',v('MenüWahl')),
             b.iff(both(gt('BlockIndex',0),b.lt(v('BlockIndex'),b.plus(b.llen(P),1)),b.eq(v('BlockIndex'),b.round(v('BlockIndex')))),[
-                *choose('1 löschen, 2 nach oben, 3 nach unten, 0 zurück',[0,1,2,3]),b.set('BlockCode',b.ans()),
+                b.set('MenüErlaubt','|0|1|'),b.iff(gt('BlockIndex',1),[b.set('MenüErlaubt',join(v('MenüErlaubt'),'2|'))]),b.iff(b.lt(v('BlockIndex'),b.llen(P)),[b.set('MenüErlaubt',join(v('MenüErlaubt'),'3|'))]),
+                *menu('BlockEdit',join('Zeile ',v('BlockIndex')),allowed=False),b.set('BlockCode',v('MenüWahl')),
                 b.iff(eq('BlockCode',1),[b.delete(P,v('BlockIndex'))]),
                 b.iff(both(eq('BlockCode',2),gt('BlockIndex',1)),[
                     b.set('BlockKommando',cmd(v('BlockIndex'))),b.replace(P,v('BlockIndex'),cmd(b.minus(v('BlockIndex'),1))),b.replace(P,b.minus(v('BlockIndex'),1),v('BlockKommando'))]),
@@ -158,15 +160,16 @@ def install(g):
                 ])
             ]),*hide(),b.clear(P)]
     def academy():
-        return [b.set('Phase','Blockbuch'),b.back('Zauberbuch'),b.showvar('BlockStufe'),
-            *choose('Blockmagie: Lektion 1–5, 6 Wächterprüfung, 0 zurück',[0,1,2,3,4,5,6]),b.set('BlockLektion',b.ans()),
+        return [b.set('Phase','Blockbuch'),b.set('MenüErlaubt','|0|'),
+            *[b.iff(b.gt(b.plus(v('BlockStufe'),2),n),[b.set('MenüErlaubt',join(v('MenüErlaubt'),str(n)+'|'))]) for n in range(1,7)],
+            *menu('Zauberbuch',join('Gelernt: ',v('BlockStufe'),'/5'),allowed=False),b.set('BlockLektion',v('MenüWahl')),
             b.iff(gt('BlockLektion',0),[
-                b.iff(b.gt(v('BlockLektion'),b.plus(v('BlockStufe'),1)),[b.ask('Lerne zuerst die vorherige Lektion. Enter.')],[
+                b.iff(b.gt(v('BlockLektion'),b.plus(v('BlockStufe'),1)),note('Lerne zuerst die vorherige Lektion.'),[
                     b.showvar('BlockStufe',False),b.dynback(join('Blockbeispiel ',v('BlockLektion'))),
-                    *[b.iff(eq('BlockLektion',n),[*choose(question,[1,2]),b.ask(explanation+' Enter.')]) for n,(_,question,answer,explanation) in enumerate(EXAMPLES,1)],
+                    *[b.iff(eq('BlockLektion',n),[*menu('Vorhersage '+str(n)),*note(explanation)]) for n,(_,question,answer,explanation) in enumerate(EXAMPLES,1)],
                     b.set('BlockProbe',1),b.call('Blockmagie: baue ein Programm'),
-                    b.iff(eq('BlockErfolg',1),[b.iff(eq('BlockLektion',6),[b.set('BlockAbschluss',1),b.ask('Wächterprüfung bestanden! Einmal pro Karte kannst du einen Wächter gratis verstärken. Baue nun deinen eigenen Wächter im echten Scratch-Editor. Enter.')],[b.set('BlockProbe',2),b.call('Blockmagie: baue ein Programm'),
-                        b.iff(both(eq('BlockErfolg',1),b.eq(v('BlockLektion'),b.plus(v('BlockStufe'),1))),[b.change('BlockStufe',1),b.ask('Neue Blockmagie gelernt! Transfer gelungen. Enter.')])])])
+                    b.iff(eq('BlockErfolg',1),[b.iff(eq('BlockLektion',6),[b.set('BlockAbschluss',1),*note('Wächterprüfung bestanden! Einmal pro Karte darfst du einen Wächter gratis verstärken.')],[b.set('BlockProbe',2),b.call('Blockmagie: baue ein Programm'),
+                        b.iff(both(eq('BlockErfolg',1),b.eq(v('BlockLektion'),b.plus(v('BlockStufe'),1))),[b.change('BlockStufe',1),*note('Neue Blockmagie gelernt!')])])])
                 ])
             ]),*hide()]
     b.procedure('Blockmagie: Aktion ausführen',primitive(),1600,4400)

@@ -44,6 +44,13 @@ with zipfile.ZipFile(p) as z:
         letters=[n.text for n in preview.iter('{http://www.w3.org/2000/svg}text') if n.text in LETTERS and len(n.text)==1]
         assert ''.join(letters)==LETTERS
     assert any(t['name']=='Weiter' for t in targets)
+    assert all(any(t['name']=='Menü '+str(i) for t in targets) for i in range(13))
+    for letter in LETTERS:
+        t=next(t for t in targets if t['name']=='Biene '+letter)
+        art=ET.fromstring(z.read(t['costumes'][0]['md5ext']))
+        assert [node.text for node in art.iter('{http://www.w3.org/2000/svg}text')]==[letter]
+    assert all(any(t['name']=='Kartenpfeil '+arrow for t in targets) for arrow in '←↑↓→')
+    assert any(t['name']=='Tipp' for t in targets)
     assert all(f'Block {n}-{p}' in costumes and f'Blocktest {n}-{p}' in costumes for n in range(1,6) for p in range(1,5))
     assert all(f'Blockbeispiel {n}' in costumes for n in range(1,7))
     assert {'Block 6-1','Blocktest 6-1'}<=costumes

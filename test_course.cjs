@@ -1,3 +1,4 @@
+const {driveMenus}=require('./menu_driver.cjs');
 const fs=require('fs'),assert=require('assert/strict'),path=require('path');
 const VMmod=require(process.env.SCRATCH_VM || 'scratch-vm');
 const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
@@ -9,7 +10,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  const get=n=>v[n].value,num=n=>Number(get(n)),set=(n,x)=>{v[n].value=x},phase=()=>get('Phase');
  const find=n=>rt.targets.find(t=>t.getName()===n);
  const click=n=>{const t=find(n);assert(t,n);rt.startHats('event_whenthisspriteclicked',null,t)};
- let error=null,last=[],setup=['1','Testgans','3','3'],menu=['8','0'],work=['6','7','2','42'],pending=false,hold=true,profile=false;
+ let error=null,last=[],setup=['4','8','Testgans','3','6','7'],menu=['8','0'],work=['6','7','2','42'],pending=false,hold=true,profile=false;
  const origWait=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>origWait({...a,DURATION:Math.min(Number(a.DURATION),.005)},u);
  const answer=q=>{
    if(q==null)return;
@@ -25,7 +26,9 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
      setTimeout(()=>rt.emit('ANSWER',a??''),8);
    }catch(e){error=e}
  };
- rt.on('QUESTION',answer);vm.setTurboMode(true);vm.start();vm.greenFlag();
+ rt.on('QUESTION',answer);
+ const menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','ProfilHeld'].includes(kind))return setup.shift();if(kind==='Rucksack')return menu.shift();if(kind==='Rechenart')return work.shift();if(kind==='Briefing')return 1;throw Error('unexpected menu '+kind)},e=>{error=e});
+ vm.setTurboMode(true);vm.start();vm.greenFlag();
  const clickPoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){if(hold&&phase()==='Aufgabe'&&stage.getCostumes()[stage.currentCostume].name.startsWith('Parcours '))pending=true;else click('Weiter');}if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){click('Antwort '+Number(get('Lösung')));}}catch(e){error=e}},20);
  const wait=async(f,ms=20000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+JSON.stringify(last))};
  await wait(()=>phase()==='Karte'&&find('BEUTE').visible);
@@ -50,5 +53,5 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  assert.equal(Number(get('Besitz')[dest-1]),1);assert.equal(num('Runde'),5);assert.equal(num('XP'),20);assert.equal(num('LernRichtig'),2);assert.equal(num('Rot'),1);
  assert.match(get('Profilcode'),/^HR1-20-3-3-000-0-000100-leer-leer-Stiefel-1$/);
  console.log('PASS maze movement, illegal diagonal rejected, no timer, guardian reward, final profile',get('Profilcode'));
- clearInterval(clickPoll);vm.stopAll();vm.quit();
+ clearInterval(menuPoll);clearInterval(clickPoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

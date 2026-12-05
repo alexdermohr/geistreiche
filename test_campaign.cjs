@@ -1,5 +1,6 @@
 // Real Scratch VM; only animation delays are shortened and RNG seeded.
 // No injected ownership, location or forced enemy outcomes.
+const {driveMenus}=require('./menu_driver.cjs');
 const fs=require('fs'),assert=require('assert/strict'),path=require('path');
 const VMmod=require(process.env.SCRATCH_VM || 'scratch-vm');
 const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
@@ -8,7 +9,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function play(mode,seed,accuracy=1){
  const initialSeed=seed;let responseSeed=(seed^0xafface11)>>>0;
  function correct(){responseSeed=(Math.imul(responseSeed,1664525)+1013904223)>>>0;return responseSeed/4294967296<accuracy}
- let advancePoll;const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
+ let advancePoll,menuPoll;const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
  await vm.loadProject(fs.readFileSync(path.join(__dirname,'Hirnreiche.sb3')));
  const stage=rt.getTargetForStage(),v=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
@@ -18,7 +19,7 @@ async function play(mode,seed,accuracy=1){
  const rand=rt._primitives.operator_random;
  rt._primitives.operator_random=(a,u)=>{const lo=Number(a.FROM),hi=Number(a.TO);return Number.isInteger(lo)&&Number.isInteger(hi)&&lo<=hi?lo+Math.floor(rng()*(hi-lo+1)):rand(a,u)};
  const waitOp=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>waitOp({...a,DURATION:Math.min(Number(a.DURATION),.002)},u);
- let setup=[String(mode),'Prüfgans','3','3'],last='',questions=0,enters=0,turns=0,profile=false,error=null,choices=0,visual=0,firstConflict=null;
+ let setup=[mode===1?'4':'2','8','Prüfgans','3','6','7'],last='',questions=0,enters=0,turns=0,profile=false,error=null,choices=0,visual=0,firstConflict=null,typedHintDone=false,choiceHintDone=false,hintPending=null,hints=0;
  const encountered=new Map(),siegeSubjects=[],trace=[];
  function observeQuestion(){
    questions++;
@@ -41,11 +42,15 @@ async function play(mode,seed,accuracy=1){
     last=String(q);let a='';
     if(setup.length)a=setup.shift();
     else if(q.includes('1 Start'))a='1';
-    else if(q.includes('Deine Zahl')||q.includes('Wort, Zahl oder Ziffernfolge')){observeQuestion();a=correct()?String(get('Lösung')):'999999'}
+    else if(q.includes('Deine Zahl')||q.includes('Wort, Zahl oder Ziffernfolge')){
+        if(!typedHintDone){typedHintDone=true;hintPending={key:String(get('AufgabenKey')),round:num('Runde'),attempts:num('LernVersuche')};a='h'}
+        else{observeQuestion();a=correct()?String(get('Lösung')):'999999'}
+    }
     else enters++;
     setTimeout(()=>rt.emit('ANSWER',a),2);
  }catch(e){error=e}});
- advancePoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){enters++;click('Weiter')}}catch(e){error=e}},10);
+ menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','ProfilHeld'].includes(kind))return setup.shift();if(kind==='Briefing')return 1;throw Error('unexpected menu '+kind)},e=>{error=e});
+ advancePoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){if(stage.getCostumes()[stage.currentCostume].name==='Tipp'){assert(hintPending);assert.equal(String(get('AufgabenKey')),hintPending.key);assert.equal(num('Runde'),hintPending.round);assert.equal(num('LernVersuche'),hintPending.attempts);assert(String(get('DialogText')).includes(String(get('Hinweis'))));hints++;hintPending=null}enters++;click('Weiter')}}catch(e){error=e}},10);
  vm.setTurboMode(true);vm.start();vm.greenFlag();
  const wait=async(f,ms=20000)=>{let end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(5)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+last)};
  await wait(()=>phase()==='Karte');
@@ -66,6 +71,10 @@ async function play(mode,seed,accuracy=1){
     await wait(()=>find(name).visible);click(name);turns++;
     while(phase()!=='Ende'&&!(phase()==='Karte'&&num('Runde')>before)){
         if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){
+            if(!choiceHintDone){
+                choiceHintDone=true;await wait(()=>find('Tipp').visible);hintPending={key:String(get('AufgabenKey')),round:num('Runde'),attempts:num('LernVersuche')};click('Tipp');
+                await wait(()=>hintPending===null&&phase()==='Auswahlfrage'&&num('KlickAntwort')===0);continue;
+            }
             observeQuestion();const solution=Number(get('Lösung')),answer=correct()?solution:solution%3+1,answeredBefore=num('LernVersuche'),keyBefore=String(get('AufgabenKey'));assert(answer>=1&&answer<=3);
             choices++;
             if(choices%2===0){vm.postIOData('keyboard',{key:String(answer),isDown:true});await sleep(25);vm.postIOData('keyboard',{key:String(answer),isDown:false})}
@@ -89,8 +98,8 @@ async function play(mode,seed,accuracy=1){
  assert.equal(phase(),'Ende');assert(num('Sieg')>=1&&num('Sieg')<=3);
  if(mode===1){assert.equal(turns,4);if(accuracy===1&&initialSeed===123456)assert.equal(num('Sieg'),1,'normal school mission must be winnable');assert.equal(firstConflict,1)}
  if(siegeSubjects.length){assert(new Set(siegeSubjects).size>=4,'siege covers four fields')}
- const result={mode,seed:initialSeed,accuracy,turns,sieg:num('Sieg'),questions,choices,visual,enters,firstConflict,blue:num('Blau'),red:num('Rot'),xp:num('XP'),siegeSubjects,profile:get('Profilcode')};
+ const result={mode,seed:initialSeed,accuracy,turns,sieg:num('Sieg'),questions,choices,visual,enters,hints,firstConflict,blue:num('Blau'),red:num('Rot'),xp:num('XP'),siegeSubjects,profile:get('Profilcode')};
  console.log('RESULT',JSON.stringify(result));return result;
- }finally{clearInterval(advancePoll);vm.stopAll();vm.quit()}
+ }finally{clearInterval(menuPoll);clearInterval(advancePoll);vm.stopAll();vm.quit()}
 }
-(async()=>{if(process.argv.length>2){const [mode,seed,accuracy]=process.argv.slice(2).map(Number);assert([1,2].includes(mode)&&accuracy>=0&&accuracy<=1);await play(mode,seed,accuracy);console.log('PASS variable accuracy and ownership invariants')}else{const school=await play(1,123456);const campaign=await play(2,123456);assert(school.visual+campaign.visual>0);assert(campaign.choices>1);console.log('PASS normal school + campaign, real UI events and visual tasks')}})().catch(e=>{console.error(e);process.exit(1)});
+(async()=>{if(process.argv.length>2){const [mode,seed,accuracy]=process.argv.slice(2).map(Number);assert([1,2].includes(mode)&&accuracy>=0&&accuracy<=1);await play(mode,seed,accuracy);console.log('PASS variable accuracy and ownership invariants')}else{const school=await play(1,123456);const campaign=await play(2,123456);assert(school.visual+campaign.visual>0);assert(campaign.choices>1);assert(school.hints+campaign.hints>=3);console.log('PASS normal school + campaign, real UI events and visual tasks')}})().catch(e=>{console.error(e);process.exit(1)});

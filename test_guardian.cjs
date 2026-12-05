@@ -1,4 +1,5 @@
 // Targeted mid-game fixtures exercise the *actual* Scratch scripts, not a second rule engine.
+const {driveMenus}=require('./menu_driver.cjs');
 const fs=require('fs'),assert=require('assert/strict'),path=require('path');
 const VMmod=require(process.env.SCRATCH_VM || 'scratch-vm');
 const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
@@ -10,7 +11,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  const get=n=>v[n].value,num=n=>Number(get(n)),set=(n,x)=>{v[n].value=x},phase=()=>get('Phase');
  const find=n=>rt.targets.find(t=>t.getName()===n);
  const click=n=>{const t=find(n);assert(t,n);rt.startHats('event_whenthisspriteclicked',null,t)};
- let error=null,last=[],setup=['2','Eulbert','1','2'],brief=['1'],wrongAll=false,hold=false,pending=null,mode='setup',attempts=0,used=[],inventory=[];
+ let error=null,last=[],setup=['2','8','Eulbert','1','5','7'],brief=['1'],wrongAll=false,hold=false,pending=null,mode='setup',attempts=0,used=[],inventory=[];
  const origWait=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>origWait({...a,DURATION:Math.min(Number(a.DURATION),.005)},u);
  // For reproducible guardian attack, enemy's simulated answer rolls are guaranteed wrong in test.
  const origRandom=rt._primitives.operator_random;
@@ -28,7 +29,9 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
      setTimeout(()=>rt.emit('ANSWER',a??''),8);
    }catch(e){error=e}
  };
- rt.on('QUESTION',answer);vm.setTurboMode(true);vm.start();vm.greenFlag();
+ rt.on('QUESTION',answer);
+ const menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','ProfilHeld'].includes(kind))return setup.shift();if(kind==='Briefing'){if(hold){pending=kind;return null}return brief.shift()??'1'}if(kind==='WächterHonig')return 1;if(['Rucksack','Fertigkeit'].includes(kind))return inventory.shift()??'0';throw Error('unexpected menu '+kind)},e=>{error=e});
+ vm.setTurboMode(true);vm.start();vm.greenFlag();
  const clickPoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible)click('Weiter');if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){attempts++;used.push(String(get('AufgabenKey')));const solution=Number(get('Lösung'));click('Antwort '+(wrongAll?(solution===1?2:1):solution));}}catch(e){error=e}},20);
  const wait=async(f,ms=20000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+JSON.stringify(last))};
  await wait(()=>phase()==='Karte'&&find('KARTE').visible);
@@ -45,7 +48,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  await wait(()=>find(get('Namen')[4]).visible);hold=true;click(get('Namen')[4]);await wait(()=>pending!==null);
  const oldpos=num('ROrt'),oldBlue=num('BOrt'),oldown=JSON.stringify(get('Besitz'));await sleep(350);
  assert.equal(num('Runde'),5);assert.equal(num('BOrt'),oldBlue);assert.equal(num('ROrt'),oldpos);assert.equal(JSON.stringify(get('Besitz')),oldown);
- hold=false;pending=null;rt.emit('ANSWER','1');await wait(()=>phase()==='Karte'&&num('Runde')===6,35000);
+ hold=false;pending=null;click('Menü 1');await wait(()=>phase()==='Karte'&&num('Runde')===6,35000);
  assert.equal(Number(get('Besitz')[4]),1);assert.equal(Number(get('Schutz')[4]),1);assert.equal(attempts,5);assert.equal(new Set(used).size,5);assert.equal(num('XP'),125);assert.equal(num('Stufe'),2);assert.equal(num('Skill'),1);assert.equal(num('Rot'),1);assert.equal(num('BOrt'),5);assert.equal(num('ROrt'),6);
  console.log('PASS reinforced guardian: five different tasks, captured, no reading-time turn, enemy failed, XP level');
  // Inventory menu allocates skill, equips real artifact.
@@ -61,5 +64,5 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  // An owned reachable site can be visited without consuming a challenge turn.
  click(get('Namen')[3]);await wait(()=>phase()==='Karte'&&num('BOrt')===4);assert.equal(num('Runde'),7);assert.equal(num('XP'),beforeXP);console.log('PASS owned-site travel, no turn, no XP');
  console.log('PASS failed guardian attack + paid extra repair + enemy response; no ownership/XP farming');
- clearInterval(clickPoll);vm.stopAll();vm.quit();
+ clearInterval(menuPoll);clearInterval(clickPoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

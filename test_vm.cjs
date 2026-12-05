@@ -1,4 +1,5 @@
 // Headless Scratch VM test; no rendering/audio engine. VM path supplied via env or normal dependency resolution.
+const {driveMenus}=require('./menu_driver.cjs');
 const fs=require('fs'),assert=require('assert/strict'),path=require('path');
 const VMmod=require(process.env.SCRATCH_VM || 'scratch-vm');
 const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
@@ -16,13 +17,12 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const random=rt._primitives.operator_random;
  rt._primitives.operator_random=(a,u)=>phase()==='Gegnerprüfung'&&Number(a.FROM)===1&&Number(a.TO)===100?100:random(a,u);
  vm.setTurboMode(true);vm.start();
- let mode='setup',error=null,last=[],setup=['1','Quatschbert','1','1'],hive=['Karte','KARTE','Sternkarte','See','Ente','nett','Kresse','erkennen','erraten','Terrasse','xyz','0'],brief='1',wrong=0,questions=0;
+ let mode='setup',error=null,last=[],setup=['1'],hive=['KARTE','STERNKARTE','SEE','ENTE','NETT','KRESSE','ERKENNEN','ERRATEN','TERRASSE'],brief='1',wrong=0,questions=0;
  const answer=q=>{
    if(q==null)return;
    try {
      let a='';
      if(setup.length)a=setup.shift();
-     else if(q.includes('Dein Wort'))a=hive.shift();
      else if(q.includes('Wächter')&&q.includes('1 Start'))a=brief;
      else if(q.includes('Deine Zahl')||q.includes('Wähle 1, 2 oder 3.')||q.includes('Wort, Zahl oder Ziffernfolge')){questions++;a=wrong-->0?'999':String(get('Lösung'))}
      else if(q.includes('Bitte 1, 2 oder 3'))a=String(get('Lösung'));
@@ -31,12 +31,46 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
      setTimeout(()=>rt.emit('ANSWER',a??''),8);
    }catch(e){error=e}
  };
- rt.on('QUESTION',answer);vm.greenFlag();
+ rt.on('QUESTION',answer);
+ const menuPoll=driveMenus(rt,v,kind=>{if(kind==='Start')return setup.shift();if(kind==='Briefing')return brief;throw Error('unexpected menu '+kind)},e=>{error=e});
+ vm.greenFlag();
  const clickPoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){if(phase()==='Rückmeldung')assert(stage.getCostumes()[stage.currentCostume].name.startsWith('FB ')||stage.getCostumes()[stage.currentCostume].name.startsWith('Reaktion '));click('Weiter');}if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){questions++;const solution=Number(get('Lösung'));click('Antwort '+(wrong-->0?(solution===1?2:1):solution));}}catch(e){error=e}},20);
  await wait(()=>phase()==='Karte'&&find('HAIN').visible);
- assert.equal(num('Runde'),1);assert.equal(num('BOrt'),4);assert(String(get('DialogText')).includes('jederzeit'));assert(find('HAIN').visible);click('KARTE');await wait(()=>phase()==='Karte'&&num('Ansicht')===1);await wait(()=>find('HAIN').visible);const region=num('Seite');
- click('HAIN');await wait(()=>phase()==='Karte'&&num('Honig')===9);
- assert.equal(num('Ansicht'),1);assert.equal(num('Seite'),region);click('KARTE');await wait(()=>phase()==='Karte'&&num('Ansicht')===0);assert.equal(num('XP'),9);assert.equal(num('AnzahlWörter'),9);assert.equal(num('Runde'),1);assert.equal(num('Rot'),2);console.log('PASS hive, duplicate case, invalid word, no turn');
+ assert.equal(num('Runde'),1);assert.equal(num('BOrt'),4);assert.equal(get('Held'),'Morgenfeder');assert.equal(num('Gestalt'),1);assert.equal(num('Klasse'),1);assert(String(get('DialogText')).includes('jederzeit'));assert(find('HAIN').visible);click('KARTE');await wait(()=>phase()==='Karte'&&num('Ansicht')===1);await wait(()=>find('HAIN').visible);const regionBefore=num('Seite');const panDir=(regionBefore-2)%4===3?'←':'→';const panDelta=panDir==='←'?-1:1;
+ await wait(()=>find('Kartenpfeil '+panDir).visible);click('Kartenpfeil '+panDir);await wait(()=>num('Seite')===regionBefore+panDelta);
+ assert.equal(num('BOrt'),4);assert.equal(num('Runde'),1);const region=num('Seite');
+ await wait(()=>find('MUSIK').visible);click('MUSIK');await wait(()=>num('Musik')===0);click('MUSIK');await wait(()=>num('Musik')===1);
+ const ownBefore=JSON.stringify(get('Besitz'));
+ click('HAIN');await wait(()=>phase()==='Hain'&&find('Biene E').visible&&find('Biene Prüfen').visible);
+ async function typeWord(word,keyboard=false){
+     for(const letter of word){
+         const before=String(get('Eingabe'));
+         await wait(()=>num('HainAktion')===0);
+         if(keyboard){vm.postIOData('keyboard',{key:letter.toLowerCase(),isDown:true});await sleep(25);vm.postIOData('keyboard',{key:letter.toLowerCase(),isDown:false})}
+         else click('Biene '+letter);
+         await wait(()=>get('Eingabe')===before+letter&&num('HainAktion')===0);
+     }
+ }
+ async function control(label,condition){
+     await wait(()=>num('HainAktion')===0&&find('Biene '+label).visible);
+     click('Biene '+label);
+     await wait(()=>condition()&&num('HainAktion')===0);
+ }
+ await typeWord('KARTA');await control('Letzter weg',()=>get('Eingabe')==='KART');await typeWord('E');
+ await control('Prüfen',()=>num('Honig')===1&&get('Eingabe')==='');
+ await typeWord('KARTE',true);await control('Prüfen',()=>get('Meldung')==='Schon gefunden.'&&get('Eingabe')==='');
+ assert.equal(num('Honig'),1);
+ for(const word of hive.slice(1)){
+     const old=num('Honig');await typeWord(word);await control('Prüfen',()=>num('Honig')===old+1&&get('Eingabe')==='');
+ }
+ await typeWord('ER');await control('Prüfen',()=>String(get('Meldung')).includes('Mindestens'));
+ await control('Leeren',()=>get('Eingabe')==='');
+ await typeWord('KART');await control('Prüfen',()=>get('Meldung')==='E fehlt.');
+ await control('Leeren',()=>get('Eingabe')==='');
+ await typeWord('EEE');await control('Prüfen',()=>String(get('Meldung')).includes('Nicht in unserer Wortliste'));
+ assert.equal(num('Honig'),9);assert.equal(JSON.stringify(get('Besitz')),ownBefore);assert.equal(num('BOrt'),4);
+ click('Biene Zur Karte');await wait(()=>phase()==='Karte'&&num('Honig')===9);
+ assert.equal(num('Ansicht'),1);assert.equal(num('Seite'),region);click('KARTE');await wait(()=>phase()==='Karte'&&num('Ansicht')===0);assert.equal(num('XP'),9);assert.equal(num('AnzahlWörter'),9);assert.equal(num('Runde'),1);assert.equal(num('Rot'),2);console.log('PASS touch letters, keyboard letters, delete, clear, duplicate, invalid words, no turn');
  await wait(()=>find('Fox Market').visible);
  click('Fox Market');await wait(()=>phase()==='Karte'&&String(get('DialogText')).includes('nicht erreichbar'));
  assert.equal(num('Runde'),1);
@@ -57,5 +91,5 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
     await wait(()=>round===4?phase()==='Ende':phase()==='Karte'&&num('Runde')===round+1,35000);
  }
  assert.equal(num('Runde'),5);assert.equal(num('Blau'),6);assert(num('Rot')<6);assert.equal(num('Sieg'),1);assert(num('XP')>=99);console.log('PASS full four-round school mission',JSON.stringify({questions,blue:num('Blau'),red:num('Rot'),XP:num('XP'),honig:num('Honig'),round:num('Runde')}));
- clearInterval(clickPoll);vm.stopAll();vm.quit();
+ clearInterval(menuPoll);clearInterval(clickPoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

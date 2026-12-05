@@ -1,4 +1,5 @@
 // Real native Scratch VM. All commands are placed using sprite click events.
+const {driveMenus}=require('./menu_driver.cjs');
 const fs=require('fs'),assert=require('assert/strict'),path=require('path');
 const VMmod=require(process.env.SCRATCH_VM || 'scratch-vm');
 const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
@@ -8,7 +9,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  await vm.loadProject(fs.readFileSync(path.join(__dirname,'Hirnreiche.sb3')));
  const stage=rt.getTargetForStage(),v=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
  const get=n=>v[n].value,num=n=>Number(get(n)),set=(n,x)=>{v[n].value=x},phase=()=>get('Phase'),find=n=>rt.targets.find(t=>t.getName()===n);
- let setup=['2','Blockgans','3','3'],lesson=5,last='',error=null,blocked=0,questions=0,profile=false,edits=[];
+ let setup=['2','8','Blockgans','3','6','7'],lesson=5,last='',error=null,blocked=0,questions=0,profile=false,edits=[];
  const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.005)},u);
  rt.on('QUESTION',q=>{if(q==null)return;try{
     last=String(q);let a='';
@@ -26,13 +27,14 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  const wait=async(f,ms=12000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(12)}throw Error('timeout '+phase()+' '+last+' lesson='+get('BlockLektion')+' probe='+get('BlockProbe')+' '+get('BlockStatus')+' action='+get('BlockAktion'))};
  const click=async n=>{const t=find(n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
  const editor=()=>phase()==='Blockwerkbank'&&num('BlockAktion')===0;
- async function open(n){lesson=n;await click('CODE');if(n===5&&num('BlockStufe')===0){await wait(()=>blocked===1&&phase()==='Karte');return}await wait(editor)}
+ async function open(n){lesson=n;await click('CODE');if(n===5&&num('BlockStufe')===0){await wait(()=>blocked===1&&num('MenüAktiv')===1);assert(!find('Menü 5').visible);rt.startHats('event_whenthisspriteclicked',null,find('Menü 5'));await sleep(100);assert.equal(num('MenüWahl'),-1);await click('Menü 0');await wait(()=>phase()==='Karte');return}await wait(editor)}
  async function add(slots){for(const slot of slots){const len=get('Dein Programm').length;await click('Blockpalette '+slot);await wait(()=>editor()&&get('Dein Programm').length===len+1)}}
  async function clear(){await click('Block Leeren');await wait(()=>editor()&&get('Dein Programm').length===0)}
  async function test(ok,step=false){await click(step?'Block Einzelschritt':'Block Test / Weiter');
     if(step){await wait(()=>phase()==='Blocklauf');let count=0;while(phase()!=='BlockErgebnis'&&count++<20){const pc=num('BlockPC'),t=num('BlockTest');await wait(()=>phase()==='BlockErgebnis'||phase()==='Blocklauf'&&num('BlockAktion')===0);if(phase()==='BlockErgebnis')break;await click('Block Test / Weiter');await wait(()=>phase()==='BlockErgebnis'||num('BlockPC')!==pc||num('BlockTest')!==t)}}
     await wait(()=>phase()==='BlockErgebnis'&&num('BlockAktion')===0);assert.equal(num('BlockErfolg'),ok?1:0,get('BlockStatus'));await click('Block Test / Weiter');
  }
+ const menuPoll=driveMenus(rt,v,(kind,allowed)=>{if(['Start','Held','ProfilHeld'].includes(kind))return setup.shift();if(kind==='Zauberbuch'){if(!allowed.includes(String(lesson))){blocked++;return null}return lesson}if(kind.startsWith('Vorhersage '))return 1;if(['BlockZeile','BlockEdit'].includes(kind))return edits.shift();if(kind==='Briefing')return allowed.includes('5')?5:1;if(kind==='WächterCode')return 1;throw Error('unexpected menu '+kind)},e=>{error=e});
  const advancePoll=setInterval(()=>{try{const t=find('Weiter');if(num('Weiter')===1&&t.visible)rt.startHats('event_whenthisspriteclicked',null,t)}catch(e){error=e}},15);
  vm.setTurboMode(true);vm.start();vm.greenFlag();await wait(()=>phase()==='Karte');
  const original=JSON.stringify(get('Besitz')),pos=num('BOrt');
@@ -62,6 +64,6 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  await click(get('Namen')[8]);await wait(editor);assert.equal(num('BlockLektion'),5);assert.equal(num('BlockProbe'),4);
  await add([1,2]);await test(false);await wait(editor);await click('Block Zurück');await wait(()=>editor()&&num('BlockProbe')===3);await add([1,4,2,3,2]);await test(true);await wait(()=>phase()==='Ende'&&find('Profilcode anzeigen').visible,30000);await click('Profilcode anzeigen');await wait(()=>num('ProfilSichtbar')===1);
  const code=get('Profilcode');assert.match(code,/^HR2-.*-5$/);assert.equal(Number(get('Besitz')[8]),1);console.log('PASS guarded transfer, failed attempt, new repair and HR2 export',code);
- setup=['3',code,'Transfergans'];vm.greenFlag();await wait(()=>phase()==='Karte'&&get('Held')==='Transfergans');assert.equal(num('BlockStufe'),5);assert.equal(num('BlockAbschluss'),0);assert.equal(num('BlockWächterbonus'),0);assert.equal(num('Runde'),1);console.log('PASS actual exported profile reimport, new map bonus reset');
- clearInterval(advancePoll);vm.stopAll();vm.quit();
+ setup=['3',code,'2','Transfergans','1'];vm.greenFlag();await wait(()=>phase()==='Karte'&&get('Held')==='Transfergans');assert.equal(num('BlockStufe'),5);assert.equal(num('BlockAbschluss'),0);assert.equal(num('BlockWächterbonus'),0);assert.equal(num('Runde'),1);console.log('PASS actual exported profile reimport, new map bonus reset');
+ clearInterval(menuPoll);clearInterval(advancePoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});
