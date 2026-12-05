@@ -1,4 +1,4 @@
-# Hirnreiche spielen – Version 0.4
+# Hirnreiche spielen – Version 0.5
 
 ## Start
 
@@ -14,7 +14,7 @@ Datei [Hirnreiche.sb3](Hirnreiche.sb3) in [Scratch](https://scratch.mit.edu/proj
 
 Die 64 × 48 Welt enthält 32 Lernstätten, zwei Burgen und einen Buchstabenhain. In der Grenzmission starten beide Reiche mit je zwei besetzten Lernstätten an einer Brücke. Sie ist in vier Runden gewinnbar. Die große Kampagne beginnt in den Burgen; beide Reiche haben zwei gleichwertige Anfangswege. Das organischere Wegenetz hat zwei Flussübergänge und alternative Routen.
 
-Helle Stätten sind erreichbar, dunklere liegen noch hinter einer Grenze. Eigene Orte dienen als Durchgang und können ohne Gegenzug betreten werden; falls die Verstärkung eines Wächters angeboten wird, hat diese Aktion Vorrang. Ortsname und Wächterstärke erscheinen beim Überfahren einer Stätte. Nach gescheitertem Angriff bleibt die Figur auf ihrem bisherigen eigenen Ort. Wird ihr Ort erobert, zieht sie zu einem eigenen Nachbarort zurück, sonst zur eigenen Burg. KARTE wechselt Übersicht und Kartenausschnitt; Pfeiltasten verschieben den Kartenausschnitt. Die Reise folgt dem gezeichneten Weg automatisch. M schaltet die leise, nur auf der Karte aktive Musik ein oder aus.
+Helle Stätten sind erreichbar, dunklere liegen noch hinter einer Grenze. Eigene Orte dienen als Durchgang und können ohne Gegenzug betreten werden; falls die Verstärkung eines Wächters angeboten wird, hat diese Aktion Vorrang. Ortsname und Wächterstärke erscheinen beim Überfahren einer Stätte. Nach gescheitertem Angriff bleibt die Figur auf ihrem bisherigen eigenen Ort. Wird ihr Ort erobert, zieht sie zu einem eigenen Nachbarort zurück, sonst zur eigenen Burg. KARTE wechselt Übersicht und Kartenausschnitt; Pfeiltasten verschieben den Kartenausschnitt. Die Reise folgt dem gezeichneten Weg automatisch. M schaltet die leise, nur auf der Karte aktive Musik ein oder aus. CODE öffnet während der Spielerphase die Burgwerkstatt von jedem Ort aus, ohne den strategischen Standort zu verändern.
 
 Nach jedem verbrauchten Spielerzug spielt Brokkolbert genau einmal. Neutrale Stätten nimmt er sicher ein. Bewachte Stätten können ihm widerstehen. Seine Zielwahl berücksichtigt Weglänge, Brücken, fehlende Fachgebiete und die Annäherung an die Spielerburg. Im Kampagnenmodus kann er jede dritte Runde einen neu eroberten Ort verstärken. Besitz und neue Wächter werden unmittelbar auf der Karte sichtbar; Meldungen benötigen keine gesonderte Enter-Bestätigung.
 
@@ -25,6 +25,12 @@ Nach jedem verbrauchten Spielerzug spielt Brokkolbert genau einmal. Neutrale St�
 | Verstärkter Wächter | 4 von 5 | 3 von 4 |
 
 Leere Eingaben werden nicht als Fehler gewertet. Fachbezogene Rückmeldeszenen erscheinen nach Antworten, die Erklärung bleibt bis zur Bestätigung lesbar. Die erste falsche Antwort darf durch eine neue Reparaturaufgabe korrigiert werden. Wissen hat kein Zeitlimit. Die beiden Orientierungsstätten enthalten außerdem Parcours: Pfeile oder benachbartes Feld anklicken, Wände sind nicht passierbar. Schritte statt Zeit zählen, Leertaste gibt den Parcours auf. Der Start wartet auf die Bestätigung.
+
+## Blockmagie
+
+Fünf aufeinander aufbauende Lektionen mit Einführungsbeispiel, Vorhersage und je zwei praktisch ausgeführten Aufgaben: Ereignis/Reihenfolge, Bewegung, Wiederholung, Falls/sonst, Variablen. Die kombinierte Wächterprüfung (6) setzt alle fünf voraus. Die Blockwerkbank zeigt eine Programmliste und anklickbare, farbige Befehle; bis zu zwölf Zeilen, keine frei verschachtelbaren Programme. Testlauf und Einzelschritt, Rückmeldung und Korrektur ohne Zeitlimit. Üben gibt keine XP und keinen Gegenzug. Nach Nachweis der jeweiligen Stufe kann bei Konfettiwerk/Muffinbank, Luftpost/Paketbote, Schraubengnomwerk/Glühbirnenlabor sowie Drachenzählerei/Wetterstern im Briefing Option 5 gewählt werden. Sie ersetzt die erste Teilaufgabe durch eine neue Transferaufgabe; übrige Aufgaben, Schwellen, Reparaturen, XP und Gegenzug bleiben erhalten. Standard- und verstärkte Wächter beginnen mit einer anderen Transferprobe als neutrale Orte. Die Prüfung schaltet einmal je Karte eine kostenlose normale Wächterverstärkung frei, ohne Honigverbrauch, aber unter demselben Einmal-pro-Runde-Limit.
+
+Die separate [native Wächterwerkstatt](Hirnreiche_Waechterwerkstatt.sb3) enthält sechs kleine echte Scratch-Beispiele. [Unterrichtsanleitung und Arbeitsaufträge](WERKSTATT.md).
 
 ## Buchstabenhain
 
@@ -44,15 +50,17 @@ Drei Fertigkeiten mit je drei Stufen: Mathe/Sprache liefern zusätzliche Fachhin
 
 ## Ziel
 
-Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs Stätten aus mindestens drei Kernfächern gehalten werden und der Weg frei ist. Die Belagerung umfasst alle vier Kernfächer. Bei Rundenlimit gewinnt die größere Gebietsanzahl. Grenzmission: vier Runden. Am Ende bleibt die Lernübersicht ohne Pflichtbestätigung sichtbar. Der Knopf Profilcode blendet den versionierten Transfercode ein oder aus. Mit Startoption 3 kann ein HR1-Profilcode in eine neue Kampagne übernommen werden. XP, Klasse, Gestalt, Fertigkeiten, freie Skillpunkte, Beute und ausgerüstete Gegenstände bleiben erhalten. Gebiete, Honig und bisherige Aufgaben werden zurückgesetzt. Ungültige Codes werden ohne Zustandsänderung abgewiesen; 0 bricht den Import ab. Der Code ist ein lokaler Transfercode, kein manipulationssicherer Spielstand. Eine zweite Karte ist noch nicht enthalten.
+Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs Stätten aus mindestens drei Kernfächern gehalten werden und der Weg frei ist. Die Belagerung umfasst alle vier Kernfächer. Bei Rundenlimit gewinnt die größere Gebietsanzahl. Grenzmission: vier Runden. Am Ende bleibt die Lernübersicht ohne Pflichtbestätigung sichtbar. Der Knopf Profilcode blendet den Transfercode ein oder aus. Mit Startoption 3 kann ein HR1- oder HR2-Profilcode in eine neue Kampagne übernommen werden. XP, Klasse, Gestalt, Fertigkeiten, freie Skillpunkte, Beute und ausgerüstete Gegenstände bleiben erhalten. Gebiete, Honig und bisherige Aufgaben werden zurückgesetzt. Bei gelerntem Blockmagie-Fortschritt enthält HR2 zusätzlich die Stufe 1–5; HR1 bleibt kompatibel und startet die Ausbildung bei 0. Die kombinierte Wächterprüfung und ihr einmaliger Vorteil beginnen pro Karte neu. Ungültige Codes werden ohne Zustandsänderung abgewiesen; 0 bricht den Import ab. Der Code ist ein lokaler Transfercode, kein manipulationssicherer Spielstand. Eine zweite Karte ist noch nicht enthalten.
 
 ## Entwicklung
 
-`python3 build.py` erzeugt bytegenau reproduzierbar die SB3 aus eigenen Quellen; Python-Standardbibliothek genügt. Die zentrale Spielregie enthält zehn native benannte Scratch-Blöcke für Runden, Karte, Fragen, Inventar und Buchstabiene. Aufgabenlösungen und Erklärungen liegen in gemeinsamen Scratch-Listen. Wiederholungen innerhalb einer Begegnung werden vermieden; die kuratierten Aufgaben werden je Familie und Schwierigkeitsstufe möglichst lange ohne Wiederholung gewählt.
+`python3 build.py` erzeugt bytegenau reproduzierbar die SB3 aus eigenen Quellen; Python-Standardbibliothek genügt. Die zentrale Spielregie enthält fünfzehn native benannte Scratch-Blöcke für Runden, Karte, Fragen, Inventar und Buchstabiene. Aufgabenlösungen und Erklärungen liegen in gemeinsamen Scratch-Listen. Wiederholungen innerhalb einer Begegnung werden vermieden; die kuratierten Aufgaben werden je Familie und Schwierigkeitsstufe möglichst lange ohne Wiederholung gewählt.
 
 | Datei | Aufgabe |
 |---|---|
 | build.py | Karten-, Grafik-, Zustands-, Aufgaben- und SB3-Generator |
+| blockmagic.py | Lernwerkbank, Interpreter, Unterrichtsszenen, native Wächterwerkstatt |
+| Hirnreiche_Waechterwerkstatt.sb3 | Sechs kleine echte Scratch-Beispiele |
 | content.py | Fachfamilien, 176 eigene Aufgaben, Buchstabenwortliste |
 | Hirnreiche.sb3 | Vollständig editierbare Scratch-Datei |
 | test_content.py | Daten, Grafikreferenzen, Wortliste, Wegenetz und eigene Blöcke |
@@ -60,11 +68,19 @@ Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs St
 | test_guardian.cjs | Wächter- und Gegenangriffsfixtures, Honig, XP und Inventar |
 | test_course.cjs | Parcours, Kollision, Rechenwerkstatt und Profilcode |
 | test_campaign.cjs | Vollständige Schulmission und Kampagne, normale Gegnerwürfe, Besitz- und Positionsinvarianten; optional Argumente Modus Seed Antwortwahrscheinlichkeit |
-| test_profile.cjs | Ungültige und gültige Profile, Abbruch, Neustart |
+| test_profile.cjs | HR1/HR2, ungültige und gültige Profile, Abbruch, Neustart |
+| test_blockmagic.cjs | Alle Lektionen, Fehllösungen, Transfer, Wächterprüfung und Profilrunde |
+| test_workshop.cjs | Sechs echte Scratch-Beispiele |
 
 Für die VM-Tests: Node.js und `npm install`, dann `npm test`. Alternativ können SCRATCH_VM und SCRATCH_STORAGE auf bereits installierte Module zeigen. Statischer Test: `python3 test_content.py`.
 
-## Nachweis Version 0.4
+## Nachweis Version 0.5
+
+- Beide Entwicklungsstränge integriert: 10.492 Blöcke, 15 eigene Blöcke, 817 Assets und separate Wächterwerkstatt mit 65 nativen Blöcken.
+- Statische Prüfung und sieben Scratch-VM-Testprogramme bestanden, einschließlich Blockduell, Wächterbonus und HR2-Profiltransfer.
+- SHA256 Spiel `451380c516756e46fb4bcd5ba6efe89c546b653f62643fbe7efd27a168c5dbec`, Werkstatt `f5db11d1a2c20c71c7f10730cbcb28f521c2825f1bfc9871543cf7ccdd38e65a`.
+
+## Historischer Nachweis Version 0.4
 
 - 8.310 native Blöcke, zehn eigene Blöcke, 761 Assets, 211 Wörter. 352 individuell gerenderte Rückmeldungsbilder aus derselben Aufgabenquelle; kein Eingabefeld für die normale Rückmeldung.
 - Statischer Test und alle fünf Scratch-VM-Testprogramme bestanden. Die vier Schulrunden und eine Kampagne mit Burgbelagerung wurden vollständig ausgeführt. Hainbesuch erhält Zoom, Standort, Runde und Besitz; Profilcode ist erst auf Wunsch sichtbar.
@@ -82,6 +98,16 @@ Für die VM-Tests: Node.js und `npm install`, dann `npm test`. Alternativ könne
 - Die Tests automatisieren Antworten, nutzen einen festen Zufallsseed und verkürzen Animationswartezeiten. Die gezielten Fixtures setzen definierte Zwischenstände und teilweise erzwungene Gegnerwürfe. Das ist kein menschlicher Praxistest und keine belastbare Aussage über durchschnittliche Gewinnraten.
 
 Build-SHA256: `f9f0d7fcb3176da9f50d2c0befad93e49cc71236bbb1c43a0ae549e4bbcfad4b`.
+
+## Offene Grenzen
+
+Weitere Blüten, differenzierte Lernprofile, vollständiges Kampagnenbalancing und grafischer/akustischer Praxistest bleiben offen. Die Schulpraxis (insbesondere die zehn Minuten Präsentationszeit, Fachstichprobe, gemeinsame Bearbeitung und Testung mit Kindern) ist noch nicht abgenommen. Die Grafik wird strukturell validiert und unabhängig gerendert; die tatsächliche Scratch-Darstellung, Maus-Hitboxes und Tonausgabe benötigen einen grafischen Test. Keine fremden Erweiterungen oder APIs; keine separate Veröffentlichungslizenz festgelegt## Nachweis Version 0.4
+
+- 9.977 native Blöcke, 14 eigene Blöcke, 462 Grafik-/Tonassets, 211 Wörter. Das separate native Werkstattprojekt hat sechs Figuren und 65 Blöcke.
+- 176 vorbereitete Wissensaufgaben, 22 mathematische Vorlagen nach Schwierigkeitsvariante, 72 visuelle Rechenvarianten. Zusätzlich fünf Einführungsbeispiele, zehn aufeinander aufbauende praktische Lernproben, zehn weitere vorbereitete Transferproben und die kombinierte Wächterprüfung. Acht bestehende Stätten bieten die freigeschalteten Blockduelle.
+- Die automatisierten Tests arbeiten mit der tatsächlichen Scratch-VM, verkürzen teils Wartezeiten und verwenden teilweise definierte Zwischenstände. Keine Aussage über menschliche Spielzeiten oder Gewinnraten.
+- Build-SHA256: `397ff52f3a95e6a02da73bba6f72a8330002184d57505b56a9bfc353fab4e3c3`.
+- Wächterwerkstatt-SHA256: `37e3b769a2d1afa548f8c59032d07aa78c163a5a5b776ff539f035751378548e`.
 
 ## Offene Grenzen
 

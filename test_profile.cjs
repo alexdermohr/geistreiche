@@ -25,10 +25,13 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  assert.deepEqual(get('Beute'),['Brille der Großbuchstaben','Zählstab der Zahldrachen','Stiefel der Gans','Laterne der Wissensspuren']);
  assert.deepEqual(['KopfSlot','HandSlot','FußSlot'].map(get),['Brille','Stab','Stiefel']);
  assert.equal(num('Honig'),0);assert.equal(num('Runde'),1);assert.equal(num('Blau'),0);assert.equal(num('Rot'),0);assert.equal(num('BOrt'),33);
- console.log('PASS rejected 3 invalid profiles; valid profile restores skills, equipment and XP; map stays fresh');
+ assert.equal(num('BlockStufe'),0);
+ console.log('PASS HR1 compatibility');
+ queue=['3','HR2-350-2-3-111-0-110101-Brille-Stab-Stiefel-2-6','HR2-350-2-3-111-0-110101-Brille-Stab-Stiefel-2-3','Blockprofil'];vm.greenFlag();await wait(()=>phase()==='Karte'&&String(get('Held'))==='Blockprofil');
+ assert.equal(bad,4);assert.equal(num('BlockStufe'),3);assert.equal(num('XP'),350);assert.equal(num('Runde'),1);console.log('PASS HR2 rejects out of range; imports learned stage');
  queue=['3','0','Neugans','1','1'];vm.greenFlag();await wait(()=>phase()==='Karte'&&String(get('Held'))==='Neugans');
  assert.equal(num('XP'),0);assert.equal(num('Stufe'),1);assert.deepEqual(['SkillMathe','SkillSprache','SkillRoute'].map(num),[0,0,0]);assert.equal(get('Beute').length,0);
- assert.deepEqual(['KopfSlot','HandSlot','FußSlot'].map(get),['leer','leer','leer']);assert.equal(num('ProfilGeladen'),0);
+ assert.deepEqual(['KopfSlot','HandSlot','FußSlot'].map(get),['leer','leer','leer']);assert.equal(num('ProfilGeladen'),0);assert.equal(num('BlockStufe'),0);
  console.log('PASS cancel profile import and green-flag restart reset all live profile state');
  clearInterval(advancePoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});
