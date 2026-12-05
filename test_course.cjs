@@ -21,13 +21,12 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
      else if(q.includes('1 Start'))a='1';
      else if(q.includes('Lies die Karte.')&&hold){pending=true;return}
      else if(q.includes('Deine Zahl')||q.includes('Wähle 1, 2 oder 3.')||q.includes('Wort, Zahl oder Ziffernfolge'))a=String(get('Lösung'));
-     else if(q.includes('Dein Profilcode steht'))profile=true;
      last.push([String(q),a]);if(last.length>10)last.shift();console.log('Q',phase(),String(q).slice(0,100),'=>',a);
      setTimeout(()=>rt.emit('ANSWER',a??''),8);
    }catch(e){error=e}
  };
  rt.on('QUESTION',answer);vm.setTurboMode(true);vm.start();vm.greenFlag();
- const clickPoll=setInterval(()=>{try{if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){click('Antwort '+Number(get('Lösung')));}}catch(e){error=e}},20);
+ const clickPoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){if(hold&&phase()==='Aufgabe'&&stage.getCostumes()[stage.currentCostume].name.startsWith('Parcours '))pending=true;else click('Weiter');}if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){click('Antwort '+Number(get('Lösung')));}}catch(e){error=e}},20);
  const wait=async(f,ms=20000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+JSON.stringify(last))};
  await wait(()=>phase()==='Karte'&&find('BEUTE').visible);
  click('BEUTE');await wait(()=>phase()==='Karte'&&work.length===0&&menu.length===0);
@@ -37,7 +36,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  const dest=28;await wait(()=>find(get('Namen')[dest-1]).visible);
  click(get('Namen')[dest-1]);await wait(()=>pending);
  assert.equal(phase(),'Aufgabe');assert.equal(num('Schritte'),0);await sleep(250);assert.equal(num('Schritte'),0);assert.equal(num('Runde'),4);
- hold=false;rt.emit('ANSWER','');await wait(()=>phase()==='Parcours'&&find('Paketgans').visible);
+ hold=false;click('Weiter');await wait(()=>phase()==='Parcours'&&find('Paketgans').visible);
  const grid=get('Raster');assert.equal(grid.length,35);
  const pathToGoal=()=>{const q=[[1,1,[]]],seen=new Set(['1,1']);while(q.length){const [x,y,p]=q.shift();if(x===7&&y===5)return p;for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){const k=nx+','+ny;if(nx<1||nx>7||ny<1||ny>5||seen.has(k)||grid[(ny-1)*7+nx-1]==='#')continue;seen.add(k);q.push([nx,ny,[...p,[nx,ny]]])}}throw Error('unsolvable maze')};
  function mouse(x,y,down){vm.postIOData('mouse',{x:72+48*(x-1)+24,y:86+40*(y-1)+20,canvasWidth:480,canvasHeight:360,isDown:down})}
@@ -46,7 +45,8 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  const route=pathToGoal();
  assert(route.length<=num('Schrittlimit'));
  for(const [x,y] of route){mouse(x,y,true);await wait(()=>num('PX')===x&&num('PY')===y,3000);mouse(x,y,false);await sleep(30)}
- await wait(()=>profile,30000);
+ await wait(()=>phase()==='Ende'&&find('Profilcode anzeigen').visible,30000);
+ assert.equal(num('ProfilSichtbar'),0);click('Profilcode anzeigen');await wait(()=>num('ProfilSichtbar')===1);assert(String(get('Profilcode')).startsWith('HR1-'));click('Profilcode anzeigen');await wait(()=>num('ProfilSichtbar')===0);
  assert.equal(Number(get('Besitz')[dest-1]),1);assert.equal(num('Runde'),5);assert.equal(num('XP'),20);assert.equal(num('LernRichtig'),2);assert.equal(num('Rot'),1);
  assert.match(get('Profilcode'),/^HR1-20-3-3-000-0-000100-leer-leer-Stiefel-1$/);
  console.log('PASS maze movement, illegal diagonal rejected, no timer, guardian reward, final profile',get('Profilcode'));

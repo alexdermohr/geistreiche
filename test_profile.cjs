@@ -17,6 +17,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
     setTimeout(()=>rt.emit('ANSWER',a??''),8);
  }catch(e){error=e}});
  const wait=async(f,ms=20000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' '+last)};
+ const advancePoll=setInterval(()=>{try{const t=rt.targets.find(t=>t.getName()==='Weiter');if(num('Weiter')===1&&t.visible)rt.startHats('event_whenthisspriteclicked',null,t)}catch(e){error=e}},15);
  vm.setTurboMode(true);vm.start();vm.greenFlag();
  await wait(()=>phase()==='Karte');assert.equal(bad,3);assert.equal(queue.length,0);
  assert.equal(num('Modus'),2);assert.equal(num('XP'),350);assert.equal(num('Stufe'),4);
@@ -29,5 +30,5 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  assert.equal(num('XP'),0);assert.equal(num('Stufe'),1);assert.deepEqual(['SkillMathe','SkillSprache','SkillRoute'].map(num),[0,0,0]);assert.equal(get('Beute').length,0);
  assert.deepEqual(['KopfSlot','HandSlot','FußSlot'].map(get),['leer','leer','leer']);assert.equal(num('ProfilGeladen'),0);
  console.log('PASS cancel profile import and green-flag restart reset all live profile state');
- vm.stopAll();vm.quit();
+ clearInterval(advancePoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

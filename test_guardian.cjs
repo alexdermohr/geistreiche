@@ -29,7 +29,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
    }catch(e){error=e}
  };
  rt.on('QUESTION',answer);vm.setTurboMode(true);vm.start();vm.greenFlag();
- const clickPoll=setInterval(()=>{try{if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){attempts++;used.push(String(get('AufgabenKey')));const solution=Number(get('Lösung'));click('Antwort '+(wrongAll?(solution===1?2:1):solution));}}catch(e){error=e}},20);
+ const clickPoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible)click('Weiter');if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){attempts++;used.push(String(get('AufgabenKey')));const solution=Number(get('Lösung'));click('Antwort '+(wrongAll?(solution===1?2:1):solution));}}catch(e){error=e}},20);
  const wait=async(f,ms=20000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+JSON.stringify(last))};
  await wait(()=>phase()==='Karte'&&find('KARTE').visible);
  // 4 and 5 are neighboring sites over the northern bridge. Occupied fixtures are

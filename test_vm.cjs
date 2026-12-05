@@ -32,13 +32,13 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
    }catch(e){error=e}
  };
  rt.on('QUESTION',answer);vm.greenFlag();
- const clickPoll=setInterval(()=>{try{if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){questions++;const solution=Number(get('Lösung'));click('Antwort '+(wrong-->0?(solution===1?2:1):solution));}}catch(e){error=e}},20);
+ const clickPoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){if(phase()==='Rückmeldung')assert(stage.getCostumes()[stage.currentCostume].name.startsWith('FB ')||stage.getCostumes()[stage.currentCostume].name.startsWith('Reaktion '));click('Weiter');}if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){questions++;const solution=Number(get('Lösung'));click('Antwort '+(wrong-->0?(solution===1?2:1):solution));}}catch(e){error=e}},20);
  await wait(()=>phase()==='Karte'&&find('HAIN').visible);
- assert.equal(num('Runde'),1);assert.equal(num('BOrt'),4);
+ assert.equal(num('Runde'),1);assert.equal(num('BOrt'),4);assert(String(get('DialogText')).includes('jederzeit'));assert(find('HAIN').visible);click('KARTE');await wait(()=>phase()==='Karte'&&num('Ansicht')===1);await wait(()=>find('HAIN').visible);const region=num('Seite');
  click('HAIN');await wait(()=>phase()==='Karte'&&num('Honig')===9);
- assert.equal(num('XP'),9);assert.equal(num('AnzahlWörter'),9);assert.equal(num('Runde'),1);assert.equal(num('Rot'),2);console.log('PASS hive, duplicate case, invalid word, no turn');
+ assert.equal(num('Ansicht'),1);assert.equal(num('Seite'),region);click('KARTE');await wait(()=>phase()==='Karte'&&num('Ansicht')===0);assert.equal(num('XP'),9);assert.equal(num('AnzahlWörter'),9);assert.equal(num('Runde'),1);assert.equal(num('Rot'),2);console.log('PASS hive, duplicate case, invalid word, no turn');
  await wait(()=>find('Fox Market').visible);
- click('Fox Market');await wait(()=>phase()==='Karte'&&last.some(([q])=>q.includes('nicht erreichbar')));
+ click('Fox Market');await wait(()=>phase()==='Karte'&&String(get('DialogText')).includes('nicht erreichbar'));
  assert.equal(num('Runde'),1);
  await wait(()=>find(get('Namen')[4]).visible);
  brief='2';click(get('Namen')[4]);await wait(()=>phase()==='Briefing');await wait(()=>phase()==='Karte');assert.equal(num('BOrt'),4);assert.equal(num('BX'),Number(get('X')[3]));assert.equal(num('Runde'),1);console.log('PASS cancel no turn and position reset');

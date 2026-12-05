@@ -1,4 +1,4 @@
-# Hirnreiche spielen – Version 0.3
+# Hirnreiche spielen – Version 0.4
 
 ## Start
 
@@ -8,7 +8,7 @@ Datei [Hirnreiche.sb3](Hirnreiche.sb3) in [Scratch](https://scratch.mit.edu/proj
 2. Fantasienamen, Gestalt und Klasse bestimmen; bei gültigem Profil werden Gestalt und Klasse übernommen.
 3. Eine helle, erreichbare Lernstätte anklicken. Die Figur reist auf dem Wegnetz dorthin.
 4. Briefing beliebig lange lesen, 1 eingeben und starten. 2 bricht ohne Zug ab.
-5. Antworten lösen. Auswahlfragen direkt anklicken oder die Zifferntaste drücken; andere Antworten eintippen. H gibt einen Tipp. Erklärungen bleiben bis zur eigenen Bestätigung stehen.
+5. Antworten lösen. Auswahlfragen direkt anklicken oder die Zifferntaste drücken; andere Antworten eintippen. H gibt einen Tipp. Fachliche Erklärungen erscheinen direkt auf der Bühne. Weiter anklicken oder die Leertaste drücken. Bei Fehlern beginnt eine verfügbare neue Reparaturaufgabe ohne zusätzlichen Bestätigungsdialog.
 
 ## Karte und Wettstreit
 
@@ -28,7 +28,7 @@ Leere Eingaben werden nicht als Fehler gewertet. Fachbezogene Rückmeldeszenen e
 
 ## Buchstabenhain
 
-Klicke den Bienenhain bei der eigenen Burg oder HAIN. Er ist exklusiv für dich. E in der Mitte muss in jedem Wort enthalten sein, außen K, A, R, T, N, S. Mindestens drei Buchstaben; Wiederholungen erlaubt. Die eigene handverlesene Liste enthält 211 Wortformen, einschließlich See, Ente, nett, Kresse, erkennen, erraten und Terrasse.
+Die Buchstabiene ist jederzeit während der eigenen Kartenphase ohne Zugverlust erreichbar. Links auf Übersicht und regionaler Karte sind alle sieben Buchstaben sichtbar; tippe diese Karte an oder klicke den Bienenhain bei der eigenen Burg. Der Kartenausschnitt bleibt nach dem Besuch erhalten. E in der Mitte muss in jedem Wort enthalten sein, außen K, A, R, T, N, S. Mindestens drei Buchstaben; Wiederholungen erlaubt. Die eigene handverlesene Liste enthält 211 Wortformen, einschließlich See, Ente, nett, Kresse, erkennen, erraten und Terrasse.
 
 Jedes neue akzeptierte Wort gibt einen Honig und einen XP. Groß- und Kleinschreibung zählen nicht doppelt. Das Fundbuch zeigt eine korrekte Schreibweise; manche Wörter haben je nach Bedeutung mehrere korrekte Schreibweisen. Nach Eingabe erscheint eine Rückmeldung, ohne eine weitere Bestätigung zu verlangen. ? zeigt Wortfunde, 0 schließt den Hain. Nicht gelistete Wörter können trotzdem korrekt sein. Kein Gegnerzug.
 
@@ -44,11 +44,11 @@ Drei Fertigkeiten mit je drei Stufen: Mathe/Sprache liefern zusätzliche Fachhin
 
 ## Ziel
 
-Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs Stätten aus mindestens drei Kernfächern gehalten werden und der Weg frei ist. Die Belagerung umfasst alle vier Kernfächer. Bei Rundenlimit gewinnt die größere Gebietsanzahl. Grenzmission: vier Runden. Am Ende erscheint die Lernübersicht und ein versionierter Profilcode. Mit Startoption 3 kann ein HR1-Profilcode in eine neue Kampagne übernommen werden. XP, Klasse, Gestalt, Fertigkeiten, freie Skillpunkte, Beute und ausgerüstete Gegenstände bleiben erhalten. Gebiete, Honig und bisherige Aufgaben werden zurückgesetzt. Ungültige Codes werden ohne Zustandsänderung abgewiesen; 0 bricht den Import ab. Der Code ist ein lokaler Transfercode, kein manipulationssicherer Spielstand. Eine zweite Karte ist noch nicht enthalten.
+Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs Stätten aus mindestens drei Kernfächern gehalten werden und der Weg frei ist. Die Belagerung umfasst alle vier Kernfächer. Bei Rundenlimit gewinnt die größere Gebietsanzahl. Grenzmission: vier Runden. Am Ende bleibt die Lernübersicht ohne Pflichtbestätigung sichtbar. Der Knopf Profilcode blendet den versionierten Transfercode ein oder aus. Mit Startoption 3 kann ein HR1-Profilcode in eine neue Kampagne übernommen werden. XP, Klasse, Gestalt, Fertigkeiten, freie Skillpunkte, Beute und ausgerüstete Gegenstände bleiben erhalten. Gebiete, Honig und bisherige Aufgaben werden zurückgesetzt. Ungültige Codes werden ohne Zustandsänderung abgewiesen; 0 bricht den Import ab. Der Code ist ein lokaler Transfercode, kein manipulationssicherer Spielstand. Eine zweite Karte ist noch nicht enthalten.
 
 ## Entwicklung
 
-`python3 build.py` erzeugt bytegenau reproduzierbar die SB3 aus eigenen Quellen; Python-Standardbibliothek genügt. Die zentrale Spielregie enthält neun native benannte Scratch-Blöcke für Runden, Karte, Fragen, Inventar und Buchstabiene. Aufgabenlösungen und Erklärungen liegen in gemeinsamen Scratch-Listen. Wiederholungen innerhalb einer Begegnung werden vermieden; die kuratierten Aufgaben werden je Familie und Schwierigkeitsstufe möglichst lange ohne Wiederholung gewählt.
+`python3 build.py` erzeugt bytegenau reproduzierbar die SB3 aus eigenen Quellen; Python-Standardbibliothek genügt. Die zentrale Spielregie enthält zehn native benannte Scratch-Blöcke für Runden, Karte, Fragen, Inventar und Buchstabiene. Aufgabenlösungen und Erklärungen liegen in gemeinsamen Scratch-Listen. Wiederholungen innerhalb einer Begegnung werden vermieden; die kuratierten Aufgaben werden je Familie und Schwierigkeitsstufe möglichst lange ohne Wiederholung gewählt.
 
 | Datei | Aufgabe |
 |---|---|
@@ -64,7 +64,14 @@ Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs St
 
 Für die VM-Tests: Node.js und `npm install`, dann `npm test`. Alternativ können SCRATCH_VM und SCRATCH_STORAGE auf bereits installierte Module zeigen. Statischer Test: `python3 test_content.py`.
 
-## Nachweis Version 0.3
+## Nachweis Version 0.4
+
+- 8.310 native Blöcke, zehn eigene Blöcke, 761 Assets, 211 Wörter. 352 individuell gerenderte Rückmeldungsbilder aus derselben Aufgabenquelle; kein Eingabefeld für die normale Rückmeldung.
+- Statischer Test und alle fünf Scratch-VM-Testprogramme bestanden. Die vier Schulrunden und eine Kampagne mit Burgbelagerung wurden vollständig ausgeführt. Hainbesuch erhält Zoom, Standort, Runde und Besitz; Profilcode ist erst auf Wunsch sichtbar.
+- SHA256 `f001beaaf31718c0f44f07f061bb22f762264d9ae9104bb3a21ebc561269f88f`.
+- Keine Prüfung am echten iPad oder mit Schulkindern; numerische Menüauswahl (Start, Briefing, Inventar), die Texteingabe der Buchstabiene und einige Tipp-/Inventarbestätigungen sind noch nicht vollständig auf eigene Schaltflächen umgestellt.
+
+## Historischer Nachweis Version 0.3
 
 - 7.795 native Blöcke (ursprünglich 11.133), neun eigene Blöcke, 406 Assets, 211 Wörter.
 - 176 vorbereitete Wissensaufgaben, 22 mathematische Vorlagen nach Schwierigkeitsvariante, darunter 72 vorbereitete visuelle Varianten von Waage, Mosaik und Balkendiagramm. Originale Grafiken, eigene kurze Musik und Geräusche.

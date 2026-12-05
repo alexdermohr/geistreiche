@@ -37,11 +37,18 @@ with zipfile.ZipFile(p) as z:
     costumes={c['name'] for c in stage['costumes']}
     assert all(f'F{f}-{i}' in costumes for f in range(6,17) for i in range(1,17))
     assert all(f'V{f}-{i}-{hard}' in costumes for f in (3,4,5) for i in range(1,13) for hard in (0,1))
+    # Each curated response presents its actual explanation on a native backdrop.
+    assert all(f'FB F{f}-{i}-{ok}' in costumes for f in range(6,17) for i in range(1,17) for ok in (0,1))
+    for target in [next(t for t in targets if t['name']=='HAIN')]:
+        preview=ET.fromstring(z.read(target['costumes'][0]['md5ext']))
+        letters=[n.text for n in preview.iter('{http://www.w3.org/2000/svg}text') if n.text in LETTERS and len(n.text)==1]
+        assert ''.join(letters)==LETTERS
+    assert any(t['name']=='Weiter' for t in targets)
     assert len(data['BildA'])==len(data['BildB'])==len(data['BildC'])==36
     procs=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_prototype']
-    assert len(set(procs))==len(procs)==9
+    assert len(set(procs))==len(procs)==10
     calls=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_call']
     assert set(calls)==set(procs)
-    print('PASS assets, graph, words, question data, 72 visual scenes, 9 native routines')
+    print('PASS assets, graph, words, question data, 72 visual scenes, 10 native routines')
     print('blocks',sum(len(t['blocks']) for t in targets),'assets',len(z.namelist())-1,'words',len(WORDS),'castle distance',distances(33)[34])
     print('sha256',hashlib.sha256(p.read_bytes()).hexdigest())

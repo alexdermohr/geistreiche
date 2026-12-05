@@ -43,7 +43,7 @@ def music_score():
     data=buf.getvalue();h=hashlib.md5(data).hexdigest();assets[h+'.wav']=data
     return dict(name='Morgenfeder',assetId=h,md5ext=h+'.wav',dataFormat='wav',format='',rate=rate,sampleCount=n)
 MUSIC=music_score()
-V="""Phase Runde Blau Rot XP Stufe Honig Held Klasse Gestalt Modus Auswahl Ansicht Seite BX BY RX RY BOrt ROrt Start Ziel SeiteAkteur Akteur Knoten Nachbar Kante Index Kopf EndeIndex Cursor Punkt WegX WegY VonX VonY ReiseSchritt ReiseLänge PfadOK Sattel Zielwert BestWert BestZiel GrenzWert Besuch Besitzer Wächter Bedarf Anzahl Treffer Fehler Reparatur Extra HonigGenutzt HilfeWahl AntwortOK Gewonnen Sieg Art Fach FrageID AltFrage AntwortArt AufgabenKey Zusatz A B C D Lösung Text1 Text2 Erklärung Hinweis Eingabe Fehlerwort I J AnzahlWörter LernRichtig LernVersuche Korrekturen Limit Skill SkillMathe SkillSprache SkillRoute Entdeckt KopfSlot HandSlot FußSlot BesitzVorschau Meldung Ortsinfo RückzugOrt ProfilGeladen ProfilWunsch ProfilGültig ProfilEingabe ProfilTeil ProfilIndex ProfilZeichen ProfilZahl ProfilSumme Musik GegnerChance AntwortText KlickAntwort FrageIndex Akzeptiert Kandidat BestAlter BestFrage AuswahlStart AufgabenBild BildIndex BildDaten PX PY NX NY Schritte Schrittlimit Raster Abbruch Profilcode WerkA WerkB WerkOp""".split()
+V="""Phase Runde Blau Rot XP Stufe Honig Held Klasse Gestalt Modus Auswahl Ansicht Seite BX BY RX RY BOrt ROrt Start Ziel SeiteAkteur Akteur Knoten Nachbar Kante Index Kopf EndeIndex Cursor Punkt WegX WegY VonX VonY ReiseSchritt ReiseLänge PfadOK Sattel Zielwert BestWert BestZiel GrenzWert Besuch Besitzer Wächter Bedarf Anzahl Treffer Fehler Reparatur Extra HonigGenutzt HilfeWahl AntwortOK Gewonnen Sieg Art Fach FrageID AltFrage AntwortArt AufgabenKey Zusatz A B C D Lösung Text1 Text2 Erklärung Hinweis Eingabe Fehlerwort I J AnzahlWörter LernRichtig LernVersuche Korrekturen Limit Skill SkillMathe SkillSprache SkillRoute Entdeckt KopfSlot HandSlot FußSlot BesitzVorschau Meldung Ortsinfo RückzugOrt ProfilGeladen ProfilWunsch ProfilGültig ProfilEingabe ProfilTeil ProfilIndex ProfilZeichen ProfilZahl ProfilSumme Musik GegnerChance AntwortText KlickAntwort FrageIndex Akzeptiert Kandidat BestAlter BestFrage AuswahlStart AufgabenBild BildIndex BildDaten PX PY NX NY Schritte Schrittlimit Raster Abbruch Profilcode WerkA WerkB WerkOp Weiter DialogText DialogWort DialogPuffer DialogNr DialogIndex Dialog1 Dialog2 Dialog3 Dialog4 Dialog5 FeedbackLösung Aufgabe ProfilSichtbar""".split()
 vars={n:'v'+str(i) for i,n in enumerate(V)}
 L="""X Y Namen Typ FachID Besitz Schutz Ertrag BeuteMarke N1 N2 N3 N4 N5 Eltern Distanz FachBesitz Warteschlange Route Wortliste WortAnzeige Gefunden Beute FragenBenutzt FrageLösung FrageErklärung FrageTyp FrageAlternativen FrageZuletzt WächterSpruch BildA BildB BildC Profilteile""".split()
 lists={n:'l'+str(i) for i,n in enumerate(L)}
@@ -145,19 +145,19 @@ class B:
     def dynback(self,v):return self.new('looks_switchbackdropto',{'BACKDROP':v})
     def dynco(self,v):return self.new('looks_switchcostumeto',{'COSTUME':v})
     def has(self,s,x):return self.bool('operator_contains',STRING1=s,STRING2=x)
-    def procedure(self,name,items,x=40,y=40):
+    def procedure(self,name,items,x=40,y=40,warp=False):
         definition=self.new('procedures_definition')
         prototype=self.new('procedures_prototype',shadow=True)
         self.d[prototype]['parent']=definition
-        self.d[prototype]['mutation']={'tagName':'mutation','children':[],'proccode':name,'argumentids':'[]','argumentnames':'[]','argumentdefaults':'[]','warp':'false'}
+        self.d[prototype]['mutation']={'tagName':'mutation','children':[],'proccode':name,'argumentids':'[]','argumentnames':'[]','argumentdefaults':'[]','warp':str(warp).lower()}
         self.d[definition]['inputs']={'custom_block':[1,prototype]}
         self.d[definition].update(topLevel=True,x=x,y=y)
         first=self.seq(*items)
         if first:self.d[definition]['next']=first;self.d[first]['parent']=definition
         return definition
-    def call(self,name):
+    def call(self,name,warp=False):
         k=self.new('procedures_call')
-        self.d[k]['mutation']={'tagName':'mutation','children':[],'proccode':name,'argumentids':'[]','warp':'false'}
+        self.d[k]['mutation']={'tagName':'mutation','children':[],'proccode':name,'argumentids':'[]','warp':str(warp).lower()}
         return k
     def mark(self,bid,text):
         cid='comment'+bid;self.comments[cid]=dict(blockId=bid,x=400,y=100,width=270,height=110,minimized=True,text=text);self.d[bid]['comment']=cid;return bid
@@ -260,7 +260,7 @@ def world_art(page=None):
         for x,y,label in [(9,2,'WÖRTERWALD'),(49,2,'RECHENGEBIRGE'),(12,46,'ERFINDERTAL'),(48,46,'NEBELMOOR')]:
             body+=txt(px(x),py(y),label,8.5,'#405c47',700,'middle')
     body+='</g>'
-    body+=rect(3,332,474,26,'#263f4c',5)+txt(12,349,'Helle Stätte wählen · Karte/Hain/Beute · M Musik',12,'#f3db9c',700)
+    body+=rect(3,332,474,26,'#263f4c',5)+txt(12,349,'Helle Stätte wählen · Biene jederzeit besuchen',12,'#f3db9c',700)
     if page is not None:
         body+=rect(4,45,40,19,'#263f4c',4)+txt(24,58,str(page+1)+'/16',10,'#f3db9c',700,'middle')
     return asset('Übersicht' if page is None else 'Region '+str(page+1),svg(480,360,body))
@@ -288,10 +288,10 @@ panel('Gestalt','Deine Heldenfigur',['1 = Eule   •   2 = Waschbär   •   3 =
 panel('Klasse','Wähle deine Berufung',['1 = Zahlenritter: Rechenbeispiele','2 = Wortmagier: Sprachhinweise','3 = Entdecker: Orientierungshinweise','Die Klasse beeinflusst Hilfestellungen.']),
 panel('Briefing','Eine neue Herausforderung',['Lies die Angaben unten in Ruhe.','1 = Start   2 = zurück zur Karte','3 = Honigbeispiel (1 Honig)','4 = zusätzliche Korrektur (2 Honig)','Der Gegner wartet auf deinen Abschluss.']),
 panel('Rechnen','Die Zahlenwerkstatt',['Rechne in deinem Tempo.','Die Aufgabe steht in den beiden Zeilen.','Kein Timer. Tippe deine Antwort ein.']),
-panel('Feedback','Der Wächter erklärt',['Richtige Antworten und Fehler sind Lernmaterial.','Du entscheidest, wann es weitergeht.']),
+panel('Feedback','Rückmeldung',[]),
 panel('Rucksack','Dein Rucksack',['1 Brille   2 Zählstab   3 Kompass','4 Stiefel   5 Hut   6 Laterne','7 Skillpunkt   8 Werkstatt   9 Lernbuch','0 zurück · Kopf, Hand und Füße']),
 panel('Ende','Die Wissenskrone',['Die Partie ist beendet.','Auch aus Fehlern entstehen neue Erkenntnisse.','Dein Lernfortschritt steht unten.','Neue Partie: grüne Flagge.']),
-panel('Hinweis','Ein wichtiger Hinweis',['Lies die Nachricht, bevor du weitergehst.']),
+panel('Hinweis','Hinweis',[]),
 ]
 # Small visual punchlines tied to the learning domain, never to the child's worth.
 REACTIONS=[
@@ -303,8 +303,8 @@ REACTIONS=[
 def feedback_scene(f,ok):
     name,yes,no=REACTIONS[f-1]
     body=rect(0,0,480,360,'#213847')+rect(12,46,456,259,'#304d58',13,'#b99e64')
-    body+=txt(25,77,'RICHTIG!' if ok else 'NOCH EINMAL NACHDENKEN',21,'#c7e3a8' if ok else '#efce98',700)
-    body+=txt(25,103,name+':',15,'#f1d08a',700)+txt(25,124,yes if ok else no,15,'#fff2d6',600)
+    body+=txt(25,77,'Richtig!' if ok else 'Noch nicht',25,'#c7e3a8' if ok else '#efce98',700)
+    body+='<g transform="translate(270 -12) scale(.44)">'
     # Large character, rounded shapes, expressive eyes. Objects illustrate the subject.
     body+='<ellipse cx="240" cy="271" rx="84" ry="13" fill="#213847" opacity=".5"/>'
     if f==1:
@@ -330,20 +330,22 @@ def feedback_scene(f,ok):
         body+=circle(x,196,11,'#fff5dc','#8d9476')+circle(x+(2 if ok else -3),197,5,'#30434a')
     if f in (1,3):
         body+=f'<path d="M218 220Q240 {239 if ok else 212} 262 220" stroke="#52605a" stroke-width="3" fill="none" stroke-linecap="round"/>'
-    body+=txt(240,292,'Lies die Erklärung unten. Du bestimmst das Tempo.',12,'#f1d08a',600,'middle')
-    return asset(f'Reaktion {f}-{int(ok)}',svg(480,360,body))
+    return body+'</g>'
+def feedback_scene_asset(f,ok):
+    return asset(f'Reaktion {f}-{int(ok)}',svg(480,360,feedback_scene(f,ok)))
 for f in range(1,5):
-    for ok in (False,True):backs.append(feedback_scene(f,ok))
+    for ok in (False,True):backs.append(feedback_scene_asset(f,ok))
 def ending_scene(result):
     headline={1:'DIE WISSENSKRONE GEHÖRT DIR!',2:'BROKKOLBERT GEWINNT DIESE RUNDE',3:'DIE KRONE BLEIBT IM MUSEUM'}[result]
     col={1:'#87a879',2:'#c09475',3:'#a9a2c6'}[result]
     body=rect(0,0,480,360,'#213847')+rect(12,46,456,259,'#304d58',13,'#b99e64')
     body+=txt(240,82,headline,18,'#f4d18c',700,'middle')
+    body+='<g transform="translate(302 33) scale(.34)">'
     for i in range(16):
         t=i*math.pi/8;body+=f'<path d="M240 180L{240+105*math.cos(t)} {180+105*math.sin(t)}" stroke="{col}" stroke-width="5" opacity=".3"/>'
     body+=circle(240,180,73,'#47636a','#d7bb79')+'<path d="M177 157L203 175L240 127L277 175L303 157L285 224H195Z" fill="#e9c36f" stroke="#967746" stroke-width="4"/><rect x="194" y="214" width="92" height="13" rx="4" fill="#c49a51" stroke="#967746"/><circle cx="240" cy="198" r="11" fill="#ae90ba" stroke="#785c84" stroke-width="2"/>'
-    body+=txt(240,278,'Dein Wissen und deine Erfahrung bleiben erhalten.',14,'#fff2d6',600,'middle')
-    body+=txt(240,297,'Ergebnis und Profilcode stehen unten.',12,'#f1d08a',600,'middle')
+    body+='</g>'
+    body+=txt(26,121,'Dein Lernfortschritt',16,'#e5c27a',700)
     return asset('Finale '+str(result),svg(480,360,body))
 for result in (1,2,3):backs.append(ending_scene(result))
 def wrap(s,width=48):
@@ -384,6 +386,26 @@ for f,bank in sorted(BANK.items()):
         if not opts:body+=txt(25,190,'Tippe das gesuchte Wort oder die Zahl.',15,'#f3d48f',600)
         if kind==1:body+=txt(25,314,'Antwort anklicken oder 1–3 drücken. H = Tipp.',12,'#f3d48f',600)
         backs.append(asset(f'F{f}-{qi}',svg(480,360,body)))
+        # Render the actual answer, not its numeric multiple-choice index.
+        correct=opts[ans-1] if isinstance(ans,int) else ans
+        domain=2 if f in (6,7,8) else 4 if f in (14,15) else 3 if 9<=f<=13 else 1
+        for ok in (False,True):
+            fb=feedback_scene(domain,ok)
+            answer_lines=wrap(str(correct),38)
+            expl_lines=wrap(expl,43)
+            assert len(answer_lines)<=3 and len(expl_lines)<=5, (f,qi,correct,expl)
+            y=116
+            if not ok:
+                fb+=txt(26,y,'Lösung:',13,'#e5c27a',700);y+=22
+                for line in answer_lines:
+                    fb+=txt(26,y,line,18,'#fff2d6',700);y+=21
+                y+=6
+            else:
+                y=145
+            for line in expl_lines:
+                fb+=txt(26,y,line,17,'#fff2d6',500);y+=21
+            assert y<=300,(f,qi,y)
+            backs.append(asset(f'FB F{f}-{qi}-{int(ok)}',svg(480,360,fb)))
 # Visual questions: values, graphics, and computed solutions share the same data.
 VISUALS={
  3:[(a,k,0) for a,k in [(3,2),(4,1),(5,2),(6,2),(7,3),(8,2),(9,3),(10,4),(11,3),(12,4),(5,1),(7,2)]],
@@ -397,8 +419,7 @@ def visual_scene(f,i,a,c,d,hard):
     if f==3:
         # Balanced scale: two equal stones plus a known mass.
         body+='<path d="M240 110L215 218H265Z" fill="#b99b6d" stroke="#76674d" stroke-width="2"/><path d="M103 112H377" stroke="#e0bf79" stroke-width="6" stroke-linecap="round"/><circle cx="240" cy="112" r="6" fill="#e6c981"/><path d="M103 112L63 191H143ZM377 112L337 191H417Z" fill="none" stroke="#cdbd97" stroke-width="2"/><path d="M55 191Q103 214 151 191M329 191Q377 214 425 191" fill="#a88e61" stroke="#d7bf8c" stroke-width="2"/>'
-        for x in (72,101):
-            body+=rect(x-9,151,23,39,'#9b93c4',5,'#625f8d')+txt(x+2,175,'?' if hard else str(a),14,'#fff2d6',700,'middle')
+        for x in (72,101):            body+=rect(x-9,151,23,39,'#9b93c4',5,'#625f8d')+txt(x+2,175,'?' if hard else str(a),14,'#fff2d6',700,'middle')
         body+=rect(125,165,22,25,'#b99a69',3,'#816c4c')+txt(136,181,str(c),12,'#fff2d6',700,'middle')
         body+=rect(352,147,50,43,'#a58c64',4,'#7c674d')+txt(377,173,str(2*a+c) if hard else '?',18,'#fff2d6',700,'middle')
         body+=txt(25,251,'Alle Angaben in Kilogramm. Zwei Steine wiegen gleich viel.',14)
@@ -426,11 +447,11 @@ for f,rows in VISUALS.items():
         for hard in (False,True):backs.append(visual_scene(f,i,a,c,d,hard))
 # Word flower
 hive=rect(0,0,480,360,'#334d41')+rect(10,45,460,272,'#405e48',12,'#d7c58b')+txt(25,68,'HAIN DER WEISEN SUMMSE',15,'#f8d77f',700)
-for l,(x,y) in zip('KARTNS',[(240,109),(287,137),(287,193),(240,221),(193,193),(193,137)]):
+for l,(x,y) in zip(LETTERS[1:],[(240,109),(287,137),(287,193),(240,221),(193,193),(193,137)]):
     pts=' '.join(f'{x+27*math.cos(math.radians(30+i*60)):.1f},{y+27*math.sin(math.radians(30+i*60)):.1f}' for i in range(6))
     hive+=f'<polygon points="{pts}" fill="#f3e7b6" stroke="#ac9453" stroke-width="2"/>'+txt(x,y+8,l,23,'#4d4934',700,'middle')
-hive+=circle(240,165,25,'#f0be4d','#a88034')+txt(240,174,'E',26,'#4d4934',700,'middle')
-hive+=txt(25,264,'Mindestens 3 Buchstaben. E ist Pflicht.',14)+txt(25,284,'Buchstaben dürfen wiederholt werden.',14)+txt(25,304,'Jedes neue Wort = 1 Honig + 1 XP.  0 = zurück.',13)
+hive+=circle(240,165,25,'#f0be4d','#a88034')+txt(240,174,LETTERS[0],26,'#4d4934',700,'middle')
+hive+=txt(25,264,f'Mindestens 3 Buchstaben. {LETTERS[0]} ist Pflicht.',14)+txt(25,284,'Buchstaben dürfen wiederholt werden.',14)+txt(25,304,'Jedes neue Wort = 1 Honig + 1 XP.  0 = zurück.',13)
 backs.append(asset('Hain',svg(480,360,hive)))
 backs.append(panel('Werkstatt','Wissenswerkstatt',['Erfinde selbst eine Rechenaufgabe.','Wähle zwei Zahlen und eine Rechenart.','Löse sie, prüfe sie und erkläre deinen Weg.','Keine strategischen Punkte für Wiederholungen.']))
 backs.append(panel('Lernbuch','Deine Wissensspuren',['Fehler sind eine Gelegenheit zum Lernen.','Schau auf deine bearbeiteten Aufgaben.','Hier wird keine Schulnote vergeben.']))
@@ -548,8 +569,31 @@ def join(*xs):
 def choose(prompt,vals):
     def ok():return either(*[b.eq(b.ans(),str(x)) for x in vals])
     return [b.ask(prompt),b.until(ok(),[b.ask('Bitte '+', '.join(map(str,vals))+' eingeben.')])]
+# Native, self-paced acknowledgement. No sensing_askandwait for non-answers.
+def advance():
+    return [b.set('Weiter',1),b.waituntil(eq('Weiter',2)),b.set('Weiter',0),b.waituntil(not_(b.key('space')))]
+DIALOG_LINES=['Dialog'+str(i) for i in range(1,6)]
+def dialog_lines(msg):
+    return [b.set('DialogText',msg),b.call('Zeilen für den Dialog umbrechen',warp=True)]
+def dialog_lines_body():
+    def flush():
+        return [b.iff(eq('DialogNr',i),[b.set(n,v('DialogPuffer'))]) for i,n in enumerate(DIALOG_LINES,1)]
+    return [*[b.set(n,'') for n in DIALOG_LINES],b.set('DialogNr',1),b.set('DialogIndex',1),b.set('DialogWort',''),b.set('DialogPuffer',''),
+        b.repeat(b.plus(b.length(v('DialogText')),1),[
+            b.iff(either(b.gt(v('DialogIndex'),b.length(v('DialogText'))),b.eq(b.letter(v('DialogIndex'),v('DialogText')),' ')),[
+                b.iff(not_(eq('DialogWort','')),[
+                    b.iff(both(not_(eq('DialogPuffer','')),b.gt(b.plus(b.plus(b.length(v('DialogPuffer')),b.length(v('DialogWort'))),1),30)),[
+                        *flush(),b.change('DialogNr',1),b.set('DialogPuffer',v('DialogWort'))
+                    ],[b.iff(eq('DialogPuffer',''),[b.set('DialogPuffer',v('DialogWort'))],[b.set('DialogPuffer',join(v('DialogPuffer'),' ',v('DialogWort')))])]),
+                    b.set('DialogWort','')
+                ])
+            ],[b.set('DialogWort',join(v('DialogWort'),b.letter(v('DialogIndex'),v('DialogText'))))]),
+            b.change('DialogIndex',1)
+        ]),*flush(),*[b.iff(not_(eq(n,'')),[b.showvar(n)]) for n in DIALOG_LINES]]
+def hide_dialog():
+    return [*[b.showvar(n,False) for n in DIALOG_LINES],b.showvar('FeedbackLösung',False)]
 def note(msg):
-    return [b.back('Hinweis'),b.ask(join(msg,' | Enter = weiter'))]
+    return [b.back('Hinweis'),*dialog_lines(msg),*advance(),*hide_dialog()]
 def count_owners():
     return [b.set('Blau',0),b.set('Rot',0),b.set('Index',1),b.repeat(32,[
         b.iff(b.eq(item('Besitz',v('Index')),1),[b.change('Blau',1)]),
@@ -591,11 +635,16 @@ def route(x,y):
                 b.set(y,b.plus(v('VonY'),b.times(b.minus(v('WegY'),v('VonY')),b.div(v('ReiseSchritt'),v('ReiseLänge'))))),
                 b.iff(not_(eq('Seite',page(x,y))),refresh_page(x,y)),(b.iff(eq('FußSlot','Stiefel'),[b.wait(.02)],[b.wait(.03)]) if x=='BX' else b.wait(.03))]),
             b.set(x,v('WegX')),b.set(y,v('WegY')),b.change('Index',1)])]
+def resume_map():
+    return [*hud('map'),b.set('Akteur',1),b.set('Start',v('BOrt')),*bfs(),b.dynback(v('Seite')),b.set('Auswahl',0),b.set('Phase','Karte'),b.showvar('Meldung'),b.showvar('Ortsinfo')]
 def overview():
-    return [b.set('Akteur',1),b.set('Start',v('BOrt')),*bfs(),b.set('Ansicht',0),b.set('Seite',1),b.back('Übersicht'),b.set('Auswahl',0),b.set('Phase','Karte'),b.showvar('Meldung'),b.showvar('Ortsinfo')]
+    return [b.set('Ansicht',0),b.set('Seite',1),*resume_map()]
 def report(msg,secs=1.5):
     # Last result remains visible on the map; no extra confirmation.
-    return [b.set('Meldung',msg),b.set('Ansicht',0),b.set('Seite',1),b.back('Übersicht'),b.set('Phase','Kartenmeldung'),b.showvar('Meldung'),b.wait(secs),b.showvar('Meldung',False)]
+    return [*hud('map'),b.set('Meldung',msg),b.set('Ansicht',0),b.set('Seite',1),b.back('Übersicht'),b.set('Phase','Kartenmeldung'),b.showvar('Meldung'),b.wait(secs),b.showvar('Meldung',False)]
+def hud(mode):
+    names={'map':{'Runde','Blau','Rot','Honig'},'task':{'Aufgabe'},'hive':{'XP','Stufe','Honig'},'bag':{'XP','Stufe','Honig'},'end':{'Blau','Rot'}}
+    return [b.showvar(n,n in names.get(mode,set())) for n in ('Runde','Blau','Rot','XP','Stufe','Honig','Aufgabe')]
 def reset_pos(x,y,loc):
     return [b.set(x,item('X',v(loc))),b.set(y,item('Y',v(loc)))]
 # Math generation; neutral and guardian share a family, but guardian uses transfer.
@@ -722,7 +771,7 @@ def feedback():
         b.iff(is_language(),[b.set('BildIndex',2)]),
         b.iff(both(gt('Art',8),lt('Art',14)),[b.set('BildIndex',3)]),
         b.iff(either(eq('Art',14),eq('Art',15)),[b.set('BildIndex',4)]),
-        b.dynback(join('Reaktion ',v('BildIndex'),'-',v('AntwortOK')))]
+        b.iff(gt('Art',5),[b.dynback(join('FB ',v('AufgabenKey'),'-',v('AntwortOK')))],[b.dynback(join('Reaktion ',v('BildIndex'),'-',v('AntwortOK'))),b.set('FeedbackLösung',join('Lösung: ',v('Lösung'))),b.showvar('FeedbackLösung'),*dialog_lines(v('Erklärung'))]),*advance(),*hide_dialog()]
 def standard_question():
     # Siege switches among four subject families, same engine.
     return [b.iff(eq('Art',0),[b.set('FrageID',b.plus(1,b.mod(b.minus(v('EndeIndex'),1),4))),b.iff(eq('FrageID',1),[b.set('Art',2)],[b.iff(eq('FrageID',2),[b.set('Art',6)],[b.iff(eq('FrageID',3),[b.set('Art',9)],[b.set('Art',14)])])])]),
@@ -739,7 +788,7 @@ def standard_question():
             *bank_question()
         ]),
         b.iff(either(b.eq(v('AntwortText'),v('Lösung')),both(gt('Art',5),eq('AntwortArt',2),not_(eq('AntwortText','')),not_(b.has(v('AntwortText'),'|')),b.has(join('|',v('Akzeptiert'),'|'),join('|',v('AntwortText'),'|')))),[b.set('AntwortOK',1),b.change('LernRichtig',1),b.play('Fanfare')],[b.play('Versuch')]),
-        b.change('LernVersuche',1),*feedback(),b.iff(eq('AntwortOK',1),[b.ask(join('Richtig! ',v('Erklärung'),' | Enter'))],[b.ask(join('Noch nicht. Lösung: ',v('Lösung'),'. ',v('Erklärung'),' | Enter'))]),b.set('Phase','Aufgabe')]
+        b.change('LernVersuche',1),*feedback(),b.set('Phase','Aufgabe')]
 def parc_question():
     # Movement and collision logic share the exact same row-major grid as the artwork.
     def valid():
@@ -756,7 +805,7 @@ def parc_question():
     b.iff(eq('FußSlot','Stiefel'),[b.change('Schrittlimit',2)]),b.iff(eq('HandSlot','Kompass'),[b.change('Schrittlimit',3)]),
     b.iff(gt('SkillRoute',0),[b.change('Schrittlimit',b.times(v('SkillRoute'),2))]),
     b.set('PX',1),b.set('PY',1),b.set('Schritte',0),b.set('Abbruch',0),b.set('AntwortOK',0),b.showvar('Schritte'),b.showvar('Schrittlimit'),
-    b.ask('Lies die Karte. Enter = Start, danach Pfeile oder Felder anklicken.'),
+    *advance(),
     b.set('Phase','Parcours'),b.until(done(),[
         b.set('NX',v('PX')),b.set('NY',v('PY')),
         b.iff(b.key('left arrow'),[b.change('NX',-1)]),b.iff(b.key('right arrow'),[b.change('NX',1)]),
@@ -767,10 +816,10 @@ def parc_question():
         b.iff(b.key('space'),[b.set('Abbruch',1)]),
         b.iff(valid(),[b.set('PX',v('NX')),b.set('PY',v('NY')),b.change('Schritte',1),b.wait(.15)]),b.wait(.025)
     ]),b.iff(both(eq('PX',7),eq('PY',5)),[b.set('AntwortOK',1),b.change('LernRichtig',1),b.play('Fanfare')],[b.play('Versuch')]),
-    b.change('LernVersuche',1),b.set('Phase','Aufgabe'),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.back('Feedback'),
-    b.iff(eq('AntwortOK',1),[b.ask('Paket zugestellt! Du hast den Weg geplant. Enter.')],[b.ask('Plane einen Umweg um die Mauern. Die Schrittgrenze ist kein Zeitlimit. Enter.')])]
+    b.change('LernVersuche',1),b.set('Phase','Rückmeldung'),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.dynback(join('Reaktion 1-',v('AntwortOK'))),
+    b.iff(eq('AntwortOK',1),dialog_lines('Paket zugestellt!'),dialog_lines('Plane einen Umweg um die Mauern.')),*advance(),*hide_dialog(),b.set('Phase','Aufgabe')]
 def question():
-    return [b.iff(both(eq('Art',16),b.eq(b.mod(v('EndeIndex'),2),1)),parc_question(),standard_question())]
+    return [*hud('task'),b.set('Aufgabe',join(v('EndeIndex'),'/',v('Anzahl'))),b.iff(both(eq('Art',16),b.eq(b.mod(v('EndeIndex'),2),1)),parc_question(),standard_question())]
 GEAR=[(7,'Brille der Großbuchstaben','KopfSlot','Brille'),(2,'Zählstab der Zahldrachen','HandSlot','Stab'),
     (11,'Kompass der Eule','HandSlot','Kompass'),(16,'Stiefel der Gans','FußSlot','Stiefel'),
     (8,'Hut der Merkzettel','KopfSlot','Hut'),(13,'Laterne der Wissensspuren','HandSlot','Laterne')]
@@ -787,19 +836,18 @@ def allowed_honey(n):
 def example():
     return [*honig(1),*hint_fields(),*note(join('Summse: ',v('Zusatz')))]
 def hive_loop():
-    return [b.set('Phase','Hain'),b.iff(eq('Entdeckt',0),[b.set('Entdeckt',1),*note('Professorin Summse: Wörter sind mein Nektar. Ich bin nur für dich da!')]),b.back('Hain'),b.showvar('AnzahlWörter'),b.set('Meldung','Finde Wörter mit E!'),b.showvar('Meldung'),b.set('Eingabe',''),
+    return [b.set('Phase','Hain'),*hud('hive'),b.set('Entdeckt',1),b.back('Hain'),b.showvar('AnzahlWörter'),b.set('Meldung','Finde Wörter mit E!'),b.showvar('Meldung'),b.set('Eingabe',''),
         b.until(eq('Eingabe','0'),[
             b.ask('Dein Wort (0 = zurück, ? = Wortfunde):'),b.set('Eingabe',b.ans()),
-            b.iff(eq('Eingabe','?'),[b.showlist('Gefunden'),b.ask('Deine Wortfunde. Enter = weiter'),b.showlist('Gefunden',False)]),
+            b.iff(eq('Eingabe','?'),[b.showlist('Gefunden'),*advance(),b.showlist('Gefunden',False)]),
             b.iff(both(not_(eq('Eingabe','0')),not_(eq('Eingabe','?'))),[
                 b.set('Fehlerwort',0),b.set('I',1),
                 b.repeat(b.length(v('Eingabe')),[b.iff(not_(b.has(LETTERS.lower(),b.letter(v('I'),v('Eingabe')))),[b.set('Fehlerwort',1)]),b.change('I',1)]),
                 b.iff(both(b.gt(b.length(v('Eingabe')),2),b.lt(b.length(v('Eingabe')),33),b.has(v('Eingabe'),'e'),eq('Fehlerwort',0)),[
                     b.iff(b.contains('Gefunden',v('Eingabe')),[b.set('Meldung','Das Wort hast du schon gefunden.')],[
                         b.iff(b.contains('Wortliste',v('Eingabe')),[b.set('Punkt',('rep',b.new('data_itemnumoflist',{'ITEM':v('Eingabe')},{'LIST':['Wortliste',lists['Wortliste']]}))),b.add('Gefunden',item('WortAnzeige',v('Punkt'))),b.set('Meldung',join(item('WortAnzeige',v('Punkt')),'! +1 Honig, +1 XP')),b.change('Honig',1),b.change('XP',1),b.change('AnzahlWörter',1),*levels(),b.play('Honig')],[b.set('Meldung','Nicht in unserer Wortliste. Kann trotzdem stimmen.')])])
-                ],[b.set('Meldung','Mind. 3 Zeichen, E Pflicht, nur Blütenbuchstaben.')])
-            ])
-         ]),b.showvar('AnzahlWörter',False),b.set('Meldung','Summse wartet auf weitere Wörter.'),*overview()]
+                ],[b.set('Meldung','Mind. 3 Zeichen, E Pflicht, nur Blütenbuchstaben.')])            ])
+         ]),b.showvar('AnzahlWörter',False),b.set('Meldung','Summse wartet auf weitere Wörter.'),*resume_map()]
 def workshop():
     return [b.back('Werkstatt'),b.showlist('Beute',False),b.showvar('Skill',False),
         b.ask('Erste ganze Zahl zwischen 1 und 100:'),
@@ -857,7 +905,7 @@ def profile_import():
             ])
         ]),b.clear('Profilteile')]
 def inventory():
-    return [b.set('Phase','Inventar'),b.back('Rucksack'),b.set('HilfeWahl',-1),
+    return [b.set('Phase','Inventar'),*hud('bag'),b.back('Rucksack'),b.set('HilfeWahl',-1),
         b.showlist('Beute'),b.showvar('Skill'),
         b.until(eq('HilfeWahl',0),[
             *choose(join('Kopf: ',v('KopfSlot'),' / Hand: ',v('HandSlot'),' / Füße: ',v('FußSlot'),' | 0–9'),range(10)),b.set('HilfeWahl',b.ans()),
@@ -892,10 +940,10 @@ for n,values in initial.items():
         if n=='Besitz':main += [b.repeat(32,[b.add(n,0)]),b.add(n,1),b.add(n,2)]
         elif n in ('Schutz','Ertrag','BeuteMarke'):main.append(b.repeat(34,[b.add(n,0)]))
         elif n=='FrageZuletzt':main.append(b.repeat(len(TASKS),[b.add(n,0)]))
-main += [b.showvar('Text1',False),b.showvar('Text2',False),b.showvar('AnzahlWörter',False),b.showvar('Skill',False),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('Profilcode',False),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.showlist('Gefunden',False),b.showlist('Beute',False),b.set('Runde',1),b.set('Stufe',1),b.set('Musik',1),b.set('KopfSlot','leer'),b.set('HandSlot','leer'),b.set('FußSlot','leer'),b.set('BOrt',33),b.set('ROrt',34),
+main += [*hud('start'),*hide_dialog(),b.set('Weiter',0),b.showvar('Text1',False),b.showvar('Text2',False),b.showvar('AnzahlWörter',False),b.showvar('Skill',False),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('Profilcode',False),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.showlist('Gefunden',False),b.showlist('Beute',False),b.set('Runde',1),b.set('Stufe',1),b.set('Musik',1),b.set('KopfSlot','leer'),b.set('HandSlot','leer'),b.set('FußSlot','leer'),b.set('BOrt',33),b.set('ROrt',34),
     *reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),b.back('Start'),*choose('1 = Schulmission, 2 = Kampagne, 3 = Profil laden',[1,2,3]),b.set('Modus',b.ans()),b.iff(eq('Modus',3),[b.set('Modus',2),*profile_import()]),b.iff(eq('Modus',1),[b.set('Limit',4),b.replace('Besitz',3,1),b.replace('Besitz',4,1),b.replace('Besitz',5,2),b.replace('Besitz',6,2),*[b.replace('Schutz',i,1) for i in (3,4,5,6)],b.set('BOrt',4),b.set('ROrt',5),*reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),*count_owners()],[b.set('Limit',24)]),
     b.back('Name'),b.ask('Dein Fantasyname:'),b.set('Held',b.ans()),b.iff(eq('ProfilGeladen',0),[b.back('Gestalt'),*choose('Gestalt: 1 Eule, 2 Waschbär, 3 Gans',[1,2,3]),b.set('Gestalt',b.ans()),b.back('Klasse'),*choose('Klasse: 1 Zahlenritter, 2 Wortmagier, 3 Entdecker',[1,2,3]),b.set('Klasse',b.ans())]),
-    b.iff(eq('Modus',1),[*note('Grenzmission: Beide Reiche halten 2 Orte. Erobere die rote Stätte am Brückenende oder einen neutralen Ort.')],[*note('Klicke eine neutrale Stätte an. Du reist über erlaubte Wege. Der Gegner spielt erst nach deiner Aufgabe.')]),b.set('Meldung','Wähle eine Stätte. Dein Gegner wartet.'),b.set('Ortsinfo','Karte / Hain / Beute · M Musik'),*overview()]
+    b.iff(eq('Modus',1),[*note('Erobere Orte mit Wissen. Die Buchstabiene am Kartenrand kannst du jederzeit besuchen – ohne Zugverlust.')],[*note('Wähle eine helle Stätte. Die Buchstabiene am Kartenrand kannst du jederzeit besuchen – ohne Zugverlust.')]),b.set('Meldung','Wähle eine Stätte. Dein Gegner wartet.'),b.set('Ortsinfo','Stätte oder Buchstabiene wählen'),*overview()]
 # One player map interaction loop. Special selection 35 Hain, 36 bag, 37 view.
 turn=[b.set('Auswahl',0),b.waituntil(gt('Auswahl',0)),b.set('Phase','Menü'),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),
       b.iff(eq('Auswahl',35),hive_loop(),[b.iff(eq('Auswahl',36),inventory(),[
@@ -929,7 +977,7 @@ turn=[b.set('Auswahl',0),b.waituntil(gt('Auswahl',0)),b.set('Phase','Menü'),b.s
                         b.repeat(v('Anzahl'),[
                             b.iff(eq('Besuch',34),[b.set('Art',0)]),*question(),
                             b.iff(eq('AntwortOK',0),[b.iff(lt('Reparatur',b.plus(1,v('Extra'))),[
-                                b.change('Reparatur',1),b.ask('Ein neuer Versuch zum gleichen Thema. Enter = bereit.'),*question(),b.iff(eq('AntwortOK',1),[b.change('Korrekturen',1)])])]),
+                                b.change('Reparatur',1),*question(),b.iff(eq('AntwortOK',1),[b.change('Korrekturen',1)])])]),
                             b.iff(eq('AntwortOK',1),[b.change('Treffer',1),b.iff(both(lt('Besuch',33),b.lt(item('Ertrag',v('Besuch')),30)),[b.change('XP',10),b.replace('Ertrag',v('Besuch'),b.plus(item('Ertrag',v('Besuch')),10)),*levels()])]),b.change('EndeIndex',1)
                         ]),
                         b.set('Phase','Auflösung'),b.iff(b.gt(v('Treffer'),b.minus(v('Bedarf'),1)),[
@@ -974,18 +1022,18 @@ enemy=[b.set('Akteur',2),b.set('Start',v('ROrt')),*subject_count(2),*bfs(),b.set
     *count_owners(),b.iff(both(eq('Sieg',0),either(eq('Blau',32),eq('Rot',32),not_(lt('Runde',v('Limit'))))),[
         b.iff(b.gt(v('Blau'),v('Rot')),[b.set('Sieg',1)],[b.iff(b.lt(v('Blau'),v('Rot')),[b.set('Sieg',2)],[b.set('Sieg',3)])])]),
     b.change('Runde',1),b.set('HonigGenutzt',0),*overview()]
+b.procedure('Zeilen für den Dialog umbrechen',dialog_lines_body(),1550,3190,warp=True)
 b.procedure('Spiele den menschlichen Zug',turn,550,3190)
 b.procedure('Spiele Brokkolberts Zug',enemy,1060,3190)
 main += [b.until(gt('Sieg',0),[
     b.call('Spiele den menschlichen Zug'),b.iff(both(eq('Phase','Gegenzug'),eq('Sieg',0)),[b.call('Spiele Brokkolberts Zug')])
-]),b.set('Phase','Ende'),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.dynback(join('Finale ',v('Sieg'))),b.showlist('Beute'),
-b.ask(join('Ergebnis: ',v('Blau'),' blau / ',v('Rot'),' rot. ',v('LernRichtig'),' richtige Antworten; ',v('Korrekturen'),' Korrekturen. Enter.')),
-b.iff(eq('Sieg',1),[b.ask('Du gewinnst die Wissenskrone! Mittwoch bleibt Mittwoch.')],[b.iff(eq('Sieg',2),[b.ask('Brokkolbert gewinnt diesmal. Du behältst dein Wissen und deine Erfahrung.')],[b.ask('Unentschieden! Die Krone bleibt im Museum.')])]),
+ ]),*hud('end'),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.dynback(join('Finale ',v('Sieg'))),b.showlist('Beute',False),
+*dialog_lines(join(v('LernRichtig'),' richtige Antworten. ',v('Korrekturen'),' Korrekturen. ',v('AnzahlWörter'),' Wörter gefunden. ',v('XP'),' XP gesammelt.')),
 # Compact, human-readable, versioned export. No private name, no hidden server.
 b.set('Profilcode',join('HR1-',v('XP'),'-',v('Klasse'),'-',v('Gestalt'),'-',v('SkillMathe'),v('SkillSprache'),v('SkillRoute'),'-',v('Skill'),'-')),
 *[b.iff(b.contains('Beute',name),[b.set('Profilcode',join(v('Profilcode'),'1'))],[b.set('Profilcode',join(v('Profilcode'),'0'))]) for _,name,_,_ in GEAR],
 b.set('Profilcode',join(v('Profilcode'),'-',v('KopfSlot'),'-',v('HandSlot'),'-',v('FußSlot'),'-',v('Modus'))),
-b.showvar('Profilcode'),b.ask('Dein Profilcode steht unten. Für spätere Karten notieren. Enter.')]
+b.set('ProfilSichtbar',0),b.showvar('Profilcode',False),b.set('Phase','Ende')]
 b.hat('event_whenflagclicked',main)
 # Arrow keys pan the zoomed map without changing the hero's logical position.
 for key,delta,cond in [
@@ -1047,7 +1095,18 @@ targets.append(sprite('Buchstabenhain',q,bee,layer=43))
 q=B()
 q.hat('event_whenflagclicked',[q.visible(False),q.forever([q.iff(q.eq(q.var('Phase'),'Parcours'),[q.go(q.plus(-144,q.times(48,q.minus(q.var('PX'),1))),q.minus(74,q.times(40,q.minus(q.var('PY'),1)))),q.new('looks_setsizeto',{'SIZE':72}),q.visible(True)],[q.visible(False)]),q.wait(.025)])])
 targets.append(sprite('Paketgans',q,hero_art('Postgans','#d0a252',3),layer=44))
-for i,(label,col,y) in enumerate([('HAIN','#806c39',85),('BEUTE','#695d86',40),('KARTE','#4b7480',-5)],35):
+# Always-visible puzzle preview: exact same source as Hain, no gameplay mutation.
+q=B()
+mini=rect(1,1,44,142,'#3b5147',6,'#d7c58b')+txt(23,14,'BIENE',10,'#f8d77f',700,'middle')
+mini+=rect(9,20,28,25,'#f0be4d',5,'#a88034')+txt(23,38,LETTERS[0],19,'#4d4934',700,'middle')
+for i,l in enumerate(LETTERS[1:]):
+    x=4+(i%2)*20;y=49+(i//2)*23
+    mini+=rect(x,y,18,21,'#f3e7b6',4,'#ac9453')+txt(x+9,y+15,l,14,'#4d4934',700,'middle')
+mini+=txt(23,126,f'{LETTERS[0]} ist Pflicht',7.4,'#fff2d6',600,'middle')+txt(23,138,'Antippen',8,'#f8d77f',700,'middle')
+q.hat('event_whenflagclicked',[q.go(-216,52),q.forever([q.iff(is_map(q),[q.visible(True)],[q.visible(False)]),q.wait(.025)])])
+q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q.eq(q.var('Auswahl'),0)),[q.set('Auswahl',35)])],400,40)
+targets.append(sprite('HAIN',q,asset('Buchstabenblüte',svg(46,144,mini),23,72),layer=85))
+for i,(label,col,y) in enumerate([('BEUTE','#695d86',40),('KARTE','#4b7480',-5)],36):
     q=B()
     q.hat('event_whenflagclicked',[q.go(216,y),q.forever([q.visible(False),q.iff(q.eq(q.var('Phase'),'Karte'),[q.visible(True),q.wait(.05)],[q.wait(.05)])])])
     q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q.eq(q.var('Auswahl'),0)),[q.set('Auswahl',i)])],400,40)
@@ -1059,6 +1118,22 @@ for choice in (1,2,3):
     q.hat('event_whenflagclicked',[q.go(0,y),q.forever([q.iff(q.eq(q.var('Phase'),'Auswahlfrage'),[q.visible(True)],[q.visible(False)]),q.wait(.025)])])
     q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Auswahlfrage'),q.eq(q.var('KlickAntwort'),0)),[q.set('KlickAntwort',choice)])],400,40)
     targets.append(sprite('Antwort '+str(choice),q,art,layer=110+choice))
+# One native continuation button for feedback and informational screens.
+q=B()
+button=asset('Weiter',svg(164,39,rect(1,1,162,37,'#e5c27a',8,'#ac9453')+txt(82,25,'Weiter  →',16,'#203744',700,'middle')),82,19.5)
+retry=asset('Noch einmal',svg(164,39,rect(1,1,162,37,'#e5c27a',8,'#ac9453')+txt(82,25,'Noch einmal →',15,'#203744',700,'middle')),82,19.5)
+q.hat('event_whenflagclicked',[q.go(144,-149),q.forever([q.iff(q.eq(q.var('Weiter'),1),[
+    q.iff(q.both(q.eq(q.var('Phase'),'Rückmeldung'),q.both(q.eq(q.var('AntwortOK'),0),q.lt(q.var('Reparatur'),q.plus(1,q.var('Extra'))))),[q.costume('Noch einmal')],[q.costume('Weiter')]),q.visible(True)
+],[q.visible(False)]),q.wait(.025)])])
+q.hat('event_whenthisspriteclicked',[q.iff(q.eq(q.var('Weiter'),1),[q.set('Weiter',2)])],400,40)
+q.hat('event_whenkeypressed',[q.iff(q.eq(q.var('Weiter'),1),[q.set('Weiter',2)])],400,200,{'KEY_OPTION':['space',None]})
+targets.append(sprite('Weiter',q,[button,retry],layer=119))
+# Optional export, no further required acknowledgement at the end.
+q=B()
+code_art=asset('Profilcode',svg(164,39,rect(1,1,162,37,'#e5c27a',8,'#ac9453')+txt(82,25,'Profilcode',16,'#203744',700,'middle')),82,19.5)
+q.hat('event_whenflagclicked',[q.go(144,-149),q.forever([q.iff(q.eq(q.var('Phase'),'Ende'),[q.visible(True)],[q.visible(False)]),q.wait(.025)])])
+q.hat('event_whenthisspriteclicked',[q.iff(q.eq(q.var('Phase'),'Ende'),[q.iff(q.eq(q.var('ProfilSichtbar'),0),[q.set('ProfilSichtbar',1),q.showvar('Profilcode')],[q.set('ProfilSichtbar',0),q.showvar('Profilcode',False)])])],400,40)
+targets.append(sprite('Profilcode anzeigen',q,code_art,layer=118))
 # Ambient music is independent of the controller and silent while learning.
 q=B()
 q.hat('event_whenflagclicked',[q.visible(False),q.forever([
@@ -1069,8 +1144,10 @@ q.hat('event_whenflagclicked',[q.forever([
 targets.append(sprite('Kartenmusik',q,asset('Musik',svg(1,1,''),0,0),[MUSIC],layer=120))
 stage=dict(isStage=True,name='Stage',variables={id:[n,0] for n,id in vars.items()},lists={lists[n]:[n,initial[n]] for n in L},broadcasts={},blocks={},comments={},currentCostume=0,costumes=backs,sounds=[],volume=80,layerOrder=0,tempo=60,videoTransparency=50,videoState='off',textToSpeechLanguage=None)
 monitor=[]
-for n,x,y,visible in [('Runde',5,4,True),('Blau',88,4,True),('Rot',161,4,True),('XP',236,4,True),('Stufe',305,4,True),('Honig',384,4,True),('Text1',25,180,False),('Text2',25,210,False),('AnzahlWörter',25,82,False),('Skill',320,105,False),('Schritte',8,26,False),('Schrittlimit',170,26,False),('Profilcode',8,302,False),('Meldung',5,24,False),('Ortsinfo',5,332,False)]:
+for n,x,y,visible in [('Runde',5,4,False),('Blau',112,4,False),('Rot',220,4,False),('XP',5,4,False),('Stufe',140,4,False),('Honig',360,4,False),('Text1',25,180,False),('Text2',25,210,False),('AnzahlWörter',25,82,False),('Skill',320,105,False),('Schritte',8,26,False),('Schrittlimit',170,26,False),('Profilcode',8,273,False),('Meldung',5,24,False),('Ortsinfo',5,332,False)]:
     monitor.append(dict(id=vars[n],mode='default',opcode='data_variable',params={'VARIABLE':n},spriteName=None,value=0,width=0,height=0,x=x,y=y,visible=visible,sliderMin=0,sliderMax=100,isDiscrete=True))
+for n,x,y,mode in [('Aufgabe',5,4,'default'),('FeedbackLösung',25,104,'large'),*[(n,25,142+i*30,'large') for i,n in enumerate(DIALOG_LINES)]]:
+    monitor.append(dict(id=vars[n],mode=mode,opcode='data_variable',params={'VARIABLE':n},spriteName=None,value='',width=0,height=0,x=x,y=y,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True))
 monitor.append(dict(id=lists['Gefunden'],mode='list',opcode='data_listcontents',params={'LIST':'Gefunden'},spriteName=None,value=[],width=150,height=190,x=12,y=88,visible=False))
 monitor.append(dict(id=lists['Beute'],mode='list',opcode='data_listcontents',params={'LIST':'Beute'},spriteName=None,value=[],width=280,height=108,x=90,y=202,visible=False))
 controller=sprite('Spielregie',b,asset('Regie',svg(1,1,''),0,0),SOUNDS,1)

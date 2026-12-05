@@ -1,10 +1,10 @@
 # Hirnreiche — Der Wettstreit um die goldene Wissenskrone
 
-**Spielkonzept 0.3 · Überarbeitete spielbare Fassung 0.3**
+**Spielkonzept 0.3 · Überarbeitete spielbare Fassung 0.4**
 
 **[Spielanleitung und Implementierungsstand](SPIELEN.md) · [Scratch-Spiel herunterladen](Hirnreiche.sb3)**
 
-Version 0.3 korrigiert zusätzlich die Besitz- und Rückzugslogik, unterscheidet Artefaktwirkungen, ergänzt fachbezogene Rückmeldeszenen und den validierten HR1-Profilimport. Version 0.2 behebt die in der Evaluation festgestellten Kernprobleme: gewinnbare Grenzmission, bessere Wege, Klickantworten, echte visuelle Aufgaben, größere Wortliste und neun native eigene Blöcke. Die folgenden Abschnitte dokumentieren das ursprüngliche Zielkonzept. Der tatsächlich umgesetzte und getestete Umfang ist in SPIELEN.md abgegrenzt.
+Version 0.4 reduziert wiederholte Erklärungen und Pflichtbestätigungen: Lernrückmeldung auf der Bühne, native Weiter-Taste, auf jedem Kartenausschnitt anklickbare Buchstabenblüte und ein Ergebnisbild mit optionalem Profilcode. Version 0.3 korrigiert zusätzlich die Besitz- und Rückzugslogik, unterscheidet Artefaktwirkungen, ergänzt fachbezogene Rückmeldeszenen und den validierten HR1-Profilimport. Version 0.2 behebt die in der Evaluation festgestellten Kernprobleme: gewinnbare Grenzmission, bessere Wege, Klickantworten, echte visuelle Aufgaben, größere Wortliste und neun native eigene Blöcke. Die folgenden Abschnitte dokumentieren das ursprüngliche Zielkonzept. Der tatsächlich umgesetzte und getestete Umfang ist in SPIELEN.md abgegrenzt.
 
 Deutschsprachiges Fantasy-Lernstrategiespiel für Klasse 4, vollständig editierbar in Scratch 3. Zwei Reiche, eine große begehbare Karte, eroberbare Lernstätten, Wächter, ein strategisch handelnder Gegner und eine ausschließlich dem Spieler zugängliche Buchstabiene. Die bisherige Quatschakademie ist ein getrenntes Vorgängerprojekt. Konzept 0.3 konsolidiert den Entwurf 0.2 um pädagogische und schulpraktische Anforderungen; die Vorstände bleiben in der Git-Historie.
 

@@ -8,7 +8,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function play(mode,seed,accuracy=1){
  const initialSeed=seed;let responseSeed=(seed^0xafface11)>>>0;
  function correct(){responseSeed=(Math.imul(responseSeed,1664525)+1013904223)>>>0;return responseSeed/4294967296<accuracy}
- const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
+ let advancePoll;const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
  await vm.loadProject(fs.readFileSync(path.join(__dirname,'Hirnreiche.sb3')));
  const stage=rt.getTargetForStage(),v=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
@@ -42,10 +42,10 @@ async function play(mode,seed,accuracy=1){
     if(setup.length)a=setup.shift();
     else if(q.includes('1 Start'))a='1';
     else if(q.includes('Deine Zahl')||q.includes('Wort, Zahl oder Ziffernfolge')){observeQuestion();a=correct()?String(get('Lösung')):'999999'}
-    else if(q.includes('Dein Profilcode steht'))profile=true;
     else enters++;
     setTimeout(()=>rt.emit('ANSWER',a),2);
  }catch(e){error=e}});
+ advancePoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){enters++;click('Weiter')}}catch(e){error=e}},10);
  vm.setTurboMode(true);vm.start();vm.greenFlag();
  const wait=async(f,ms=20000)=>{let end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(5)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+last)};
  await wait(()=>phase()==='Karte');
@@ -84,12 +84,13 @@ async function play(mode,seed,accuracy=1){
     if(phase()!=='Ende'){assert.equal(Number(get('Besitz')[num('BOrt')-1]),1);assert.equal(Number(get('Besitz')[num('ROrt')-1]),2)}
     const result={round:before,dest,name,blue:num('Blau'),red:num('Rot'),xp:num('XP'),enemy:num('ROrt'),phase:phase()};trace.push(result);console.log(JSON.stringify({mode,...result}));
  }
- await wait(()=>profile,15000);
+ await wait(()=>phase()==='Ende'&&find('Profilcode anzeigen').visible,30000);
+ assert.equal(num('ProfilSichtbar'),0);click('Profilcode anzeigen');await wait(()=>num('ProfilSichtbar')===1);assert(String(get('Profilcode')).startsWith('HR1-'));click('Profilcode anzeigen');await wait(()=>num('ProfilSichtbar')===0);
  assert.equal(phase(),'Ende');assert(num('Sieg')>=1&&num('Sieg')<=3);
  if(mode===1){assert.equal(turns,4);if(accuracy===1&&initialSeed===123456)assert.equal(num('Sieg'),1,'normal school mission must be winnable');assert.equal(firstConflict,1)}
  if(siegeSubjects.length){assert(new Set(siegeSubjects).size>=4,'siege covers four fields')}
  const result={mode,seed:initialSeed,accuracy,turns,sieg:num('Sieg'),questions,choices,visual,enters,firstConflict,blue:num('Blau'),red:num('Rot'),xp:num('XP'),siegeSubjects,profile:get('Profilcode')};
  console.log('RESULT',JSON.stringify(result));return result;
- }finally{vm.stopAll();vm.quit()}
+ }finally{clearInterval(advancePoll);vm.stopAll();vm.quit()}
 }
 (async()=>{if(process.argv.length>2){const [mode,seed,accuracy]=process.argv.slice(2).map(Number);assert([1,2].includes(mode)&&accuracy>=0&&accuracy<=1);await play(mode,seed,accuracy);console.log('PASS variable accuracy and ownership invariants')}else{const school=await play(1,123456);const campaign=await play(2,123456);assert(school.visual+campaign.visual>0);assert(campaign.choices>1);console.log('PASS normal school + campaign, real UI events and visual tasks')}})().catch(e=>{console.error(e);process.exit(1)});
