@@ -2,6 +2,7 @@
 import hashlib, json, zipfile, collections, xml.etree.ElementTree as ET
 from pathlib import Path
 from content import WORDS, WORD_DISPLAY, LETTERS
+from flowers import FLOWERS, ALL_WORDS, ALL_DISPLAY
 p=Path(__file__).with_name('Hirnreiche.sb3')
 with zipfile.ZipFile(p) as z:
     assert z.testzip() is None
@@ -27,7 +28,10 @@ with zipfile.ZipFile(p) as z:
     assert set(edges[33])=={2,10} and set(edges[34])=={7,15}
     assert [data['Typ'][i-1] for i in edges[33]]==[data['Typ'][i-1] for i in edges[34]]
     assert 5 in edges[4]
-    assert data['Wortliste']==WORDS and data['WortAnzeige']==WORD_DISPLAY
+    assert data['Wortliste']==ALL_WORDS and data['WortAnzeige']==ALL_DISPLAY
+    assert len(FLOWERS)==12 and data['Blüten']==[f[0] for f in FLOWERS]
+    assert all(len(set(letters))==7 and len({w.lower() for w in words})>=20 and set(pangram.upper())==set(letters) for letters,pangram,words in FLOWERS)
+    assert len(ALL_WORDS)==len(set(ALL_WORDS))
     assert set('see ente nett kresse erkennen erraten terrasse'.split())<=set(WORDS)
     assert all(len(w)>=3 and 'e' in w and set(w.upper())<=set(LETTERS) for w in WORDS)
     assert all(a.lower()==b for a,b in zip(WORD_DISPLAY,WORDS))
@@ -35,6 +39,7 @@ with zipfile.ZipFile(p) as z:
     assert len(data['FrageLösung'])==len(data['FrageTyp'])==len(data['FrageAlternativen'])==176
     assert all(str(sol)==alt.split('|')[0] for sol,alt in zip(data['FrageLösung'],data['FrageAlternativen']))
     costumes={c['name'] for c in stage['costumes']}
+    assert 'Hain' in costumes and all(f'Hain {i}' in costumes for i in range(2,13))
     assert all(f'F{f}-{i}' in costumes for f in range(6,17) for i in range(1,17))
     assert all(f'V{f}-{i}-{hard}' in costumes for f in (3,4,5) for i in range(1,13) for hard in (0,1))
     assert all(f'Block {n}-{p}' in costumes and f'Blocktest {n}-{p}' in costumes for n in range(1,6) for p in range(1,5))
@@ -48,16 +53,16 @@ with zipfile.ZipFile(p) as z:
     calls=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_call']
     assert set(calls)==set(procs)
     print('PASS assets, graph, words, question data, 72 visual scenes, 20 native routines')
-    print('blocks',sum(len(t['blocks']) for t in targets),'assets',len(z.namelist())-1,'words',len(WORDS),'castle distance',distances(33)[34])
+    print('blocks',sum(len(t['blocks']) for t in targets),'assets',len(z.namelist())-1,'words',len(ALL_WORDS),'castle distance',distances(33)[34])
     print('sha256',hashlib.sha256(p.read_bytes()).hexdigest())
 with zipfile.ZipFile(p.with_name('Hirnreiche_Waechterwerkstatt.sb3')) as z:
     assert z.testzip() is None
     w=json.loads(z.read('project.json'))
     assert w['extensions']==[] and len(w['targets'])==7
-    assert sum(len(t['blocks']) for t in w['targets'])==146
+    assert sum(len(t['blocks']) for t in w['targets'])==238
     for t in w['targets']:
         assert not any(b['opcode']=='procedures_call' for b in t['blocks'].values())
         for a in t['costumes']+t['sounds']:
             assert hashlib.md5(z.read(a['md5ext'])).hexdigest()==a['assetId']
             if a['dataFormat']=='svg':ET.fromstring(z.read(a['md5ext']))
-    print('PASS native six-figure workshop, 146 blocks, assets')
+    print('PASS native six-figure workshop, 238 blocks, assets')

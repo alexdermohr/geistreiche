@@ -219,13 +219,13 @@ def workshop_project(g):
     import json,zipfile,hashlib
     B,sprite,asset,svg,rect,txt,hero_art=[g[k] for k in ('B','sprite','asset','svg','rect','txt','hero_art')]
     root=g['ROOT'];assets=g['assets'];global_vars=g['vars']
-    local_vars={n:'w'+str(i) for i,n in enumerate(['Muffins','Schalter','Drachen','Wächterpunkte','Regel','A klein','A groß','B klein','B groß','Zusatz','Wächtercode','Wächter A','Wächter B','Wächterlösung'])}
+    local_vars={n:'w'+str(i) for i,n in enumerate(['Muffins','Schalter','Drachen','Wächterpunkte','Regel','A klein','A groß','B klein','B groß','Zusatz','Wächtercode','Wächter A','Wächter B','Wächterlösung','Quizfach','Quiznummer']+[f'{typ} {i}' for i in range(1,5) for typ in ('Frage','Lösung')])}
     global_vars.update(local_vars)
     try:
         # Stage header and six clearly distinguished learning stations.
         body=rect(0,0,480,360,'#213847')+txt(240,27,'HIRNREICHE · WÄCHTERWERKSTATT',20,'#f1d08a',700,'middle')
         body+=txt(240,44,'Grüne Flagge · Figur anklicken · im Code verändern',12,'#fff2d6',600,'middle')
-        rows=[('1 Günther','Ereignis + Reihenfolge'),('2 Paketgans','Bewegung'),('3 Muffins','Wiederholung'),('4 Lampe','Falls / sonst'),('5 Drachen','Variablen'),('6 Wächter','Rätsel · B: Bauplan')]
+        rows=[('1 Günther','Ereignis + Reihenfolge'),('2 Paketgans','Bewegung'),('3 Muffins','Wiederholung'),('4 Lampe','Falls / sonst'),('5 Drachen','Variablen'),('6 Wächter','B: Rechnen · Q: Quiz')]
         for i,(title,desc) in enumerate(rows):
             x=8+(i%3)*157;y=55+(i//3)*145
             body+=rect(x,y,150,137,'#304d58',8,'#b99e64')+txt(x+75,y+20,title,15,'#f1d08a',700,'middle')+txt(x+75,y+36,desc,11,'#fff2d6',500,'middle')
@@ -284,6 +284,16 @@ def workshop_project(g):
             q.iff(q.eq(q.ans(),q.var('Wächterlösung')),[q.say('Richtig! Bauplan ins Hauptspiel übertragen.',2)],[q.say(cat('Lösung: ',q.var('Wächterlösung'),'. Teste erneut.'),3)])
         ],450,40,{'KEY_OPTION':['b',None]})
         q.mark(h,'Wächtertransfer: B drücken. Ändere die sechs Setze-Blöcke: Regel 1 plus, 2 mal (Zusatz 0), 3 mal und danach plus (Zusatz 1–9). Zahlenbereiche 1–9, klein < groß. Teste mehrfach richtig und falsch. Notiere WG1-Code und importiere ihn über WACHE im Hauptspiel. Das Hauptspiel prüft Regel und Zahlenbereiche selbst.')
+        examples=[('Wie nennt man Tiere, die Pflanzen fressen? Gesucht: ein Wort mit -fresser.','Pflanzenfresser'),('Welches Nagetier ist für seine Dämme bekannt?','Biber'),('Welche Flüssigkeit nehmen Pflanzen mit den Wurzeln auf?','Wasser'),('Wie heißt ein junger Frosch vor der Umwandlung?','Kaulquappe')]
+        # Native Scratch program: editing the Setze blocks changes actual exported questions.
+        parts=['WQ1|',q.var('Quizfach')]
+        for i in range(1,5):parts+=['|',q.var(f'Frage {i}'),'|',q.var(f'Lösung {i}')]
+        h=q.hat('event_whenkeypressed',[
+            q.set('Quizfach',9),*[block for i,(question,answer) in enumerate(examples,1) for block in (q.set(f'Frage {i}',question),q.set(f'Lösung {i}',answer))],
+            q.set('Wächtercode',cat(*parts)),q.showvar('Wächtercode'),q.set('Quiznummer',q.rand(1,4)),
+            *[q.iff(q.eq(q.var('Quiznummer'),i),[q.ask(q.var(f'Frage {i}')),q.iff(q.eq(q.ans(),q.var(f'Lösung {i}')),[q.say('Richtig!',2)],[q.say(cat('Lösung: ',q.var(f'Lösung {i}')),3)])]) for i in range(1,5)]
+        ],900,40,{'KEY_OPTION':['q',None]})
+        q.mark(h,'Quizwächter: Q drücken. Ändere das Quizfach (6–15) und vier Frage-/Lösungs-Paare. Teste richtige und falsche Antworten. Keine | Zeichen. WQ1-Code über WACHE importieren. Eine Lehrkraft oder Mitspieler prüft die fachliche Richtigkeit. Nur Hotseat.')
         target('6 Dein Wächter',q,guardian,157,-97)
         monitors=[]
         for n,x,y in [('Muffins',324,174),('Schalter',9,319),('Drachen',165,319),('Wächterpunkte',323,319)]:

@@ -3,6 +3,7 @@
 import hashlib, html, io, json, math, random, struct, wave, zipfile
 from pathlib import Path
 from content import FAMILIES, BANK, WORDS, WORD_DISPLAY, LETTERS
+from flowers import FLOWERS, ALL_WORDS, ALL_DISPLAY
 import blockmagic as bm
 import hotseat as hs
 import guardians as gd
@@ -47,10 +48,10 @@ def music_score():
     return dict(name='Morgenfeder',assetId=h,md5ext=h+'.wav',dataFormat='wav',format='',rate=rate,sampleCount=n)
 MUSIC=music_score()
 V="""Phase Runde Blau Rot XP Stufe Honig Held Klasse Gestalt Modus Auswahl Ansicht Seite BX BY RX RY BOrt ROrt Start Ziel SeiteAkteur Akteur Knoten Nachbar Kante Index Kopf EndeIndex Cursor Punkt WegX WegY VonX VonY ReiseSchritt ReiseLänge PfadOK Sattel Zielwert BestWert BestZiel GrenzWert Besuch Besitzer Wächter Bedarf Anzahl Treffer Fehler Reparatur Extra HonigGenutzt HilfeWahl AntwortOK Gewonnen Sieg Art Fach FrageID AltFrage AntwortArt AufgabenKey Zusatz A B C D Lösung Text1 Text2 Erklärung Hinweis Eingabe Fehlerwort I J AnzahlWörter LernRichtig LernVersuche Korrekturen Limit Skill SkillMathe SkillSprache SkillRoute Entdeckt KopfSlot HandSlot FußSlot BesitzVorschau Meldung Ortsinfo RückzugOrt ProfilGeladen ProfilWunsch ProfilGültig ProfilEingabe ProfilTeil ProfilIndex ProfilZeichen ProfilZahl ProfilSumme Musik GegnerChance AntwortText KlickAntwort FrageIndex Akzeptiert Kandidat BestAlter BestFrage AuswahlStart AufgabenBild BildIndex BildDaten PX PY NX NY Schritte Schrittlimit Raster Abbruch Profilcode WerkA WerkB WerkOp""".split()
-V+=bm.VARS+hs.VARS+gd.VARS
+V+=bm.VARS+hs.VARS+gd.VARS+['Blüte','Blütenzeichen','Blütenlimit','Pangramm']
 vars={n:'v'+str(i) for i,n in enumerate(V)}
 L="""X Y Namen Typ FachID Besitz Schutz Ertrag BeuteMarke N1 N2 N3 N4 N5 Eltern Distanz FachBesitz Warteschlange Route Wortliste WortAnzeige Gefunden Beute FragenBenutzt FrageLösung FrageErklärung FrageTyp FrageAlternativen FrageZuletzt WächterSpruch BildA BildB BildC Profilteile""".split()
-L+=bm.LISTS+hs.LISTS+gd.LISTS
+L+=bm.LISTS+hs.LISTS+gd.LISTS+gd.SCRATCH_LISTS+['Blüten']
 lists={n:'l'+str(i) for i,n in enumerate(L)}
 messages={}
 lid=lists['Beute']
@@ -429,14 +430,15 @@ def visual_scene(f,i,a,c,d,hard):
 for f,rows in VISUALS.items():
     for i,(a,c,d) in enumerate(rows,1):
         for hard in (False,True):backs.append(visual_scene(f,i,a,c,d,hard))
-# Word flower
-hive=rect(0,0,480,360,'#334d41')+rect(10,45,460,272,'#405e48',12,'#d7c58b')+txt(25,68,'HAIN DER WEISEN SUMMSE',15,'#f8d77f',700)
-for l,(x,y) in zip('KARTNS',[(240,109),(287,137),(287,193),(240,221),(193,193),(193,137)]):
-    pts=' '.join(f'{x+27*math.cos(math.radians(30+i*60)):.1f},{y+27*math.sin(math.radians(30+i*60)):.1f}' for i in range(6))
-    hive+=f'<polygon points="{pts}" fill="#f3e7b6" stroke="#ac9453" stroke-width="2"/>'+txt(x,y+8,l,23,'#4d4934',700,'middle')
-hive+=circle(240,165,25,'#f0be4d','#a88034')+txt(240,174,'E',26,'#4d4934',700,'middle')
-hive+=txt(25,264,'Mindestens 3 Buchstaben. E ist Pflicht.',14)+txt(25,284,'Buchstaben dürfen wiederholt werden.',14)+txt(25,304,'Jedes neue Wort = 1 Honig + 1 XP.  0 = zurück.',13)
-backs.append(asset('Hain',svg(480,360,hive)))
+# Word flowers: all from one checked vocabulary, same unlocking rule for both sides.
+for flower,(letters,pangram,words) in enumerate(FLOWERS,1):
+    hive=rect(0,0,480,360,'#334d41')+rect(10,45,460,272,'#405e48',12,'#d7c58b')+txt(25,68,f'H A I N  D E R  W E I S E N  S U M M S E  ·  {flower}/12',13,'#f8d77f',700)
+    for l,(x,y) in zip(letters[1:],[(240,109),(287,137),(287,193),(240,221),(193,193),(193,137)]):
+        pts=' '.join(f'{x+27*math.cos(math.radians(30+i*60)):.1f},{y+27*math.sin(math.radians(30+i*60)):.1f}' for i in range(6))
+        hive+=f'<polygon points="{pts}" fill="#f3e7b6" stroke="#ac9453" stroke-width="2"/>'+txt(x,y+8,l,23,'#4d4934',700,'middle')
+    hive+=circle(240,165,25,'#f0be4d','#a88034')+txt(240,174,letters[0],26,'#4d4934',700,'middle')
+    hive+=txt(25,264,f'Mindestens 3 Buchstaben. {letters[0]} ist Pflicht.',14)+txt(25,284,'Buchstaben dürfen wiederholt werden. + wechselt die Blüte.',13)+txt(25,304,'Jedes neue Wort = 1 Honig + 1 XP.  0 = zurück.',13)
+    backs.append(asset('Hain' if flower==1 else f'Hain {flower}',svg(480,360,hive)))
 backs.append(panel('Werkstatt','Wissenswerkstatt',['Erfinde selbst eine Rechenaufgabe.','Wähle zwei Zahlen und eine Rechenart.','Löse sie, prüfe sie und erkläre deinen Weg.','Keine strategischen Punkte für Wiederholungen.']))
 backs.extend(bm.art(globals()))
 backs.extend(gd.art(globals()))
@@ -533,11 +535,11 @@ def control_art(name,label,color):
 initial={
 'X':[x for x,y in coords],'Y':[y for x,y in coords],'Namen':names,'Typ':types,'FachID':fids,
 'Besitz':[0]*32+[1,2],'Schutz':[0]*34,'Ertrag':[0]*34,'BeuteMarke':[0]*34,
-'Wortliste':WORDS,'WortAnzeige':WORD_DISPLAY,'Gefunden':[],'Beute':[],'FragenBenutzt':[],'Eltern':[],'Distanz':[],'FachBesitz':[],'Warteschlange':[],'Route':[],
+'Wortliste':ALL_WORDS,'WortAnzeige':ALL_DISPLAY,'Blüten':[f[0] for f in FLOWERS],'Gefunden':[],'Beute':[],'FragenBenutzt':[],'Eltern':[],'Distanz':[],'FachBesitz':[],'Warteschlange':[],'Route':[],
 'FrageLösung':[a for q,o,a,e in TASKS],'FrageErklärung':[e for q,o,a,e in TASKS],'FrageTyp':[1 if isinstance(a,int) else 2 for q,o,a,e in TASKS],'FrageAlternativen':ALTERNATIVES,'FrageZuletzt':[0]*len(TASKS),
 'WächterSpruch':['Zahlenzwerg: Meine Nullen tragen Hüte.','Muffingnom: Zimt ist keine Zinsformel!','Messgnom: Mein Zollstock ist zu kurz!','Spiegelgnom: Mein Spiegel übt Mathe.','Drache: Bitte zähle meine Nasen!','Verbgnom: Mein Verb ist weggelaufen.','Bäcker: Meine Buchstaben sind angebrannt.','Posteule: Ich lese sogar den Käse.','Frosch: Mein Teich hat Hausaufgaben.','Wolkenwart: Mein Schirm ist beleidigt.','Kompasskrake: Acht Arme, null Orientierung.','Zeitgnom: Morgen war ich schon gestern.','Schraubengnom: Eine Schraube locker?','Owl: My hat is a pancake!','Duck: Turn left! Quack!','Postgans: Das Paket ist kein Frühstück.'],
 'BildA':[a for f in (3,4,5) for a,c,d in VISUALS[f]],'BildB':[c for f in (3,4,5) for a,c,d in VISUALS[f]],'BildC':[d for f in (3,4,5) for a,c,d in VISUALS[f]],'Profilteile':[]}
-initial.update({n:[] for n in bm.LISTS+hs.LISTS})
+initial.update({n:[] for n in bm.LISTS+hs.LISTS+gd.SCRATCH_LISTS})
 initial.update({n:[0]*34 for n in gd.LISTS})
 for k in range(5):initial['N'+str(k+1)]=[a[k] if k<len(a) else 0 for a in adj]
 # Single writer controller.
@@ -706,7 +708,7 @@ def special_hint():
         both(gt('Art',8),lt('Art',14),eq('HandSlot','Laterne')))
 def answer_entry(prompt,choice=False):
     # The answer is the last ask response; help never advances the turn.
-    def enter():return b.ask(prompt)
+    def enter():return b.ask(prompt() if callable(prompt) else prompt)
     body=[b.iff(b.eq(b.ans(),'h'),[
         b.ask(join('Tipp: ',v('Hinweis'),' | Enter')),
         b.iff(special_hint(),[b.ask(join('Deine besondere Hilfe: ',v('Zusatz'),' | Enter'))]),enter()
@@ -794,7 +796,7 @@ def parc_question():
     b.change('LernVersuche',1),b.set('Phase','Aufgabe'),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.back('Feedback'),
     b.iff(eq('AntwortOK',1),[b.ask('Paket zugestellt! Du hast den Weg geplant. Enter.')],[b.ask('Plane einen Umweg um die Mauern. Die Schrittgrenze ist kein Zeitlimit. Enter.')])]
 def question():
-    return [b.iff(both(eq('EndeIndex',1),b.eq(b.length(item('Wache am Ort',v('Besuch'))),9)),guardian_challenge(),[b.iff(both(eq('BlockDuell',1),eq('EndeIndex',1)),[
+    return [b.iff(both(eq('EndeIndex',1),b.gt(b.length(item('Wache am Ort',v('Besuch'))),3)),guardian_challenge(),[b.iff(both(eq('BlockDuell',1),eq('EndeIndex',1)),[
         b.set('BlockLektion',v('BlockFach')),b.set('BlockProbe',3),b.iff(gt('Wächter',0),[b.set('BlockProbe',4)]),b.iff(eq('BlockLetzteProbe',v('BlockProbe')),[b.set('BlockProbe',b.minus(7,v('BlockProbe')))]),b.set('BlockLetzteProbe',v('BlockProbe')),b.call('Blockmagie: baue ein Programm'),b.set('AntwortOK',v('BlockErfolg')),b.set('Phase','Aufgabe'),b.change('LernVersuche',1),b.iff(eq('AntwortOK',1),[b.change('LernRichtig',1)])
     ],[b.iff(both(eq('Art',16),b.eq(b.mod(v('EndeIndex'),2),1)),parc_question(),standard_question())])])]
 GEAR=[(7,'Brille der Großbuchstaben','KopfSlot','Brille'),(2,'Zählstab der Zahldrachen','HandSlot','Stab'),
@@ -812,20 +814,29 @@ def allowed_honey(n):
     return both(eq('HonigGenutzt',0),b.gt(v('Honig'),n-1))
 def example():
     return [*honig(1),*hint_fields(),*note(join('Summse: ',v('Zusatz')))]
+def hive_scene():
+    return [b.set('Blütenlimit',v('Runde')),b.iff(gt('Blütenlimit',12),[b.set('Blütenlimit',12)]),
+        b.iff(either(lt('Blüte',1),gt('Blüte',v('Blütenlimit'))),[b.set('Blüte',1)]),
+        b.set('Blütenzeichen',item('Blüten',v('Blüte'))),b.iff(eq('Blüte',1),[b.back('Hain')],[b.dynback(join('Hain ',v('Blüte')))]),
+        b.set('Meldung',join('Blüte ',v('Blüte'),' / ',v('Blütenlimit'),' · Mitte: ',b.letter(1,v('Blütenzeichen'))))]
 def hive_loop():
-    return [b.set('Phase','Hain'),b.iff(eq('Entdeckt',0),[b.set('Entdeckt',1),*note('Professorin Summse: Wörter sind mein Nektar. Ich bin nur für dich da!')]),b.back('Hain'),b.showvar('AnzahlWörter'),b.set('Meldung','Finde Wörter mit E!'),b.showvar('Meldung'),b.set('Eingabe',''),
+    return [b.set('Phase','Hain'),b.iff(eq('Entdeckt',0),[b.set('Entdeckt',1),*note('Professorin Summse: Wörter sind mein Nektar. Ich bin nur für dich da!')]),*hive_scene(),b.showvar('AnzahlWörter'),b.showvar('Meldung'),b.set('Eingabe',''),
         b.until(eq('Eingabe','0'),[
-            b.ask('Dein Wort (0 = zurück, ? = Wortfunde):'),b.set('Eingabe',b.ans()),
+            b.ask('Dein Wort (0 zurück, ? Funde, + nächste Blüte):'),b.set('Eingabe',b.ans()),
             b.iff(eq('Eingabe','?'),[b.showlist('Gefunden'),b.ask('Deine Wortfunde. Enter = weiter'),b.showlist('Gefunden',False)]),
-            b.iff(both(not_(eq('Eingabe','0')),not_(eq('Eingabe','?'))),[
+            b.iff(eq('Eingabe','+'),[b.change('Blüte',1),*hive_scene()]),
+            b.iff(both(not_(eq('Eingabe','0')),not_(eq('Eingabe','?')),not_(eq('Eingabe','+'))),[
                 b.set('Fehlerwort',0),b.set('I',1),
-                b.repeat(b.length(v('Eingabe')),[b.iff(not_(b.has(LETTERS.lower(),b.letter(v('I'),v('Eingabe')))),[b.set('Fehlerwort',1)]),b.change('I',1)]),
-                b.iff(both(b.gt(b.length(v('Eingabe')),2),b.lt(b.length(v('Eingabe')),33),b.has(v('Eingabe'),'e'),eq('Fehlerwort',0)),[
-                    b.iff(b.contains('Gefunden',v('Eingabe')),[b.set('Meldung','Das Wort hast du schon gefunden.')],[
-                        b.iff(b.contains('Wortliste',v('Eingabe')),[b.set('Punkt',('rep',b.new('data_itemnumoflist',{'ITEM':v('Eingabe')},{'LIST':['Wortliste',lists['Wortliste']]}))),b.add('Gefunden',item('WortAnzeige',v('Punkt'))),b.set('Meldung',join(item('WortAnzeige',v('Punkt')),'! +1 Honig, +1 XP')),b.change('Honig',1),b.change('XP',1),b.change('AnzahlWörter',1),*levels(),b.play('Honig')],[b.set('Meldung','Nicht in unserer Wortliste. Kann trotzdem stimmen.')])])
-                ],[b.set('Meldung','Mind. 3 Zeichen, E Pflicht, nur Blütenbuchstaben.')])
+                b.repeat(b.length(v('Eingabe')),[b.iff(not_(b.has(v('Blütenzeichen'),b.letter(v('I'),v('Eingabe')))),[b.set('Fehlerwort',1)]),b.change('I',1)]),
+                b.iff(both(b.gt(b.length(v('Eingabe')),2),b.lt(b.length(v('Eingabe')),33),b.has(v('Eingabe'),b.letter(1,v('Blütenzeichen'))),eq('Fehlerwort',0)),[
+                    b.iff(b.contains('Gefunden',v('Eingabe')),[b.set('Meldung','Das Wort hast du schon gefunden – auch in anderen Blüten.')],[
+                        b.iff(b.contains('Wortliste',v('Eingabe')),[b.set('Punkt',('rep',b.new('data_itemnumoflist',{'ITEM':v('Eingabe')},{'LIST':['Wortliste',lists['Wortliste']]}))),b.add('Gefunden',item('WortAnzeige',v('Punkt'))),b.set('Meldung',join(item('WortAnzeige',v('Punkt')),'! +1 Honig, +1 XP')),b.change('Honig',1),b.change('XP',1),b.change('AnzahlWörter',1),*levels(),b.play('Honig'),
+                            b.set('Pangramm',1),b.set('I',1),b.repeat(7,[b.iff(not_(b.has(v('Eingabe'),b.letter(v('I'),v('Blütenzeichen')))),[b.set('Pangramm',0)]),b.change('I',1)]),
+                            b.iff(eq('Pangramm',1),[b.set('Meldung',join('Alle sieben Buchstaben! ',item('WortAnzeige',v('Punkt')),'! +1 Honig, +1 XP')),b.play('Fanfare')])],[b.set('Meldung','Nicht in unserer Wortliste. Kann trotzdem stimmen.')])])
+                ],[b.set('Meldung',join('Mind. 3 Zeichen, ',b.letter(1,v('Blütenzeichen')),' Pflicht, nur Blütenbuchstaben.'))])
             ])
          ]),b.showvar('AnzahlWörter',False),b.set('Meldung','Summse wartet auf weitere Wörter.'),*overview()]
+
 def workshop():
     return [b.back('Werkstatt'),b.showlist('Beute',False),b.showvar('Skill',False),
         b.ask('Erste ganze Zahl zwischen 1 und 100:'),
@@ -921,7 +932,7 @@ for n,values in initial.items():
         if n=='Besitz':main += [b.repeat(32,[b.add(n,0)]),b.add(n,1),b.add(n,2)]
         elif n in ('Schutz','Ertrag','BeuteMarke')+tuple(gd.LISTS):main.append(b.repeat(34,[b.add(n,0)]))
         elif n=='FrageZuletzt':main.append(b.repeat(len(TASKS),[b.add(n,0)]))
-main += [b.showvar('Text1',False),b.showvar('Text2',False),b.showvar('AnzahlWörter',False),b.showvar('Skill',False),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('Profilcode',False),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.showlist('Gefunden',False),b.showlist('Beute',False),b.set('Runde',1),b.set('Partei',1),b.set('Startpartei',1),b.showvar('AmZug',False),*[b.showvar(n) for n in ('XP','Stufe','Honig')],b.set('Stufe',1),b.set('Musik',1),b.set('KopfSlot','leer'),b.set('HandSlot','leer'),b.set('FußSlot','leer'),b.set('BOrt',33),b.set('ROrt',34),
+main += [b.showvar('Text1',False),b.showvar('Text2',False),b.showvar('AnzahlWörter',False),b.showvar('Skill',False),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('Profilcode',False),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.showlist('Gefunden',False),b.showlist('Beute',False),b.set('Runde',1),b.set('Blüte',1),b.set('Partei',1),b.set('Startpartei',1),b.showvar('AmZug',False),*[b.showvar(n) for n in ('XP','Stufe','Honig')],b.set('Stufe',1),b.set('Musik',1),b.set('KopfSlot','leer'),b.set('HandSlot','leer'),b.set('FußSlot','leer'),b.set('BOrt',33),b.set('ROrt',34),
     *reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),b.back('Start'),*choose('1 = Schulmission, 2 = Kampagne, 3 = Profil laden, 4 = Hotseat kurz, 5 = Hotseat Kampagne',[1,2,3,4,5]),b.set('Modus',b.ans()),b.iff(gt('Modus',3),[b.set('Hotseat',1),b.change('Modus',-3)]),b.iff(eq('Modus',3),[b.set('Modus',2),*profile_import()]),b.iff(eq('Modus',1),[b.set('Limit',4),b.replace('Besitz',3,1),b.replace('Besitz',4,1),b.replace('Besitz',5,2),b.replace('Besitz',6,2),*[b.replace('Schutz',i,1) for i in (3,4,5,6)],b.set('BOrt',4),b.set('ROrt',5),*reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),*count_owners()],[b.set('Limit',24)]),
     b.back('Name'),b.ask('Dein Fantasyname:'),b.set('Held',b.ans()),b.iff(eq('ProfilGeladen',0),[b.back('Gestalt'),*choose('Gestalt: 1 Eule, 2 Waschbär, 3 Gans',[1,2,3]),b.set('Gestalt',b.ans()),b.back('Klasse'),*choose('Klasse: 1 Zahlenritter, 2 Wortmagier, 3 Entdecker',[1,2,3]),b.set('Klasse',b.ans())]),
     b.iff(eq('Hotseat',1),[*init_hotseat(),*handoff()]),b.iff(eq('Modus',1),[*note('Grenzmission: Beide Reiche halten 2 Orte. Erobere die rote Stätte am Brückenende oder einen neutralen Ort.')],[*note('Klicke eine neutrale Stätte an. Du reist über erlaubte Wege. Der Gegner spielt erst nach deiner Aufgabe.')]),b.set('Meldung','Wähle eine Stätte. Dein Gegner wartet.'),b.set('Ortsinfo','Karte / Hain / Beute / CODE · M Musik'),*overview()]
@@ -943,7 +954,7 @@ turn=[b.set('Auswahl',0),b.waituntil(gt('Auswahl',0)),b.set('Phase','Menü'),b.s
                 b.iff(both(b.gt(item('Eltern',v('Besuch')),0),either(lt('Besuch',33),active_siege())),[
                     *active_route(),
                     b.set('Phase','Briefing'),b.set('Wächter',item('Schutz',v('Besuch'))),b.iff(gt('Besitzer',0),[b.iff(eq('Wächter',0),[b.set('Wächter',1)])]),
-                    b.set('Extra',0),b.set('HilfeWahl',0),b.set('Art',item('Typ',v('Besuch'))),b.set('BlockDuell',0),b.set('BlockFach',0),b.set('BlockLetzteProbe',0),b.set('WacheVorA',0),b.set('WacheVorB',0),
+                    b.set('Extra',0),b.set('HilfeWahl',0),b.set('Art',item('Typ',v('Besuch'))),b.set('BlockDuell',0),b.set('BlockFach',0),b.set('BlockLetzteProbe',0),b.set('WacheVorA',0),b.set('WacheVorB',0),b.set('WacheVariante',0),b.iff(b.gt(b.length(item('Wache am Ort',v('Besuch'))),9),[b.set('WacheVariante',b.rand(0,3))]),
                     *[b.iff(eq('Art',f),[b.set('BlockFach',n)]) for f,n in [(16,2),(2,3),(13,4),(5,5)]],
                     b.iff(both(is_math(),gt('SkillMathe',1)),[b.set('Extra',b.minus(v('SkillMathe'),1))]),b.iff(both(is_language(),gt('SkillSprache',1)),[b.set('Extra',b.minus(v('SkillSprache'),1))]),
                     b.iff(both(eq('HandSlot','Stab'),is_math(),lt('Extra',2)),[b.change('Extra',1)]),
@@ -1006,7 +1017,7 @@ enemy=[b.set('Akteur',2),b.set('Start',v('ROrt')),*subject_count(2),*bfs(),b.set
         b.iff(eq('Besitzer',0),[b.set('Gewonnen',1)],[
             b.set('Anzahl',b.plus(3,v('Wächter'))),b.iff(eq('Modus',1),[b.change('Anzahl',-1)]),b.iff(eq('Ziel',33),[b.set('Anzahl',5)]),
             b.set('GegnerChance',65),b.iff(b.eq(item('FachID',v('Ziel')),2),[b.set('GegnerChance',60)]),b.iff(b.eq(item('FachID',v('Ziel')),3),[b.set('GegnerChance',68)]),b.iff(b.eq(item('FachID',v('Ziel')),4),[b.set('GegnerChance',58)]),b.iff(eq('Modus',1),[b.set('GegnerChance',52)]),b.iff(eq('Wächter',2),[b.change('GegnerChance',-15)]),
-            b.set('Treffer',0),b.set('Reparatur',0),b.set('EndeIndex',1),b.set('Besuch',v('Ziel')),b.set('WacheVorA',0),b.set('WacheVorB',0),
+            b.set('Treffer',0),b.set('Reparatur',0),b.set('EndeIndex',1),b.set('Besuch',v('Ziel')),b.set('WacheVorA',0),b.set('WacheVorB',0),b.set('WacheVariante',0),
             b.repeat(v('Anzahl'),[*enemy_attempt(),b.iff(eq('AntwortOK',0),[b.iff(eq('Reparatur',0),[b.set('Reparatur',1),*enemy_attempt()])]),b.iff(eq('AntwortOK',1),[b.change('Treffer',1)]),b.change('EndeIndex',1)]),
             b.iff(b.gt(v('Treffer'),b.minus(v('Anzahl'),2)),[b.set('Gewonnen',1)])
         ]),
@@ -1072,7 +1083,7 @@ for i,(x,y) in enumerate(coords,1):
     q.hat('event_whenflagclicked',[q.visible(False),q.forever([
         q.iff(q.both(is_map(q),in_page(q,lambda:x,lambda:y)),[
             *draw_coord(q,lambda:x,lambda:y),q.iff(q.eq(q.var('Ansicht'),0),[q.new('looks_setsizeto',{'SIZE':58})],[q.new('looks_setsizeto',{'SIZE':100})]),
-            q.iff(q.eq(q.length(q.item('Wache am Ort',i)),9),[q.iff(q.eq(boost(),2),[q.dynco(q.join(owner(),'-1-w'))],[q.dynco(q.join(owner(),'-0-w'))])],[q.iff(q.eq(boost(),2),[q.dynco(q.join(owner(),'-1'))],[q.dynco(q.join(owner(),'-0'))])]),
+            q.iff(q.gt(q.length(q.item('Wache am Ort',i)),3),[q.iff(q.eq(boost(),2),[q.dynco(q.join(owner(),'-1-w'))],[q.dynco(q.join(owner(),'-0-w'))])],[q.iff(q.eq(boost(),2),[q.dynco(q.join(owner(),'-1'))],[q.dynco(q.join(owner(),'-0'))])]),
             q.iff(q.eq(q.var('Phase'),'Karte'),[
                 q.iff(q.gt(q.item('Eltern',i),0),[q.new('looks_seteffectto',{'VALUE':8},{'EFFECT':['BRIGHTNESS',None]})],[q.new('looks_seteffectto',{'VALUE':-22},{'EFFECT':['BRIGHTNESS',None]})]),
                 q.iff(q.bool('sensing_touchingobject',TOUCHINGOBJECTMENU=q.menu('sensing_touchingobjectmenu','TOUCHINGOBJECTMENU','_mouse_')),[q.set('Ortsinfo',q.join(q.item('Namen',i),q.join(' · Wächter ',boost())))])
@@ -1080,7 +1091,7 @@ for i,(x,y) in enumerate(coords,1):
         ],[q.visible(False)]),q.wait(.05)
     ])])
     q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q.eq(q.var('Auswahl'),0)),[q.set('Auswahl',i)])],400,40)
-    targets.append(sprite(names[i-1],q,[landmark(i,o,g) for o in range(3) for g in (False,True)]+([landmark(i,o,g,True) for o in (1,2) for g in (False,True)] if types[i-1]==2 else []),layer=i+1))
+    targets.append(sprite(names[i-1],q,[landmark(i,o,g) for o in range(3) for g in (False,True)]+([landmark(i,o,g,True) for o in (1,2) for g in (False,True)] if types[i-1] in (2,*range(6,16)) else []),layer=i+1))
 for side,x,y,co,name in [(1,'BX','BY',hero_cost,'Held'),(2,'RX','RY',[enemy_cost]+red_cost,'Baron Brokkolbert')]:
     q=B();xx=lambda:q.var(x);yy=lambda:q.var(y)
     q.hat('event_whenflagclicked',[q.visible(False),q.forever([
@@ -1153,6 +1164,6 @@ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
     put('project.json',json.dumps(project,ensure_ascii=False,separators=(',',':')))
     for name,data in sorted(assets.items()):put(name,data)
 with zipfile.ZipFile(out) as z:assert z.testzip() is None
-print(f'{out}: {out.stat().st_size} bytes, {sum(len(t["blocks"]) for t in project["targets"])} blocks, {len(assets)} assets, {len(WORDS)} words')
+print(f'{out}: {out.stat().st_size} bytes, {sum(len(t["blocks"]) for t in project["targets"])} blocks, {len(assets)} assets, {len(ALL_WORDS)} words')
 print('SHA256',hashlib.sha256(out.read_bytes()).hexdigest())
 bm.workshop_project(globals())
