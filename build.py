@@ -2,7 +2,7 @@
 """Hirnreiche — builds an editable, extension-free Scratch 3 adventure."""
 import hashlib, html, io, json, math, random, struct, wave, zipfile
 from pathlib import Path
-from content import FAMILIES, BANK, WORDS, LETTERS
+from content import FAMILIES, BANK, WORDS, WORD_DISPLAY, LETTERS
 ROOT=Path(__file__).resolve().parent
 assets={}
 def svg(w,h,body):return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>'
@@ -25,9 +25,27 @@ def sound(name,notes):
     data=buf.getvalue();h=hashlib.md5(data).hexdigest();assets[h+'.wav']=data
     return dict(name=name,assetId=h,md5ext=h+'.wav',dataFormat='wav',format='',rate=rate,sampleCount=n)
 SOUNDS=[sound('Fanfare',[392,523,659,784]),sound('Versuch',[392,330,294]),sound('Honig',[659,784,1047])]
-V="""Phase Runde Blau Rot XP Stufe Honig Held Klasse Gestalt Modus Auswahl Ansicht Seite BX BY RX RY BOrt ROrt Start Ziel SeiteAkteur Akteur Knoten Nachbar Kante Index Kopf EndeIndex Cursor Punkt WegX WegY PfadOK Sattel Zielwert BestWert BestZiel GrenzWert Besuch Besitzer Wächter Bedarf Anzahl Treffer Fehler Reparatur Extra HonigGenutzt HilfeWahl AntwortOK Gewonnen Sieg Art Fach FrageID AltFrage AntwortArt AufgabenKey Zusatz A B C D Lösung Text1 Text2 Erklärung Hinweis Eingabe Fehlerwort I J AnzahlWörter LernRichtig LernVersuche Korrekturen Limit Skill SkillMathe SkillSprache SkillRoute Entdeckt KopfSlot HandSlot FußSlot BesitzVorschau PX PY NX NY Schritte Schrittlimit Raster Abbruch Profilcode WerkA WerkB WerkOp""".split()
+def music_score():
+    # Original 16-beat modal theme, softly synthesized; no third-party music.
+    rate=22050;beat=.55;melody=[293.66,349.23,440,392,349.23,293.66,261.63,293.66,329.63,392,523.25,440,392,349.23,329.63,293.66]
+    roots=[146.83,146.83,130.81,130.81,116.54,116.54,130.81,146.83]
+    n=int(rate*beat*len(melody));buf=io.BytesIO()
+    with wave.open(buf,'wb') as w:
+        w.setparams((1,2,rate,n,'NONE','not compressed'));frames=bytearray()
+        for i in range(n):
+            t=i/rate;j=min(len(melody)-1,int(t/beat));u=t-j*beat;f=melody[j];root=roots[j//2]
+            env=min(1,u/.035)*math.exp(-3.2*u)*min(1,(beat-u)/.035)
+            pad=.16*(math.sin(2*math.pi*root*t)+.5*math.sin(2*math.pi*root*1.5*t))
+            fade=min(1,t/.12,(n/rate-t)/.12)
+            val=(env*(.55*math.sin(2*math.pi*f*t)+.12*math.sin(4*math.pi*f*t))+pad)*fade
+            frames.extend(struct.pack('<h',int(9500*val)))
+        w.writeframes(frames)
+    data=buf.getvalue();h=hashlib.md5(data).hexdigest();assets[h+'.wav']=data
+    return dict(name='Morgenfeder',assetId=h,md5ext=h+'.wav',dataFormat='wav',format='',rate=rate,sampleCount=n)
+MUSIC=music_score()
+V="""Phase Runde Blau Rot XP Stufe Honig Held Klasse Gestalt Modus Auswahl Ansicht Seite BX BY RX RY BOrt ROrt Start Ziel SeiteAkteur Akteur Knoten Nachbar Kante Index Kopf EndeIndex Cursor Punkt WegX WegY VonX VonY ReiseSchritt ReiseLänge PfadOK Sattel Zielwert BestWert BestZiel GrenzWert Besuch Besitzer Wächter Bedarf Anzahl Treffer Fehler Reparatur Extra HonigGenutzt HilfeWahl AntwortOK Gewonnen Sieg Art Fach FrageID AltFrage AntwortArt AufgabenKey Zusatz A B C D Lösung Text1 Text2 Erklärung Hinweis Eingabe Fehlerwort I J AnzahlWörter LernRichtig LernVersuche Korrekturen Limit Skill SkillMathe SkillSprache SkillRoute Entdeckt KopfSlot HandSlot FußSlot BesitzVorschau Meldung Musik GegnerChance AntwortText KlickAntwort FrageIndex Akzeptiert Kandidat BestAlter BestFrage AuswahlStart AufgabenBild BildIndex BildDaten PX PY NX NY Schritte Schrittlimit Raster Abbruch Profilcode WerkA WerkB WerkOp""".split()
 vars={n:'v'+str(i) for i,n in enumerate(V)}
-L="""X Y Namen Typ FachID Besitz Schutz Ertrag BeuteMarke N1 N2 N3 N4 N5 Eltern Warteschlange Route Wortliste Gefunden Beute FragenBenutzt""".split()
+L="""X Y Namen Typ FachID Besitz Schutz Ertrag BeuteMarke N1 N2 N3 N4 N5 Eltern Distanz FachBesitz Warteschlange Route Wortliste WortAnzeige Gefunden Beute FragenBenutzt FrageLösung FrageErklärung FrageTyp FrageAlternativen FrageZuletzt WächterSpruch BildA BildB BildC""".split()
 lists={n:'l'+str(i) for i,n in enumerate(L)}
 messages={}
 lid=lists['Beute']
@@ -127,6 +145,20 @@ class B:
     def dynback(self,v):return self.new('looks_switchbackdropto',{'BACKDROP':v})
     def dynco(self,v):return self.new('looks_switchcostumeto',{'COSTUME':v})
     def has(self,s,x):return self.bool('operator_contains',STRING1=s,STRING2=x)
+    def procedure(self,name,items,x=40,y=40):
+        definition=self.new('procedures_definition')
+        prototype=self.new('procedures_prototype',shadow=True)
+        self.d[prototype]['parent']=definition
+        self.d[prototype]['mutation']={'tagName':'mutation','children':[],'proccode':name,'argumentids':'[]','argumentnames':'[]','argumentdefaults':'[]','warp':'false'}
+        self.d[definition]['inputs']={'custom_block':[1,prototype]}
+        self.d[definition].update(topLevel=True,x=x,y=y)
+        first=self.seq(*items)
+        if first:self.d[definition]['next']=first;self.d[first]['parent']=definition
+        return definition
+    def call(self,name):
+        k=self.new('procedures_call')
+        self.d[k]['mutation']={'tagName':'mutation','children':[],'proccode':name,'argumentids':'[]','warp':'false'}
+        return k
     def mark(self,bid,text):
         cid='comment'+bid;self.comments[cid]=dict(blockId=bid,x=400,y=100,width=270,height=110,minimized=True,text=text);self.d[bid]['comment']=cid;return bid
 
@@ -134,7 +166,12 @@ class B:
 # IDs 33 and 34 are castles. IDs 1..16 and 17..32 contain one of every family,
 # placed in an alternating mirrored distribution. No duplicate game state.
 N=34
-coords=[(4+c*8,6+r*12) for r in range(4) for c in range(8)]+[(1,6),(62,42)]
+coords=[
+ (4,5),(12,6),(21,4),(28,7),(36,7),(44,4),(53,6),(60,5),
+ (5,18),(14,20),(22,16),(28,20),(36,19),(43,16),(50,20),(59,18),
+ (4,30),(12,28),(20,32),(28,29),(36,29),(44,32),(52,28),(60,30),
+ (5,43),(13,41),(21,44),(28,42),(36,42),(43,44),(51,41),(59,43),
+ (10,12),(54,12)]
 # distribute families evenly across west/east (mirrored)
 types=[];names=[];fids=[]
 for r in range(4):
@@ -149,9 +186,11 @@ def edge(a,b):
 for r in range(4):
     for c in range(8):
         i=r*8+c+1
-        if c<7 and (c!=3 or r in (0,2)):edge(i,i+1)
-        if r<3:edge(i,i+8)
-edge(33,1);edge(34,32)
+        # Keep two crossing bridges; vary the interior links without disconnecting any site.
+        if c<7 and (c!=3 or r in (0,2)) and (r,c) not in ((1,1),(1,5),(3,2),(3,4)):edge(i,i+1)
+        if r<3 and (r,c) not in ((0,0),(0,7),(1,3),(1,4),(2,1),(2,6)):edge(i,i+8)
+# Two equal opening choices: arithmetic and language on both banks.
+edge(33,2);edge(33,10);edge(34,7);edge(34,15)
 for a in adj:assert len(a)<=5
 seen={33};todo=[33]
 while todo:
@@ -173,39 +212,55 @@ def world_art(page=None):
     body+='<defs><clipPath id="map"><rect x="48" y="43" width="384" height="288"/></clipPath></defs><g clip-path="url(#map)">'
     for x,y,w,h,col in [(0,0,32,24,'#9bb87b'),(32,0,32,24,'#c7b995'),(0,24,32,24,'#b9bf86'),(32,24,32,24,'#9db9a4')]:
         body+=rect(px(x),py(y),w*scale,h*scale,col)
+    # Water, woodland and rocky outcrops are drawn from world coordinates, not viewport randomness.
+    def poly(points,fill,stroke='none',sw=1):
+        ps=' '.join(f'{px(x):.2f},{py(y):.2f}' for x,y in points)
+        return f'<polygon points="{ps}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"/>'
+    for points,col in [
+        ([(0,0),(19,0),(24,10),(17,15),(9,14),(0,10)],'#87a86c'),
+        ([(0,22),(8,20),(16,25),(13,36),(5,40),(0,34)],'#9cad73'),
+        ([(38,0),(64,0),(64,13),(51,11),(45,6)],'#b0a58d'),
+        ([(40,24),(49,22),(64,25),(64,39),(54,37),(43,34)],'#89b0a0'),
+        ([(9,38),(19,36),(28,44),(28,48),(9,48)],'#c6c58e')]:
+        body+=poly(points,col)
+    for x,y,rx,ry in [(7,24,2.4,2.2),(48,24,2.4,1.9),(60,36,2.2,2.1),(18,10,1.7,1.1)]:
+        body+=f'<ellipse cx="{px(x)}" cy="{py(y)}" rx="{rx*scale}" ry="{ry*scale}" fill="#769eaa" stroke="#71937e" stroke-width="{scale*.25}"/><ellipse cx="{px(x-.3)}" cy="{py(y-.35)}" rx="{rx*.62*scale}" ry="{ry*.48*scale}" fill="#a2c6c5" opacity=".8"/>'
     rng=random.Random(137)
-    for _ in range(420):
+    for _ in range(520):
         x=rng.uniform(0,64);y=rng.uniform(0,48)
         if not (x0-1<=x<=x0+vw+1 and y0-1<=y<=y0+vh+1):continue
         if any(abs(x-xx)<1.6 and abs(y-yy)<1.6 for xx,yy in coords):continue
         if x<32 and y<24:
-            s=scale*.36
-            body+=f'<path d="M{px(x)} {py(y)-s}l{-s} {2*s}h{2*s}z" fill="#597d55" stroke="#48724d" stroke-width=".6"/>'
+            s=scale*.43
+            body+=f'<ellipse cx="{px(x)+s*.28}" cy="{py(y)+s}" rx="{s*.9}" ry="{s*.3}" fill="#496d48" opacity=".28"/><path d="M{px(x)} {py(y)+s*.6}v{s*.55}" stroke="#735d44" stroke-width="{max(.7,s*.25)}"/><path d="M{px(x)} {py(y)-s*1.35}l{-s*.7} {s*1.5}h{s*.34}l{-s*.44} {s*.9}h{s*1.6}l{-s*.44} {-s*.9}h{s*.34}z" fill="#597d55" stroke="#48724d" stroke-width=".6"/>'
         elif x>32 and y<24:
             s=scale*.45
-            body+=f'<path d="M{px(x)-s} {py(y)+s}l{s} {-2*s}l{s} {2*s}z" fill="#978b73" stroke="#817760" stroke-width=".6"/>'
+            body+=f'<path d="M{px(x)-s} {py(y)+s}l{s} {-2*s}l{s} {2*s}z" fill="#978b73" stroke="#817760" stroke-width=".6"/><path d="M{px(x)} {py(y)-s}l{-s*.26} {s*.52}l{s*.24} {-s*.12}l{s*.2} {s*.13}z" fill="#e1dcc5"/><path d="M{px(x)} {py(y)-s}l{s} {2*s}h{-s*.58}z" fill="#746f61" opacity=".35"/>'
         else:
             body+=f'<ellipse cx="{px(x)}" cy="{py(y)}" rx="{scale*.25}" ry="{scale*.13}" fill="#6d966f" opacity=".42"/>'
-    body+=rect(px(31),py(0),scale*2,48*scale,'#72a5b9')
-    body+=rect(px(31.5),py(0),scale,48*scale,'#9cc8ce')
+    river=f'M{px(32)} {py(-1)} Q{px(29.8)} {py(3)} {px(32)} {py(7)} T{px(32)} {py(18)} T{px(32)} {py(29)} T{px(32)} {py(40)} T{px(32)} {py(49)}'
+    body+=f'<path d="{river}" stroke="#759986" stroke-width="{scale*3.1}" fill="none"/><path d="{river}" stroke="#6b9eb6" stroke-width="{scale*2.35}" fill="none"/><path d="{river}" stroke="#a1c8cc" stroke-width="{scale*.65}" fill="none" opacity=".9"/>'
     for i,ns in enumerate(adj,1):
         for j in ns:
             if j<i:continue
             a,b=coords[i-1],coords[j-1]
             body+=f'<path d="M{px(a[0])} {py(a[1])}L{px(b[0])} {py(b[1])}" stroke="#987d56" stroke-width="{scale*.8}" fill="none" stroke-linecap="round"/>'
             body+=f'<path d="M{px(a[0])} {py(a[1])}L{px(b[0])} {py(b[1])}" stroke="#f1dfb2" stroke-width="{scale*.55}" fill="none" stroke-linecap="round"/>'
-            if abs(a[0]-b[0])==8 and min(a[0],b[0])==28:
+            if min(a[0],b[0])==28 and max(a[0],b[0])==36:
                 body+=rect(px(30.7),py(a[1]-.48),2.6*scale,.96*scale,'#b38b58',1,'#796344')
     # landmarks, labels only on close view; flags are separate interactive sprites.
     for i,(x,y) in enumerate(coords,1):
         if not (x0<=x<x0+vw and y0<=y<y0+vh):continue
         body+=circle(px(x),py(y),scale*.67,'#e7d7a4','#8d805e')
         if page is not None:
-            label=names[i-1]
-            body+=rect(px(x)-min(82,len(label)*3.2),py(y)+scale*.9,min(164,len(label)*6.4),15,'#2e4650',4)
-            body+=txt(px(x),py(y)+scale*.9+11,label,10,'#fff0cf',600,'middle')
+            label=names[i-1];lw=min(158,max(66,len(label)*6.2));lx=max(50+lw/2,min(430-lw/2,px(x)));ly=min(314,py(y)+scale*.9)
+            body+=rect(lx-lw/2,ly,lw,15,'#2e4650',4)
+            body+=txt(lx,ly+11,label,10,'#fff0cf',600,'middle')
+    if page is None:
+        for x,y,label in [(9,2,'WÖRTERWALD'),(49,2,'RECHENGEBIRGE'),(12,46,'ERFINDERTAL'),(48,46,'NEBELMOOR')]:
+            body+=txt(px(x),py(y),label,8.5,'#405c47',700,'middle')
     body+='</g>'
-    body+=rect(3,332,474,26,'#263f4c',5)+txt(12,349,'Stätte anklicken · Karte / Hain / Rucksack rechts',12,'#f3db9c',700)
+    body+=rect(3,332,474,26,'#263f4c',5)+txt(12,349,'Helle Stätte wählen · Karte/Hain/Beute · M Musik',12,'#f3db9c',700)
     if page is not None:
         body+=rect(4,45,40,19,'#263f4c',4)+txt(24,58,str(page+1)+'/16',10,'#f3db9c',700,'middle')
     return asset('Übersicht' if page is None else 'Region '+str(page+1),svg(480,360,body))
@@ -216,8 +271,17 @@ def panel(name,title,lines,accent='#e5c27a'):
     for i,line in enumerate(lines):body+=txt(35,125+24*i,line,15 if len(line)<52 else 12.5,'#fff2d6',500)
     body+=rect(12,314,456,36,'#21313e',8)
     return asset(name,svg(480,360,body))
+def title_screen():
+    body=rect(0,0,480,360,'#213847')+'<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#334d68"/><stop offset="1" stop-color="#b7c8a0"/></linearGradient></defs>'+rect(8,8,464,336,'url(#sky)',12,'#c4a66f')
+    body+='<path d="M8 178L75 100L116 152L166 93L234 167L298 109L353 149L417 95L472 156V263H8Z" fill="#728e89"/><path d="M8 213Q84 172 166 221T330 208T472 201V285H8Z" fill="#86a27b"/>'
+    for x,y,col in [(90,205,'#648dca'),(390,205,'#c46c58')]:
+        body+=f'<g transform="translate({x} {y})"><ellipse cy="28" rx="57" ry="12" fill="#3c5956" opacity=".3"/><path d="M-46-17V-40L-36-54L-26-40V-11H26V-40L36-54L46-40V26H-46Z" fill="#c6bd9f" stroke="#51696a" stroke-width="2"/><path d="M-48-39L-36-58L-24-39M24-39L36-58L48-39" fill="{col}" stroke="#51696a" stroke-width="2"/><path d="M-10 26V9Q0-2 10 9V26Z" fill="#53686b"/><path d="M0-12V-44L23-36L0-28" fill="{col}" stroke="#51696a" stroke-width="2"/></g>'
+    body+='<g transform="translate(240 164)"><circle r="49" fill="#f3d37d" opacity=".23"/><circle r="38" fill="#f3d37d" opacity=".20"/><path d="M-38-25L-22-9L0-34L22-9L38-25L29 21H-29Z" fill="#f4ce72" stroke="#9e7a43" stroke-width="3"/><rect x="-28" y="13" width="56" height="10" rx="3" fill="#e1ae55" stroke="#9e7a43"/><circle cy="3" r="8" fill="#b68eae" stroke="#936e8b"/></g>'
+    body+=rect(20,21,440,88,'#243b4a',10,'#c4a66f')+txt(240,62,'HIRNREICHE',35,'#f3d38e',700,'middle')+txt(240,86,'DER WETTSTREIT UM DIE GOLDENE WISSENSKRONE',11.5,'#fff2d6',700,'middle')
+    body+=rect(20,247,440,85,'#243b4a',10,'#c4a66f')+txt(240,268,'Brokkolbert will den Mittwoch abschaffen!',15,'#fff2d6',600,'middle')+txt(240,290,'Rette das Reich mit Wissen statt Waffen.',14,'#f1d08a',600,'middle')+txt(240,314,'1 Grenzmission (4 Runden)   ·   2 Kampagne',13,'#fff2d6',700,'middle')
+    return asset('Start',svg(480,360,body))
 backs += [
-panel('Start','HIRNREICHE',['Der Wettstreit um die goldene Wissenskrone','Baron Brokkolbert will den Mittwoch abschaffen.','Rette das Reich mit Wissen statt Waffen!','1 = kurze Schulmission (4 Runden)','2 = große Kampagne (24 Runden)']),
+title_screen(),
 panel('Name','Burg Morgenfeder',['Wie heißt deine Heldin oder dein Held?','Wähle danach eine Gestalt und eine Klasse.','Du reist per Klick zu den Lernstätten.']),
 panel('Gestalt','Deine Heldenfigur',['1 = Eule   •   2 = Waschbär   •   3 = Gans','Dein Gegner: Baron Brokkolbert.','Der hält ein Lexikon für einen Eierkarton.']),
 panel('Klasse','Wähle deine Berufung',['1 = Zahlenritter: Rechenbeispiele','2 = Wortmagier: Sprachhinweise','3 = Entdecker: Orientierungshinweise','Die Klasse beeinflusst Hilfestellungen.']),
@@ -231,8 +295,30 @@ panel('Hinweis','Ein wichtiger Hinweis',['Lies die Nachricht, bevor du weitergeh
 def wrap(s,width=48):
     import textwrap
     return textwrap.wrap(s,width=width,break_long_words=False,break_on_hyphens=False)
-for f,bank in BANK.items():
+# Rotate answer positions deterministically at build time; keep answer keys in the same data source.
+TASKS=[]
+ALTERNATIVES=[]
+# Explicit acceptable variants; do not apply fuzzy matching to mathematical or spelling answers.
+ALIASES={'Birne':['eine Birne','die Birne'],'Eule':['die Eule'],'Sonne':['die Sonne'],'Batterie':['eine Batterie','die Batterie'],
+         'Magnet':['ein Magnet','einen Magneten','der Magnet'],'Eis':['das Eis'],'Blüten':['die Blüten'],'Westen':['West'],'Osten':['Ost'],
+         'rot':['Rot'],'Hund':['der Hund'],'Kinder':['die Kinder']}
+for f,bank in sorted(BANK.items()):
     for qi,(q,opts,ans,expl) in enumerate(bank,1):
+        if isinstance(ans,int):
+            opts=list(opts);shift=(qi+f-2)%len(opts);opts=opts[shift:]+opts[:shift]
+            ans=1+(ans-1-shift)%len(opts)
+        alternatives=[]
+        if isinstance(ans,str):
+            if opts and len(ans)==2 and ans.isdigit() and 'aufsteigend' in q:
+                q=q.replace('Ziffern aufsteigend','beide Ziffern eingeben');alternatives.append(ans[::-1])
+            elif not opts:
+                if ans in ALIASES and f!=7:alternatives.extend(ALIASES[ans])
+                if ',' in ans and all(x.isdigit() for x in ans.split(',')):
+                    alternatives.extend([ans.replace(',',', '),'('+ans+')','('+ans.replace(',',', ')+')'])
+        ALTERNATIVES.append('|'.join([str(ans),*alternatives]))
+        TASKS.append((q,opts,ans,expl))
+        if isinstance(ans,int):kind=1
+        else:kind=2
         body=rect(0,0,480,360,'#203744')+rect(12,48,456,268,'#304d58',12,'#b99e64')
         body+=txt(25,74,FAMILIES[f-1][0].upper()+' · '+('WÄCHTER' if qi>8 else 'PRÜFUNG'),13,'#f0cb80',700)
         for k,line in enumerate(wrap(q,46)):body+=txt(25,102+20*k,line,17,'#fff2d6',600)
@@ -242,7 +328,48 @@ for f,bank in BANK.items():
             body+=rect(23,y,434,h,'#3b5b67',7)+rect(29,y+5,27,24,'#e8c67d',5)+txt(42,y+22,i,16,'#253c45',700,'middle')
             for k,line in enumerate(wrap(opt,45)):body+=txt(65,y+15+14*k,line,13,'#fff2d6',600)
         if not opts:body+=txt(25,190,'Tippe das gesuchte Wort oder die Zahl.',15,'#f3d48f',600)
+        if kind==1:body+=txt(25,314,'Antwort anklicken oder 1–3 drücken. H = Tipp.',12,'#f3d48f',600)
         backs.append(asset(f'F{f}-{qi}',svg(480,360,body)))
+# Visual questions: values, graphics, and computed solutions share the same data.
+VISUALS={
+ 3:[(a,k,0) for a,k in [(3,2),(4,1),(5,2),(6,2),(7,3),(8,2),(9,3),(10,4),(11,3),(12,4),(5,1),(7,2)]],
+ 4:[(a,c,0) for a,c in [(4,3),(5,3),(5,4),(6,3),(6,4),(7,3),(7,4),(8,3),(8,4),(4,4),(5,5),(6,5)]],
+ 5:[(2+i%5,3+(i*3)%8,2+(i*5)%7) for i in range(12)]
+}
+def visual_scene(f,i,a,c,d,hard):
+    body=rect(0,0,480,360,'#213847')+rect(12,44,456,274,'#304d58',13,'#b99e64')
+    title={3:'Die Waage des Gewichtsgnoms',4:'Das Spiegelschloss: Kästchenmosaik',5:'Die Drachenzählerei'}[f]
+    body+=txt(25,70,title,18,'#f1d08a',700)
+    if f==3:
+        # Balanced scale: two equal stones plus a known mass.
+        body+='<path d="M240 110L215 218H265Z" fill="#b99b6d" stroke="#76674d" stroke-width="2"/><path d="M103 112H377" stroke="#e0bf79" stroke-width="6" stroke-linecap="round"/><circle cx="240" cy="112" r="6" fill="#e6c981"/><path d="M103 112L63 191H143ZM377 112L337 191H417Z" fill="none" stroke="#cdbd97" stroke-width="2"/><path d="M55 191Q103 214 151 191M329 191Q377 214 425 191" fill="#a88e61" stroke="#d7bf8c" stroke-width="2"/>'
+        for x in (72,101):
+            body+=rect(x-9,151,23,39,'#9b93c4',5,'#625f8d')+txt(x+2,175,'?' if hard else str(a),14,'#fff2d6',700,'middle')
+        body+=rect(125,165,22,25,'#b99a69',3,'#816c4c')+txt(136,181,str(c),12,'#fff2d6',700,'middle')
+        body+=rect(352,147,50,43,'#a58c64',4,'#7c674d')+txt(377,173,str(2*a+c) if hard else '?',18,'#fff2d6',700,'middle')
+        body+=txt(25,251,'Alle Angaben in Kilogramm. Zwei Steine wiegen gleich viel.',14)
+        body+=txt(25,276,'Wie viel wiegt ein lila Stein?' if hard else 'Wie viel wiegt alles auf der linken Seite?',17,'#f1d08a',700)
+    elif f==4:
+        size=26; x0=240-a*size/2;y0=92
+        for row in range(c):
+            for col in range(a):
+                missing=hard and row<2 and col>=a-2
+                body+=rect(x0+col*size+1,y0+row*size+1,size-2,size-2,'#304d58' if missing else '#82b9c9',3,'#6d9ba4' if missing else '#b3d3cc')
+                if missing:body+=f'<path d="M{x0+col*size+6} {y0+row*size+6}l{size-12} {size-12}m{-size+12} 0l{size-12} {-size+12}" stroke="#78939b" stroke-width="1.5"/>'
+        body+=txt(25,248,f'Das Rechteck hat {a} Spalten und {c} Reihen.',15)
+        body+=txt(25,275,'Vier Kästchen fehlen. Wie viele sind noch blau?' if hard else 'Wie viele blaue Kästchen hat das Rechteck?',16,'#f1d08a',700)
+    else:
+        body+=txt(25,93,'Gezählte Drachen am Bahnhof',13)
+        mx=max(a,c,d);base=218;unit=108/mx
+        for value,x,label,col in [(a,125,'Mo','#83b5c3'),(c,240,'Di','#dcb371'),(d,355,'Mi','#a1b77a')]:
+            h=value*unit;body+=rect(x-27,base-h,54,h,col,4,'#d7cba2')+txt(x,base-h-5,value,16,'#fff2d6',700,'middle')+txt(x,base+18,label,13,'#fff2d6',600,'middle')
+        body+='<path d="M66 218H414" stroke="#d8caa1" stroke-width="1.5"/>'
+        body+=txt(25,270,'Wie viele Drachen an allen drei Tagen?' if hard else 'Wie viele Drachen am Montag und Mittwoch?',16,'#f1d08a',700)
+    body+=txt(25,301,'Tippe die Zahl ein. Kein Zeitlimit.',12,'#f7e3ab',600)
+    return asset(f'V{f}-{i}-{int(hard)}',svg(480,360,body))
+for f,rows in VISUALS.items():
+    for i,(a,c,d) in enumerate(rows,1):
+        for hard in (False,True):backs.append(visual_scene(f,i,a,c,d,hard))
 # Word flower
 hive=rect(0,0,480,360,'#334d41')+rect(10,45,460,272,'#405e48',12,'#d7c58b')+txt(25,68,'HAIN DER WEISEN SUMMSE',15,'#f8d77f',700)
 for l,(x,y) in zip('KARTNS',[(240,109),(287,137),(287,193),(240,221),(193,193),(193,137)]):
@@ -288,27 +415,33 @@ for mi,(grid,budget) in enumerate(MAZES,1):
     backs.append(asset('Parcours '+str(mi),svg(480,360,body)))
 # Decorative, distinct, small landmark silhouettes. Three owner states + boosted shields.
 COL={0:'#e6d9ac',1:'#5a8bd0',2:'#d37b69'}
+# Distinct silhouettes: the site identity is visible before a text label is read.
+SITE_ART={
+0:'<path d="M5 18V10H10V14H15V10H20V18M30 18V10H35V14H40V10H45V18" fill="#d2c8a9" stroke="#586b68" stroke-width="2"/><path d="M5 18H20V42H5ZM30 18H45V42H30ZM20 23H30V42H20Z" fill="#c6bc9d" stroke="#586b68" stroke-width="2"/><path d="M20 24V15L25 7L30 15V24Z" fill="#708b98" stroke="#536875"/><path d="M20 42V32Q25 23 30 32V42Z" fill="#53636b"/><path d="M10 24v7M40 24v7" stroke="#53636b" stroke-width="3"/>',
+1:'<path d="M4 39L12 21L19 27L27 12L45 39Z" fill="#8f8b8b" stroke="#596565" stroke-width="2"/><path d="M20 39V30Q25 21 32 30V39Z" fill="#40545b"/><path d="M13 18L9 7L16 3L22 11L17 23Z" fill="#79c5cc" stroke="#497b85"/><path d="M29 12L34 4L42 11L39 23Z" fill="#b3a5d6" stroke="#71698e"/>',
+2:'<rect x="7" y="23" width="36" height="19" rx="3" fill="#c39b63" stroke="#80694e" stroke-width="2"/><path d="M5 23Q5 13 13 14Q14 4 25 8Q36 3 39 14Q48 14 45 23Z" fill="#dd9c80" stroke="#976c58" stroke-width="2"/><circle cx="25" cy="8" r="3" fill="#b95760"/><path d="M13 26v14m8-14v14m8-14v14m8-14v14" stroke="#94724d"/>',
+3:'<path d="M3 32Q25 11 47 32L47 39Q25 18 3 39Z" fill="#d7ae6f" stroke="#846847" stroke-width="2"/><path d="M6 20H44V26H6Z" fill="#e9d47f" stroke="#8c7847"/><path d="M11 20v5m6-5v3m6-3v5m6-5v3m6-3v5m6-5v3" stroke="#735d47"/><path d="M8 34V44M42 34V44" stroke="#78694c" stroke-width="3"/>',
+4:'<path d="M9 10L25 3L41 10V38L25 45L9 38Z" fill="#a2c6d4" stroke="#5d7e8d" stroke-width="3"/><path d="M13 13L25 7L37 13V36L25 41L13 36Z" fill="#d5e8e4"/><path d="M15 31L31 12M23 37L37 22" stroke="#9abcc9" stroke-width="3"/><path d="M25 8V41" stroke="#7e8aa5" stroke-dasharray="3 3"/>',
+5:'<rect x="7" y="24" width="8" height="18" rx="1" fill="#a6c58e" stroke="#65876c"/><rect x="20" y="12" width="8" height="30" rx="1" fill="#80b5bc" stroke="#5c7e8f"/><rect x="33" y="5" width="8" height="37" rx="1" fill="#d8ae68" stroke="#95734b"/><path d="M4 42H46" stroke="#627366" stroke-width="2"/>',
+6:'<path d="M22 42V19H28V42" stroke="#765e42" stroke-width="4"/><path d="M25 3L10 19H17L5 31H45L33 19H40Z" fill="#729c69" stroke="#466e51" stroke-width="2"/><path d="M10 27Q17 23 25 27Q33 23 40 27V39Q33 36 25 39Q17 36 10 39Z" fill="#f2e4bb" stroke="#7f7251" stroke-width="1.5"/><path d="M25 27V39" stroke="#7f7251"/>',
+7:'<path d="M7 25Q0 15 13 8Q25 3 38 8Q50 15 43 25V41H7Z" fill="#e7bc7c" stroke="#9b7549" stroke-width="2"/><path d="M13 20Q25 12 37 20" fill="none" stroke="#fff0bc" stroke-width="3"/><path d="M16 31h18m-9-8v16" stroke="#99734d" stroke-width="2.5"/>',
+8:'<rect x="5" y="14" width="40" height="27" rx="3" fill="#f1dfb5" stroke="#9a7f55" stroke-width="2"/><path d="M5 15L25 31L45 15M5 41L18 26M45 41L32 26" stroke="#9a7f55" stroke-width="1.8" fill="none"/><circle cx="25" cy="30" r="5" fill="#b97367" stroke="#8c544b"/>',
+9:'<path d="M21 25L16 43H34L29 25Z" fill="#e9d5a5" stroke="#8d7c58" stroke-width="1.5"/><path d="M4 25Q8 3 25 4Q42 3 46 25Q25 35 4 25Z" fill="#bd7868" stroke="#8c554d" stroke-width="2"/><circle cx="15" cy="17" r="4" fill="#f0d7ad"/><circle cx="29" cy="12" r="4" fill="#f0d7ad"/><circle cx="38" cy="22" r="3" fill="#f0d7ad"/>',
+10:'<path d="M10 24Q4 14 15 12Q18 2 28 9Q41 7 42 17Q48 26 36 28H11Z" fill="#d7e4dc" stroke="#7d9fa5" stroke-width="2"/><path d="M13 32L9 40M25 32L21 43M37 32L33 40" stroke="#649cb8" stroke-width="3" stroke-linecap="round"/>',
+11:'<circle cx="25" cy="25" r="20" fill="#d8c897" stroke="#86744e" stroke-width="2"/><circle cx="25" cy="25" r="15" fill="#f2e7c7" stroke="#9a8b61"/><path d="M25 7L19 27L25 25L31 23Z" fill="#b96c5a" stroke="#80614f"/><path d="M25 43L19 27L25 25L31 23Z" fill="#6897a3" stroke="#5c7981"/><circle cx="25" cy="25" r="2" fill="#564f40"/>',
+12:'<path d="M11 7H39V12L29 24L39 37V43H11V37L21 24L11 12Z" fill="#d9e0ca" stroke="#877853" stroke-width="2"/><path d="M17 15H33L25 24ZM25 28L16 37H34Z" fill="#d3b26e"/><path d="M8 6H42M8 43H42" stroke="#9b8150" stroke-width="4" stroke-linecap="round"/>',
+13:'<path d="M25 3L29 9L35 7L37 14L44 15L42 22L48 25L42 29L44 35L37 37L35 43L29 41L25 47L21 41L15 43L13 37L6 35L8 29L2 25L8 22L6 15L13 14L15 7L21 9Z" fill="#a3b2b6" stroke="#5e777d" stroke-width="2"/><circle cx="25" cy="25" r="13" fill="#6a858a" stroke="#546d74"/><circle cx="25" cy="25" r="6" fill="#f0d49c" stroke="#7e7153"/>',
+14:'<path d="M8 12L14 4L21 11H29L36 4L42 12Q47 38 25 44Q3 38 8 12Z" fill="#a98a6e" stroke="#725c49" stroke-width="2"/><circle cx="17" cy="21" r="9" fill="#f1e4bf"/><circle cx="33" cy="21" r="9" fill="#f1e4bf"/><circle cx="17" cy="21" r="3" fill="#35464d"/><circle cx="33" cy="21" r="3" fill="#35464d"/><path d="M20 29L30 29L25 35Z" fill="#d6a150"/>',
+15:'<path d="M6 29Q5 14 22 17Q19 3 32 4Q42 4 41 16L48 22L39 27Q39 42 25 43Q9 44 6 29Z" fill="#eed486" stroke="#a5894b" stroke-width="2"/><path d="M40 16L49 21L40 25Z" fill="#d18d52"/><circle cx="34" cy="13" r="2.5" fill="#34454c"/><path d="M12 30Q21 23 29 30Q22 38 12 30Z" fill="#e1bd6e" stroke="#b19253"/>',
+16:'<rect x="8" y="11" width="34" height="32" rx="3" fill="#ca9e67" stroke="#856747" stroke-width="2"/><path d="M8 17L25 24L42 17M25 24V43" stroke="#93764d" stroke-width="2" fill="none"/><path d="M20 12L30 12L30 22L25 25L20 22Z" fill="#e9d2a0"/><path d="M6 32L1 36L6 40M44 32L49 36L44 40" stroke="#e9d2a0" stroke-width="3" fill="none"/>'
+}
 def landmark(i,state,boost=False):
     f=types[i-1];col=COL[state]
-    body=circle(25,26,23,'#e9dcb2','#50625c')
-    if f==0:
-        body+=rect(8,16,27,26,'#a6ada2',1,'#59645e')+rect(5,12,10,30,'#c0c3b4',0,'#59645e')+rect(29,12,10,30,'#c0c3b4',0,'#59645e')
-        body+='<path d="M4 13L10 3L16 13M28 13L34 3L40 13" fill="#71828b" stroke="#435763"/>'
-    elif f<=5:
-        body+=rect(10,20,27,22,'#ac956e',2,'#766549')+'<path d="M6 22L24 5L41 22Z" fill="#788c9a" stroke="#52636c"/>'
-        body+=txt(24,36,['','123','+','cm','△','≡'][f],10,'#fff3d4',700,'middle')
-    elif f<=8:
-        body+='<path d="M8 16Q17 11 25 17Q34 11 42 16V38Q34 33 25 38Q17 33 8 38Z" fill="#f2e7c7" stroke="#725e51" stroke-width="2"/>'
-        body+=txt(25,30,['','','','','','','A','abc','?'][f],13,'#71578a',700,'middle')
-    elif f<=13:
-        body+=rect(11,26,27,16,'#b69c70',2,'#78674d')+circle(24,19,12,'#80a67d','#557d57')+txt(24,23,['','','','','','','','','','✿','☁','N','⌛','⚙'][f],12,'#fff4d8',700,'middle')
-    elif f<=15:
-        body+=rect(9,18,30,24,'#d5af77',3,'#93754e')+rect(8,9,32,13,'#b97f69',4,'#805d49')+txt(24,34,'EN',12,'#284854',700,'middle')
-    else:
-        body+=circle(24,23,14,'#c9dd91','#66825d')+'<path d="M16 28L24 10L32 28L24 24Z" fill="#3c5962"/>'
+    body=circle(25,26,23,'#e9dcb2','#50625c')+SITE_ART[f]
+    # The current owner and guard are always visible in a single costume.
     if state:
         body+='<path d="M40 43V7" stroke="#465b5c" stroke-width="2"/>'+f'<path d="M40 8L53 12L40 22Z" fill="{col}" stroke="#465b5c"/>'
-        body+=circle(43,38,7,col,'#43575d')+txt(43,41,'+' if boost else ('●' if state==1 else '▲'),9,'#fff4d8',700,'middle')
+        body+=f'<path d="M36 35Q43 30 50 35V42L43 48L36 42Z" fill="{col}" stroke="#43575d" stroke-width="1.5"/>'+txt(43,41,'+' if boost else ('●' if state==1 else '▲'),9,'#fff4d8',700,'middle')
     return asset(f'{state}-{int(boost)}',svg(56,50,body),25,25)
 def hero_art(name,col,kind):
     face='#e2c47e' if kind!=2 else '#a9b5b8'
@@ -319,14 +452,25 @@ def hero_art(name,col,kind):
     body+=circle(17,16,4,'#fff')+circle(27,16,4,'#fff')+circle(17,16,1.9,'#273b45')+circle(27,16,1.9,'#273b45')
     body+='<path d="M18 22L26 22L22 27Z" fill="#d99049"/>'
     return asset(name,svg(44,46,body),22,23)
-hero_cost=[hero_art(str(i),'#527fc3',i) for i in (1,2,3)];enemy_cost=hero_art('Brokkolbert','#c46c58',2)
+hero_cost=[hero_art(str(i),'#527fc3',i) for i in (1,2,3)]
+def broccoli_art():
+    body='<ellipse cx="22" cy="40" rx="18" ry="5" fill="#243f4b" opacity=".3"/><path d="M13 23L4 42H40L31 23Z" fill="#b76056" stroke="#583f48" stroke-width="2"/><path d="M16 17L18 33H26L28 17Z" fill="#a6b96c" stroke="#617c52" stroke-width="1.5"/>'
+    for x,y,r in [(10,14,9),(20,9,10),(32,13,10),(16,19,10),(28,19,10)]:
+        body+=circle(x,y,r,'#6d9d65','#476c4d')
+    body+=circle(17,19,4,'#fff7dd')+circle(27,19,4,'#fff7dd')+circle(17,19,1.8,'#33423c')+circle(27,19,1.8,'#33423c')
+    body+='<path d="M11 7L15 1L20 6L25 0L29 6L34 2L33 10H12Z" fill="#e5bc66" stroke="#9d794a" stroke-width="1.2"/><path d="M18 28Q22 24 26 28" stroke="#435942" fill="none" stroke-width="2"/>'
+    return asset('Brokkolbert',svg(44,46,body),22,23)
+enemy_cost=broccoli_art()
 def control_art(name,label,color):
     return asset(name,svg(44,34,rect(1,1,42,32,color,7,'#bfa67a')+txt(22,21,label,10,'#fff4d8',700,'middle')),22,17)
 # Runtime lists are immutable except the five authoritative progression lists and scratch queues.
 initial={
 'X':[x for x,y in coords],'Y':[y for x,y in coords],'Namen':names,'Typ':types,'FachID':fids,
 'Besitz':[0]*32+[1,2],'Schutz':[0]*34,'Ertrag':[0]*34,'BeuteMarke':[0]*34,
-'Wortliste':WORDS,'Gefunden':[],'Beute':[],'FragenBenutzt':[],'Eltern':[],'Warteschlange':[],'Route':[]}
+'Wortliste':WORDS,'WortAnzeige':WORD_DISPLAY,'Gefunden':[],'Beute':[],'FragenBenutzt':[],'Eltern':[],'Distanz':[],'FachBesitz':[],'Warteschlange':[],'Route':[],
+'FrageLösung':[a for q,o,a,e in TASKS],'FrageErklärung':[e for q,o,a,e in TASKS],'FrageTyp':[1 if isinstance(a,int) else 2 for q,o,a,e in TASKS],'FrageAlternativen':ALTERNATIVES,'FrageZuletzt':[0]*len(TASKS),
+'WächterSpruch':['Zahlenzwerg: Meine Nullen tragen Hüte.','Muffingnom: Zimt ist keine Zinsformel!','Messgnom: Mein Zollstock ist zu kurz!','Spiegelgnom: Mein Spiegel übt Mathe.','Drache: Bitte zähle meine Nasen!','Verbgnom: Mein Verb ist weggelaufen.','Bäcker: Meine Buchstaben sind angebrannt.','Posteule: Ich lese sogar den Käse.','Frosch: Mein Teich hat Hausaufgaben.','Wolkenwart: Mein Schirm ist beleidigt.','Kompasskrake: Acht Arme, null Orientierung.','Zeitgnom: Morgen war ich schon gestern.','Schraubengnom: Eine Schraube locker?','Owl: My hat is a pancake!','Duck: Turn left! Quack!','Postgans: Das Paket ist kein Frühstück.'],
+'BildA':[a for f in (3,4,5) for a,c,d in VISUALS[f]],'BildB':[c for f in (3,4,5) for a,c,d in VISUALS[f]],'BildC':[d for f in (3,4,5) for a,c,d in VISUALS[f]]}
 for k in range(5):initial['N'+str(k+1)]=[a[k] if k<len(a) else 0 for a in adj]
 # Single writer controller.
 b=B();v=b.var
@@ -363,17 +507,17 @@ def can_siege(side):
     return both(b.gt(v('Runde'),8),b.gt(v('Blau' if side==1 else 'Rot'),5),b.gt(v('Fach'),2))
 def subject_count(side):
     # uses Fach as result, I/J scratch. No other state changes.
-    return [b.set('Fach',0),b.set('I',1),b.repeat(4,[
+    return [b.set('Fach',0),b.clear('FachBesitz'),b.set('I',1),b.repeat(4,[
         b.set('J',1),b.set('Punkt',0),b.repeat(32,[
             b.iff(both(b.eq(item('Besitz',v('J')),side),b.eq(item('FachID',v('J')),v('I'))),[b.set('Punkt',1)]),b.change('J',1)]),
-        b.change('Fach',v('Punkt')),b.change('I',1)])]
+        b.change('Fach',v('Punkt')),b.add('FachBesitz',v('Punkt')),b.change('I',1)])]
 # BFS: owned locations are traversable; frontier neutral/foreign locations are terminal.
 def bfs():
-    return [b.clear('Eltern'),b.repeat(N,[b.add('Eltern',0)]),b.clear('Warteschlange'),b.add('Warteschlange',v('Start')),b.replace('Eltern',v('Start'),v('Start')),b.set('Kopf',1),
+    return [b.clear('Eltern'),b.clear('Distanz'),b.repeat(N,[b.add('Eltern',0),b.add('Distanz',0)]),b.clear('Warteschlange'),b.add('Warteschlange',v('Start')),b.replace('Eltern',v('Start'),v('Start')),b.set('Kopf',1),
         b.until(b.gt(v('Kopf'),b.llen('Warteschlange')),[
             b.set('Knoten',item('Warteschlange',v('Kopf'))),b.change('Kopf',1),
             *[z for k in range(1,6) for z in [b.set('Nachbar',item('N'+str(k),v('Knoten'))),b.iff(both(gt('Nachbar',0),b.eq(item('Eltern',v('Nachbar')),0)),[
-                b.replace('Eltern',v('Nachbar'),v('Knoten')),
+                b.replace('Eltern',v('Nachbar'),v('Knoten')),b.replace('Distanz',v('Nachbar'),b.plus(1,item('Distanz',v('Knoten')))),
                 b.iff(b.eq(item('Besitz',v('Nachbar')),v('Akteur')),[b.add('Warteschlange',v('Nachbar'))])])]]
         ])]
 def page(x,y):
@@ -386,12 +530,18 @@ def route(x,y):
         b.set('Ansicht',1),*refresh_page(x,y),b.set('Index',1),
         b.until(b.gt(v('Index'),b.llen('Route')),[
             b.set('WegX',item('X',item('Route',v('Index')))),b.set('WegY',item('Y',item('Route',v('Index')))),
-            b.until(both(eq(x,v('WegX')),eq(y,v('WegY'))),[
-                b.iff(b.lt(v(x),v('WegX')),[b.change(x,1)],[b.iff(b.gt(v(x),v('WegX')),[b.change(x,-1)])]),
-                b.iff(b.lt(v(y),v('WegY')),[b.change(y,1)],[b.iff(b.gt(v(y),v('WegY')),[b.change(y,-1)])]),
-                b.iff(not_(eq('Seite',page(x,y))),refresh_page(x,y)),(b.iff(eq('FußSlot','Stiefel'),[b.wait(.025)],[b.wait(.045)]) if x=='BX' else b.wait(.045))]),b.change('Index',1)])]
+            b.set('VonX',v(x)),b.set('VonY',v(y)),b.set('ReiseLänge',b.plus(b.mathop('abs',b.minus(v('WegX'),v('VonX'))),b.mathop('abs',b.minus(v('WegY'),v('VonY'))))),
+            b.set('ReiseSchritt',0),b.repeat(v('ReiseLänge'),[
+                b.change('ReiseSchritt',1),
+                b.set(x,b.plus(v('VonX'),b.times(b.minus(v('WegX'),v('VonX')),b.div(v('ReiseSchritt'),v('ReiseLänge'))))),
+                b.set(y,b.plus(v('VonY'),b.times(b.minus(v('WegY'),v('VonY')),b.div(v('ReiseSchritt'),v('ReiseLänge'))))),
+                b.iff(not_(eq('Seite',page(x,y))),refresh_page(x,y)),(b.iff(eq('FußSlot','Stiefel'),[b.wait(.02)],[b.wait(.03)]) if x=='BX' else b.wait(.03))]),
+            b.set(x,v('WegX')),b.set(y,v('WegY')),b.change('Index',1)])]
 def overview():
-    return [b.set('Akteur',1),b.set('Start',v('BOrt')),*bfs(),b.set('Ansicht',0),b.set('Seite',1),b.back('Übersicht'),b.set('Auswahl',0),b.set('Phase','Karte')]
+    return [b.set('Akteur',1),b.set('Start',v('BOrt')),*bfs(),b.set('Ansicht',0),b.set('Seite',1),b.back('Übersicht'),b.set('Auswahl',0),b.set('Phase','Karte'),b.showvar('Meldung')]
+def report(msg,secs=1.5):
+    # Last result remains visible on the map; no extra confirmation.
+    return [b.set('Meldung',msg),b.set('Ansicht',0),b.set('Seite',1),b.back('Übersicht'),b.set('Phase','Kartenmeldung'),b.showvar('Meldung'),b.wait(secs),b.showvar('Meldung',False)]
 def reset_pos(x,y,loc):
     return [b.set(x,item('X',v(loc))),b.set(y,item('Y',v(loc)))]
 # Math generation; neutral and guardian share a family, but guardian uses transfer.
@@ -404,7 +554,7 @@ def math_question(f):
     if f==2:
         return [b.set('A',b.rand(3,12)),b.set('B',b.rand(3,9)),b.set('C',b.rand(1,8)),b.set('D',b.times(v('A'),v('B'))),b.set('Text1',join(v('A'),' Gnome brauchen je ',v('B'),' Schrauben.')),
             b.iff(hard(),[b.set('Lösung',b.minus(v('D'),v('C'))),b.set('Text2',join(v('C'),' liegen bereit. Wie viele fehlen?'))],[b.set('Lösung',v('D')),b.set('Text2','Wie viele Schrauben insgesamt?')]),
-            b.set('Erklärung',join('Erst multiplizieren: ',v('A'),' × ',v('B'),' = ',v('D'),'.'))]
+            b.iff(hard(),[b.set('Erklärung',join(v('A'),' × ',v('B'),' = ',v('D'),'; minus ',v('C'),' = ',v('Lösung'),'.'))],[b.set('Erklärung',join(v('A'),' × ',v('B'),' = ',v('D'),'.'))])]
     if f==3:
         return [b.set('A',b.rand(2,9)),b.set('B',b.rand(10,90)),b.set('D',b.times(v('A'),100)),
             b.iff(hard(),[b.set('Lösung',b.plus(v('D'),v('B'))),b.set('Text1',join('Ein Band ist ',v('A'),' m und ',v('B'),' cm lang.')),b.set('Text2','Wie viele Zentimeter sind das?')],[b.set('Lösung',v('D')),b.set('Text1',join(v('A'),' Meter = ? Zentimeter')),b.set('Text2','1 m = 100 cm.')]),b.set('Erklärung','Meter zuerst in Zentimeter umrechnen.')]
@@ -413,6 +563,18 @@ def math_question(f):
             b.iff(hard(),[b.set('Lösung',b.times(v('A'),v('B'))),b.set('Text2','Wie groß ist die Fläche in cm²?'),b.set('Erklärung','Fläche = Länge × Breite.')],[b.set('Lösung',b.times(2,b.plus(v('A'),v('B')))),b.set('Text2','Wie groß ist der Umfang in cm?'),b.set('Erklärung','Umfang = 2 × (Länge + Breite).')])]
     return [b.set('A',b.rand(8,24)),b.set('B',b.rand(2,7)),b.set('C',b.plus(v('A'),v('B'))),b.set('Text1',join('Mo: ',v('A'),' Drachen. Di: ',v('C'),' Drachen.')),
         b.iff(hard(),[b.set('Lösung',b.plus(v('A'),v('C'))),b.set('Text2','Wie viele Drachen an beiden Tagen zusammen?')],[b.set('Lösung',v('B')),b.set('Text2','Wie viele mehr am Dienstag?')]),b.set('Erklärung',join('Montag ',v('A'),', Dienstag ',v('C'),'.'))]
+def visual_task(f):
+    seq=[b.set('BildIndex',b.rand(1,12)),b.set('BildDaten',b.plus((f-3)*12,v('BildIndex'))),
+        b.set('A',item('BildA',v('BildDaten'))),b.set('B',item('BildB',v('BildDaten'))),b.set('C',item('BildC',v('BildDaten'))),
+        b.iff(gt('Wächter',0),[b.set('AufgabenBild',join('V',f,'-',v('BildIndex'),'-1'))],[b.set('AufgabenBild',join('V',f,'-',v('BildIndex'),'-0'))]),
+        b.set('Text1',v('AufgabenBild')),b.set('Text2','Bildaufgabe')]
+    if f==3:
+        return seq+[b.set('D',b.plus(b.times(v('A'),2),v('B'))),b.iff(gt('Wächter',0),[
+            b.set('Lösung',v('A')),b.set('Erklärung',join('Ziehe ',v('B'),' von ',v('D'),' ab und teile durch 2.'))],[
+            b.set('Lösung',v('D')),b.set('Erklärung',join('Zwei Steine und das Gewicht: ',v('A'),' + ',v('A'),' + ',v('B'),'.'))])]
+    if f==4:
+        return seq+[b.set('D',b.times(v('A'),v('B'))),b.iff(gt('Wächter',0),[b.set('Lösung',b.minus(v('D'),4)),b.set('Erklärung','Multipliziere Spalten und Reihen, ziehe 4 ab.')],[b.set('Lösung',v('D')),b.set('Erklärung','Multipliziere Spalten mit Reihen.')])]
+    return seq+[b.iff(gt('Wächter',0),[b.set('Lösung',b.plus(v('A'),b.plus(v('B'),v('C')))),b.set('Erklärung','Addiere die Werte über allen drei Balken.')],[b.set('Lösung',b.plus(v('A'),v('C'))),b.set('Erklärung','Addiere die Werte über Mo und Mi.')])]
 def math_variant(f):
     hard=lambda:gt('Wächter',0)
     if f==1:
@@ -427,12 +589,7 @@ def math_variant(f):
     if f==3:
         return [b.set('A',b.rand(2,8)),b.set('B',b.rand(2,9)),b.set('C',b.rand(1,5)),b.set('D',b.plus(b.times(v('A'),100),b.times(v('B'),10))),
             b.iff(hard(),[b.set('Text1',join('Du hast 10 Euro. Der Einkauf kostet ',v('D'),' Cent.')),b.set('Text2','Wie viel Wechselgeld in Cent?'),b.set('Lösung',b.minus(1000,v('D'))),b.set('Erklärung','10 Euro sind 1000 Cent. Ziehe den Preis ab.')],[b.set('Text1',join('Die Reise dauert ',v('A'),' Stunden.')),b.set('Text2','Wie viele Minuten sind das?'),b.set('Lösung',b.times(v('A'),60)),b.set('Erklärung','Eine Stunde hat 60 Minuten.')])]
-    if f==4:
-        return [b.set('A',b.rand(5,12)),b.set('B',b.rand(3,8)),b.set('C',2),
-            b.iff(hard(),[b.set('Text1',join('Ein Rechteck: ',v('A'),' × ',v('B'),' Kästchen.')),b.set('Text2','4 Kästchen fehlen. Wie viele bleiben?'),b.set('Lösung',b.minus(b.times(v('A'),v('B')),4)),b.set('Erklärung','Multipliziere Länge und Breite, ziehe 4 ab.')],[b.set('Text1',join('Ein Quadrat hat die Seitenlänge ',v('A'),' cm.')),b.set('Text2','Wie groß ist der Umfang in cm?'),b.set('Lösung',b.times(4,v('A'))),b.set('Erklärung','Ein Quadrat hat vier gleich lange Seiten.')])]
-    return [b.set('A',b.rand(7,18)),b.set('B',b.rand(5,15)),b.set('C',b.rand(2,9)),
-        b.set('Text1',join('Mo: ',v('A'),' | Di: ',v('B'),' | Mi: ',v('C'),' Fische.')),
-        b.iff(hard(),[b.set('Text2','Wie viele Fische an allen drei Tagen?'),b.set('Lösung',b.plus(v('A'),b.plus(v('B'),v('C')))),b.set('Erklärung','Addiere die drei Werte.')],[b.set('Text2','Wie viele Fische am Montag und Mittwoch?'),b.set('Lösung',b.plus(v('A'),v('C'))),b.set('Erklärung','Addiere den ersten und letzten Wert.')])]
+    return visual_task(f)
 HINTS=[
 ("Schau auf die Stellenwerte.","Zerlege etwa 3250 in 3000 + 200 + 50."),
 ("Überlege, ob du Gruppen bildest oder verteilst.","Drei Gruppen mit vier ergeben 12; 12 geteilt durch 3 ergibt 4."),
@@ -459,9 +616,9 @@ def is_language():return either(both(gt('Art',5),lt('Art',9)),eq('Art',14),eq('A
 def is_route():return either(eq('Art',11),eq('Art',16))
 def special_hint():
     return either(
-        both(is_math(),either(eq('Klasse',1),eq('SkillMathe',1),eq('HandSlot','Stab'))),
-        both(is_language(),either(eq('Klasse',2),eq('SkillSprache',1),eq('KopfSlot','Brille'),eq('KopfSlot','Hut'))),
-        both(is_route(),either(eq('Klasse',3),eq('SkillRoute',1),eq('HandSlot','Kompass'))),
+        both(is_math(),either(eq('Klasse',1),gt('SkillMathe',0),eq('HandSlot','Stab'))),
+        both(is_language(),either(eq('Klasse',2),gt('SkillSprache',0),eq('KopfSlot','Brille'),eq('KopfSlot','Hut'))),
+        both(is_route(),either(eq('Klasse',3),gt('SkillRoute',0),eq('HandSlot','Kompass'))),
         both(gt('Art',8),lt('Art',14),eq('HandSlot','Laterne')))
 def answer_entry(prompt,choice=False):
     # The answer is the last ask response; help never advances the turn.
@@ -473,27 +630,49 @@ def answer_entry(prompt,choice=False):
     def ok():
         if choice:return either(b.eq(b.ans(),1),b.eq(b.ans(),2),b.eq(b.ans(),3))
         return not_(b.eq(b.ans(),'h'))
-    return [enter(),b.until(ok(),body)]
+    return [enter(),b.until(ok(),body),b.set('AntwortText',b.ans())]
+def click_entry():
+    # Real Scratch buttons and number keys; no typing or Enter for choice questions.
+    return [b.set('AntwortText',''),b.until(not_(eq('AntwortText','')),[
+        b.set('KlickAntwort',0),b.set('Phase','Auswahlfrage'),b.waituntil(not_(eq('KlickAntwort',0))),b.set('Phase','Aufgabe'),
+        b.iff(eq('KlickAntwort',-1),[b.ask(join('Tipp: ',v('Hinweis'),' | Enter')),b.iff(special_hint(),[b.ask(join('Deine besondere Hilfe: ',v('Zusatz'),' | Enter'))])],[b.set('AntwortText',v('KlickAntwort'))])
+    ])]
+def bank_question():
+    # Pick the least recently seen item of this family and tier, random tie order.
+    # Eight candidates, maximum seven attempts per encounter, therefore bounded.
+    return [b.set('AuswahlStart',b.rand(0,7)),b.set('BestAlter',1000000),b.set('BestFrage',0),b.set('Kandidat',0),
+        b.repeat(8,[
+            b.set('FrageID',b.plus(1,b.mod(b.plus(v('AuswahlStart'),v('Kandidat')),8))),
+            b.iff(gt('Wächter',0),[b.change('FrageID',8)]),
+            b.set('FrageIndex',b.plus(b.times(b.minus(v('Art'),6),16),v('FrageID'))),
+            b.set('AufgabenKey',join('F',v('Art'),'-',v('FrageID'))),
+            b.iff(both(not_(b.contains('FragenBenutzt',v('AufgabenKey'))),b.lt(item('FrageZuletzt',v('FrageIndex')),v('BestAlter'))),[
+                b.set('BestAlter',item('FrageZuletzt',v('FrageIndex'))),b.set('BestFrage',v('FrageID'))]),
+            b.change('Kandidat',1)
+        ]),b.set('FrageID',v('BestFrage')),
+        b.set('FrageIndex',b.plus(b.times(b.minus(v('Art'),6),16),v('FrageID'))),
+        b.set('AufgabenKey',join('F',v('Art'),'-',v('FrageID'))),b.add('FragenBenutzt',v('AufgabenKey')),
+        b.replace('FrageZuletzt',v('FrageIndex'),b.plus(v('LernVersuche'),1)),
+        b.set('Lösung',item('FrageLösung',v('FrageIndex'))),b.set('Erklärung',item('FrageErklärung',v('FrageIndex'))),
+        b.set('AntwortArt',item('FrageTyp',v('FrageIndex'))),b.set('Akzeptiert',item('FrageAlternativen',v('FrageIndex'))),
+        b.dynback(v('AufgabenKey')),
+        b.iff(eq('AntwortArt',1),click_entry(),answer_entry('Wort, Zahl oder Ziffernfolge. h = Tipp'))]
 def standard_question():
     # Siege switches among four subject families, same engine.
-    return [b.iff(eq('Art',0),[b.set('FrageID',b.rand(1,4)),b.iff(eq('FrageID',1),[b.set('Art',2)],[b.iff(eq('FrageID',2),[b.set('Art',6)],[b.iff(eq('FrageID',3),[b.set('Art',9)],[b.set('Art',14)])])])]),
-        b.set('AntwortOK',0),*hint_fields(),b.iff(lt('Art',6),[
+    return [b.iff(eq('Art',0),[b.set('FrageID',b.plus(1,b.mod(b.minus(v('EndeIndex'),1),4))),b.iff(eq('FrageID',1),[b.set('Art',2)],[b.iff(eq('FrageID',2),[b.set('Art',6)],[b.iff(eq('FrageID',3),[b.set('Art',9)],[b.set('Art',14)])])])]),
+        b.set('AntwortOK',0),b.set('Akzeptiert',''),*hint_fields(),b.iff(lt('Art',6),[
             b.set('AufgabenKey',''),b.until(both(not_(eq('AufgabenKey','')),not_(b.contains('FragenBenutzt',v('AufgabenKey')))),[
-                b.set('A',0),b.set('B',0),b.set('C',0),b.set('D',0),b.set('AltFrage',b.rand(1,2)),
-                *[b.iff(eq('Art',f),[b.iff(eq('AltFrage',1),math_question(f),math_variant(f))]) for f in range(1,6)],
+                b.set('A',0),b.set('B',0),b.set('C',0),b.set('D',0),b.set('AufgabenBild','Rechnen'),b.set('AltFrage',b.rand(1,2)),
+                b.iff(eq('Art',3),[b.set('AltFrage',b.rand(1,3))]),
+                *[b.iff(eq('Art',f),[b.iff(eq('AltFrage',1),math_question(f),([b.iff(eq('AltFrage',3),visual_task(3),math_variant(3))] if f==3 else math_variant(f)))]) for f in range(1,6)],
                 b.set('AufgabenKey',join('M',v('Art'),'-',v('Text1'),'-',v('Text2')))
             ]),b.add('FragenBenutzt',v('AufgabenKey')),
-            b.back('Rechnen'),b.showvar('Text1'),b.showvar('Text2'),*answer_entry('Deine Zahl (ohne Einheit; h = Tipp):'),
+            b.dynback(v('AufgabenBild')),b.iff(eq('AufgabenBild','Rechnen'),[b.showvar('Text1'),b.showvar('Text2')]),*answer_entry('Deine Zahl (ohne Einheit; h = Tipp):'),
             b.showvar('Text1',False),b.showvar('Text2',False)
         ],[
-            b.set('AufgabenKey',''),b.until(both(not_(eq('AufgabenKey','')),not_(b.contains('FragenBenutzt',v('AufgabenKey')))),[
-                b.iff(gt('Wächter',0),[b.set('FrageID',b.rand(9,16))],[b.set('FrageID',b.rand(1,8))]),
-                b.set('AufgabenKey',join('F',v('Art'),'-',v('FrageID')))
-            ]),b.add('FragenBenutzt',v('AufgabenKey')),
-            *[b.iff(eq('Art',f),[b.iff(eq('FrageID',i),[b.back(f'F{f}-{i}'),b.set('Lösung',ans),b.set('Erklärung',expl),b.set('AntwortArt',1 if isinstance(ans,int) else 2)]) for i,(_,opts,ans,expl) in enumerate(bank,1)]) for f,bank in BANK.items()],
-            b.iff(eq('AntwortArt',1),answer_entry('Wähle 1, 2 oder 3. h = Tipp',True),answer_entry('Wort, Zahl oder Ziffernfolge. h = Tipp'))
+            *bank_question()
         ]),
-        b.iff(b.eq(b.ans(),v('Lösung')),[b.set('AntwortOK',1),b.change('LernRichtig',1),b.play('Fanfare')],[b.play('Versuch')]),
+        b.iff(either(b.eq(v('AntwortText'),v('Lösung')),both(gt('Art',5),eq('AntwortArt',2),not_(eq('AntwortText','')),not_(b.has(v('AntwortText'),'|')),b.has(join('|',v('Akzeptiert'),'|'),join('|',v('AntwortText'),'|')))),[b.set('AntwortOK',1),b.change('LernRichtig',1),b.play('Fanfare')],[b.play('Versuch')]),
         b.change('LernVersuche',1),b.back('Feedback'),b.iff(eq('AntwortOK',1),[b.ask(join('Richtig! ',v('Erklärung'),' | Enter'))],[b.ask(join('Noch nicht. Lösung: ',v('Lösung'),'. ',v('Erklärung'),' | Enter'))])]
 def parc_question():
     # Movement and collision logic share the exact same row-major grid as the artwork.
@@ -509,7 +688,7 @@ def parc_question():
     ]),b.add('FragenBenutzt',v('AufgabenKey')),
     *[b.iff(eq('FrageID',i),[b.back('Parcours '+str(i)),b.set('Raster',g),b.set('Schrittlimit',n)]) for i,(g,n) in enumerate(MAZES,1)],
     b.iff(eq('FußSlot','Stiefel'),[b.change('Schrittlimit',2)]),
-    b.iff(eq('SkillRoute',1),[b.change('Schrittlimit',2)]),
+    b.iff(gt('SkillRoute',0),[b.change('Schrittlimit',b.times(v('SkillRoute'),2))]),
     b.set('PX',1),b.set('PY',1),b.set('Schritte',0),b.set('Abbruch',0),b.set('AntwortOK',0),b.showvar('Schritte'),b.showvar('Schrittlimit'),
     b.ask('Lies die Karte. Enter = Start, danach Pfeile oder Felder anklicken.'),
     b.set('Phase','Parcours'),b.until(done(),[
@@ -532,7 +711,7 @@ GEAR=[(7,'Brille der Großbuchstaben','KopfSlot','Brille'),(2,'Zählstab der Zah
 def reward():
     return [b.iff(both(lt('Besuch',33),b.eq(item('BeuteMarke',v('Besuch')),0)),[
         b.replace('BeuteMarke',v('Besuch'),1),
-        *[b.iff(both(eq('Art',f),not_(b.contains('Beute',name))),[b.add('Beute',name),b.iff(eq(slot,'leer'),[b.set(slot,short)]),*note('Beute: '+name+'! Im Rucksack kannst du sie ausrüsten.')]) for f,name,slot,short in GEAR]
+        *[b.iff(both(eq('Art',f),not_(b.contains('Beute',name))),[b.add('Beute',name),b.iff(eq(slot,'leer'),[b.set(slot,short)]),*report('Beute: '+name+'!',1.5)]) for f,name,slot,short in GEAR]
     ])]
 def honig(n):
     return [b.change('Honig',-n),b.set('HonigGenutzt',1)]
@@ -541,7 +720,7 @@ def allowed_honey(n):
 def example():
     return [*honig(1),*hint_fields(),*note(join('Summse: ',v('Zusatz')))]
 def hive_loop():
-    return [b.set('Phase','Hain'),b.iff(eq('Entdeckt',0),[b.set('Entdeckt',1),*note('Professorin Summse: Wörter sind mein Nektar. Ich bin nur für dich da!')]),b.back('Hain'),b.showvar('AnzahlWörter'),b.set('Eingabe',''),
+    return [b.set('Phase','Hain'),b.iff(eq('Entdeckt',0),[b.set('Entdeckt',1),*note('Professorin Summse: Wörter sind mein Nektar. Ich bin nur für dich da!')]),b.back('Hain'),b.showvar('AnzahlWörter'),b.set('Meldung','Finde Wörter mit E!'),b.showvar('Meldung'),b.set('Eingabe',''),
         b.until(eq('Eingabe','0'),[
             b.ask('Dein Wort (0 = zurück, ? = Wortfunde):'),b.set('Eingabe',b.ans()),
             b.iff(eq('Eingabe','?'),[b.showlist('Gefunden'),b.ask('Deine Wortfunde. Enter = weiter'),b.showlist('Gefunden',False)]),
@@ -549,11 +728,11 @@ def hive_loop():
                 b.set('Fehlerwort',0),b.set('I',1),
                 b.repeat(b.length(v('Eingabe')),[b.iff(not_(b.has(LETTERS.lower(),b.letter(v('I'),v('Eingabe')))),[b.set('Fehlerwort',1)]),b.change('I',1)]),
                 b.iff(both(b.gt(b.length(v('Eingabe')),2),b.lt(b.length(v('Eingabe')),33),b.has(v('Eingabe'),'e'),eq('Fehlerwort',0)),[
-                    b.iff(b.contains('Gefunden',v('Eingabe')),[b.ask('Schon gefunden! Enter.')],[
-                        b.iff(b.contains('Wortliste',v('Eingabe')),[b.add('Gefunden',v('Eingabe')),b.change('Honig',1),b.change('XP',1),b.change('AnzahlWörter',1),*levels(),b.play('Honig'),b.ask('Summse: köstlich! +1 Honig, +1 XP. Enter.')],[b.ask('Nicht in unserem Spielwortschatz. Das Wort kann trotzdem gültig sein. Enter.')])])
-                ],[b.ask('Mindestens 3 Zeichen, E als Pflichtbuchstabe, nur die Blütenbuchstaben. Enter.')])
+                    b.iff(b.contains('Gefunden',v('Eingabe')),[b.set('Meldung','Das Wort hast du schon gefunden.')],[
+                        b.iff(b.contains('Wortliste',v('Eingabe')),[b.set('Punkt',('rep',b.new('data_itemnumoflist',{'ITEM':v('Eingabe')},{'LIST':['Wortliste',lists['Wortliste']]}))),b.add('Gefunden',item('WortAnzeige',v('Punkt'))),b.set('Meldung',join(item('WortAnzeige',v('Punkt')),'! +1 Honig, +1 XP')),b.change('Honig',1),b.change('XP',1),b.change('AnzahlWörter',1),*levels(),b.play('Honig')],[b.set('Meldung','Nicht in unserer Wortliste. Kann trotzdem stimmen.')])])
+                ],[b.set('Meldung','Mind. 3 Zeichen, E Pflicht, nur Blütenbuchstaben.')])
             ])
-        ]),b.showvar('AnzahlWörter',False),*overview()]
+         ]),b.showvar('AnzahlWörter',False),b.set('Meldung','Summse wartet auf weitere Wörter.'),*overview()]
 def workshop():
     return [b.back('Werkstatt'),b.showlist('Beute',False),b.showvar('Skill',False),
         b.ask('Erste ganze Zahl zwischen 1 und 100:'),
@@ -579,27 +758,40 @@ def inventory():
             ]) for i,(_,name,slot,short) in enumerate(GEAR,1)],
             b.iff(eq('HilfeWahl',7),[
                 b.iff(gt('Skill',0),[
-                    *choose('Skill: 1 Mathe, 2 Sprache, 3 Route, 0 zurück',[0,1,2,3]),b.set('J',b.ans()),
-                    *[b.iff(eq('J',i),[b.iff(eq(n,0),[b.set(n,1),b.change('Skill',-1),b.ask('Fertigkeit gelernt! Enter.')],[b.ask('Schon gelernt. Punkt bleibt erhalten. Enter.')])]) for i,n in enumerate(['SkillMathe','SkillSprache','SkillRoute'],1)]
+                    *choose(join('Skill: 1 Mathe ',v('SkillMathe'),'/3, 2 Sprache ',v('SkillSprache'),'/3, 3 Route ',v('SkillRoute'),'/3, 0 zurück'),[0,1,2,3]),b.set('J',b.ans()),
+                    *[b.iff(eq('J',i),[b.iff(lt(n,3),[b.change(n,1),b.change('Skill',-1),b.ask(join('Fertigkeit Stufe ',v(n),' gelernt! Enter.'))],[b.ask('Schon auf Stufe 3. Punkt bleibt erhalten. Enter.')])]) for i,n in enumerate(['SkillMathe','SkillSprache','SkillRoute'],1)]
                 ],[b.ask('Du erhältst einen Skillpunkt pro 100 XP. Enter.')])
             ]),b.iff(eq('HilfeWahl',8),workshop()),b.iff(eq('HilfeWahl',9),learnbook())
         ]),b.showlist('Beute',False),b.showvar('Skill',False),*overview()]
+# Reuse native Scratch routines. All share the single game controller.
+def install(name,fn,number):
+    body=fn()
+    b.procedure(name,body,40+(number%3)*510,40+(number//3)*1050)
+    return lambda:[b.call(name)]
+count_owners=install('Zähle blaue und rote Fahnen',count_owners,1)
+levels=install('Aktualisiere Heldenstufe',levels,2)
+bfs=install('Berechne erreichbare Stätten',bfs,3)
+overview=install('Zeige die Weltkarte',overview,4)
+question=install('Stelle eine Lernaufgabe',question,5)
+hive_loop=install('Besuche Professorin Summse',hive_loop,6)
+inventory=install('Öffne den Rucksack',inventory,7)
 # Startup resets mutable lists, never source content. 
 main=[b.visible(False)]
 for n in V:main.append(b.set(n,'Start' if n=='Phase' else 0))
 for n,values in initial.items():
-    if n in ('Besitz','Schutz','Ertrag','BeuteMarke','Gefunden','Beute','FragenBenutzt','Eltern','Warteschlange','Route'):
+    if n in ('Besitz','Schutz','Ertrag','BeuteMarke','Gefunden','Beute','FragenBenutzt','Eltern','Distanz','FachBesitz','Warteschlange','Route','FrageZuletzt'):
         main.append(b.clear(n))
         if n=='Besitz':main += [b.repeat(32,[b.add(n,0)]),b.add(n,1),b.add(n,2)]
         elif n in ('Schutz','Ertrag','BeuteMarke'):main.append(b.repeat(34,[b.add(n,0)]))
-main += [b.showvar('Text1',False),b.showvar('Text2',False),b.showvar('AnzahlWörter',False),b.showvar('Skill',False),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('Profilcode',False),b.showlist('Gefunden',False),b.showlist('Beute',False),b.set('Runde',1),b.set('Stufe',1),b.set('KopfSlot','leer'),b.set('HandSlot','leer'),b.set('FußSlot','leer'),b.set('BOrt',33),b.set('ROrt',34),
-    *reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),b.back('Start'),*choose('1 = Schulmission, 2 = Kampagne',[1,2]),b.set('Modus',b.ans()),b.iff(eq('Modus',1),[b.set('Limit',4)],[b.set('Limit',24)]),
+        elif n=='FrageZuletzt':main.append(b.repeat(len(TASKS),[b.add(n,0)]))
+main += [b.showvar('Text1',False),b.showvar('Text2',False),b.showvar('AnzahlWörter',False),b.showvar('Skill',False),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('Profilcode',False),b.showvar('Meldung',False),b.showlist('Gefunden',False),b.showlist('Beute',False),b.set('Runde',1),b.set('Stufe',1),b.set('Musik',1),b.set('KopfSlot','leer'),b.set('HandSlot','leer'),b.set('FußSlot','leer'),b.set('BOrt',33),b.set('ROrt',34),
+    *reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),b.back('Start'),*choose('1 = Schulmission, 2 = Kampagne',[1,2]),b.set('Modus',b.ans()),b.iff(eq('Modus',1),[b.set('Limit',4),b.replace('Besitz',3,1),b.replace('Besitz',4,1),b.replace('Besitz',5,2),b.replace('Besitz',6,2),*[b.replace('Schutz',i,1) for i in (3,4,5,6)],b.set('BOrt',4),b.set('ROrt',5),*reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),*count_owners()],[b.set('Limit',24)]),
     b.back('Name'),b.ask('Dein Fantasyname:'),b.set('Held',b.ans()),b.back('Gestalt'),*choose('Gestalt: 1 Eule, 2 Waschbär, 3 Gans',[1,2,3]),b.set('Gestalt',b.ans()),b.back('Klasse'),*choose('Klasse: 1 Zahlenritter, 2 Wortmagier, 3 Entdecker',[1,2,3]),b.set('Klasse',b.ans()),
-    *note('Klicke eine neutrale Stätte an. Du reist über erlaubte Wege. Der Gegner spielt erst nach deiner Aufgabe.'),*overview()]
+    b.iff(eq('Modus',1),[*note('Grenzmission: Beide Reiche halten 2 Orte. Erobere die rote Stätte am Brückenende oder einen neutralen Ort.')],[*note('Klicke eine neutrale Stätte an. Du reist über erlaubte Wege. Der Gegner spielt erst nach deiner Aufgabe.')]),b.set('Meldung','Wähle eine Stätte. Dein Gegner wartet.'),*overview()]
 # One player map interaction loop. Special selection 35 Hain, 36 bag, 37 view.
-turn=[b.set('Auswahl',0),b.waituntil(gt('Auswahl',0)),b.set('Phase','Menü'),
+turn=[b.set('Auswahl',0),b.waituntil(gt('Auswahl',0)),b.set('Phase','Menü'),b.showvar('Meldung',False),
       b.iff(eq('Auswahl',35),hive_loop(),[b.iff(eq('Auswahl',36),inventory(),[
-        b.iff(eq('Auswahl',37),[b.iff(eq('Ansicht',0),[b.set('Ansicht',1),*refresh_page('BX','BY')],[b.set('Ansicht',0),b.set('Seite',1),b.back('Übersicht')]),b.set('Phase','Karte')],[
+        b.iff(eq('Auswahl',37),[b.iff(eq('Ansicht',0),[b.set('Ansicht',1),*refresh_page('BX','BY')],[b.set('Ansicht',0),b.set('Seite',1),b.back('Übersicht')]),b.set('Phase','Karte'),b.showvar('Meldung')],[
             b.set('Besuch',v('Auswahl')),b.set('Besitzer',item('Besitz',v('Besuch'))),
             b.iff(eq('Besitzer',1),[
                 b.iff(both(lt('Besuch',33),allowed_honey(3),b.eq(item('Schutz',v('Besuch')),1)),[
@@ -611,13 +803,15 @@ turn=[b.set('Auswahl',0),b.waituntil(gt('Auswahl',0)),b.set('Phase','Menü'),
                 b.iff(both(b.gt(item('Eltern',v('Besuch')),0),either(lt('Besuch',33),can_siege(1))),[
                     b.set('Phase','Reise Blau'),*route('BX','BY'),
                     b.set('Phase','Briefing'),b.set('Wächter',item('Schutz',v('Besuch'))),b.iff(eq('Besitzer',2),[b.iff(eq('Wächter',0),[b.set('Wächter',1)])]),
-                    b.set('Extra',0),b.set('HilfeWahl',0),b.set('Art',item('Typ',v('Besuch'))),b.back('Briefing'),
+                    b.set('Extra',0),b.set('HilfeWahl',0),b.set('Art',item('Typ',v('Besuch'))),
+                    b.iff(both(is_math(),gt('SkillMathe',1)),[b.set('Extra',b.minus(v('SkillMathe'),1))]),b.iff(both(is_language(),gt('SkillSprache',1)),[b.set('Extra',b.minus(v('SkillSprache'),1))]),b.back('Briefing'),
+                    b.iff(gt('Art',0),[b.set('Meldung',item('WächterSpruch',v('Art')))],[b.set('Meldung','Brokkolbert: Nicht meine Mittwochskrone!')]),b.showvar('Meldung'),
                     b.until(either(eq('HilfeWahl',1),eq('HilfeWahl',2)),[
                         *choose(join(item('Namen',v('Besuch')),' · ',('Wächter '),v('Wächter'),' | 1 Start, 2 zurück, 3/4 Honig'),[1,2,3,4]),b.set('HilfeWahl',b.ans()),
                         b.iff(eq('HilfeWahl',3),[b.iff(allowed_honey(1),example(),[*note('Honig fehlt oder wurde in dieser Runde schon genutzt.')]),b.back('Briefing')]),
-                        b.iff(eq('HilfeWahl',4),[b.iff(allowed_honey(2),[*honig(2),b.set('Extra',1),*note('Eine zusätzliche Reparaturaufgabe ist freigeschaltet.')],[*note('Honig fehlt oder wurde in dieser Runde schon genutzt.')]),b.back('Briefing')])
+                        b.iff(eq('HilfeWahl',4),[b.iff(both(allowed_honey(2),lt('Extra',2)),[*honig(2),b.change('Extra',1),*note('Eine zusätzliche Reparaturaufgabe ist freigeschaltet.')],[*note('Honig fehlt, schon genutzt oder Korrekturlimit erreicht.')]),b.back('Briefing')])
                     ]),
-                    b.iff(eq('HilfeWahl',2),[*reset_pos('BX','BY','BOrt'),*overview()],[
+                    b.showvar('Meldung',False),b.iff(eq('HilfeWahl',2),[*reset_pos('BX','BY','BOrt'),*overview()],[
                         b.set('BOrt',v('Besuch')),b.set('Phase','Aufgabe'),b.set('Gewonnen',0),b.set('Treffer',0),b.set('Reparatur',0),b.clear('FragenBenutzt'),
                         b.set('Art',item('Typ',v('Besuch'))),b.set('Anzahl',b.plus(3,v('Wächter'))),b.iff(eq('Modus',1),[b.change('Anzahl',-1)]),
                         b.iff(eq('Besuch',34),[b.set('Anzahl',5),b.set('Wächter',1)]),b.set('Bedarf',b.minus(v('Anzahl'),1)),b.set('EndeIndex',1),
@@ -628,10 +822,10 @@ turn=[b.set('Auswahl',0),b.waituntil(gt('Auswahl',0)),b.set('Phase','Menü'),
                             b.iff(eq('AntwortOK',1),[b.change('Treffer',1),b.iff(both(lt('Besuch',33),b.lt(item('Ertrag',v('Besuch')),30)),[b.change('XP',10),b.replace('Ertrag',v('Besuch'),b.plus(item('Ertrag',v('Besuch')),10)),*levels()])]),b.change('EndeIndex',1)
                         ]),
                         b.set('Phase','Auflösung'),b.iff(b.gt(v('Treffer'),b.minus(v('Bedarf'),1)),[
-                            b.replace('Besitz',v('Besuch'),1),b.replace('Schutz',v('Besuch'),1),b.set('Gewonnen',1),b.play('Fanfare'),*reward(),
-                            b.iff(eq('Besuch',34),[b.set('Sieg',1)],[*note(join('Erobert: ',item('Namen',v('Besuch')),'. Dein Wächter übernimmt!'))])
+                            b.replace('Besitz',v('Besuch'),1),b.replace('Schutz',v('Besuch'),1),b.set('Gewonnen',1),b.play('Fanfare'),*count_owners(),*reward(),
+                            b.iff(eq('Besuch',34),[b.set('Sieg',1)],[*report(join('Erobert: ',item('Namen',v('Besuch')),'!'))])
                         ],[
-                            b.iff(eq('Wächter',2),[b.replace('Schutz',v('Besuch'),1)]),*note(join('Noch nicht erobert: ',v('Treffer'),' von ',v('Anzahl'),'. Dein Lernfortschritt bleibt.'))
+                            b.iff(eq('Wächter',2),[b.replace('Schutz',v('Besuch'),1)]),*report(join('Noch nicht erobert: ',v('Treffer'),'/',v('Anzahl'),'. XP bleiben.'))
                         ]),*count_owners(),b.set('Phase','Gegenzug')
                     ])
                 ],[*note('Dieser Ort ist derzeit nicht erreichbar. Nimm zuerst eine Stätte auf dem Weg ein.'),*overview()])
@@ -642,10 +836,14 @@ turn=[b.set('Auswahl',0),b.waituntil(gt('Auswahl',0)),b.set('Phase','Menü'),
 enemy=[b.set('Akteur',2),b.set('Start',v('ROrt')),*subject_count(2),*bfs(),b.set('BestWert',-1000),b.set('BestZiel',0),b.set('I',1),
     b.repeat(34,[
         b.iff(both(b.gt(item('Eltern',v('I')),0),not_(b.eq(item('Besitz',v('I')),2)),either(lt('I',33),both(eq('I',33),can_siege(2)))),[
-            b.set('Zielwert',b.rand(0,5)),b.iff(b.eq(item('Besitz',v('I')),0),[b.change('Zielwert',30)],[b.change('Zielwert',10)]),
-            b.iff(eq('I',33),[b.change('Zielwert',50)]),
-            b.change('Zielwert',b.times(-.2,b.plus(b.mathop('abs',b.minus(item('X',v('I')),v('RX'))),b.mathop('abs',b.minus(item('Y',v('I')),v('RY')))))),
-            b.iff(b.eq(item('Schutz',v('I')),2),[b.change('Zielwert',-5)]),
+            b.set('Zielwert',b.rand(0,5)),b.iff(b.eq(item('Besitz',v('I')),0),[b.change('Zielwert',26)],[b.change('Zielwert',18)]),
+            b.iff(eq('I',33),[b.change('Zielwert',60)]),
+            b.change('Zielwert',b.times(-3,item('Distanz',v('I')))),
+            b.change('Zielwert',b.times(.18,b.minus(64,item('X',v('I'))))),
+            b.iff(either(eq('I',4),eq('I',5),eq('I',20),eq('I',21)),[b.change('Zielwert',8)]),
+            b.iff(both(b.gt(item('FachID',v('I')),0),b.lt(item('FachID',v('I')),5),b.eq(item('FachBesitz',item('FachID',v('I'))),0)),[b.change('Zielwert',10)]),
+            b.iff(b.eq(item('Schutz',v('I')),2),[b.change('Zielwert',-9)]),
+            b.iff(eq('I',v('ROrt')),[b.change('Zielwert',-6)]),
             b.iff(b.gt(v('Zielwert'),v('BestWert')),[b.set('BestWert',v('Zielwert')),b.set('BestZiel',v('I'))])
         ]),b.change('I',1)]),
     b.iff(gt('BestZiel',0),[
@@ -653,20 +851,23 @@ enemy=[b.set('Akteur',2),b.set('Start',v('ROrt')),*subject_count(2),*bfs(),b.set
         b.set('Phase','Gegnerprüfung'),b.set('Gewonnen',0),
         b.iff(eq('Besitzer',0),[b.set('Gewonnen',1)],[
             b.set('Anzahl',b.plus(3,v('Wächter'))),b.iff(eq('Modus',1),[b.change('Anzahl',-1)]),b.iff(eq('Ziel',33),[b.set('Anzahl',5)]),
+            b.set('GegnerChance',65),b.iff(b.eq(item('FachID',v('Ziel')),2),[b.set('GegnerChance',60)]),b.iff(b.eq(item('FachID',v('Ziel')),3),[b.set('GegnerChance',68)]),b.iff(b.eq(item('FachID',v('Ziel')),4),[b.set('GegnerChance',58)]),b.iff(eq('Modus',1),[b.set('GegnerChance',52)]),b.iff(eq('Wächter',2),[b.change('GegnerChance',-15)]),
             b.set('Treffer',0),b.set('Reparatur',0),
-            b.repeat(v('Anzahl'),[b.iff(b.lt(b.rand(1,100),69),[b.change('Treffer',1)],[b.iff(eq('Reparatur',0),[b.set('Reparatur',1),b.iff(b.lt(b.rand(1,100),69),[b.change('Treffer',1)])])])]),
+            b.repeat(v('Anzahl'),[b.iff(b.lt(b.rand(1,100),b.plus(v('GegnerChance'),1)),[b.change('Treffer',1)],[b.iff(eq('Reparatur',0),[b.set('Reparatur',1),b.iff(b.lt(b.rand(1,100),b.plus(v('GegnerChance'),1)),[b.change('Treffer',1)])])])]),
             b.iff(b.gt(v('Treffer'),b.minus(v('Anzahl'),2)),[b.set('Gewonnen',1)])
         ]),
-        b.iff(eq('Gewonnen',1),[b.replace('Besitz',v('Ziel'),2),b.replace('Schutz',v('Ziel'),1),b.iff(eq('Ziel',33),[b.set('Sieg',2)]),
-            *note(join('Brokkolbert erobert ',item('Namen',v('Ziel')),' und stellt einen Wächter auf.'))],
-            [b.iff(eq('Wächter',2),[b.replace('Schutz',v('Ziel'),1)]),*note(join('Dein Wächter bei ',item('Namen',v('Ziel')),' hat Brokkolbert aufgehalten!'))])
-    ],[*note('Brokkolbert findet keinen weiteren erreichbaren Ort.')]),
+        b.iff(eq('Gewonnen',1),[b.replace('Besitz',v('Ziel'),2),b.replace('Schutz',v('Ziel'),1),b.iff(both(eq('Modus',2),b.eq(b.mod(v('Runde'),3),0),lt('Ziel',33)),[b.replace('Schutz',v('Ziel'),2)]),b.iff(eq('Ziel',33),[b.set('Sieg',2)]),*count_owners(),
+            *report(join('Rot erobert: ',item('Namen',v('Ziel')),'!'))],
+            [b.iff(eq('Wächter',2),[b.replace('Schutz',v('Ziel'),1)]),*report(join('Wächter hält: ',item('Namen',v('Ziel')),'!'))])
+    ],[*report('Brokkolbert findet keinen erreichbaren Ort.')]),
     *count_owners(),b.iff(both(eq('Sieg',0),either(eq('Blau',32),eq('Rot',32),not_(lt('Runde',v('Limit'))))),[
         b.iff(b.gt(v('Blau'),v('Rot')),[b.set('Sieg',1)],[b.iff(b.lt(v('Blau'),v('Rot')),[b.set('Sieg',2)],[b.set('Sieg',3)])])]),
     b.change('Runde',1),b.set('HonigGenutzt',0),*overview()]
+b.procedure('Spiele den menschlichen Zug',turn,550,3190)
+b.procedure('Spiele Brokkolberts Zug',enemy,1060,3190)
 main += [b.until(gt('Sieg',0),[
-    *turn,b.iff(both(eq('Phase','Gegenzug'),eq('Sieg',0)),enemy)
-]),b.set('Phase','Ende'),b.back('Ende'),b.showlist('Beute'),
+    b.call('Spiele den menschlichen Zug'),b.iff(both(eq('Phase','Gegenzug'),eq('Sieg',0)),[b.call('Spiele Brokkolberts Zug')])
+]),b.set('Phase','Ende'),b.showvar('Meldung',False),b.back('Ende'),b.showlist('Beute'),
 b.ask(join('Ergebnis: ',v('Blau'),' blau / ',v('Rot'),' rot. ',v('LernRichtig'),' richtige Antworten; ',v('Korrekturen'),' Korrekturen. Enter.')),
 b.iff(eq('Sieg',1),[b.ask('Du gewinnst die Wissenskrone! Mittwoch bleibt Mittwoch.')],[b.iff(eq('Sieg',2),[b.ask('Brokkolbert gewinnt diesmal. Du behältst dein Wissen und deine Erfahrung.')],[b.ask('Unentschieden! Die Krone bleibt im Museum.')])]),
 # Compact, human-readable, versioned export. No private name, no hidden server.
@@ -682,8 +883,12 @@ for key,delta,cond in [
     ('up arrow',-4,lambda:b.gt(v('Seite'),5)),
     ('down arrow',4,lambda:b.lt(v('Seite'),14))]:
     b.hat('event_whenkeypressed',[b.iff(both(eq('Phase','Karte'),eq('Ansicht',1),cond()),[b.change('Seite',delta),b.dynback(v('Seite'))])],400,900,{'KEY_OPTION':[key,None]})
+# Selection shortcuts write only the input mailbox; no ownership/rules mutation.
+for key,val in [('1',1),('2',2),('3',3),('h',-1)]:
+    b.hat('event_whenkeypressed',[b.iff(both(eq('Phase','Auswahlfrage'),eq('KlickAntwort',0)),[b.set('KlickAntwort',val)])],400,1000,{'KEY_OPTION':[key,None]})
+b.hat('event_whenkeypressed',[b.iff(eq('Musik',1),[b.set('Musik',0)],[b.set('Musik',1)])],420,1100,{'KEY_OPTION':['m',None]})
 # Map rendering and input sprites: no ownership writes. View is pure projection.
-def is_map(bb):return bb.either(bb.eq(bb.var('Phase'),'Karte'),bb.either(bb.eq(bb.var('Phase'),'Reise Blau'),bb.eq(bb.var('Phase'),'Reise Rot')))
+def is_map(bb):return bb.either(bb.eq(bb.var('Phase'),'Karte'),bb.either(bb.eq(bb.var('Phase'),'Kartenmeldung'),bb.either(bb.eq(bb.var('Phase'),'Reise Blau'),bb.eq(bb.var('Phase'),'Reise Rot'))))
 def draw_coord(bb,x,y):
     # overview scale 6; close view 24. World top-left = stage (-192,137).
     return [bb.iff(bb.eq(bb.var('Ansicht'),0),[
@@ -703,8 +908,8 @@ for i,(x,y) in enumerate(coords,1):
         q.iff(q.both(is_map(q),in_page(q,lambda:x,lambda:y)),[
             *draw_coord(q,lambda:x,lambda:y),q.iff(q.eq(q.var('Ansicht'),0),[q.new('looks_setsizeto',{'SIZE':58})],[q.new('looks_setsizeto',{'SIZE':100})]),
             q.iff(q.eq(boost(),2),[q.dynco(q.join(owner(),'-1'))],[q.dynco(q.join(owner(),'-0'))]),
-            q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q.either(q.eq(q.var('HandSlot'),'Kompass'),q.eq(q.var('SkillRoute'),1))),[
-                q.iff(q.gt(q.item('Eltern',i),0),[q.new('looks_seteffectto',{'VALUE':12},{'EFFECT':['BRIGHTNESS',None]})],[q.new('looks_seteffectto',{'VALUE':-25},{'EFFECT':['BRIGHTNESS',None]})])
+            q.iff(q.eq(q.var('Phase'),'Karte'),[
+                q.iff(q.gt(q.item('Eltern',i),0),[q.new('looks_seteffectto',{'VALUE':8},{'EFFECT':['BRIGHTNESS',None]})],[q.new('looks_seteffectto',{'VALUE':-22},{'EFFECT':['BRIGHTNESS',None]})])
             ],[q.new('looks_cleargraphiceffects')]),q.visible(True)
         ],[q.visible(False)]),q.wait(.05)
     ])])
@@ -723,7 +928,7 @@ q=B()
 bee_body=circle(25,25,23,'#f5de93','#8c784c')+'<ellipse cx="17" cy="15" rx="9" ry="13" fill="#c6e1e9"/><ellipse cx="34" cy="15" rx="9" ry="13" fill="#c6e1e9"/><ellipse cx="25" cy="30" rx="17" ry="12" fill="#edb94e" stroke="#675740" stroke-width="2"/><path d="M17 20V40M29 19V41" stroke="#675740" stroke-width="5"/><circle cx="40" cy="27" r="2" fill="#263946"/>'
 bee=asset('Summse',svg(50,50,bee_body),25,25)
 q.hat('event_whenflagclicked',[q.visible(False),q.forever([
-    q.iff(q.both(is_map(q),in_page(q,lambda:1,lambda:10)),[*draw_coord(q,lambda:1,lambda:10),
+    q.iff(q.both(is_map(q),in_page(q,lambda:7,lambda:11)),[*draw_coord(q,lambda:7,lambda:11),
         q.iff(q.eq(q.var('Ansicht'),0),[q.new('looks_setsizeto',{'SIZE':55})],[q.new('looks_setsizeto',{'SIZE':80})]),q.visible(True)],[q.visible(False)]),q.wait(.05)])])
 q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q.eq(q.var('Auswahl'),0)),[q.set('Auswahl',35)])],400,40)
 targets.append(sprite('Buchstabenhain',q,bee,layer=43))
@@ -735,9 +940,24 @@ for i,(label,col,y) in enumerate([('HAIN','#806c39',85),('BEUTE','#695d86',40),(
     q.hat('event_whenflagclicked',[q.go(216,y),q.forever([q.visible(False),q.iff(q.eq(q.var('Phase'),'Karte'),[q.visible(True),q.wait(.05)],[q.wait(.05)])])])
     q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q.eq(q.var('Auswahl'),0)),[q.set('Auswahl',i)])],400,40)
     targets.append(sprite(label,q,control_art(label,label,col),layer=50+i))
+# Full answer-card hit areas are native sprites; visible gold outline and arrow.
+for choice in (1,2,3):
+    q=B(); y=180-(165+20+(choice-1)*44)
+    art=asset('Wählen',svg(434,40,'<rect x="1" y="1" width="432" height="38" rx="7" fill="#eacb87" fill-opacity=".08" stroke="#d7bb79" stroke-width="1"/><path d="M412 14l9 6l-9 6z" fill="#d7bb79"/>'),217,20)
+    q.hat('event_whenflagclicked',[q.go(0,y),q.forever([q.iff(q.eq(q.var('Phase'),'Auswahlfrage'),[q.visible(True)],[q.visible(False)]),q.wait(.025)])])
+    q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Auswahlfrage'),q.eq(q.var('KlickAntwort'),0)),[q.set('KlickAntwort',choice)])],400,40)
+    targets.append(sprite('Antwort '+str(choice),q,art,layer=110+choice))
+# Ambient music is independent of the controller and silent while learning.
+q=B()
+q.hat('event_whenflagclicked',[q.visible(False),q.forever([
+    q.iff(q.both(is_map(q),q.eq(q.var('Musik'),1)),[
+        q.new('sound_playuntildone',{'SOUND_MENU':q.menu('sound_sounds_menu','SOUND_MENU','Morgenfeder')})]),q.wait(.2)])])
+q.hat('event_whenflagclicked',[q.forever([
+    q.iff(q.both(is_map(q),q.eq(q.var('Musik'),1)),[q.new('sound_setvolumeto',{'VOLUME':18})],[q.new('sound_setvolumeto',{'VOLUME':0})]),q.wait(.1)])],400,40)
+targets.append(sprite('Kartenmusik',q,asset('Musik',svg(1,1,''),0,0),[MUSIC],layer=120))
 stage=dict(isStage=True,name='Stage',variables={id:[n,0] for n,id in vars.items()},lists={lists[n]:[n,initial[n]] for n in L},broadcasts={},blocks={},comments={},currentCostume=0,costumes=backs,sounds=[],volume=80,layerOrder=0,tempo=60,videoTransparency=50,videoState='off',textToSpeechLanguage=None)
 monitor=[]
-for n,x,y,visible in [('Runde',5,4,True),('Blau',88,4,True),('Rot',161,4,True),('XP',236,4,True),('Stufe',305,4,True),('Honig',384,4,True),('Text1',25,180,False),('Text2',25,210,False),('AnzahlWörter',25,82,False),('Skill',320,105,False),('Schritte',8,26,False),('Schrittlimit',170,26,False),('Profilcode',8,302,False)]:
+for n,x,y,visible in [('Runde',5,4,True),('Blau',88,4,True),('Rot',161,4,True),('XP',236,4,True),('Stufe',305,4,True),('Honig',384,4,True),('Text1',25,180,False),('Text2',25,210,False),('AnzahlWörter',25,82,False),('Skill',320,105,False),('Schritte',8,26,False),('Schrittlimit',170,26,False),('Profilcode',8,302,False),('Meldung',5,24,False)]:
     monitor.append(dict(id=vars[n],mode='default',opcode='data_variable',params={'VARIABLE':n},spriteName=None,value=0,width=0,height=0,x=x,y=y,visible=visible,sliderMin=0,sliderMax=100,isDiscrete=True))
 monitor.append(dict(id=lists['Gefunden'],mode='list',opcode='data_listcontents',params={'LIST':'Gefunden'},spriteName=None,value=[],width=150,height=190,x=12,y=88,visible=False))
 monitor.append(dict(id=lists['Beute'],mode='list',opcode='data_listcontents',params={'LIST':'Beute'},spriteName=None,value=[],width=280,height=108,x=90,y=202,visible=False))

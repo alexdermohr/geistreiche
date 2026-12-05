@@ -48,7 +48,7 @@ BANK = {
 ("Lina nimmt einen Schirm. Dunkle Wolken ziehen auf. Was erwartet sie?",["Schnee im Zimmer","Regen","Sonnenschein"],2,"Dunkle Wolken und Schirm weisen auf Regen hin."),
 ("Der König sagt: 'Ich bin reich!' Sein Schatzkasten ist leer. Was ist belegt?",["Er besitzt Gold.","Er ist arm.","Die Kiste ist leer."],3,"Nur der leere Kasten ist im Text sicher belegt."),
 ("Tom liest: 'Der Weg ist gesperrt.' Trotzdem steht das Tor offen. Was gilt?",["Die Sperre beachten.","Das Schild ignorieren.","Jeder Weg ist frei."],1,"Ein offenes Tor hebt die ausgeschilderte Sperre nicht auf."),
-("Die Eule sucht ihre Brille. Sie liest das Schild nicht. Was ist eine plausible Erklärung?",["Sie sieht schlecht.","Sie hat keine Flügel.","Das Schild ist rot."],1,"Die fehlende Brille ist ein Hinweis auf Sehprobleme."),
+("Die Eule sieht ohne Brille schlecht. Sie findet ihre Brille nicht und liest das Schild nicht. Warum wohl?",["Sie sieht schlecht.","Sie hat das Schild gelesen.","Sie trägt ihre Brille."],1,"Die fehlende Brille ist ein Hinweis auf Sehprobleme."),
 ],
 9:[
 ("Was braucht eine grüne Pflanze zum Wachsen?",["Licht und Wasser","nur Sand","nur Zucker"],1,"Licht und Wasser sind wichtige Voraussetzungen."),
@@ -160,7 +160,7 @@ EXTRA = {
 ("Der Zug kommt um acht. Die Eule kommt um neun. Wer ist später?",[],"Eule","Neun Uhr ist später als acht Uhr."),
 ("Im Text steht: Der Drache trägt rote Stiefel. Welche Farbe?",[],"rot","Die Farbe wird ausdrücklich genannt."),
 ("Der Topf ist leer, obwohl der Koch Suppe verspricht. Was wissen wir sicher?",["Der Topf ist leer.","Der Koch lügt immer.","Die Suppe ist schlecht."],1,"Der Text belegt nur, dass der Topf leer ist."),
-("Mara hat nasse Schuhe. Es hat draußen geregnet. Was ist plausibel?",["Sie war im Regen.","Sie wohnt im Meer.","Ihre Schuhe sind aus Glas."],1,"Nasse Schuhe und Regen passen zusammen; es bleibt eine Vermutung."),
+("Mara kommt gerade vom Schulweg. Es regnet, ihre Schuhe sind nass. Was ist am besten belegt?",["Sie war im Regen.","Sie hat sicher gebadet.","Sie hat ihre Schuhe gewaschen."],1,"Nasse Schuhe und Regen passen zusammen; es bleibt eine Vermutung."),
 ("Ordne: Der Gnom entdeckt eine Karte, folgt ihr und findet einen Schatz.",["Schatz finden","Karte entdecken","Karte folgen"],"231","Die Karte ist Voraussetzung für den Weg."),
 ("Die Ente sagt: 'Ich bin die schnellste!' Die Gans gewinnt das Rennen. Was ist belegt?",["Die Gans gewinnt.","Die Ente gewinnt.","Die Ente läuft nie."],1,"Ein Sieg ist belegt; allgemeine Behauptungen nicht."),
 ],
@@ -206,7 +206,7 @@ EXTRA = {
 ],
 13:[
 ("Welches Bauteil liefert Energie im einfachen virtuellen Stromkreis?",[],"Batterie","Die Batterie stellt elektrische Energie bereit."),
-("Welche zwei sind meistens elektrische Isolatoren? Ziffern aufsteigend.",["Kunststoff","Kupfer","trockenes Holz"],"13","Kunststoff und trockenes Holz leiten schlecht."),
+("Welche zwei leiten Strom normalerweise schlecht? Ziffern aufsteigend.",["Kunststoff","Kupfer","trockenes Holz"],"13","Kunststoff und trockenes Holz leiten schlecht."),
 ("Ordne die Schritte eines Versuchs.",["Ergebnis beobachten","Frage stellen","Versuch durchführen"],"231","Erst Frage, dann Versuch, zuletzt Beobachtung."),
 ("Womit ziehst du einen Eisennagel an?",[],"Magnet","Eisen kann magnetisch angezogen werden."),
 ("Eine Versuchspflanze bekommt mehr Wasser. Was muss gleich bleiben?",["Licht und Pflanzenart","die Wassermenge","das Ergebnis"],1,"Damit der Einfluss der Wassermenge vergleichbar bleibt."),
@@ -217,7 +217,7 @@ EXTRA = {
 14:[
 ("Write the English word for 'Hund'.",[],"dog","Dog bedeutet Hund."),
 ("Which two are animals? Ziffern aufsteigend.",["cat","table","duck"],"13","Cat und duck sind Tiere."),
-("Put the words in order: I have a dog. Tippe die Ziffern.",["a dog","I","have"],"231","I have a dog."),
+("Bilde einen englischen Satz: Ich habe einen Hund. Tippe die Ziffern.",["a dog","I","have"],"231","I have a dog."),
 ("Write the English word for 'Milch'.",[],"milk","Milk bedeutet Milch."),
 ("Put the words in order to form a sentence.",["green","The frog","is"],"231","The frog is green."),
 ("The owl has a book and a pencil. Which two things? Ziffern aufsteigend.",["book","pencil","apple"],"12","Book und pencil stehen im Satz."),
@@ -228,7 +228,7 @@ EXTRA = {
 ("Write the English word for 'rechts'.",[],"right","Right bedeutet rechts."),
 ("Which two are days of the week? Ziffern aufsteigend.",["Monday","blue","Friday"],"13","Monday und Friday sind Wochentage."),
 ("Write the English word for 'Schule'.",[],"school","School bedeutet Schule."),
-("Put the words in order: The duck is here.",["here","The duck","is"],"231","The duck is here."),
+("Bilde einen englischen Satz: Die Ente ist hier.",["here","The duck","is"],"231","The duck is here."),
 ("Follow: Turn left, go straight, turn right. Tippe die Reihenfolge.",["rechts","links","geradeaus"],"231","Links, geradeaus, rechts."),
 ("The ball is behind the box. Write the German word for behind.",[],"hinter","Behind heißt hinter."),
 ("Meet me at six on Friday. Welche zwei Angaben? Ziffern aufsteigend.",["6 Uhr","Freitag","Dienstag"],"12","Six ist sechs, Friday Freitag."),
@@ -250,4 +250,27 @@ BANK = {f: rows[:4] + EXTRA[f][:4] + rows[4:] + EXTRA[f][4:] for f, rows in BANK
 LETTERS="EKARTNS"
 # Nur tatsächlich geläufige bzw. belegbare Wörter, keine automatisch erratenen Flexionen.
 WORDS="""Akte Akten Arten Aster Astern Arena Ernte Ernten Erste Erster Essen Kante Kanten Karte Karten Kasse Kassen Kater Katern Kasten Kette Ketten Knete Kneten Krane Krater Nase Nasen Natter Nattern Nektar Nester Nest Rasen Rasten Ratte Ratten Reet Rest Reste Retter Retten Rennen Renner Rentner Rente Raster Rate Raten Sekt Sekte Senat Senke Senken Sense Sensen Stern Sterne Sternen Sternkarte Sternkarten Starter Starten Starke Starken Tanne Tannen Tasse Tassen Taste Tasten Taster Taten Tee Tees Teer Test Testen Tester Testet Tante Tanten Tanke Tanken Trasse Trassen""".split()
+# Eigene, einzeln ausgewählte Ergänzungen; keine fremde Wortliste.
+WORDS += """See Seen Ente Enten nett nette netten netter nettes nee
+Kresse erkennen erkennt erkenne erkannt erkannten erraten errate erratet
+Terrasse Terrassen ernst ernste ernsten ernster ernstes
+erntet erntest ernteten Anker Ankern ankere ankert
+renne rennt rennst Renten nennen nenne nennt nennst nannten kannte kannten kennt kennen kenne kennst
+knete knetet knetest taste tastet tastest teste testest Testern
+rate ratet rannte rannten rette rettest rettet retteten Rettern
+esse esst Esser Essern nasse nassen nasser nasses
+raste rastet rastest Rastern rase rast
+""".split()
+WORDS += """Katers Kern Kerne Kernen Kerker Kerkern Kratern Karren karre karrt
+Tastern tankt Sekten Senate Senaten senke senkt senkst Nestern
+Startern starte startet startest starker starkes starren starre starrt starrst
+Staaten Set Sets Tarte Tarten Aren Arenen satte satten satter sattes
+teeren teert erst ersten erstes Resten ertasten ertaste ertastet ertastest
+erstarren erstarrt erstarrte erstarrten 
+""".split()
 WORDS = sorted({w.lower() for w in WORDS if len(w)>=3 and 'e' in w.lower() and set(w.upper())<=set(LETTERS)})
+# Display one correct spelling, while matching case-insensitively. Ambiguous forms
+# use one valid spelling; no assertion that the other interpretation is invalid.
+NOUNS=set("""Akte Akten Arten Aster Astern Arena Arenen Ernte Essen Kante Kanten Karte Karten Kasse Kassen Kater Katern Katers Kasten Kette Ketten Knete Krane Kranen Krater Kratern Nase Nasen Natter Nattern Nektar Nester Nestern Nest Rasen Ratte Ratten Reet Rest Reste Resten Retter Rettern Rennen Renner Rentner Rente Renten Raster Rastern Rate Raten Sekt Sekte Sekten Senat Senate Senaten Senke Senken Sense Sensen Stern Sterne Sternen Sternkarte Sternkarten Starter Startern Tanne Tannen Tasse Tassen Taste Tasten Taster Tastern Taten Tee Tees Teer Test Tester Testern Tante Tanten Tanke Tanken Trasse Trassen See Seen Ente Enten Kresse Terrasse Terrassen Anker Ankern Esser Essern Kern Kerne Kernen Kerker Kerkern Karren Staaten Set Sets Tarte Tarten Aren""".lower().split())
+WORD_DISPLAY=[w.capitalize() if w in NOUNS else w for w in WORDS]
+

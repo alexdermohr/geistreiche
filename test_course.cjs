@@ -27,12 +27,13 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
    }catch(e){error=e}
  };
  rt.on('QUESTION',answer);vm.setTurboMode(true);vm.start();vm.greenFlag();
+ const clickPoll=setInterval(()=>{try{if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){click('Antwort '+Number(get('Lösung')));}}catch(e){error=e}},20);
  const wait=async(f,ms=20000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+JSON.stringify(last))};
  await wait(()=>phase()==='Karte'&&find('BEUTE').visible);
  click('BEUTE');await wait(()=>phase()==='Karte'&&work.length===0&&menu.length===0);
  assert.equal(num('XP'),0);assert.equal(num('Runde'),1);console.log('PASS own generated arithmetic in workshop, no turn');
  // Final-round fixture: test the actual movement and profile code, not a second game engine.
- get('Besitz')[26]=1;get('Schutz')[26]=1;set('BOrt',27);set('BX',20);set('BY',42);set('Blau',1);set('Runde',4);
+ set('Besitz',[...Array(32).fill(0),1,2]);set('Schutz',Array(34).fill(0));get('Besitz')[19]=1;get('Schutz')[19]=1;set('BOrt',20);set('BX',Number(get('X')[19]));set('BY',Number(get('Y')[19]));set('ROrt',34);set('RX',Number(get('X')[33]));set('RY',Number(get('Y')[33]));set('Blau',1);set('Rot',0);set('Runde',4);
  const dest=28;await wait(()=>find(get('Namen')[dest-1]).visible);
  click(get('Namen')[dest-1]);await wait(()=>pending);
  assert.equal(phase(),'Aufgabe');assert.equal(num('Schritte'),0);await sleep(250);assert.equal(num('Schritte'),0);assert.equal(num('Runde'),4);
@@ -49,5 +50,5 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  assert.equal(Number(get('Besitz')[dest-1]),1);assert.equal(num('Runde'),5);assert.equal(num('XP'),20);assert.equal(num('LernRichtig'),2);assert.equal(num('Rot'),1);
  assert.match(get('Profilcode'),/^HR1-20-3-3-000-0-000100-leer-leer-Stiefel-1$/);
  console.log('PASS maze movement, illegal diagonal rejected, no timer, guardian reward, final profile',get('Profilcode'));
- vm.stopAll();vm.quit();
+ clearInterval(clickPoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

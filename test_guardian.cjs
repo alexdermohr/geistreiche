@@ -29,13 +29,14 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
    }catch(e){error=e}
  };
  rt.on('QUESTION',answer);vm.setTurboMode(true);vm.start();vm.greenFlag();
+ const clickPoll=setInterval(()=>{try{if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){attempts++;used.push(String(get('AufgabenKey')));const solution=Number(get('Lösung'));click('Antwort '+(wrongAll?(solution===1?2:1):solution));}}catch(e){error=e}},20);
  const wait=async(f,ms=20000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+JSON.stringify(last))};
  await wait(()=>phase()==='Karte'&&find('KARTE').visible);
  // 4 and 5 are neighboring sites over the northern bridge. Occupied fixtures are
  // intentionally injected to cover the late-game state without a lengthy full campaign.
  set('Besitz',[...Array(32).fill(1),1,2]);get('Besitz')[4]=2;get('Besitz')[5]=2;
  set('Schutz',[...Array(32).fill(1),0,0]);get('Schutz')[4]=2;
- set('BOrt',4);set('BX',28);set('BY',6);set('ROrt',6);set('RX',44);set('RY',6);set('Blau',30);set('Rot',2);set('Runde',5);
+ set('BOrt',4);set('BX',Number(get('X')[3]));set('BY',Number(get('Y')[3]));set('ROrt',6);set('RX',Number(get('X')[5]));set('RY',Number(get('Y')[5]));set('Blau',30);set('Rot',2);set('Runde',5);
  set('Honig',8);set('XP',95);set('Stufe',1);set('Beute',['Brille der Großbuchstaben','Zählstab der Zahldrachen']);
  // First select an owned site and invest honey in its guard. No turn.
  click(get('Namen')[3]);await wait(()=>phase()==='Karte'&&num('Honig')===5);
@@ -57,5 +58,5 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  assert.equal(num('Honig'),3);assert.equal(Number(get('Besitz')[5]),2);assert.equal(num('XP'),beforeXP);
  assert.equal(attempts,6);assert.equal(new Set(used).size,6);
  console.log('PASS failed guardian attack + paid extra repair + enemy response; no ownership/XP farming');
- vm.stopAll();vm.quit();
+ clearInterval(clickPoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

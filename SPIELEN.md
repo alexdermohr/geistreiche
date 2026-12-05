@@ -1,56 +1,77 @@
-# Hirnreiche spielen – erste spielbare Fassung
+# Hirnreiche spielen – Version 0.2
 
 ## Start
 
-1. Datei [Hirnreiche.sb3](Hirnreiche.sb3) herunterladen.
-2. In [Scratch](https://scratch.mit.edu/projects/editor/) oder TurboWarp Desktop über **Datei → Von deinem Computer laden** öffnen.
-3. Grüne Flagge anklicken. Schulmission (1, vier Runden) oder Kampagne (2, bis 24 Runden) wählen.
-4. Namen, Gestalt und Klasse bestimmen. Die Karte öffnet sich anschließend.
+Datei [Hirnreiche.sb3](Hirnreiche.sb3) in [Scratch](https://scratch.mit.edu/projects/editor/) oder TurboWarp Desktop über **Datei → Von deinem Computer laden** öffnen und die grüne Flagge anklicken. Auf dem Heim-PC gibt es den Startmenüeintrag **Hirnreiche – Die goldene Wissenskrone**.
 
-## Karte
+1. Grenzmission (1) oder Kampagne (2) wählen.
+2. Fantasienamen, Gestalt und Klasse bestimmen.
+3. Eine helle, erreichbare Lernstätte anklicken. Die Figur reist auf dem Wegnetz dorthin.
+4. Briefing beliebig lange lesen, 1 eingeben und starten. 2 bricht ohne Zug ab.
+5. Antworten lösen. Auswahlfragen direkt anklicken oder die Zifferntaste drücken; andere Antworten eintippen. H gibt einen Tipp. Erklärungen bleiben bis zur eigenen Bestätigung stehen.
 
-- Klicke eine Stätte an. Der Held läuft über das Wegnetz; fremde und neutrale Stätten blockieren den Weiterweg, bis sie eingenommen sind. Klicke zuerst auf die Stätte unmittelbar neben deiner Burg.
-- In der Übersicht befinden sich 32 Stätten und zwei Burgen. Während einer Reise zeigt das Spiel den lokalen Kartenausschnitt. **KARTE** schaltet zwischen Übersicht und Ausschnitt um; Pfeiltasten verschieben den Ausschnitt, nicht die logische Heldenposition.
-- Lies das Briefing beliebig lange. 1 = Aufgabe beginnen, 2 = zurück, 3 = Honigbeispiel, 4 = zusätzliche Reparaturaufgabe.
-- Antworten eingeben, mit Enter bestätigen. Bei Aufgaben mit Optionen stehen die Ziffern auf der Karte. Bei Reihenfolgen und Mehrfachaufgaben die verlangte Ziffernfolge ohne Leerzeichen eingeben. h = Tipp.
-- Nach einer abgeschlossenen Herausforderung macht Brokkolbert genau einen Gegenzug. Neutral: drei Aufgaben, zwei richtige; Wächter: vier, drei richtige; verstärkter Wächter: fünf, vier richtige. In der Schulmission jeweils eine Aufgabe weniger.
-- Die beiden Orientierungsstätten enthalten außerdem echte Parcours. Pfeiltasten oder benachbartes Feld anklicken. Eine Mauer ist nicht passierbar. Schritte statt Zeit zählen; Leertaste gibt auf.
+## Karte und Wettstreit
 
-## Buchstabiene
+Die 64 × 48 Welt enthält 32 Lernstätten, zwei Burgen und einen Buchstabenhain. In der Grenzmission starten beide Reiche mit je zwei besetzten Lernstätten an einer Brücke. Sie ist in vier Runden gewinnbar. Die große Kampagne beginnt in den Burgen; beide Reiche haben zwei gleichwertige Anfangswege. Das organischere Wegenetz hat zwei Flussübergänge und alternative Routen.
 
-Klicke den Bienenhain bei der eigenen Burg oder die Taste HAIN. Er ist exklusiv für dich.
-- E in der Mitte muss in jedem Wort enthalten sein, außen K, A, R, T, N, S.
-- Mindestens drei Buchstaben; Wiederholungen erlaubt.
-- Jedes neu akzeptierte Wort gibt einen Honig und einen XP. Groß-/Kleinschreibung zählt nicht als neuer Fund.
-- ? zeigt bisher gefundene Wörter; 0 schließt den Hain. Kein Gegnerzug.
-- Einmal je Runde: 1 Honig = fachliches Beispiel, 2 = zweite Reparatur, 3 = eigenen Standardwächter verstärken (eigene Stätte anklicken).
-- Die erste Fassung enthält eine feste, eigene handverlesene Blüte. Nicht gelistete Wörter können trotzdem korrekt sein.
+Helle Stätten sind erreichbar, dunklere liegen noch hinter einer Grenze. Eigene Orte dienen als Durchgang. KARTE wechselt Übersicht und Kartenausschnitt; Pfeiltasten verschieben den Kartenausschnitt. Die Reise folgt dem gezeichneten Weg automatisch. M schaltet die leise, nur auf der Karte aktive Musik ein oder aus.
+
+Nach jedem verbrauchten Spielerzug spielt Brokkolbert genau einmal. Neutrale Stätten nimmt er sicher ein. Bewachte Stätten können ihm widerstehen. Seine Zielwahl berücksichtigt Weglänge, Brücken, fehlende Fachgebiete und die Annäherung an die Spielerburg. Im Kampagnenmodus kann er jede dritte Runde einen neu eroberten Ort verstärken. Besitz und neue Wächter werden unmittelbar auf der Karte sichtbar; Meldungen benötigen keine gesonderte Enter-Bestätigung.
+
+| Herausforderung | Kampagne | Grenzmission |
+|---|---:|---:|
+| Neutral | 2 von 3 | 1 von 2 |
+| Standardwächter | 3 von 4 | 2 von 3 |
+| Verstärkter Wächter | 4 von 5 | 3 von 4 |
+
+Die erste falsche Antwort darf durch eine neue Reparaturaufgabe korrigiert werden. Wissen hat kein Zeitlimit. Die beiden Orientierungsstätten enthalten außerdem Parcours: Pfeile oder benachbartes Feld anklicken, Wände sind nicht passierbar. Schritte statt Zeit zählen, Leertaste gibt den Parcours auf. Der Start wartet auf die Bestätigung.
+
+## Buchstabenhain
+
+Klicke den Bienenhain bei der eigenen Burg oder HAIN. Er ist exklusiv für dich. E in der Mitte muss in jedem Wort enthalten sein, außen K, A, R, T, N, S. Mindestens drei Buchstaben; Wiederholungen erlaubt. Die eigene handverlesene Liste enthält 211 Wortformen, einschließlich See, Ente, nett, Kresse, erkennen, erraten und Terrasse.
+
+Jedes neue akzeptierte Wort gibt einen Honig und einen XP. Groß- und Kleinschreibung zählen nicht doppelt. Das Fundbuch zeigt eine korrekte Schreibweise; manche Wörter haben je nach Bedeutung mehrere korrekte Schreibweisen. Nach Eingabe erscheint eine Rückmeldung, ohne eine weitere Bestätigung zu verlangen. ? zeigt Wortfunde, 0 schließt den Hain. Nicht gelistete Wörter können trotzdem korrekt sein. Kein Gegnerzug.
+
+Einmal je Runde: 1 Honig = fachliches Beispiel, 2 = zusätzliche Reparaturaufgabe (insgesamt maximal zwei zusätzliche), 3 = eigenen Standardwächter für den nächsten gegnerischen Angriff verstärken (eigene Stätte anklicken).
 
 ## Held und Ausrüstung
 
-100 XP ergeben eine Stufe und einen freien Skillpunkt. Beute öffnet das Inventar. 1–6 rüsten vorhandene Artefakte aus; 7 verteilt eine Fertigkeit, 8 öffnet die Rechenwerkstatt, 9 die Lernübersicht, 0 schließt. Ein Gegenstand je Kopf-, Hand- und Fußslot; der erste passende Gegenstand wird automatisch ausgerüstet. Die Klassen, Fertigkeiten und Artefakte liefern zusätzliche Hinweise, Routenmarkierung oder Parcoursvorteile. Die Werkstatt erlaubt eigene Plus- und Malaufgaben ohne zusätzliche XP oder Gegenzug.
+100 XP ergeben eine Stufe und einen freien Skillpunkt. BEUTE öffnet das Inventar. 1–6 rüsten vorhandene Artefakte aus; 7 verteilt eine Fertigkeit, 8 öffnet die Rechenwerkstatt, 9 die Lernübersicht, 0 schließt. Ein Gegenstand je Kopf-, Hand- und Fußslot; der erste passende Gegenstand wird automatisch ausgerüstet.
+
+Drei Fertigkeiten mit je drei Stufen: Mathe/Sprache liefern zusätzliche Fachhinweise und ab Stufe 2 eine weitere Korrekturmöglichkeit pro Stufe (höchstens zwei zusätzlich); Route gibt Orientierungshilfe und zwei zusätzliche Parcoursschritte pro Stufe. Die Werkstatt erlaubt eigene Plus- und Malaufgaben ohne zusätzliche XP oder Gegenzug.
 
 ## Ziel
 
-Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs Stätten aus mindestens drei Kernfächern gehalten werden und der Weg frei ist. Bei Rundenlimit gewinnt die größere Gebietsanzahl. Die Schulmission endet nach vier Runden. Am Ende erscheint die Lernübersicht und ein versionierter Profilcode. Der Code ist für spätere Karten gedacht; Import und Fortsetzung über mehrere Sitzungen sind noch nicht implementiert.
+Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs Stätten aus mindestens drei Kernfächern gehalten werden und der Weg frei ist. Die Belagerung umfasst alle vier Kernfächer. Bei Rundenlimit gewinnt die größere Gebietsanzahl. Grenzmission: vier Runden. Am Ende erscheint die Lernübersicht und ein versionierter Profilcode. Der Code ist für spätere Karten gedacht; Import und Fortsetzung über mehrere Sitzungen sind noch nicht implementiert.
 
-## Entwicklung und Tests
+## Entwicklung
 
-`python3 build.py` erzeugt die SB3 aus den eigenen Quellen. Python-Standardbibliothek genügt. Für Headless-Scratch-VM-Tests: Node.js und `npm install`, dann `npm test`. Alternativ können die Umgebungsvariablen SCRATCH_VM und SCRATCH_STORAGE auf bereits installierte Module zeigen.
+`python3 build.py` erzeugt bytegenau reproduzierbar die SB3 aus eigenen Quellen; Python-Standardbibliothek genügt. Die zentrale Spielregie enthält neun native benannte Scratch-Blöcke für Runden, Karte, Fragen, Inventar und Buchstabiene. Aufgabenlösungen und Erklärungen liegen in gemeinsamen Scratch-Listen. Wiederholungen innerhalb einer Begegnung werden vermieden; die kuratierten Aufgaben werden je Familie und Schwierigkeitsstufe möglichst lange ohne Wiederholung gewählt.
 
 | Datei | Aufgabe |
 |---|---|
 | build.py | Karten-, Grafik-, Zustands-, Aufgaben- und SB3-Generator |
 | content.py | Fachfamilien, 176 eigene Aufgaben, Buchstabenwortliste |
 | Hirnreiche.sb3 | Vollständig editierbare Scratch-Datei |
-| test_vm.cjs | Vier vollständige Schulrunden, Wortprüfung, Abbruch, Reparatur |
-| test_guardian.cjs | Gezielte Wächter- und Gegenangriffsfixtures, Honig, XP und Inventar |
+| test_content.py | Daten, Grafikreferenzen, Wortliste, Wegenetz und eigene Blöcke |
+| test_vm.cjs | Vier Schulrunden, Wortprüfung, Abbruch, Reparatur |
+| test_guardian.cjs | Wächter- und Gegenangriffsfixtures, Honig, XP und Inventar |
 | test_course.cjs | Parcours, Kollision, Rechenwerkstatt und Profilcode |
+| test_campaign.cjs | Echte vollständige Schulmission und Kampagne mit reproduzierbaren, nicht erzwungenen Gegnerwürfen |
 
-Die VM-Tests simulieren Eingaben und verkürzen Animationswartezeiten. Die Wächter- und Parcours-Tests setzen definierte Zwischenstände, um bestimmte Spielpfade gezielt zu prüfen. Sie sind kein Ersatz für einen menschlichen vollständigen Kampagnendurchlauf oder einen Test von Darstellung und Tonausgabe im grafischen Scratch-Editor.
+Für die VM-Tests: Node.js und `npm install`, dann `npm test`. Alternativ können SCRATCH_VM und SCRATCH_STORAGE auf bereits installierte Module zeigen. Statischer Test: `python3 test_content.py`.
 
-## Abgrenzung zum Konzept
+## Nachweis Version 0.2
 
-Umgesetzt: 64 × 48 Weltkoordinaten, 16 Ausschnitte, 32 Orte, zwei Burgen, Wegnetz und BFS, gegnerischer Zug, Besitz und Wächter, 176 kuratierte Aufgaben, 20 mathematische Vorlagen, zwei Parcours-Stätten, eine Blüte mit 86 eigenen Wortlisteneinträgen, Charakterwahl, XP, Inventar, 6 Artefakte, 3 Fertigkeiten, einfache Rechenwerkstatt, Lernübersicht und Profilcode-Export. Keine externen Erweiterungen oder APIs.
+- 6.749 native Blöcke (zuvor 11.133), neun eigene Blöcke, 394 Assets, 211 Wörter.
+- 176 vorbereitete Wissensaufgaben, 22 mathematische Vorlagen nach Schwierigkeitsvariante, darunter 72 vorbereitete visuelle Varianten von Waage, Mosaik und Balkendiagramm. Originale Grafiken, eigene kurze Musik und Geräusche.
+- Statischer Test und alle vier Scratch-VM-Testprogramme bestanden.
+- Normaler deterministischer Schulmissionslauf ohne erzwungenes Gegnerergebnis: vier Züge, Sieg 5:0 Stätten, erster Konflikt in Runde 1.
+- Normaler deterministischer Kampagnenlauf: Sieg durch Burgbelagerung in Runde 9, erster Angriff auf besetzten Ort in Runde 8, alle vier Kernfächer bei der Belagerung.
+- Die Tests automatisieren Antworten, nutzen einen festen Zufallsseed und verkürzen Animationswartezeiten. Die gezielten Fixtures setzen definierte Zwischenstände und teilweise erzwungene Gegnerwürfe. Das ist kein menschlicher Praxistest und keine belastbare Aussage über durchschnittliche Gewinnraten.
 
-Noch offen: weitere Blüten, tiefergehende fachliche Wissenswerkstatt, differenzierte Lernprofile, vollständiges Kampagnenbalancing und alle vorgesehenen Generator- und GUI-Tests, Profilimport, fachliche Stichprobe mit Lehrkraft sowie die tatsächliche Präsentationsdauer. Das Konzept bleibt Zielbeschreibung, nicht Behauptung vollständiger Implementierung. Die Spielgrafiken sind eine erste eigene Vektorgrafikfassung. Keine Lizenz für Veröffentlichung unter einer bestimmten Open-Source-Lizenz festgelegt.
+Build-SHA256: `2f15c6aa22637691addea2fac6715f039ac4497b10ec74b5bd2e4aa86043f7d2`.
+
+## Offene Grenzen
+
+Weitere Blüten, differenzierte Lernprofile, tiefere Wissenswerkstatt, Profilimport, vollständiges Kampagnenbalancing und grafischer/akustischer Praxistest bleiben offen. Die Schulpraxis (insbesondere die zehn Minuten Präsentationszeit, Fachstichprobe, gemeinsame Bearbeitung und Testung mit Kindern) ist noch nicht abgenommen. Die Grafik wurde programmatisch strukturell validiert; die tatsächliche Scratch-Darstellung, Maus-Hitboxes und Tonausgabe benötigen einen grafischen Test. Keine fremden Erweiterungen oder APIs; keine separate Veröffentlichungslizenz festgelegt.

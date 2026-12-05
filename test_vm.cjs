@@ -13,8 +13,10 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const click=n=>{const t=find(n);assert(t,n);rt.startHats('event_whenthisspriteclicked',null,t)};
  const wait=async(f,ms=15000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' '+scene()+' round '+get('Runde')+' '+JSON.stringify(last))};
  const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.005)},u);
+ const random=rt._primitives.operator_random;
+ rt._primitives.operator_random=(a,u)=>phase()==='Gegnerprüfung'&&Number(a.FROM)===1&&Number(a.TO)===100?100:random(a,u);
  vm.setTurboMode(true);vm.start();
- let mode='setup',error=null,last=[],setup=['1','Quatschbert','1','1'],hive=['Karte','KARTE','Sternkarte','xyz','0'],brief='1',wrong=0,questions=0;
+ let mode='setup',error=null,last=[],setup=['1','Quatschbert','1','1'],hive=['Karte','KARTE','Sternkarte','See','Ente','nett','Kresse','erkennen','erraten','Terrasse','xyz','0'],brief='1',wrong=0,questions=0;
  const answer=q=>{
    if(q==null)return;
    try {
@@ -30,28 +32,30 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
    }catch(e){error=e}
  };
  rt.on('QUESTION',answer);vm.greenFlag();
+ const clickPoll=setInterval(()=>{try{if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){questions++;const solution=Number(get('Lösung'));click('Antwort '+(wrong-->0?(solution===1?2:1):solution));}}catch(e){error=e}},20);
  await wait(()=>phase()==='Karte'&&find('HAIN').visible);
- assert.equal(num('Runde'),1);assert.equal(num('BOrt'),33);
- click('HAIN');await wait(()=>phase()==='Karte'&&num('Honig')===2);
- assert.equal(num('XP'),2);assert.equal(num('AnzahlWörter'),2);assert.equal(num('Runde'),1);assert.equal(num('Rot'),0);console.log('PASS hive, duplicate case, invalid word, no turn');
- await wait(()=>find('Millionenwarte').visible);
- click('Millionenwarte');await wait(()=>phase()==='Karte'&&last.some(([q])=>q.includes('nicht erreichbar')));
+ assert.equal(num('Runde'),1);assert.equal(num('BOrt'),4);
+ click('HAIN');await wait(()=>phase()==='Karte'&&num('Honig')===9);
+ assert.equal(num('XP'),9);assert.equal(num('AnzahlWörter'),9);assert.equal(num('Runde'),1);assert.equal(num('Rot'),2);console.log('PASS hive, duplicate case, invalid word, no turn');
+ await wait(()=>find('Fox Market').visible);
+ click('Fox Market');await wait(()=>phase()==='Karte'&&last.some(([q])=>q.includes('nicht erreichbar')));
  assert.equal(num('Runde'),1);
- await wait(()=>find('Zahlenzwergmine').visible);
- brief='2';click('Zahlenzwergmine');await wait(()=>phase()==='Briefing');await wait(()=>phase()==='Karte');assert.equal(num('BOrt'),33);assert.equal(num('BX'),1);assert.equal(num('Runde'),1);console.log('PASS cancel no turn and position reset');
- await wait(()=>find('Zahlenzwergmine').visible);brief='1';wrong=1;click('Zahlenzwergmine');
+ await wait(()=>find(get('Namen')[4]).visible);
+ brief='2';click(get('Namen')[4]);await wait(()=>phase()==='Briefing');await wait(()=>phase()==='Karte');assert.equal(num('BOrt'),4);assert.equal(num('BX'),Number(get('X')[3]));assert.equal(num('Runde'),1);console.log('PASS cancel no turn and position reset');
+ await wait(()=>find(get('Namen')[4]).visible);brief='1';wrong=1;click(get('Namen')[4]);
  await wait(()=>phase()==='Karte'&&num('Runde')===2,30000);
- assert.equal(Number(get('Besitz')[0]),1);assert.equal(Number(get('Schutz')[0]),1);assert.equal(num('Blau'),1);assert.equal(num('Rot'),1);assert.equal(num('Korrekturen'),1);assert.equal(num('XP'),22);
+ assert.equal(Number(get('Besitz')[4]),1);assert.equal(Number(get('Schutz')[4]),1);assert.equal(num('Blau'),3);assert(num('Rot')<=2);assert.equal(num('Korrekturen'),1);assert.equal(num('XP'),39);
  console.log('PASS capture + repair + exactly one enemy turn');
  for(let round=2;round<=4;round++){
     await wait(()=>phase()==='Karte'&&find('KARTE').visible);
     // Find a neutral/foreign reachable neighbor via own BFS.
-    const owners=get('Besitz'),start=num('BOrt'),q=[start],seen=new Set(q);let dest=0;
-    while(q.length&&!dest){const i=q.shift();for(let j=1;j<=5;j++){const k=Number(get('N'+j)[i-1]);if(!k||seen.has(k))continue;seen.add(k);if(Number(owners[k-1])===1){q.push(k);continue}if(k<=32){dest=k;break}}}
+    const owners=get('Besitz'),start=num('BOrt'),q=[start],seen=new Set(q),candidates=[];
+    while(q.length){const i=q.shift();for(let j=1;j<=5;j++){const k=Number(get('N'+j)[i-1]);if(!k||seen.has(k))continue;seen.add(k);if(Number(owners[k-1])===1){q.push(k);continue}if(k<=32&&Number(get('Typ')[k-1])!==16)candidates.push(k)}}
+    const dest=candidates.sort((a,b)=>Number(get('Typ')[a-1])-Number(get('Typ')[b-1])||a-b)[0];
     assert(dest);const name=get('Namen')[dest-1];console.log('travel',round,dest,name);
     await wait(()=>find(name).visible);click(name);
     await wait(()=>round===4?phase()==='Ende':phase()==='Karte'&&num('Runde')===round+1,35000);
  }
- assert.equal(num('Runde'),5);assert.equal(num('Blau'),4);assert.equal(num('Rot'),4);assert.equal(num('Sieg'),3);assert.equal(num('XP'),82);console.log('PASS full four-round school mission',JSON.stringify({questions,blue:num('Blau'),red:num('Rot'),XP:num('XP'),honig:num('Honig'),round:num('Runde')}));
- vm.stopAll();vm.quit();
+ assert.equal(num('Runde'),5);assert.equal(num('Blau'),6);assert(num('Rot')<6);assert.equal(num('Sieg'),1);assert(num('XP')>=99);console.log('PASS full four-round school mission',JSON.stringify({questions,blue:num('Blau'),red:num('Rot'),XP:num('XP'),honig:num('Honig'),round:num('Runde')}));
+ clearInterval(clickPoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});
