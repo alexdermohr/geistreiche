@@ -219,13 +219,13 @@ def workshop_project(g):
     import json,zipfile,hashlib
     B,sprite,asset,svg,rect,txt,hero_art=[g[k] for k in ('B','sprite','asset','svg','rect','txt','hero_art')]
     root=g['ROOT'];assets=g['assets'];global_vars=g['vars']
-    local_vars={n:'w'+str(i) for i,n in enumerate(['Muffins','Schalter','Drachen','Wächterpunkte'])}
+    local_vars={n:'w'+str(i) for i,n in enumerate(['Muffins','Schalter','Drachen','Wächterpunkte','Regel','A klein','A groß','B klein','B groß','Zusatz','Wächtercode','Wächter A','Wächter B','Wächterlösung'])}
     global_vars.update(local_vars)
     try:
         # Stage header and six clearly distinguished learning stations.
         body=rect(0,0,480,360,'#213847')+txt(240,27,'HIRNREICHE · WÄCHTERWERKSTATT',20,'#f1d08a',700,'middle')
         body+=txt(240,44,'Grüne Flagge · Figur anklicken · im Code verändern',12,'#fff2d6',600,'middle')
-        rows=[('1 Günther','Ereignis + Reihenfolge'),('2 Paketgans','Bewegung'),('3 Muffins','Wiederholung'),('4 Lampe','Falls / sonst'),('5 Drachen','Variablen'),('6 Wächter','Dein eigenes Rätsel')]
+        rows=[('1 Günther','Ereignis + Reihenfolge'),('2 Paketgans','Bewegung'),('3 Muffins','Wiederholung'),('4 Lampe','Falls / sonst'),('5 Drachen','Variablen'),('6 Wächter','Rätsel · B: Bauplan')]
         for i,(title,desc) in enumerate(rows):
             x=8+(i%3)*157;y=55+(i//3)*145
             body+=rect(x,y,150,137,'#304d58',8,'#b99e64')+txt(x+75,y+20,title,15,'#f1d08a',700,'middle')+txt(x+75,y+36,desc,11,'#fff2d6',500,'middle')
@@ -263,13 +263,32 @@ def workshop_project(g):
         h=q.hat('event_whenthisspriteclicked',[q.change('Drachen',1),q.say(q.join('Drache Nummer ',q.var('Drachen')),1)],40,180)
         q.mark(h,'Lektion 5: Klicke dreimal. Setze mit der Flagge zurück. Lege eine eigene Variable an (z. B. Dracheneier), ändere sie pro Klick um 2 und erkläre die Startwerte.')
         target('5 Drachen',q,dragon,0,-97)
-        q=B();q.hat('event_whenflagclicked',[q.set('Wächterpunkte',0),q.say('')])
+        q=B();q.hat('event_whenflagclicked',[q.set('Wächterpunkte',0),q.set('Wächtercode',''),q.showvar('Wächtercode',False),q.say('')])
         h=q.hat('event_whenthisspriteclicked',[q.say('Ich bewache die Marmeladenschlucht.',1),q.ask('Wie viel ist 6 mal 4?'),q.iff(q.eq(q.ans(),24),[q.change('Wächterpunkte',1),q.say('Richtig! Passiere die Schlucht!',2)],[q.say('6 Gruppen mit je 4 ergeben 24. Versuch es erneut!',3)])],40,180)
         q.mark(h,'Abschluss: Gestalte mich selbst. Erfinde ein eigenes Schulrätsel, ändere Frage, Antwort und Erklärung zusammen. Prüfe richtige UND falsche Antwort. Ergänze eine Animation oder ein Kostüm. Dein eigenes Spiel!')
+        # A compact native, editable program generates the code and a sample task.
+        # Only the supported rule and ranges are transferred, never executable code.
+        def cat(*parts):
+            x=parts[0]
+            for part in parts[1:]:x=q.join(x,part)
+            return x
+        h=q.hat('event_whenkeypressed',[
+            q.set('Regel',3),q.set('A klein',3),q.set('A groß',7),q.set('B klein',2),q.set('B groß',9),q.set('Zusatz',2),
+            q.set('Wächtercode',cat('WG1',*[q.var(n) for n in ('Regel','A klein','A groß','B klein','B groß','Zusatz')])),q.showvar('Wächtercode'),
+            q.set('Wächter A',q.rand(q.var('A klein'),q.var('A groß'))),q.set('Wächter B',q.rand(q.var('B klein'),q.var('B groß'))),
+            q.iff(q.eq(q.var('Regel'),1),[
+                q.set('Wächterlösung',q.plus(q.var('Wächter A'),q.var('Wächter B'))),q.ask(cat(q.var('Wächter A'),' + ',q.var('Wächter B'),' = ?'))],
+                [q.iff(q.eq(q.var('Regel'),2),[
+                    q.set('Wächterlösung',q.times(q.var('Wächter A'),q.var('Wächter B'))),q.ask(cat(q.var('Wächter A'),' × ',q.var('Wächter B'),' = ?'))],
+                    [q.set('Wächterlösung',q.plus(q.times(q.var('Wächter A'),q.var('Wächter B')),q.var('Zusatz'))),q.ask(cat(q.var('Wächter A'),' × ',q.var('Wächter B'),' + ',q.var('Zusatz'),' = ?'))])]),
+            q.iff(q.eq(q.ans(),q.var('Wächterlösung')),[q.say('Richtig! Bauplan ins Hauptspiel übertragen.',2)],[q.say(cat('Lösung: ',q.var('Wächterlösung'),'. Teste erneut.'),3)])
+        ],450,40,{'KEY_OPTION':['b',None]})
+        q.mark(h,'Wächtertransfer: B drücken. Ändere die sechs Setze-Blöcke: Regel 1 plus, 2 mal (Zusatz 0), 3 mal und danach plus (Zusatz 1–9). Zahlenbereiche 1–9, klein < groß. Teste mehrfach richtig und falsch. Notiere WG1-Code und importiere ihn über WACHE im Hauptspiel. Das Hauptspiel prüft Regel und Zahlenbereiche selbst.')
         target('6 Dein Wächter',q,guardian,157,-97)
         monitors=[]
         for n,x,y in [('Muffins',324,174),('Schalter',9,319),('Drachen',165,319),('Wächterpunkte',323,319)]:
             monitors.append(dict(id=local_vars[n],mode='default',opcode='data_variable',params={'VARIABLE':n},spriteName=None,value=0,width=0,height=0,x=x,y=y,visible=True,sliderMin=0,sliderMax=100,isDiscrete=True))
+        monitors.append(dict(id=local_vars['Wächtercode'],mode='default',opcode='data_variable',params={'VARIABLE':'Wächtercode'},spriteName=None,value='',width=0,height=0,x=15,y=48,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True))
         project=dict(targets=ts,monitors=monitors,extensions=[],meta=dict(semver='3.0.0',vm='0.2.0',agent='Hirnreiche native Scratch workshop'))
         names={a['md5ext'] for t in ts for a in t['costumes']+t['sounds']}
         out=root/'Hirnreiche_Waechterwerkstatt.sb3'

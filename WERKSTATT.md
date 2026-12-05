@@ -2,7 +2,7 @@
 
 ## Vom Spielen zum eigenen Scratch-Projekt (Klasse 4)
 
-Die Blockwerkbank im Hauptspiel führt ausgewählte Befehle mit einem kleinen eigenen Interpreter aus. Die **[Wächterwerkstatt](Hirnreiche_Waechterwerkstatt.sb3)** ist dagegen ein echtes, unabhängiges Scratch-Projekt: sechs Figuren, 65 native Blöcke, keine komplexe Spielregie, keine Erweiterungen.
+Die Blockwerkbank im Hauptspiel führt ausgewählte Befehle mit einem kleinen eigenen Interpreter aus. Die **[Wächterwerkstatt](Hirnreiche_Waechterwerkstatt.sb3)** ist dagegen ein echtes, unabhängiges Scratch-Projekt: sechs Figuren, 146 native Blöcke, keine komplexe Spielregie, keine Erweiterungen.
 
 Öffne die Datei im [Scratch-Editor](https://scratch.mit.edu/projects/editor/) oder TurboWarp Desktop: Datei → Von deinem Computer laden. Speichere zuerst eine eigene Kopie. Wähle eine Figur in der Figurenliste und öffne den Reiter **Skripte** bzw. **Code**. Jede Figur enthält einen kommentierten Arbeitsauftrag. Die grüne Flagge setzt die Beispiele zurück; die übrigen Figuren reagieren auf Anklicken.
 
@@ -19,7 +19,13 @@ Die Blockwerkbank im Hauptspiel führt ausgewählte Befehle mit einem kleinen ei
 
 Zu jeder Stufe: erst vorhersagen, dann ausführen, beobachten, verändern und an einer neuen Aufgabe anwenden. Fehler sind Teil der Programmierarbeit. Die Kinder sollen ihre Lösung erklären können und nicht nur einen vorgegebenen Blockstapel kopieren.
 
-Die Figur „Dein Wächter“ enthält einen funktionierenden Ausgangspunkt, kein fertiges individuelles Schülerprojekt. Die echte Abschlussleistung besteht in einer eigenen Änderung oder Neuentwicklung im Scratch-Editor. Die Lehrkraft bzw. Mitschüler beurteilen sie anhand der selbst entwickelten Skripte und der Tests. Das Hauptspiel importiert keine frei geschriebenen Scratch-Skripte. Eine eigene Kopie des Hauptspiels kann später separat bearbeitet werden.
+Die Figur „Dein Wächter“ enthält einen funktionierenden Ausgangspunkt, kein fertiges individuelles Schülerprojekt. Die echte Abschlussleistung besteht in einer eigenen Änderung oder Neuentwicklung im Scratch-Editor. Die Lehrkraft bzw. Mitschüler beurteilen sie anhand der selbst entwickelten Skripte und der Tests. Das Hauptspiel importiert keine frei geschriebenen Scratch-Skripte, aber einen geprüften WG1-Aufgabenbauplan, den dein echtes Programm erzeugt. Eine eigene Kopie des Hauptspiels kann später separat bearbeitet werden.
+
+## Vom eigenen Programm zum echten Wächter im Spiel
+
+Wähle die Figur **6 Dein Wächter**. Das zusätzliche Skript beginnt mit **Wenn Taste B gedrückt wird**. Es setzt sechs Variablen: Regel, A klein, A groß, B klein, B groß, Zusatz. Ändere die Werte in den tatsächlichen Scratch-Blöcken. Regel 1 ist plus, 2 mal, 3 mal und danach plus. Für 1/2 setze Zusatz auf 0, für 3 auf 1–9. Die zwei Zahlenbereiche liegen in 1–9; klein ist jeweils kleiner als groß. B drücken, Zufallsaufgabe vorhersagen und lösen. Teste auch eine falsche Antwort. Die Variable **Wächtercode** zeigt den WG1-Code. Standard: WG1337292.
+
+Notiere den Code und öffne das Hauptspiel (Hotseat oder Solo). Nach CODE 1–5 über WACHE, Option 2, importieren; Namen und Gestalt festlegen. Option 3 stationiert an einem eigenen Konfettiwerk oder einer eigenen Muffinbank, durch Klick auf der Karte. Nun muss ein menschlicher Angreifer deine tatsächlich erzeugte Rechenaufgabe lösen; auch der begrenzte Offline-Brokkolbert gibt hier eine berechnete Antwort. Der Stern markiert deinen Wächter. Die normalen Regeln bestimmen Eroberung und Rückzug. WG1 überträgt eine begrenzte Rechenregel und Zahlenbereiche, keine beliebigen Scratch-Blöcke oder Grafiken. Bei ungültigem Code bleibt der bisherige Entwurf erhalten. Teste mehrere Regeln und erkläre, weshalb ein zweistufiger Ausdruck andere Anforderungen stellt.
 
 ## Hauptspiel: CODE
 
