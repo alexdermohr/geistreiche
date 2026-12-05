@@ -5,7 +5,9 @@ const VMmod=require(process.env.SCRATCH_VM || 'scratch-vm');
 const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
 const VM=VMmod.default||VMmod, Storage=StorageMod.ScratchStorage||StorageMod.default||StorageMod;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function play(mode,seed){
+async function play(mode,seed,accuracy=1){
+ const initialSeed=seed;let responseSeed=(seed^0xafface11)>>>0;
+ function correct(){responseSeed=(Math.imul(responseSeed,1664525)+1013904223)>>>0;return responseSeed/4294967296<accuracy}
  const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
  await vm.loadProject(fs.readFileSync(path.join(__dirname,'Hirnreiche.sb3')));
@@ -39,7 +41,7 @@ async function play(mode,seed){
     last=String(q);let a='';
     if(setup.length)a=setup.shift();
     else if(q.includes('1 Start'))a='1';
-    else if(q.includes('Deine Zahl')||q.includes('Wort, Zahl oder Ziffernfolge')){observeQuestion();a=String(get('Lösung'))}
+    else if(q.includes('Deine Zahl')||q.includes('Wort, Zahl oder Ziffernfolge')){observeQuestion();a=correct()?String(get('Lösung')):'999999'}
     else if(q.includes('Dein Profilcode steht'))profile=true;
     else enters++;
     setTimeout(()=>rt.emit('ANSWER',a),2);
@@ -50,6 +52,8 @@ async function play(mode,seed){
  while(phase()!=='Ende'&&turns<(mode===1?4:24)){
     await wait(()=>phase()==='Karte'&&num('Auswahl')===0);
     const owners=get('Besitz').map(Number),loc=num('BOrt'),q=[loc],seen=new Set(q),candidates=[];
+    assert.equal(owners[loc-1],1,'blue standing on own site');assert.equal(owners[num('ROrt')-1],2,'red standing on own site');
+    for(const [side,x,y] of [['BOrt','BX','BY'],['ROrt','RX','RY']]){assert.equal(num(x),Number(get('X')[num(side)-1]));assert.equal(num(y),Number(get('Y')[num(side)-1]))}
     const fields=new Set(owners.map((o,i)=>o===1?Number(get('FachID')[i]):0).filter(x=>x>=1&&x<=4));
     const siege=num('Runde')>=9&&num('Blau')>=6&&fields.size>=3;
     while(q.length){const i=q.shift();for(let j=1;j<=5;j++){const k=Number(get('N'+j)[i-1]);if(!k||seen.has(k))continue;seen.add(k);if(owners[k-1]===1){q.push(k);continue}if(k<=32||k===34&&siege)candidates.push(k)}}
@@ -62,7 +66,7 @@ async function play(mode,seed){
     await wait(()=>find(name).visible);click(name);turns++;
     while(phase()!=='Ende'&&!(phase()==='Karte'&&num('Runde')>before)){
         if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){
-            observeQuestion();const answer=Number(get('Lösung')),answeredBefore=num('LernVersuche'),keyBefore=String(get('AufgabenKey'));assert(answer>=1&&answer<=3);
+            observeQuestion();const solution=Number(get('Lösung')),answer=correct()?solution:solution%3+1,answeredBefore=num('LernVersuche'),keyBefore=String(get('AufgabenKey'));assert(answer>=1&&answer<=3);
             choices++;
             if(choices%2===0){vm.postIOData('keyboard',{key:String(answer),isDown:true});await sleep(25);vm.postIOData('keyboard',{key:String(answer),isDown:false})}
             else click('Antwort '+answer);
@@ -72,18 +76,20 @@ async function play(mode,seed){
             const x=num('PX'),y=num('PY'),grid=get('Raster'),todo=[[x,y,[]]],s=new Set([x+','+y]);let route;
             while(todo.length){const [xx,yy,p]=todo.shift();if(xx===7&&yy===5){route=p;break}for(const [nx,ny] of [[xx+1,yy],[xx-1,yy],[xx,yy+1],[xx,yy-1]]){const key=nx+','+ny;if(nx<1||nx>7||ny<1||ny>5||s.has(key)||grid[(ny-1)*7+nx-1]==='#')continue;s.add(key);todo.push([nx,ny,[...p,[nx,ny]]])}}
             assert(route,'maze solvable');
+            if(!correct()){vm.postIOData('keyboard',{key:' ',isDown:true});await wait(()=>phase()!=='Parcours');vm.postIOData('keyboard',{key:' ',isDown:false});continue}
             for(const [nx,ny] of route){vm.postIOData('mouse',{x:72+48*(nx-1)+24,y:86+40*(ny-1)+20,canvasWidth:480,canvasHeight:360,isDown:true});await wait(()=>num('PX')===nx&&num('PY')===ny,3000);vm.postIOData('mouse',{x:0,y:0,canvasWidth:480,canvasHeight:360,isDown:false});await sleep(5)}
         }
         if(error)throw error;await sleep(5);
     }
+    if(phase()!=='Ende'){assert.equal(Number(get('Besitz')[num('BOrt')-1]),1);assert.equal(Number(get('Besitz')[num('ROrt')-1]),2)}
     const result={round:before,dest,name,blue:num('Blau'),red:num('Rot'),xp:num('XP'),enemy:num('ROrt'),phase:phase()};trace.push(result);console.log(JSON.stringify({mode,...result}));
  }
  await wait(()=>profile,15000);
  assert.equal(phase(),'Ende');assert(num('Sieg')>=1&&num('Sieg')<=3);
- if(mode===1){assert.equal(turns,4);assert.equal(num('Sieg'),1,'normal school mission must be winnable');assert.equal(firstConflict,1)}
+ if(mode===1){assert.equal(turns,4);if(accuracy===1&&initialSeed===123456)assert.equal(num('Sieg'),1,'normal school mission must be winnable');assert.equal(firstConflict,1)}
  if(siegeSubjects.length){assert(new Set(siegeSubjects).size>=4,'siege covers four fields')}
- const result={mode,turns,sieg:num('Sieg'),questions,choices,visual,enters,firstConflict,blue:num('Blau'),red:num('Rot'),xp:num('XP'),siegeSubjects,profile:get('Profilcode')};
+ const result={mode,seed:initialSeed,accuracy,turns,sieg:num('Sieg'),questions,choices,visual,enters,firstConflict,blue:num('Blau'),red:num('Rot'),xp:num('XP'),siegeSubjects,profile:get('Profilcode')};
  console.log('RESULT',JSON.stringify(result));return result;
  }finally{vm.stopAll();vm.quit()}
 }
-(async()=>{const school=await play(1,123456);const campaign=await play(2,123456);assert(school.visual+campaign.visual>0);assert(campaign.choices>1);console.log('PASS normal school + campaign, real UI events and visual tasks')})().catch(e=>{console.error(e);process.exit(1)});
+(async()=>{if(process.argv.length>2){const [mode,seed,accuracy]=process.argv.slice(2).map(Number);assert([1,2].includes(mode)&&accuracy>=0&&accuracy<=1);await play(mode,seed,accuracy);console.log('PASS variable accuracy and ownership invariants')}else{const school=await play(1,123456);const campaign=await play(2,123456);assert(school.visual+campaign.visual>0);assert(campaign.choices>1);console.log('PASS normal school + campaign, real UI events and visual tasks')}})().catch(e=>{console.error(e);process.exit(1)});

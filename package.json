@@ -1,10 +1,10 @@
 {
   "name": "hirnreiche-tests",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Headless tests for the native Scratch game",
   "scripts": {
-    "test": "python3 test_content.py && node test_vm.cjs && node test_guardian.cjs && node test_course.cjs && node test_campaign.cjs"
+    "test": "python3 test_content.py && node test_vm.cjs && node test_guardian.cjs && node test_course.cjs && node test_campaign.cjs && node test_profile.cjs"
   },
   "devDependencies": {
     "scratch-vm": "5.0.300",

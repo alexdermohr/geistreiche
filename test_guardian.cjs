@@ -43,10 +43,10 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  assert.equal(Number(get('Schutz')[3]),2);assert.equal(num('Runde'),5);
  // Attack the reinforced enemy site. Briefing must not advance until answered.
  await wait(()=>find(get('Namen')[4]).visible);hold=true;click(get('Namen')[4]);await wait(()=>pending!==null);
- const oldpos=num('ROrt'),oldown=JSON.stringify(get('Besitz'));await sleep(350);
- assert.equal(num('Runde'),5);assert.equal(num('ROrt'),oldpos);assert.equal(JSON.stringify(get('Besitz')),oldown);
+ const oldpos=num('ROrt'),oldBlue=num('BOrt'),oldown=JSON.stringify(get('Besitz'));await sleep(350);
+ assert.equal(num('Runde'),5);assert.equal(num('BOrt'),oldBlue);assert.equal(num('ROrt'),oldpos);assert.equal(JSON.stringify(get('Besitz')),oldown);
  hold=false;pending=null;rt.emit('ANSWER','1');await wait(()=>phase()==='Karte'&&num('Runde')===6,35000);
- assert.equal(Number(get('Besitz')[4]),1);assert.equal(Number(get('Schutz')[4]),1);assert.equal(attempts,5);assert.equal(new Set(used).size,5);assert.equal(num('XP'),125);assert.equal(num('Stufe'),2);assert.equal(num('Skill'),1);assert.equal(num('Rot'),1);
+ assert.equal(Number(get('Besitz')[4]),1);assert.equal(Number(get('Schutz')[4]),1);assert.equal(attempts,5);assert.equal(new Set(used).size,5);assert.equal(num('XP'),125);assert.equal(num('Stufe'),2);assert.equal(num('Skill'),1);assert.equal(num('Rot'),1);assert.equal(num('BOrt'),5);assert.equal(num('ROrt'),6);
  console.log('PASS reinforced guardian: five different tasks, captured, no reading-time turn, enemy failed, XP level');
  // Inventory menu allocates skill, equips real artifact.
  inventory=['1','7','2','0'];click('BEUTE');await wait(()=>phase()==='Karte'&&num('SkillSprache')===1);
@@ -56,7 +56,10 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  attempts=0;used=[];wrongAll=true;brief=['4','1'];const beforeXP=num('XP');
  await wait(()=>find(get('Namen')[5]).visible);click(get('Namen')[5]);await wait(()=>phase()==='Karte'&&num('Runde')===7,35000);
  assert.equal(num('Honig'),3);assert.equal(Number(get('Besitz')[5]),2);assert.equal(num('XP'),beforeXP);
- assert.equal(attempts,6);assert.equal(new Set(used).size,6);
+ assert.equal(attempts,6);assert.equal(new Set(used).size,6);assert.equal(num('BOrt'),5);assert.equal(num('ROrt'),6);
+ assert.equal(num('BX'),Number(get('X')[4]));assert.equal(num('BY'),Number(get('Y')[4]));
+ // An owned reachable site can be visited without consuming a challenge turn.
+ click(get('Namen')[3]);await wait(()=>phase()==='Karte'&&num('BOrt')===4);assert.equal(num('Runde'),7);assert.equal(num('XP'),beforeXP);console.log('PASS owned-site travel, no turn, no XP');
  console.log('PASS failed guardian attack + paid extra repair + enemy response; no ownership/XP farming');
  clearInterval(clickPoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

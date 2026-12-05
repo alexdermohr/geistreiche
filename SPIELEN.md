@@ -1,11 +1,11 @@
-# Hirnreiche spielen – Version 0.2
+# Hirnreiche spielen – Version 0.3
 
 ## Start
 
 Datei [Hirnreiche.sb3](Hirnreiche.sb3) in [Scratch](https://scratch.mit.edu/projects/editor/) oder TurboWarp Desktop über **Datei → Von deinem Computer laden** öffnen und die grüne Flagge anklicken. Auf dem Heim-PC gibt es den Startmenüeintrag **Hirnreiche – Die goldene Wissenskrone**.
 
-1. Grenzmission (1) oder Kampagne (2) wählen.
-2. Fantasienamen, Gestalt und Klasse bestimmen.
+1. Grenzmission (1), Kampagne (2) oder Profil laden (3) wählen.
+2. Fantasienamen, Gestalt und Klasse bestimmen; bei gültigem Profil werden Gestalt und Klasse übernommen.
 3. Eine helle, erreichbare Lernstätte anklicken. Die Figur reist auf dem Wegnetz dorthin.
 4. Briefing beliebig lange lesen, 1 eingeben und starten. 2 bricht ohne Zug ab.
 5. Antworten lösen. Auswahlfragen direkt anklicken oder die Zifferntaste drücken; andere Antworten eintippen. H gibt einen Tipp. Erklärungen bleiben bis zur eigenen Bestätigung stehen.
@@ -14,7 +14,7 @@ Datei [Hirnreiche.sb3](Hirnreiche.sb3) in [Scratch](https://scratch.mit.edu/proj
 
 Die 64 × 48 Welt enthält 32 Lernstätten, zwei Burgen und einen Buchstabenhain. In der Grenzmission starten beide Reiche mit je zwei besetzten Lernstätten an einer Brücke. Sie ist in vier Runden gewinnbar. Die große Kampagne beginnt in den Burgen; beide Reiche haben zwei gleichwertige Anfangswege. Das organischere Wegenetz hat zwei Flussübergänge und alternative Routen.
 
-Helle Stätten sind erreichbar, dunklere liegen noch hinter einer Grenze. Eigene Orte dienen als Durchgang. KARTE wechselt Übersicht und Kartenausschnitt; Pfeiltasten verschieben den Kartenausschnitt. Die Reise folgt dem gezeichneten Weg automatisch. M schaltet die leise, nur auf der Karte aktive Musik ein oder aus.
+Helle Stätten sind erreichbar, dunklere liegen noch hinter einer Grenze. Eigene Orte dienen als Durchgang und können ohne Gegenzug betreten werden; falls die Verstärkung eines Wächters angeboten wird, hat diese Aktion Vorrang. Ortsname und Wächterstärke erscheinen beim Überfahren einer Stätte. Nach gescheitertem Angriff bleibt die Figur auf ihrem bisherigen eigenen Ort. Wird ihr Ort erobert, zieht sie zu einem eigenen Nachbarort zurück, sonst zur eigenen Burg. KARTE wechselt Übersicht und Kartenausschnitt; Pfeiltasten verschieben den Kartenausschnitt. Die Reise folgt dem gezeichneten Weg automatisch. M schaltet die leise, nur auf der Karte aktive Musik ein oder aus.
 
 Nach jedem verbrauchten Spielerzug spielt Brokkolbert genau einmal. Neutrale Stätten nimmt er sicher ein. Bewachte Stätten können ihm widerstehen. Seine Zielwahl berücksichtigt Weglänge, Brücken, fehlende Fachgebiete und die Annäherung an die Spielerburg. Im Kampagnenmodus kann er jede dritte Runde einen neu eroberten Ort verstärken. Besitz und neue Wächter werden unmittelbar auf der Karte sichtbar; Meldungen benötigen keine gesonderte Enter-Bestätigung.
 
@@ -24,7 +24,7 @@ Nach jedem verbrauchten Spielerzug spielt Brokkolbert genau einmal. Neutrale St�
 | Standardwächter | 3 von 4 | 2 von 3 |
 | Verstärkter Wächter | 4 von 5 | 3 von 4 |
 
-Die erste falsche Antwort darf durch eine neue Reparaturaufgabe korrigiert werden. Wissen hat kein Zeitlimit. Die beiden Orientierungsstätten enthalten außerdem Parcours: Pfeile oder benachbartes Feld anklicken, Wände sind nicht passierbar. Schritte statt Zeit zählen, Leertaste gibt den Parcours auf. Der Start wartet auf die Bestätigung.
+Leere Eingaben werden nicht als Fehler gewertet. Fachbezogene Rückmeldeszenen erscheinen nach Antworten, die Erklärung bleibt bis zur Bestätigung lesbar. Die erste falsche Antwort darf durch eine neue Reparaturaufgabe korrigiert werden. Wissen hat kein Zeitlimit. Die beiden Orientierungsstätten enthalten außerdem Parcours: Pfeile oder benachbartes Feld anklicken, Wände sind nicht passierbar. Schritte statt Zeit zählen, Leertaste gibt den Parcours auf. Der Start wartet auf die Bestätigung.
 
 ## Buchstabenhain
 
@@ -38,11 +38,13 @@ Einmal je Runde: 1 Honig = fachliches Beispiel, 2 = zusätzliche Reparaturaufgab
 
 100 XP ergeben eine Stufe und einen freien Skillpunkt. BEUTE öffnet das Inventar. 1–6 rüsten vorhandene Artefakte aus; 7 verteilt eine Fertigkeit, 8 öffnet die Rechenwerkstatt, 9 die Lernübersicht, 0 schließt. Ein Gegenstand je Kopf-, Hand- und Fußslot; der erste passende Gegenstand wird automatisch ausgerüstet.
 
+Brille: zusätzlicher Sprachhinweis; Zählstab: zusätzliche Mathekorrektur; Kompass: drei zusätzliche Parcoursschritte; Stiefel: schnellere Reise, zwei zusätzliche Parcoursschritte; Hut: zusätzliche Lesekorrektur; Laterne: zusätzliche Sachunterrichtskorrektur. Die zusätzlichen Korrekturen bleiben insgesamt auf zwei begrenzt.
+
 Drei Fertigkeiten mit je drei Stufen: Mathe/Sprache liefern zusätzliche Fachhinweise und ab Stufe 2 eine weitere Korrekturmöglichkeit pro Stufe (höchstens zwei zusätzlich); Route gibt Orientierungshilfe und zwei zusätzliche Parcoursschritte pro Stufe. Die Werkstatt erlaubt eigene Plus- und Malaufgaben ohne zusätzliche XP oder Gegenzug.
 
 ## Ziel
 
-Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs Stätten aus mindestens drei Kernfächern gehalten werden und der Weg frei ist. Die Belagerung umfasst alle vier Kernfächer. Bei Rundenlimit gewinnt die größere Gebietsanzahl. Grenzmission: vier Runden. Am Ende erscheint die Lernübersicht und ein versionierter Profilcode. Der Code ist für spätere Karten gedacht; Import und Fortsetzung über mehrere Sitzungen sind noch nicht implementiert.
+Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs Stätten aus mindestens drei Kernfächern gehalten werden und der Weg frei ist. Die Belagerung umfasst alle vier Kernfächer. Bei Rundenlimit gewinnt die größere Gebietsanzahl. Grenzmission: vier Runden. Am Ende erscheint die Lernübersicht und ein versionierter Profilcode. Mit Startoption 3 kann ein HR1-Profilcode in eine neue Kampagne übernommen werden. XP, Klasse, Gestalt, Fertigkeiten, freie Skillpunkte, Beute und ausgerüstete Gegenstände bleiben erhalten. Gebiete, Honig und bisherige Aufgaben werden zurückgesetzt. Ungültige Codes werden ohne Zustandsänderung abgewiesen; 0 bricht den Import ab. Der Code ist ein lokaler Transfercode, kein manipulationssicherer Spielstand. Eine zweite Karte ist noch nicht enthalten.
 
 ## Entwicklung
 
@@ -57,21 +59,23 @@ Ab Runde 9 kann die feindliche Burg angegriffen werden, wenn mindestens sechs St
 | test_vm.cjs | Vier Schulrunden, Wortprüfung, Abbruch, Reparatur |
 | test_guardian.cjs | Wächter- und Gegenangriffsfixtures, Honig, XP und Inventar |
 | test_course.cjs | Parcours, Kollision, Rechenwerkstatt und Profilcode |
-| test_campaign.cjs | Echte vollständige Schulmission und Kampagne mit reproduzierbaren, nicht erzwungenen Gegnerwürfen |
+| test_campaign.cjs | Vollständige Schulmission und Kampagne, normale Gegnerwürfe, Besitz- und Positionsinvarianten; optional Argumente Modus Seed Antwortwahrscheinlichkeit |
+| test_profile.cjs | Ungültige und gültige Profile, Abbruch, Neustart |
 
 Für die VM-Tests: Node.js und `npm install`, dann `npm test`. Alternativ können SCRATCH_VM und SCRATCH_STORAGE auf bereits installierte Module zeigen. Statischer Test: `python3 test_content.py`.
 
-## Nachweis Version 0.2
+## Nachweis Version 0.3
 
-- 6.749 native Blöcke (zuvor 11.133), neun eigene Blöcke, 394 Assets, 211 Wörter.
+- 7.795 native Blöcke (ursprünglich 11.133), neun eigene Blöcke, 406 Assets, 211 Wörter.
 - 176 vorbereitete Wissensaufgaben, 22 mathematische Vorlagen nach Schwierigkeitsvariante, darunter 72 vorbereitete visuelle Varianten von Waage, Mosaik und Balkendiagramm. Originale Grafiken, eigene kurze Musik und Geräusche.
-- Statischer Test und alle vier Scratch-VM-Testprogramme bestanden.
+- Statischer Test und alle fünf Scratch-VM-Testprogramme bestanden. Alle 402 SVG-Dateien mit librsvg erfolgreich gerendert; ausgewählte Originalgrafiken und eine zusammengesetzte Kartenansicht visuell geprüft.
 - Normaler deterministischer Schulmissionslauf ohne erzwungenes Gegnerergebnis: vier Züge, Sieg 5:0 Stätten, erster Konflikt in Runde 1.
 - Normaler deterministischer Kampagnenlauf: Sieg durch Burgbelagerung in Runde 9, erster Angriff auf besetzten Ort in Runde 8, alle vier Kernfächer bei der Belagerung.
+- Zusätzliche deterministische Testpartien der unmittelbaren Vorstufe vor dem Profilimport (identische Zugregeln): 70 % modellierte Antwortwahrscheinlichkeit in der Grenzmission 5:2 Sieg, 35 % 3:5 Niederlage, 70 % in der Kampagne Sieg in Runde 9. Keine Schätzung realer Gewinnraten.
 - Die Tests automatisieren Antworten, nutzen einen festen Zufallsseed und verkürzen Animationswartezeiten. Die gezielten Fixtures setzen definierte Zwischenstände und teilweise erzwungene Gegnerwürfe. Das ist kein menschlicher Praxistest und keine belastbare Aussage über durchschnittliche Gewinnraten.
 
-Build-SHA256: `2f15c6aa22637691addea2fac6715f039ac4497b10ec74b5bd2e4aa86043f7d2`.
+Build-SHA256: `f9f0d7fcb3176da9f50d2c0befad93e49cc71236bbb1c43a0ae549e4bbcfad4b`.
 
 ## Offene Grenzen
 
-Weitere Blüten, differenzierte Lernprofile, tiefere Wissenswerkstatt, Profilimport, vollständiges Kampagnenbalancing und grafischer/akustischer Praxistest bleiben offen. Die Schulpraxis (insbesondere die zehn Minuten Präsentationszeit, Fachstichprobe, gemeinsame Bearbeitung und Testung mit Kindern) ist noch nicht abgenommen. Die Grafik wurde programmatisch strukturell validiert; die tatsächliche Scratch-Darstellung, Maus-Hitboxes und Tonausgabe benötigen einen grafischen Test. Keine fremden Erweiterungen oder APIs; keine separate Veröffentlichungslizenz festgelegt.
+Weitere Blüten, differenzierte Lernprofile, tiefere Wissenswerkstatt, vollständiges Kampagnenbalancing und grafischer/akustischer Praxistest bleiben offen. Die Schulpraxis (insbesondere die zehn Minuten Präsentationszeit, Fachstichprobe, gemeinsame Bearbeitung und Testung mit Kindern) ist noch nicht abgenommen. Die Grafik wurde strukturell validiert und unabhängig gerendert; die tatsächliche Scratch-Darstellung, Maus-Hitboxes und Tonausgabe benötigen einen grafischen Test. Keine fremden Erweiterungen oder APIs; keine separate Veröffentlichungslizenz festgelegt.
