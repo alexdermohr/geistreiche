@@ -1,0 +1,61 @@
+// Targeted mid-game fixtures exercise the *actual* Scratch scripts, not a second rule engine.
+const fs=require('fs'),assert=require('assert/strict'),path=require('path');
+const VMmod=require(process.env.SCRATCH_VM || 'scratch-vm');
+const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
+const VM=VMmod.default||VMmod, Storage=StorageMod.ScratchStorage||StorageMod.default||StorageMod;
+const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{
+ await vm.loadProject(fs.readFileSync(path.join(__dirname,'Hirnreiche.sb3')));
+ const stage=rt.getTargetForStage(),v=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
+ const get=n=>v[n].value,num=n=>Number(get(n)),set=(n,x)=>{v[n].value=x},phase=()=>get('Phase');
+ const find=n=>rt.targets.find(t=>t.getName()===n);
+ const click=n=>{const t=find(n);assert(t,n);rt.startHats('event_whenthisspriteclicked',null,t)};
+ let error=null,last=[],setup=['2','Eulbert','1','2'],brief=['1'],wrongAll=false,hold=false,pending=null,mode='setup',attempts=0,used=[],inventory=[];
+ const origWait=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>origWait({...a,DURATION:Math.min(Number(a.DURATION),.005)},u);
+ // For reproducible guardian attack, enemy's simulated answer rolls are guaranteed wrong in test.
+ const origRandom=rt._primitives.operator_random;
+ rt._primitives.operator_random=(a,u)=>phase()==='Gegnerprüfung'&&Number(a.FROM)===1&&Number(a.TO)===100?100:origRandom(a,u);
+ const answer=q=>{
+   if(q==null)return;
+   try{
+     let a='';
+     if(setup.length)a=setup.shift();
+     else if(q.includes('1 Start')){if(hold){pending=q;return}a=brief.shift()??'1'}
+     else if(q.includes('Wächter bei')&&q.includes('verstärken?'))a='1';
+     else if(q.includes('Deine Zahl')||q.includes('Wähle 1, 2 oder 3.')||q.includes('Wort, Zahl oder Ziffernfolge')){attempts++;used.push(String(get('AufgabenKey')));const solution=String(get('Lösung'));a=wrongAll?(q.includes('Wähle 1, 2')?(solution==='1'?'2':'1'):'999999'):solution}
+     else if(q.includes('Kopf:')||q.includes('Skill:'))a=inventory.shift()??'0';
+     last.push([String(q),a]);if(last.length>10)last.shift();console.log('Q',phase(),String(q).slice(0,100),'=>',a);
+     setTimeout(()=>rt.emit('ANSWER',a??''),8);
+   }catch(e){error=e}
+ };
+ rt.on('QUESTION',answer);vm.setTurboMode(true);vm.start();vm.greenFlag();
+ const wait=async(f,ms=20000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+JSON.stringify(last))};
+ await wait(()=>phase()==='Karte'&&find('KARTE').visible);
+ // 4 and 5 are neighboring sites over the northern bridge. Occupied fixtures are
+ // intentionally injected to cover the late-game state without a lengthy full campaign.
+ set('Besitz',[...Array(32).fill(1),1,2]);get('Besitz')[4]=2;get('Besitz')[5]=2;
+ set('Schutz',[...Array(32).fill(1),0,0]);get('Schutz')[4]=2;
+ set('BOrt',4);set('BX',28);set('BY',6);set('ROrt',6);set('RX',44);set('RY',6);set('Blau',30);set('Rot',2);set('Runde',5);
+ set('Honig',8);set('XP',95);set('Stufe',1);set('Beute',['Brille der Großbuchstaben','Zählstab der Zahldrachen']);
+ // First select an owned site and invest honey in its guard. No turn.
+ click(get('Namen')[3]);await wait(()=>phase()==='Karte'&&num('Honig')===5);
+ assert.equal(Number(get('Schutz')[3]),2);assert.equal(num('Runde'),5);
+ // Attack the reinforced enemy site. Briefing must not advance until answered.
+ await wait(()=>find(get('Namen')[4]).visible);hold=true;click(get('Namen')[4]);await wait(()=>pending!==null);
+ const oldpos=num('ROrt'),oldown=JSON.stringify(get('Besitz'));await sleep(350);
+ assert.equal(num('Runde'),5);assert.equal(num('ROrt'),oldpos);assert.equal(JSON.stringify(get('Besitz')),oldown);
+ hold=false;pending=null;rt.emit('ANSWER','1');await wait(()=>phase()==='Karte'&&num('Runde')===6,35000);
+ assert.equal(Number(get('Besitz')[4]),1);assert.equal(Number(get('Schutz')[4]),1);assert.equal(attempts,5);assert.equal(new Set(used).size,5);assert.equal(num('XP'),125);assert.equal(num('Stufe'),2);assert.equal(num('Skill'),1);assert.equal(num('Rot'),1);
+ console.log('PASS reinforced guardian: five different tasks, captured, no reading-time turn, enemy failed, XP level');
+ // Inventory menu allocates skill, equips real artifact.
+ inventory=['1','7','2','0'];click('BEUTE');await wait(()=>phase()==='Karte'&&num('SkillSprache')===1);
+ assert.equal(num('Skill'),0);assert.equal(get('KopfSlot'),'Brille');assert.equal(num('Runde'),6);
+ console.log('PASS inventory equipment and skill allocation without turn');
+ // Next attack fails all answers; extra repair costs 2 honey, no new guard/owner.
+ attempts=0;used=[];wrongAll=true;brief=['4','1'];const beforeXP=num('XP');
+ await wait(()=>find(get('Namen')[5]).visible);click(get('Namen')[5]);await wait(()=>phase()==='Karte'&&num('Runde')===7,35000);
+ assert.equal(num('Honig'),3);assert.equal(Number(get('Besitz')[5]),2);assert.equal(num('XP'),beforeXP);
+ assert.equal(attempts,6);assert.equal(new Set(used).size,6);
+ console.log('PASS failed guardian attack + paid extra repair + enemy response; no ownership/XP farming');
+ vm.stopAll();vm.quit();
+})().catch(e=>{console.error(e);process.exit(1)});

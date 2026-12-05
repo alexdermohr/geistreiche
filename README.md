@@ -1,6 +1,10 @@
 # Hirnreiche — Der Wettstreit um die goldene Wissenskrone
 
-**Spielkonzept 0.3 · 5. Dezember 2026 · Planung, keine Implementierung**
+**Spielkonzept 0.3 · Erste spielbare Fassung 0.1**
+
+**[Spielanleitung und Implementierungsstand](SPIELEN.md) · [Scratch-Spiel herunterladen](Hirnreiche.sb3)**
+
+Die folgenden Abschnitte dokumentieren das ursprüngliche Zielkonzept. Der tatsächlich umgesetzte und getestete Umfang ist in SPIELEN.md abgegrenzt.
 
 Deutschsprachiges Fantasy-Lernstrategiespiel für Klasse 4, vollständig editierbar in Scratch 3. Zwei Reiche, eine große begehbare Karte, eroberbare Lernstätten, Wächter, ein strategisch handelnder Gegner und eine ausschließlich dem Spieler zugängliche Buchstabiene. Die bisherige Quatschakademie ist ein getrenntes Vorgängerprojekt. Konzept 0.3 konsolidiert den Entwurf 0.2 um pädagogische und schulpraktische Anforderungen; die Vorstände bleiben in der Git-Historie.
 
@@ -149,4 +153,4 @@ Abnahme:
 
 ## Status und offene Entscheidungen
 
-Diese Neufassung ist ein Plan. Keine Karte, keine Wortliste, keine Aufgabenbibliothek, kein Spielstandcode und keine Spielmechanik sind bereits implementiert. Die Zahlen (Kartengröße, Rundengrenze, Wortlisten- und Aufgabenanzahl, XP, Honigkosten, Gegnerwahrscheinlichkeit) sind konkrete prüfbare Startannahmen, keine gemessenen Balancewerte. Kartenname, Spielerexklusivität des Hains, sieben wiederverwendbare Buchstaben, Belohnung und eine Honighilfe pro Runde sind bewusste Designentscheidungen. Die Code-/Asset-Lizenz ist noch festzulegen, Wörterbuchlizenz gesondert prüfen; öffentliches Repository allein ist keine Open-Source-Lizenz.
+Die Planung beschreibt den Zielzustand. Die erste spielbare Fassung ist inzwischen implementiert; siehe SPIELEN.md für genaue Abgrenzung und Testnachweise. Die Zahlen (Kartengröße, Rundengrenze, Wortlisten- und Aufgabenanzahl, XP, Honigkosten, Gegnerwahrscheinlichkeit) sind konkrete prüfbare Startannahmen, keine gemessenen Balancewerte. Kartenname, Spielerexklusivität des Hains, sieben wiederverwendbare Buchstaben, Belohnung und eine Honighilfe pro Runde sind bewusste Designentscheidungen. Die Code-/Asset-Lizenz ist noch festzulegen, Wörterbuchlizenz gesondert prüfen; öffentliches Repository allein ist keine Open-Source-Lizenz.

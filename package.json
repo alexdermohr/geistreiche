@@ -1,0 +1,13 @@
+{
+  "name": "hirnreiche-tests",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Headless tests for the native Scratch game",
+  "scripts": {
+    "test": "node test_vm.cjs && node test_guardian.cjs && node test_course.cjs"
+  },
+  "devDependencies": {
+    "scratch-vm": "5.0.300",
+    "scratch-storage": "6.2.1"
+  }
+}
