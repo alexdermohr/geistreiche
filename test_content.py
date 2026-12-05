@@ -36,6 +36,7 @@ with zipfile.ZipFile(p) as z:
     assert all(len(w)>=3 and 'e' in w and set(w.upper())<=set(LETTERS) for w in WORDS)
     assert all(a.lower()==b for a,b in zip(WORD_DISPLAY,WORDS))
     assert len(set(WORDS))==len(WORDS)
+    assert all(len(data[n])==176 for n in ('Fragetext','Option 1','Option 2','Option 3'))
     assert len(data['FrageLösung'])==len(data['FrageTyp'])==len(data['FrageAlternativen'])==176
     assert all(str(sol)==alt.split('|')[0] for sol,alt in zip(data['FrageLösung'],data['FrageAlternativen']))
     costumes={c['name'] for c in stage['costumes']}
@@ -49,10 +50,30 @@ with zipfile.ZipFile(p) as z:
     assert all(data[n]==[0]*34 for n in ('Wache am Ort','Wachname am Ort','Wachform am Ort'))
     assert len(data['BildA'])==len(data['BildB'])==len(data['BildC'])==36
     procs=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_prototype']
-    assert len(set(procs))==len(procs)==20
+    assert len(set(procs))==len(procs)==23
     calls=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_call']
     assert set(calls)==set(procs)
-    print('PASS assets, graph, words, question data, 72 visual scenes, 20 native routines')
+    # Traverse the actual native solver's block graph, not its generator source.
+    controller=next(t for t in targets if t['name']=='Spielregie')
+    blocks=controller['blocks']
+    proto=next(k for k,b in blocks.items() if b['opcode']=='procedures_prototype' and b['mutation']['proccode']=='Brokkolbert gibt eine Antwort')
+    definition=blocks[blocks[proto]['parent']]
+    pending=[definition['next']]
+    seen=set()
+    while pending:
+        k=pending.pop()
+        if k is None or k in seen:continue
+        seen.add(k);block=blocks[k]
+        assert block['opcode'] not in ('procedures_call','sensing_answer','sensing_askandwait')
+        for field in ('VARIABLE','LIST'):
+            if field in block['fields']:
+                assert block['fields'][field][0] not in ('Lösung','FrageLösung','Akzeptiert','FrageAlternativen','Erklärung','AntwortOK','WacheAntwort'),block
+        pending.append(block['next'])
+        for inp in block['inputs'].values():
+            if isinstance(inp[1],str) and inp[1] in blocks:pending.append(inp[1])
+    assert len(seen)>100
+    print('PASS native opponent solver has no answer-key or verdict access')
+    print('PASS assets, graph, words, question data, 72 visual scenes, 23 native routines')
     print('blocks',sum(len(t['blocks']) for t in targets),'assets',len(z.namelist())-1,'words',len(ALL_WORDS),'castle distance',distances(33)[34])
     print('sha256',hashlib.sha256(p.read_bytes()).hexdigest())
 with zipfile.ZipFile(p.with_name('Hirnreiche_Waechterwerkstatt.sb3')) as z:

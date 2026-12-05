@@ -7,6 +7,7 @@ from flowers import FLOWERS, ALL_WORDS, ALL_DISPLAY
 import blockmagic as bm
 import hotseat as hs
 import guardians as gd
+import opponent as op
 ROOT=Path(__file__).resolve().parent
 assets={}
 def svg(w,h,body):return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>'
@@ -47,11 +48,11 @@ def music_score():
     data=buf.getvalue();h=hashlib.md5(data).hexdigest();assets[h+'.wav']=data
     return dict(name='Morgenfeder',assetId=h,md5ext=h+'.wav',dataFormat='wav',format='',rate=rate,sampleCount=n)
 MUSIC=music_score()
-V="""Phase Runde Blau Rot XP Stufe Honig Held Klasse Gestalt Modus Auswahl Ansicht Seite BX BY RX RY BOrt ROrt Start Ziel SeiteAkteur Akteur Knoten Nachbar Kante Index Kopf EndeIndex Cursor Punkt WegX WegY VonX VonY ReiseSchritt ReiseLänge PfadOK Sattel Zielwert BestWert BestZiel GrenzWert Besuch Besitzer Wächter Bedarf Anzahl Treffer Fehler Reparatur Extra HonigGenutzt HilfeWahl AntwortOK Gewonnen Sieg Art Fach FrageID AltFrage AntwortArt AufgabenKey Zusatz A B C D Lösung Text1 Text2 Erklärung Hinweis Eingabe Fehlerwort I J AnzahlWörter LernRichtig LernVersuche Korrekturen Limit Skill SkillMathe SkillSprache SkillRoute Entdeckt KopfSlot HandSlot FußSlot BesitzVorschau Meldung Ortsinfo RückzugOrt ProfilGeladen ProfilWunsch ProfilGültig ProfilEingabe ProfilTeil ProfilIndex ProfilZeichen ProfilZahl ProfilSumme Musik GegnerChance AntwortText KlickAntwort FrageIndex Akzeptiert Kandidat BestAlter BestFrage AuswahlStart AufgabenBild BildIndex BildDaten PX PY NX NY Schritte Schrittlimit Raster Abbruch Profilcode WerkA WerkB WerkOp""".split()
-V+=bm.VARS+hs.VARS+gd.VARS+['Blüte','Blütenzeichen','Blütenlimit','Pangramm']
+V="""Phase Runde Blau Rot XP Stufe Honig Held Klasse Gestalt Modus Auswahl Ansicht Seite BX BY RX RY BOrt ROrt Start Ziel SeiteAkteur Akteur Knoten Nachbar Kante Index Kopf EndeIndex Cursor Punkt WegX WegY VonX VonY ReiseSchritt ReiseLänge PfadOK Sattel Zielwert BestWert BestZiel GrenzWert Besuch Besitzer Wächter Bedarf Anzahl Treffer Fehler Reparatur Extra HonigGenutzt HilfeWahl AntwortOK Gewonnen Sieg Art Fach FrageID AltFrage AntwortArt AufgabenKey Zusatz A B C D Lösung Text1 Text2 Erklärung Hinweis Eingabe Fehlerwort I J AnzahlWörter LernRichtig LernVersuche Korrekturen Limit Skill SkillMathe SkillSprache SkillRoute Entdeckt KopfSlot HandSlot FußSlot BesitzVorschau Meldung Ortsinfo RückzugOrt ProfilGeladen ProfilWunsch ProfilGültig ProfilEingabe ProfilTeil ProfilIndex ProfilZeichen ProfilZahl ProfilSumme Musik AntwortText KlickAntwort FrageIndex Akzeptiert Kandidat BestAlter BestFrage AuswahlStart AufgabenBild BildIndex BildDaten PX PY NX NY Schritte Schrittlimit Raster Abbruch Profilcode WerkA WerkB WerkOp""".split()
+V+=bm.VARS+hs.VARS+gd.VARS+op.VARS+['Blüte','Blütenzeichen','Blütenlimit','Pangramm']
 vars={n:'v'+str(i) for i,n in enumerate(V)}
 L="""X Y Namen Typ FachID Besitz Schutz Ertrag BeuteMarke N1 N2 N3 N4 N5 Eltern Distanz FachBesitz Warteschlange Route Wortliste WortAnzeige Gefunden Beute FragenBenutzt FrageLösung FrageErklärung FrageTyp FrageAlternativen FrageZuletzt WächterSpruch BildA BildB BildC Profilteile""".split()
-L+=bm.LISTS+hs.LISTS+gd.LISTS+gd.SCRATCH_LISTS+['Blüten']
+L+=bm.LISTS+hs.LISTS+gd.LISTS+gd.SCRATCH_LISTS+op.LISTS+['Blüten']
 lists={n:'l'+str(i) for i,n in enumerate(L)}
 messages={}
 lid=lists['Beute']
@@ -536,7 +537,7 @@ initial={
 'X':[x for x,y in coords],'Y':[y for x,y in coords],'Namen':names,'Typ':types,'FachID':fids,
 'Besitz':[0]*32+[1,2],'Schutz':[0]*34,'Ertrag':[0]*34,'BeuteMarke':[0]*34,
 'Wortliste':ALL_WORDS,'WortAnzeige':ALL_DISPLAY,'Blüten':[f[0] for f in FLOWERS],'Gefunden':[],'Beute':[],'FragenBenutzt':[],'Eltern':[],'Distanz':[],'FachBesitz':[],'Warteschlange':[],'Route':[],
-'FrageLösung':[a for q,o,a,e in TASKS],'FrageErklärung':[e for q,o,a,e in TASKS],'FrageTyp':[1 if isinstance(a,int) else 2 for q,o,a,e in TASKS],'FrageAlternativen':ALTERNATIVES,'FrageZuletzt':[0]*len(TASKS),
+'Fragetext':[q for q,o,a,e in TASKS],**{'Option '+str(i+1):[o[i] if len(o)>i else '' for q,o,a,e in TASKS] for i in range(3)},'FrageLösung':[a for q,o,a,e in TASKS],'FrageErklärung':[e for q,o,a,e in TASKS],'FrageTyp':[1 if isinstance(a,int) else 2 for q,o,a,e in TASKS],'FrageAlternativen':ALTERNATIVES,'FrageZuletzt':[0]*len(TASKS),
 'WächterSpruch':['Zahlenzwerg: Meine Nullen tragen Hüte.','Muffingnom: Zimt ist keine Zinsformel!','Messgnom: Mein Zollstock ist zu kurz!','Spiegelgnom: Mein Spiegel übt Mathe.','Drache: Bitte zähle meine Nasen!','Verbgnom: Mein Verb ist weggelaufen.','Bäcker: Meine Buchstaben sind angebrannt.','Posteule: Ich lese sogar den Käse.','Frosch: Mein Teich hat Hausaufgaben.','Wolkenwart: Mein Schirm ist beleidigt.','Kompasskrake: Acht Arme, null Orientierung.','Zeitgnom: Morgen war ich schon gestern.','Schraubengnom: Eine Schraube locker?','Owl: My hat is a pancake!','Duck: Turn left! Quack!','Postgans: Das Paket ist kein Frühstück.'],
 'BildA':[a for f in (3,4,5) for a,c,d in VISUALS[f]],'BildB':[c for f in (3,4,5) for a,c,d in VISUALS[f]],'BildC':[d for f in (3,4,5) for a,c,d in VISUALS[f]],'Profilteile':[]}
 initial.update({n:[] for n in bm.LISTS+hs.LISTS+gd.SCRATCH_LISTS})
@@ -738,33 +739,36 @@ def bank_question():
         ]),b.set('FrageID',v('BestFrage')),
         b.set('FrageIndex',b.plus(b.times(b.minus(v('Art'),6),16),v('FrageID'))),
         b.set('AufgabenKey',join('F',v('Art'),'-',v('FrageID'))),b.add('FragenBenutzt',v('AufgabenKey')),
-        b.replace('FrageZuletzt',v('FrageIndex'),b.plus(v('LernVersuche'),1)),
+        b.iff(eq('Akteur',v('Partei')),[b.replace('FrageZuletzt',v('FrageIndex'),b.plus(v('LernVersuche'),1))]),
         b.set('Lösung',item('FrageLösung',v('FrageIndex'))),b.set('Erklärung',item('FrageErklärung',v('FrageIndex'))),
         b.set('AntwortArt',item('FrageTyp',v('FrageIndex'))),b.set('Akzeptiert',item('FrageAlternativen',v('FrageIndex'))),
-        b.dynback(v('AufgabenKey')),
-        b.iff(eq('AntwortArt',1),click_entry(),answer_entry('Wort, Zahl oder Ziffernfolge. h = Tipp'))]
+        b.dynback(v('AufgabenKey'))]
 def feedback():
     return [b.set('Phase','Rückmeldung'),b.set('BildIndex',1),
         b.iff(is_language(),[b.set('BildIndex',2)]),
         b.iff(both(gt('Art',8),lt('Art',14)),[b.set('BildIndex',3)]),
         b.iff(either(eq('Art',14),eq('Art',15)),[b.set('BildIndex',4)]),
         b.dynback(join('Reaktion ',v('BildIndex'),'-',v('AntwortOK')))]
-def standard_question():
+def generate_standard():
     # Siege switches among four subject families, same engine.
     return [b.iff(eq('Art',0),[b.set('FrageID',b.plus(1,b.mod(b.minus(v('EndeIndex'),1),4))),b.iff(eq('FrageID',1),[b.set('Art',2)],[b.iff(eq('FrageID',2),[b.set('Art',6)],[b.iff(eq('FrageID',3),[b.set('Art',9)],[b.set('Art',14)])])])]),
-        b.set('AntwortOK',0),b.set('Akzeptiert',''),*hint_fields(),b.iff(lt('Art',6),[
+        b.set('AntwortOK',0),b.set('Akzeptiert',''),b.set('AntwortArt',2),*hint_fields(),b.iff(lt('Art',6),[
             b.set('AufgabenKey',''),b.until(both(not_(eq('AufgabenKey','')),not_(b.contains('FragenBenutzt',v('AufgabenKey')))),[
                 b.set('A',0),b.set('B',0),b.set('C',0),b.set('D',0),b.set('AufgabenBild','Rechnen'),b.set('AltFrage',b.rand(1,2)),
                 b.iff(eq('Art',3),[b.set('AltFrage',b.rand(1,3))]),
                 *[b.iff(eq('Art',f),[b.iff(eq('AltFrage',1),math_question(f),([b.iff(eq('AltFrage',3),visual_task(3),math_variant(3))] if f==3 else math_variant(f)))]) for f in range(1,6)],
                 b.set('AufgabenKey',join('M',v('Art'),'-',v('Text1'),'-',v('Text2')))
             ]),b.add('FragenBenutzt',v('AufgabenKey')),
-            b.dynback(v('AufgabenBild')),b.iff(eq('AufgabenBild','Rechnen'),[b.showvar('Text1'),b.showvar('Text2')]),*answer_entry('Deine Zahl (ohne Einheit; h = Tipp):'),
-            b.showvar('Text1',False),b.showvar('Text2',False)
+            b.dynback(v('AufgabenBild')),b.iff(eq('AufgabenBild','Rechnen'),[b.showvar('Text1'),b.showvar('Text2')])
         ],[
             *bank_question()
-        ]),
-        b.iff(either(b.eq(v('AntwortText'),v('Lösung')),both(gt('Art',5),eq('AntwortArt',2),not_(eq('AntwortText','')),not_(b.has(v('AntwortText'),'|')),b.has(join('|',v('Akzeptiert'),'|'),join('|',v('AntwortText'),'|')))),[b.set('AntwortOK',1),b.change('LernRichtig',1),b.play('Fanfare')],[b.play('Versuch')]),
+        ])]
+def check_standard():
+    return [b.set('AntwortOK',0),b.iff(either(b.eq(v('AntwortText'),v('Lösung')),both(gt('Art',5),eq('AntwortArt',2),not_(eq('AntwortText','')),not_(b.has(v('AntwortText'),'|')),b.has(join('|',v('Akzeptiert'),'|'),join('|',v('AntwortText'),'|')))),[b.set('AntwortOK',1)])]
+b.procedure('Erzeuge eine Standardaufgabe',generate_standard(),4800,1000)
+b.procedure('Prüfe eine Standardantwort',check_standard(),4800,2300)
+def standard_question():
+    return [b.call('Erzeuge eine Standardaufgabe'),b.iff(lt('Art',6),[*answer_entry('Deine Zahl (ohne Einheit; h = Tipp):'),b.showvar('Text1',False),b.showvar('Text2',False)],[b.iff(eq('AntwortArt',1),click_entry(),answer_entry('Wort, Zahl oder Ziffernfolge. h = Tipp'))]),b.call('Prüfe eine Standardantwort'),b.iff(eq('AntwortOK',1),[b.change('LernRichtig',1),b.play('Fanfare')],[b.play('Versuch')]),
         b.change('LernVersuche',1),*feedback(),b.iff(eq('AntwortOK',1),[b.ask(join('Richtig! ',v('Erklärung'),' | Enter'))],[b.ask(join('Noch nicht. Lösung: ',v('Lösung'),'. ',v('Erklärung'),' | Enter'))]),b.set('Phase','Aufgabe')]
 def parc_question():
     # Movement and collision logic share the exact same row-major grid as the artwork.
@@ -911,6 +915,7 @@ def inventory():
 blockacademy=bm.install(globals())
 init_hotseat,handoff=hs.install(globals())
 guardian_challenge,guardian_workshop=gd.install(globals())
+op.install(globals())
 # Reuse native Scratch routines. All share the single game controller.
 def install(name,fn,number):
     body=fn()
@@ -995,8 +1000,9 @@ def enemy_guard_attempt():
         b.set('Meldung',join('Brokkolbert antwortet: ',v('WacheAntwort'))),b.showvar('Meldung'),b.wait(2.5),b.call('Eigener Wächter prüft Antwort'),
         b.iff(eq('AntwortOK',1),[b.set('Meldung','Richtig!')],[b.set('Meldung',join('Falsch! Lösung: ',v('Lösung')))]),b.wait(1.8),b.showvar('Meldung',False),b.set('Phase','Gegnerprüfung')]
 def enemy_attempt():
-    return [b.iff(both(eq('EndeIndex',1),b.eq(b.length(item('Wache am Ort',v('Besuch'))),9)),enemy_guard_attempt(),[
-        b.set('AntwortOK',0),b.iff(b.lt(b.rand(1,100),b.plus(v('GegnerChance'),1)),[b.set('AntwortOK',1)])])]
+    return [b.set('Art',item('Typ',v('Besuch'))),b.iff(both(eq('EndeIndex',1),b.eq(b.length(item('Wache am Ort',v('Besuch'))),9)),enemy_guard_attempt(),[
+        b.call('Erzeuge eine Standardaufgabe'),b.call('Brokkolbert gibt eine Antwort'),b.set('Meldung',join('Brokkolbert antwortet: ',v('AntwortText'))),b.showvar('Meldung'),b.wait(2.4),b.call('Prüfe eine Standardantwort'),b.showvar('Text1',False),b.showvar('Text2',False),b.iff(eq('AntwortOK',1),[b.set('Meldung','Richtig!')],[b.set('Meldung',join('Falsch! Lösung: ',v('Lösung')))]),b.wait(1.2),b.showvar('Meldung',False)
+    ]),b.change('GegnerVersuche',1),b.iff(eq('AntwortOK',1),[b.change('GegnerRichtig',1)])]
 # Enemy decision: same BFS; legal frontier target. neutral preference with distance and random tie break.
 enemy=[b.set('Akteur',2),b.set('Start',v('ROrt')),*subject_count(2),*bfs(),b.set('BestWert',-1000),b.set('BestZiel',0),b.set('I',1),
     b.repeat(34,[
@@ -1014,14 +1020,12 @@ enemy=[b.set('Akteur',2),b.set('Start',v('ROrt')),*subject_count(2),*bfs(),b.set
     b.iff(gt('BestZiel',0),[
         b.set('Ziel',v('BestZiel')),b.set('Phase','Reise Rot'),*route('RX','RY'),b.set('Besitzer',item('Besitz',v('Ziel'))),b.set('Wächter',item('Schutz',v('Ziel'))),
         b.set('Phase','Gegnerprüfung'),b.set('Gewonnen',0),
-        b.iff(eq('Besitzer',0),[b.set('Gewonnen',1)],[
-            b.set('Anzahl',b.plus(3,v('Wächter'))),b.iff(eq('Modus',1),[b.change('Anzahl',-1)]),b.iff(eq('Ziel',33),[b.set('Anzahl',5)]),
-            b.set('GegnerChance',65),b.iff(b.eq(item('FachID',v('Ziel')),2),[b.set('GegnerChance',60)]),b.iff(b.eq(item('FachID',v('Ziel')),3),[b.set('GegnerChance',68)]),b.iff(b.eq(item('FachID',v('Ziel')),4),[b.set('GegnerChance',58)]),b.iff(eq('Modus',1),[b.set('GegnerChance',52)]),b.iff(eq('Wächter',2),[b.change('GegnerChance',-15)]),
-            b.set('Treffer',0),b.set('Reparatur',0),b.set('EndeIndex',1),b.set('Besuch',v('Ziel')),b.set('WacheVorA',0),b.set('WacheVorB',0),b.set('WacheVariante',0),
-            b.repeat(v('Anzahl'),[*enemy_attempt(),b.iff(eq('AntwortOK',0),[b.iff(eq('Reparatur',0),[b.set('Reparatur',1),*enemy_attempt()])]),b.iff(eq('AntwortOK',1),[b.change('Treffer',1)]),b.change('EndeIndex',1)]),
-            b.iff(b.gt(v('Treffer'),b.minus(v('Anzahl'),2)),[b.set('Gewonnen',1)])
-        ]),
-        b.iff(eq('Gewonnen',1),[b.replace('Besitz',v('Ziel'),2),*gd.clear(globals(),'Ziel'),b.replace('Schutz',v('Ziel'),1),b.set('ROrt',v('Ziel')),b.iff(eq('BOrt',v('Ziel')),retreat(1,'BOrt','BX','BY')),b.iff(both(eq('Modus',2),b.eq(b.mod(v('Runde'),3),0),lt('Ziel',33)),[b.replace('Schutz',v('Ziel'),2)]),b.iff(eq('Ziel',33),[b.set('Sieg',2)]),*count_owners(),
+        b.iff(both(gt('Besitzer',0),eq('Wächter',0)),[b.set('Wächter',1)]),
+        b.set('Anzahl',b.plus(3,v('Wächter'))),b.iff(eq('Modus',1),[b.change('Anzahl',-1)]),b.iff(eq('Ziel',33),[b.set('Anzahl',5),b.set('Wächter',1)]),
+        b.set('Treffer',0),b.set('Reparatur',0),b.set('EndeIndex',1),b.set('Besuch',v('Ziel')),b.set('WacheVorA',0),b.set('WacheVorB',0),b.set('WacheVariante',0),b.clear('FragenBenutzt'),
+        b.repeat(v('Anzahl'),[*enemy_attempt(),b.iff(eq('AntwortOK',0),[b.iff(eq('Reparatur',0),[b.set('Reparatur',1),*enemy_attempt()])]),b.iff(eq('AntwortOK',1),[b.change('Treffer',1)]),b.change('EndeIndex',1)]),
+        b.iff(b.gt(v('Treffer'),b.minus(v('Anzahl'),2)),[b.set('Gewonnen',1)]),
+        b.iff(eq('Gewonnen',1),[b.replace('Besitz',v('Ziel'),2),*gd.clear(globals(),'Ziel'),b.replace('Schutz',v('Ziel'),1),b.set('ROrt',v('Ziel')),b.iff(eq('BOrt',v('Ziel')),retreat(1,'BOrt','BX','BY')),b.iff(eq('Ziel',33),[b.set('Sieg',2)]),*count_owners(),
             *report(join('Rot erobert: ',item('Namen',v('Ziel')),'!'))],
             [*reset_pos('RX','RY','ROrt'),b.iff(eq('Wächter',2),[b.replace('Schutz',v('Ziel'),1)]),*report(join('Wächter hält: ',item('Namen',v('Ziel')),'!'))])
     ],[*report('Brokkolbert findet keinen erreichbaren Ort.')]),

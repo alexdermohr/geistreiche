@@ -90,9 +90,11 @@ async function offline(code){
  // The enemy castle is disconnected from the enemy hero's current territory by blue frontier.
  set('Besitz',owners);set('Schutz',[...Array(32).fill(1),0,0]);set('BOrt',3);set('BX',Number(get('X')[2]));set('BY',Number(get('Y')[2]));set('ROrt',1);set('RX',Number(get('X')[0]));set('RY',Number(get('Y')[0]));set('Blau',31);set('Rot',1);
  get('Wache am Ort')[1]=code;get('Wachname am Ort')[1]='Muffinmeister';get('Wachform am Ort')[1]=2;
- // Keep the remaining simulated answers wrong to isolate the actual guardian.
- const rand=rt._primitives.operator_random;
- rt._primitives.operator_random=(a,u)=>phase()==='Gegnerprüfung'&&Number(a.FROM)===1&&Number(a.TO)===100?100:rand(a,u);
+ // Keep the remaining standard answers wrong to isolate the actual guardian.
+ // Explicit fixture: force a wrong standard answer, not the verdict. The custom
+ // guardian path remains real. This isolates player mechanics from enemy strength.
+ const originalAnswerSet=rt._primitives.data_setvariableto;
+ rt._primitives.data_setvariableto=(a,u)=>{if(phase()==='Gegnerprüfung'&&a.VARIABLE?.name==='AntwortText')return originalAnswerSet({...a,VALUE:'999999999'},u);return originalAnswerSet(a,u)};
  const op=rt._primitives.data_setvariableto;
  rt._primitives.data_setvariableto=(a,u)=>{const result=op(a,u);if(phase()==='Wächterduell'&&String(get('Meldung')).startsWith('Brokkolbert antwortet: ')){
      const key=get('WacheA')+':'+get('WacheB');if(key!==seen){seen=key;traces.push([num('WacheAntwort'),num('Lösung'),num('WacheA'),num('WacheB')])}

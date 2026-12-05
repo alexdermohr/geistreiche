@@ -53,7 +53,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  await click(get('Namen')[dest-1]);await wait(editor);assert.equal(num('BlockLektion'),3);
  assert.equal(num('BlockProbe'),3);await add([1,4]);await test(true);
  await wait(()=>phase()==='Karte'&&num('Runde')===2,30000);
- assert.equal(Number(get('Besitz')[dest-1]),1);assert.equal(num('Blau'),1);assert.equal(num('Rot'),1);assert.equal(num('XP'),30);assert.equal(num('LernRichtig'),3);
+ assert.equal(Number(get('Besitz')[dest-1]),1);assert.equal(num('Blau'),1);assert(num('Rot')<=1);assert(num('GegnerVersuche')>=3);assert.equal(num('XP'),30);assert.equal(num('LernRichtig'),3);
  console.log('PASS optional block duel, remaining subject tasks, exactly one ordinary capture and enemy turn');
  await click(get('Namen')[dest-1]);await wait(()=>phase()==='Karte'&&num('BlockWächterbonus')===1);assert.equal(Number(get('Schutz')[dest-1]),2);assert.equal(num('Honig'),0);assert.equal(num('HonigGenutzt'),1);assert.equal(num('Runde'),2);console.log('PASS free guard uses existing tactical limit, no extra turn');
  // A final-round fixture at the northern bridge tests a guarded programming encounter and actual profile export.

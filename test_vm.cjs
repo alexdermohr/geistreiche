@@ -13,8 +13,10 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const click=n=>{const t=find(n);assert(t,n);rt.startHats('event_whenthisspriteclicked',null,t)};
  const wait=async(f,ms=15000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' '+scene()+' round '+get('Runde')+' '+JSON.stringify(last))};
  const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.005)},u);
- const random=rt._primitives.operator_random;
- rt._primitives.operator_random=(a,u)=>phase()==='Gegnerprüfung'&&Number(a.FROM)===1&&Number(a.TO)===100?100:random(a,u);
+ // Explicit fixture: force a wrong standard answer, not the verdict. The custom
+ // guardian path remains real. This isolates player mechanics from enemy strength.
+ const originalAnswerSet=rt._primitives.data_setvariableto;
+ rt._primitives.data_setvariableto=(a,u)=>{if(phase()==='Gegnerprüfung'&&a.VARIABLE?.name==='AntwortText')return originalAnswerSet({...a,VALUE:'999999999'},u);return originalAnswerSet(a,u)};
  vm.setTurboMode(true);vm.start();
  let mode='setup',error=null,last=[],setup=['1','Quatschbert','1','1'],hive=['Karte','KARTE','Sternkarte','See','Ente','nett','Kresse','erkennen','erraten','Terrasse','xyz','0'],brief='1',wrong=0,questions=0;
  const answer=q=>{
