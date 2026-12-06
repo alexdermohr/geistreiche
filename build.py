@@ -376,7 +376,7 @@ def spirit_workshop(side):
         b.repeat(3,[b.new("motion_changeyby",{"DY":8}),b.wait(.12),b.new("motion_changeyby",{"DY":-8}),b.wait(.12)]),
         b.set("GeistErweckt",1),b.send("render")],40,100)
     make=b.procedure("Meine Aufgabe",[
-        b.set("GeistA",b.rand(2,5)),b.set("GeistB",b.rand(2,5)),b.set("GeistArt",1),
+        b.set("GeistA",b.rand(1,3)),b.set("GeistB",b.rand(1,3)),b.set("GeistArt",1),
         b.iff(b.eq(b.v("GeistArt"),1),[b.set("GeistErwartet",b.plus(b.v("GeistA"),b.v("GeistB")))],[b.set("GeistErwartet",b.times(b.v("GeistA"),b.v("GeistB")))])],40,450)
     check=b.procedure("Meine Antwortprüfung",[
         b.iff(b.eq(b.v("GeistAntwortZahl"),b.v("GeistErwartet")),[b.set("GeistProgramOK",1)],[b.set("GeistProgramOK",0)])],40,900)
@@ -563,12 +563,19 @@ BACKS=[
      path("M170 191L184 151L204 148L224 191Z","#929487",INK,2)+text(196,187,"X",15,"white",700)+
      path("M300 190V147L330 157L300 169Z","#e6be58",INK,2)+text(312,184,"Ziel",13,INK,700)),
  backdrop("Gegnerwahl",panel("Brokkolberts Stärke","Wähle, wie schwierig der Gegner sein soll.")),
- backdrop("Schmiede",panel("Geistschmiede · 1","Erwecke deinen Geist durch Antippen.|Im Scratch-Editor: ändere den Sage-Block.")+text(240,270,"Ereignis · Reihenfolge · Wiederholung",14,INK,700)),
- backdrop("SchmiedeCode",panel("Geistschmiede · 2","Wähle im Editor deinen Schutzgeist.|Verändere Meine Aufgabe und erzeuge ein Rätsel.")+
-    rect(95,134,290,31,"#db8f34",6)+text(240,154,"setze GeistA auf Zufallszahl 2 bis 5",13,"white",700)+
-    rect(95,171,290,31,"#db8f34",6)+text(240,191,"setze GeistB auf Zufallszahl 2 bis 5",13,"white",700)+
-    rect(95,208,290,31,"#daae38",6)+text(240,228,"wenn GeistArt = 1: rechne plus",13,"white",700)),
- backdrop("GeistProbe",panel("Geistschmiede · 3","Teste eine falsche und eine richtige Antwort.|Im Editor: Meine Antwortprüfung.")),
+ backdrop("Schmiede",panel("Geistschmiede","Tippe auf deinen Geist.|Was passiert?")+
+    rect(53,250,374,42,"#e8d9af",8,INK)+text(240,267,"Antippen → Hallo sagen → hüpfen",16,INK,700)+text(240,283,"Das ist schon ein kleines Programm.",12,INK)),
+ backdrop("SchmiedeHallo",panel("Dein erstes eigenes Programm","Im Scratch-Editor: Wähle deinen Schutzgeist.|Klicke auf den Reiter Code.")+
+    rect(65,132,350,48,"#9264cf",8)+text(240,162,"sage Hallo! Ich bin dein Schutzgeist.",15,"white",700)+
+    text(240,212,"Ändere die Begrüßung.",20,INK,700)+text(240,239,"Zum Beispiel: Moin! Ich heiße Fips.",15,INK)+
+    text(240,269,"Tippe danach wieder auf deinen Geist.",14,INK)),
+ backdrop("SchmiedeCode",panel("Verändere dein Rätsel","Im Scratch-Editor: Wähle deinen Schutzgeist.|Suche den Block Meine Aufgabe.")+
+    rect(91,138,298,42,"#e58d31",7)+text(240,165,"setze GeistA auf Zufallszahl 1 bis 3",15,"white",700)+
+    text(240,212,"Ändere nur die 3 in eine 4.",18,INK,700)+
+    text(240,237,"Probiere danach dein neues Rätsel aus.",14,INK)+
+    text(240,261,"Du kannst später mehr Blöcke verändern.",12,INK)),
+ backdrop("GeistProbe",panel("Teste deinen Geist","Tippe auf eine passende Zahl.|Dein Geist prüft die Antwort.")),
+ backdrop("GeistProbeEinfach",panel("Dein erstes Geisterrätsel","Der Geist hat die falsche Antwort erkannt.|Findest du die richtige?")),
  backdrop("GeistDuell",panel("Ein Schutzgeist bewacht die Stätte!","Die erste Aufgabe ist gelöst.|Löse nun die zusätzliche Herausforderung.")),
  backdrop("GeistErfolg",panel("Schutzgeist bezwungen!","Beide Aufgaben sind gelöst. Die Stätte gehört dir.")+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)),
  backdrop("GeistAbwehr",panel("Der Schutzgeist hält stand","Die Stätte bleibt beim bisherigen Besitzer.|Du kannst es später erneut versuchen.")+f'<g transform="translate(212 135)">{spirit_art("#dbc2ef")}</g>'),
@@ -681,19 +688,27 @@ def guardian_ready():
     return b.both(b.both(eq("GeistTestRichtig",1),eq("GeistTestFalsch",1)),guardian_valid())
 def forge_open():
     return [setv("GeistErweckt",0),setv("GeistMeldung",""),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),*screen("Schmiede",audio="Schmiede")]
-def forge_generate():
+def forge_generate(easy=False):
     return [setv("GeistA",0),setv("GeistB",0),setv("GeistArt",0),setv("GeistErwartet",0),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),
         b.send("geist_programm"),*guardian_expected(),
-        b.iff(guardian_valid(),[*guardian_question(),setv("GeistMeldung","Teste beide Antwortfälle."),*screen("GeistProbe",audio="GeistProbe")],
-            [setv("GeistMeldung","Aufgabe ungültig. Prüfe Zahlen und Rechnung."),b.send("render")])]
+        b.iff(guardian_valid(),[*guardian_question(),*([setv("Phase","GeistProbe"),*forge_test_value(b.plus(v("GeistSoll"),1),demo=True),
+            b.iff(eq("GeistTestFalsch",1),[setv("GeistMeldung","Jetzt finde die richtige Zahl."),*show("GeistProbeEinfach","GeistProbeEinfach")],
+                [*show("GeistProbe","GeistProbeFehler")])] if easy else [setv("GeistMeldung","Probiere eine richtige und eine falsche Zahl."),*screen("GeistProbe",audio="GeistProbe")])],
+            [setv("GeistMeldung","Aufgabe ungültig. Prüfe Zahlen und Rechnung."),*show("SchmiedeCode","SchmiedeCode")])]
 def forge_test(i):
-    return [setv("GeistAntwortZahl",v("GeistWahl"+str(i))),setv("GeistProgramOK",-1),b.send("geist_pruefen"),
+    return forge_test_value(v("GeistWahl"+str(i)))
+def forge_test_value(value,demo=False):
+    return [setv("GeistAntwortZahl",value),setv("GeistProgramOK",-1),b.send("geist_pruefen"),
         b.iff(b.eq(v("GeistAntwortZahl"),v("GeistSoll")),
             [b.iff(eq("GeistProgramOK",1),[setv("GeistTestRichtig",1),setv("GeistMeldung","Richtige Antwort erkannt.")],[setv("GeistTestRichtig",0),setv("GeistMeldung","Prüfprogramm erkennt die richtige Antwort nicht.")])],
             [b.iff(eq("GeistProgramOK",0),[setv("GeistTestFalsch",1),setv("GeistMeldung","Falsche Antwort erkannt.")],[setv("GeistTestFalsch",0),setv("GeistMeldung","Prüfprogramm akzeptiert eine falsche Antwort.")])]),
-        b.iff(guardian_ready(),[setv("GeistMeldung","Beide Fälle geprüft. Jetzt stationieren!")]),b.send("render")]
+        b.iff(guardian_ready(),[setv("GeistMeldung","Geschafft! Setze deinen Geist ein."),setv("Audio","GeistBereit"),b.send("voice",False)]),
+        *([] if demo else [b.send("render")])]
 def place_ready():
     return b.both(guardian_ready(),b.neg(eq("GeistLetzterZug",v("Zug"))))
+def find_guard_place():
+    return [setv("I",3),setv("Temp",0),b.repeat(N-2,[
+        b.iff(b.both(b.eq(item("Besitz",v("I")),v("Spieler")),b.eq(item("GeistArtAmOrt",v("I")),0)),[setv("Temp",1)]),b.change("I",1)])]
 def place_guard(index):
     return [b.iff(b.both(place_ready(),b.both(b.gt(index,2),b.both(b.eq(item("Besitz",index),v("Spieler")),b.eq(item("GeistArtAmOrt",index),0)))),
         [b.replace("GeistArtAmOrt",index,v("GeistArt")),b.replace("GeistAAmOrt",index,v("GeistA")),b.replace("GeistBAmOrt",index,v("GeistB")),
@@ -826,12 +841,17 @@ for i,(l,early) in enumerate(zip("EKARTNS",["M","A","L","O","I",None,None])):
         b.iff(b.lt(b.strlen(v("Wort")),15),[b.iff(eq("LeserAktuell",1),[setv("Wort",b.join(v("Wort"),l))],
             [setv("Wort",b.join(v("Wort"),early or "")),*([setv("Audio","Buchstabe "+early),b.send("voice",False)] if early else [])])])])
 when(b.both(eq("Aktion",79),b.both(p("Karte"),ishuman(b))),forge_open())
-when(b.both(eq("Aktion",80),p("Schmiede","SchmiedeCode","GeistProbe","GeistPlatz")),map_screen())
-when(b.both(eq("Aktion",81),p("Schmiede")),[b.iff(eq("GeistErweckt",1),screen("SchmiedeCode",audio="SchmiedeCode"))])
+when(b.both(eq("Aktion",80),p("Schmiede","SchmiedeHallo","SchmiedeCode","GeistProbe","GeistPlatz")),map_screen())
+when(b.both(eq("Aktion",81),p("Schmiede")),[b.iff(eq("GeistErweckt",1),[setv("Phase","SchmiedeCode"),*forge_generate(easy=True)])])
+when(b.both(eq("Aktion",89),p("Schmiede")),[b.iff(eq("GeistErweckt",1),screen("SchmiedeHallo",audio="SchmiedeHallo"))])
+when(b.both(eq("Aktion",90),p("SchmiedeHallo")),screen("Schmiede",audio="Schmiede"))
+when(b.both(eq("Aktion",91),p("SchmiedeHallo")),screen("SchmiedeCode",audio="SchmiedeCode"))
 when(b.both(eq("Aktion",82),p("SchmiedeCode")),forge_generate())
 when(b.both(eq("Aktion",83),p("GeistProbe")),screen("SchmiedeCode",audio="SchmiedeCode"))
 when(b.both(eq("Aktion",84),p("GeistProbe")),[
-    b.iff(place_ready(),[setv("GeistMeldung","Wähle eine eigene unbewachte Stätte."),*screen("GeistPlatz",audio="GeistPlatz")],
+    *find_guard_place(),b.iff(place_ready(),[
+        b.iff(eq("Temp",1),[setv("GeistMeldung","Wähle eine eigene unbewachte Stätte."),*screen("GeistPlatz",audio="GeistPlatz")],
+            [setv("GeistMeldung","Erobere zuerst eine freie Lernstätte."),setv("Audio","GeistOrtFehlt"),b.send("voice",False),b.send("render")])],
         [setv("GeistMeldung","Pro Zug nur ein neuer Schutzgeist."),b.send("render")])])
 for i in range(1,4):
     when(b.both(eq("Aktion",85+i),p("GeistProbe")),forge_test(i))
@@ -853,9 +873,14 @@ b.hat("event_whenflagclicked",[*init,b.forever([
 VOICE={"Start":"Willkommen in Geistreiche. Kannst du schon lesen? Tippe links, wenn ja. Tippe rechts, wenn noch nicht.",
        "Modus":"Spiele gegen Baron Brokkolbert: tippe links. Zu zweit am selben Gerät: tippe rechts. Für vier kurze Schulrunden tippe unten.",
        "Schulstart":"Vier Runden gegen Brokkolbert. Erobere möglichst viele Lernstätten. Die Burgen bleiben geschützt. Am Ende zählt der Besitz.",
-       "Schmiede":"Willkommen in der Geistschmiede. Tippe auf deinen Geist. Ändere im Scratch-Editor den Sage-Block und beobachte, was passiert.",
-       "SchmiedeCode":"Wähle im Scratch-Editor die Figur deines Schutzgeistes. Verändere den Block Meine Aufgabe. Erzeuge dann ein Rätsel.",
-       "GeistProbe":"Teste mindestens eine falsche und eine richtige Antwort.",
+       "Schmiede":"Willkommen in der Geistschmiede. Tippe auf deinen Geist und beobachte, was er macht. Dann kannst du sein erstes Rätsel ausprobieren.",
+       "SchmiedeHallo":"Dein erstes eigenes Programm. Wähle im Scratch Editor deinen Schutzgeist und den Reiter Code. Suche den lila Sage Block im Programm Mein Geist erwacht. Ändere den Text. Tippe danach wieder auf deinen Geist, um deine Änderung zu sehen.",
+       "SchmiedeCode":"Möchtest du dein Programm verändern? Wähle im Scratch Editor deinen Schutzgeist. Suche Meine Aufgabe. Ändere in der ersten Zufallszahl nur die drei in eine vier. Probiere es danach aus.",
+       "GeistProbe":"Probiere eine richtige und eine falsche Zahl. Dein Geist prüft die Antwort.",
+       "GeistProbeEinfach":"Der Geist hat schon eine falsche Antwort erkannt. Jetzt bist du dran. Welche Zahl ist richtig?",
+       "GeistProbeFehler":"Dein Geist muss noch üben, falsche Antworten zu erkennen. Überprüfe sein Programm.",
+       "GeistBereit":"Geschafft. Dein Geist erkennt die richtige und die falsche Antwort. Jetzt kannst du ihn an einer eigenen Lernstätte einsetzen.",
+       "GeistOrtFehlt":"Erobere zuerst eine eigene Lernstätte, die noch keinen Schutzgeist hat.",
        "GeistPlatz":"Wähle eine eigene Lernstätte, die noch keinen Schutzgeist hat.",
        "GeistDuell":"Die erste Aufgabe ist gelöst. Jetzt fordert dich der Schutzgeist heraus.",
        "GeistErfolg":"Beide Aufgaben sind gelöst. Die Stätte gehört dir.",
@@ -928,7 +953,7 @@ else:
     voice_sounds=[chime()]
 vb=Blocks()
 def voice_until(clip):return vb.new("sound_playuntildone",{"SOUND_MENU":vb.menu("sound_sounds_menu","SOUND_MENU",clip) if isinstance(clip,str) else clip})
-vb.recv("voice",[vb.new("sound_stopallsounds"),vb.iff(phase(vb,"GeistProbe","GeistDuell"),[
+vb.recv("voice",[vb.new("sound_stopallsounds"),vb.iff(vb.either(vb.eq(vb.v("Audio"),"GeistProbe"),vb.either(vb.eq(vb.v("Audio"),"GeistProbeEinfach"),vb.eq(vb.v("Audio"),"GeistDuell"))),[
     voice_until(vb.v("Audio")),voice_until(vb.join("Geistzahl ",vb.v("GeistA"))),
     vb.iff(vb.eq(vb.v("GeistArt"),1),[voice_until("Geist plus")],[voice_until("Geist mal")]),
     voice_until(vb.join("Geistzahl ",vb.v("GeistB"))),voice_until("Geist gleich")],
@@ -952,7 +977,7 @@ targets += [
  button("Wort prüfen","Prüfen",10,-55,-160,["Blume"],90,30),
  button("Wort leeren","Neu",11,55,-160,["Blume"],86,30),
  button("Löschen","←",12,-165,-160,["Blume"],76,30),
- button("Hören","Hören",13,180,136,["Start","Modus","Lautstart","Lautfeedback","Aufgabe","Feedback","Blume","Uebergabe","Ende","Brief","Muffins","Gans","Gegnerwahl","Schulstart","Schmiede","SchmiedeCode","GeistProbe","GeistDuell"],80,32),
+ button("Hören","Hören",13,180,136,["Start","Modus","Lautstart","Lautfeedback","Aufgabe","Feedback","Blume","Uebergabe","Ende","Brief","Muffins","Gans","Gegnerwahl","Schulstart","Schmiede","SchmiedeHallo","SchmiedeCode","GeistProbe","GeistDuell"],80,32),
  button("Herausforderung beginnen","Start",14,-76,-75,["Brief"]),button("Abbrechen","Zurück",15,76,-75,["Brief"]),
  button("Passen","Passen",16,185,-164,["Karte"],85,28,ishuman),
  button("Karte hören","Hören",13,0,143,["Karte"],72,24,ishuman),
@@ -961,10 +986,13 @@ targets += [
  button("Karte löschen","←",12,-103,-164,["Karte"],48,28,ishuman),
  button("Karte Blume","Blume",8,111,-164,["Karte"],67,28,ishuman),
  button("Geistschmiede","Schmiede",79,-190,-164,["Karte"],88,28,ishuman),
- button("Schmiede zurück","Zur Karte",80,-162,-164,["Schmiede","SchmiedeCode","GeistProbe","GeistPlatz"],120,30,ishuman),
- button("Schmiede weiter","Weiter",81,145,-164,["Schmiede"],100,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
- button("Geist erzeugen","Aufgabe erzeugen",82,112,-164,["SchmiedeCode"],190,30,ishuman),
- button("Geist ändern","Neu erzeugen",83,-8,-164,["GeistProbe"],140,30,ishuman),
+ button("Schmiede zurück","Zur Karte",80,-162,-164,["Schmiede","SchmiedeHallo","SchmiedeCode","GeistProbe","GeistPlatz"],120,30,ishuman),
+ button("Schmiede weiter","Rätsel",81,150,-164,["Schmiede"],130,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
+ button("Schmiede Code","Code ändern",89,-1,-164,["Schmiede"],138,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
+ button("Geist Begrüßung testen","Geist testen",90,-8,-164,["SchmiedeHallo"],140,30,ishuman),
+ button("Geist Rätselcode","Rätsel-Code",91,150,-164,["SchmiedeHallo"],140,30,ishuman),
+ button("Geist erzeugen","Ausprobieren",82,112,-164,["SchmiedeCode"],190,30,ishuman),
+ button("Geist ändern","Code ändern",83,-8,-164,["GeistProbe"],140,30,ishuman),
  button("Geist stationieren","Stationieren",84,155,-164,["GeistProbe"],140,30,lambda q:q.both(q.eq(q.v("GeistTestRichtig"),1),q.eq(q.v("GeistTestFalsch"),1))),
  button("Tipp","Honig-Tipp",17,160,-135,["Aufgabe"],112,36,ishuman),
  button("Gegner leicht","Leicht",31,-140,-38,["Gegnerwahl"],110,44),

@@ -26,3 +26,6 @@ Mit installiertem TurboWarp Desktop: python3 tools/install.py. Das Spiel liegt d
 ## Legacy
 
 Die alte Spielengine und alle alten Tests sind aus dem aktiven Quellbaum entfernt. Historischer Quellstand: [legacy/geistreiche-20261206](https://github.com/alexdermohr/geistreiche/tree/legacy/geistreiche-20261206). Bytegenaue frühere Installationsartefakte: [legacy/installed-20261206](https://github.com/alexdermohr/geistreiche/tree/legacy/installed-20261206). Die neue Version ist das einzige Hauptspiel. Weitere Entwicklungsarbeiten folgen dem Masterplan.
+
+### Erster Einstieg in die Geistschmiede
+Tippe den Geist an. Wähle Rätsel, finde die richtige Zahl und stationiere ihn. Der Geist führt den falschen Testfall selbst vor. Code ändern ist freiwillig: Öffne im echten Scratch-Editor die Figur deines Schutzgeistes und ändere zunächst nur den lila Sage-Block in Mein Geist erwacht. Teste deinen Geist erneut. Als nächsten Schritt kannst du in Meine Aufgabe die obere Grenze der ersten Zufallszahl (3 zu 4) ändern. Anschließend ausprobieren und beide Antworten testen. Die fertigen Aufgaben bleiben an ihren Stätten erhalten.

@@ -40,7 +40,11 @@ async function game(hotseat,reader,school=false){
     for(const n of [19,9,5,7,17,15,13,14])await capture(n);
     const turnBefore=Number(get('Zug'));
     await click('Geistschmiede');await phase('Schmiede');await click('Schutzgeist Blau');await wait(()=>Number(get('GeistErweckt'))===1);
-    await click('Schmiede weiter');await phase('SchmiedeCode');
+    await click('Schmiede Code');await phase('SchmiedeHallo');
+    await click('Geist Begrüßung testen');await phase('Schmiede');
+    await click('Schutzgeist Blau');await sleep(100);
+    await click('Schmiede Code');await phase('SchmiedeHallo');
+    await click('Geist Rätselcode');await phase('SchmiedeCode');
     const t=rt.targets.find(x=>x.getName()==='Schutzgeist Blau'),blocks=t.blocks._blocks;
     const setArt=Object.values(blocks).find(x=>x.opcode==='data_setvariableto'&&x.fields.VARIABLE.value==='GeistArt');
     assert(setArt,'Native editable task block missing');setArt.inputs.VALUE={name:'VALUE',block:null,shadow:null};
@@ -122,6 +126,16 @@ async function game(hotseat,reader,school=false){
    await click('Antwort '+wrong);await phase('Feedback');assert.equal(Number(get('Besitz')[8]),0);assert.equal(Number(get('Ort')[1]),2);
    await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
    assert.equal(Number(get('Spieler')),1);assert.equal(Number(get('Runde')),2);
+   // Beginner workshop: no editor, no mandatory manual wrong answer.
+   const before=Number(get('Zug'));
+   await click('Geistschmiede');await phase('Schmiede');await click('Schutzgeist Blau');await wait(()=>Number(get('GeistErweckt'))===1);
+   await click('Schmiede weiter');await phase('GeistProbe');await wait(()=>Number(get('GeistTestFalsch'))===1);
+   assert.equal(Number(get('GeistTestRichtig')),0);
+   assert.equal(Number(get('GeistArt')),1);assert(Number(get('GeistSoll'))<=6);
+   await click('Geist Antwort '+Number(get('GeistRichtig')));await wait(()=>Number(get('GeistTestRichtig'))===1);
+   await click('Geist stationieren');await phase('GeistPlatz');await click(dest(3));await phase('Karte');
+   assert.equal(Number(get('GeistArtAmOrt')[2]),1);assert.equal(Number(get('Zug')),before);
+   console.log('PASS beginner workshop: observe, answer, station without editor');
    // Player 1 passes; player 2 can take Wasserwerk then reach Gansenpost.
    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
    await click(dest(10));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
