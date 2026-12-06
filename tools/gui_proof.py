@@ -3,13 +3,13 @@ No VM state writes or solution-key access. Screenshots include actual DOM monito
 """
 from pathlib import Path
 from urllib.parse import urlencode
-import io, json, re, time, zipfile
+import io, json, os, re, time, zipfile
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
 OUT = Path("gui-evidence")
 OUT.mkdir(exist_ok=True)
-BASE = "f4c9539dd2d99d0d171378b45750eff5933889d9"
+BASE = os.environ.get("PROJECT_SHA", os.environ["GITHUB_SHA"])
 URL = "https://turbowarp.org/?" + urlencode({"project_url": f"https://raw.githubusercontent.com/alexdermohr/geistreiche/{BASE}/Geistreiche.sb3"})
 with zipfile.ZipFile("Geistreiche.sb3") as z:
     stage = json.loads(z.read("project.json"))["targets"][0]
@@ -67,32 +67,38 @@ with sync_playwright() as pw:
             page.wait_for_timeout(500)
         flag=page.locator('img[class*="green-flag_green-flag"], img[title="Go"]').first
         flag.wait_for(state="visible",timeout=60000)
+        started=time.monotonic()
         flag.click()
         color("e5c27a",timeout=30000,x=35,y=240)
+        print("START_READY_SECONDS",round(time.monotonic()-started,2),flush=True)
         snap("01-start")
+        if os.environ.get("START_ONLY"): browser.close(); raise SystemExit(0)
         tap(131,247)
         wait_text("Buchstabiene", timeout=25000)
         snap("02-intro")
         tap(384,329)
-        wait_text("Runde")
+        color("695d86",timeout=35000,x=440,y=132)
         snap("03-map")
         tap(24,275)
+        color("695d86",x=8,y=267)
         snap("04-muted")
         tap(456,140)
-        color("203744")
+        color("e5c27a",x=335,y=314)
         snap("05-inventory")
-        tap(349,311)
-        wait_text("Runde")
+        tap(349,319)
+        color("695d86",timeout=35000,x=440,y=132)
         tap(456,230)
-        color("203744")
+        wait_text("Gelernt:")
+        color("e5c27a",x=55,y=304)
         snap("06-code")
         tap(131,304)
-        wait_text("Runde")
+        color("695d86",timeout=35000,x=440,y=132)
         tap(456,320)
-        color("203744")
+        color("203744",x=9,y=65)
+        page.wait_for_timeout(1200)
         snap("07-geistschmiede")
         tap(349,265)
-        wait_text("Runde")
+        color("695d86",timeout=35000,x=440,y=132)
         tap(24,128)
         color("334d41")
         snap("08-hive")
@@ -103,7 +109,7 @@ with sync_playwright() as pw:
         wait_text("KARTE")
         snap("10-word-found")
         tap(418,324)
-        wait_text("Runde")
+        color("695d86",timeout=35000,x=440,y=132)
         tap(*target,delay=1500)
         wait_text("Konfettiwerk",timeout=25000)
         snap("11-briefing")
@@ -126,7 +132,8 @@ with sync_playwright() as pw:
             wait_text("Lösung:")
             snap(f"13-feedback-{q+1}")
             tap(384,329)
-        wait_text("Runde", timeout=45000)
+        color("695d86",timeout=60000,x=440,y=132)
+        assert re.search(r"Runde\s+2(?:\s|$)",stage_text()),stage_text()[:1000]
         snap("14-after-turn")
         print("GUI flow completed; inspect screenshots for exact visual layout and round/ownership.",flush=True)
     except Exception:

@@ -16,10 +16,14 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/gui-env"
           "$RUNNER_TEMP/gui-env/bin/pip" install playwright==1.65.3 Pillow==11.3.0
           "$RUNNER_TEMP/gui-env/bin/python" -m playwright install chromium
+      - run: START_ONLY=1 PROJECT_SHA=f4c9539dd2d99d0d171378b45750eff5933889d9 "$RUNNER_TEMP/gui-env/bin/python" tools/gui_proof.py
+      - run: mv gui-evidence gui-baseline
       - run: '"$RUNNER_TEMP/gui-env/bin/python" tools/gui_proof.py'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: geistreiche-gui-evidence
-          path: gui-evidence/
+          path: |
+            gui-evidence/
+            gui-baseline/
           retention-days: 7
