@@ -86,8 +86,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const full=page.locator('img[alt="Enter full screen mode"]').first();
   if(!process.argv.includes('--entgeisterung')&&await full.count()&&await full.isVisible()){await full.click();await sleep(500)}
   if(process.argv.includes('--entgeisterung')){
-    // Bootstrap via the actual VM; the browser flag can be covered by site
-    // chrome. Only startup is programmatic; all gameplay inputs are touch.
+    // Wait for the loaded project before interacting with the actual GUI.
     for(let i=0;i<150;i++){if(await state())break;await sleep(200)}
     assert(await state(),'VM not loaded');
     // Dismiss external TurboWarp's startup/load-project modal if present.
@@ -95,7 +94,14 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     await page.keyboard.press('Escape');
     const close=page.locator('[class*="modal_close-button"],[class*="close-button_close-button"],[aria-label="Close"],[aria-label="Schließen"]').filter({visible:true});
     for(let i=0;i<3;i++){if(!(await close.count()))break;await close.first().click({timeout:3000});await sleep(250)}
-    await page.evaluate(()=>window.__geistreicheVM.greenFlag());
+    const overlay=page.locator('[class*="stage_green-flag-overlay-wrapper"]').filter({visible:true}).first();
+    if(await overlay.count()){
+      // The visible stage flag is the actual player-mode start control.
+      await overlay.tap({timeout:10000});
+      await overlay.waitFor({state:'hidden',timeout:10000});
+    }else{
+      await flag.click({timeout:10000});
+    }
     const b=await box();
     console.log('STAGE INPUT',await page.evaluate(({x,y})=>{const el=document.elementFromPoint(x,y);return el?.outerHTML.slice(0,600)},{x:b.x+b.width*158/480,y:b.y+b.height*205/360}));
   }else await flag.click();

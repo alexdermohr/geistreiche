@@ -14,7 +14,7 @@ Das einzige Hauptspiel ist Geistreiche.sb3. Die [Spielbeschreibung](README.md) i
 
 ## Prüfung und Grenzen
 
-Build: `python3 build.py`. Datenprüfungen: `python3 -m unittest test_schutzgeister test_logicals test_flower_bank`. Native Spieltests: `npm test`. Browser-Touch: `node tools/gui_proof.cjs --entgeisterung` (bei Bedarf PLAYWRIGHT_MODULE und CHROMIUM setzen). Die VM-Prüfungen führen echte Scratch-Blöcke aus; der Browserharness startet den gezielten Test bei Bedarf über die VM und verwendet anschließend reale Touch-Eingaben. GitHub-CI und Installationshash sind separat zu prüfen.
+Build: `python3 build.py`. Datenprüfungen: `python3 -m unittest test_schutzgeister test_logicals test_flower_bank`. Native Spieltests: `npm test`. Browser-Touch: `node tools/gui_proof.cjs --entgeisterung` (bei Bedarf PLAYWRIGHT_MODULE und CHROMIUM setzen). Die VM-Prüfungen führen echte Scratch-Blöcke aus; der Browserharness wartet auf das geladene Projekt und verwendet reale GUI- und Touch-Eingaben. GitHub-CI und Installationshash sind separat zu prüfen.
 
 Frühere Prüfungen bestätigten den Import im offiziellen Scratch-Webeditor und die Änderung echter Scratch-Blöcke. Eine erneute grafische Abnahme nach Änderungen ist erforderlich; automatisierte Tests ersetzen keine Kindererprobung.
 

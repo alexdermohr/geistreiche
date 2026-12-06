@@ -679,7 +679,7 @@ def terrain():
     s+=rect(0,0,480,25,"#294b40")+text(229,17,"GEISTREICHE",11,"#fbefc6",700)
     return s
 BACKS=[
- backdrop("Modus",panel("GEISTREICHE","Willkommen im Tal der Wissenskrone.|Erobere Lernstätten und löse Rätsel.|Wie möchtest du spielen?")),
+ backdrop("Modus",panel("GEISTREICHE","Brokkolbert entgeistert das Tal der Wissenskrone.|Erobere Stätten, erschaffe Schutzgeister|und begeistere die Welt wieder.")),
  backdrop("Schulstart",panel("Vier Runden gegen Brokkolbert","Erobere möglichst viele Lernstätten.|Die Burgen bleiben geschützt.")+text(240,177,"4 Züge · 4 Gegenzüge",20,INK,700)+lines(240,207,"Löse Aufgaben und entdecke die Buchstabiene.|Am Ende zählt der Besitz.",14)) ,
  backdrop("Karte",terrain()),
  backdrop("GeistPlatz",terrain()+rect(0,308,480,22,"#e8dcb0")+text(240,323,"Wähle eine freie eigene Stätte",13,INK,700)),
@@ -1257,7 +1257,7 @@ targets += [
 targets += [
  hud_display("Gegner-Zugmeldung","GegnerAnzeige",range(1,8),["Reise"],0,-164,420,28,
     lambda n:("Brokkolbert ist am Zug","Brokkolbert zieht","Brokkolbert greift an",
-              "Stätte entgeistert","Angriff abgewehrt","Stätte erreicht","Kein Zug möglich")[n-1],
+              "Ort erobert","Angriff abgewehrt","Stätte erreicht","Kein Zug möglich")[n-1],
     when=lambda q:q.gt(q.v("GegnerAnzeige"),0)),
  hud_display("Rundenanzeige","Runde",range(1,17),["Karte","Reise"],-198,167,76,22,lambda n:"Runde "+str(n)),
  hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-106,167,96,22,lambda n:"Blau: 1 Feld" if n==1 else "Rot: 1 Feld"),
