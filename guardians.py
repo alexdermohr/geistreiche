@@ -101,7 +101,7 @@ def install(g):
                     note('Ungültiger Bauplan. Bisheriger Schutzgeist bleibt.'))
             ])]
     def workshop():
-        return [*g['hud']('start'),b.iff(lt('BlockStufe',5),note('Lerne zuerst CODE 1–5 für deinen eigenen Schutzgeist.'),[
+        return [*g['hud']('start'),
             b.set('MenüErlaubt','|0|1|2|3|4|'),b.iff(eq('Hotseat',1),[b.set('MenüErlaubt','|0|1|2|3|4|5|')]),*menu('Geistschmiede',allowed=False),b.set('GeistAktion',v('MenüWahl')),
             b.iff(either(eq('GeistAktion',1),eq('GeistAktion',2),eq('GeistAktion',5)),edit()),
             b.iff(either(eq('GeistAktion',3),eq('GeistAktion',4)),[
@@ -113,8 +113,8 @@ def install(g):
                         b.replace('Geist am Ort',v('GeistZiel'),v('GeistCode')),b.replace('Geistname am Ort',v('GeistZiel'),v('GeistName')),b.replace('Geistform am Ort',v('GeistZiel'),v('GeistForm')),*note(join(v('GeistName'),' bewacht jetzt ',item('Namen',v('GeistZiel')),'.'))],
                         [*clear(g,'GeistZiel'),*note('Eigener Schutzgeist entfernt.')])],note('Keine eigene passende Lernstätte gewählt.'))
                 ],note('Erstelle oder lade zuerst einen Bauplan.'))
-            ])
-        ]),*g['overview']()]
+            ]),
+        *g['overview']()]
     return challenge,workshop
 
 def clear(g,site):
@@ -124,4 +124,4 @@ def clear(g,site):
 def art(g):
     rect,txt,svg,asset=g['rect'],g['txt'],g['svg'],g['asset']
     body=rect(0,0,480,360,'#213847')+rect(12,48,456,252,'#304d58',13,'#b99e64')+txt(25,79,'Schutzgeistduell',21,'#f1d08a',700)
-    return [asset('Eigener Schutzgeist',svg(480,360,body)),g['panel']('Geistschmiede','Die Geistschmiede',['Baue eine Rechenregel (WG1) oder ein Quiz (WQ1).','Setze den Schutzgeist an einer passenden eigenen Stätte ein.','Er stellt dort eine echte wechselnde Aufgabe.','Keine zusätzlichen XP, kein zusätzlicher Zug.'])]
+    return [asset('Eigener Schutzgeist',svg(480,360,body)),g['panel']('Geistschmiede','Deine Schutzgeister',['Programmiere in Scratch: Geistreiche_Geistschmiede.sb3.','Lade hier deinen Bauplan (WG1 oder WQ1).','Oder nutze die einfache Eingabe als Alternative.','Stationiere an einer eigenen passenden Lernstätte.'])]

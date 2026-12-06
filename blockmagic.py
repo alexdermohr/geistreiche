@@ -230,7 +230,7 @@ def workshop_project(g):
     try:
         # Stage header and six clearly distinguished learning stations.
         body=rect(0,0,480,360,'#213847')+txt(240,27,'GEISTREICHE · GEISTSCHMIEDE',20,'#f1d08a',700,'middle')
-        body+=txt(240,44,'Grüne Flagge · Figur anklicken · im Code verändern',12,'#fff2d6',600,'middle')
+        body+=txt(240,44,'Im Scratch-Editor: Figur wählen · Code ändern · testen',12,'#fff2d6',600,'middle')
         rows=[('1 Günther','Ereignis + Reihenfolge'),('2 Paketgans','Bewegung'),('3 Muffins','Wiederholung'),('4 Lampe','Falls / sonst'),('5 Drachen','Variablen'),('6 Schutzgeist','B: Rechnen · Q: Quiz')]
         for i,(title,desc) in enumerate(rows):
             x=8+(i%3)*157;y=55+(i//3)*145
@@ -238,7 +238,7 @@ def workshop_project(g):
         body+=rect(0,337,480,23,'#213847')
         backdrop=asset('Werkstatt',svg(480,360,body))
         route_body=rect(0,0,480,360,'#213847')+txt(240,25,'WEGFINDER · ROUTENLABOR',20,'#f1d08a',700,'middle')
-        route_body+=txt(240,43,'Klicke den Wegfinder. Verändere dann „Meine Route“ im Code.',12,'#fff2d6',500,'middle')
+        route_body+=txt(240,43,'Wähle Figur 7 im Editor · ändere „Meine Route“.',12,'#fff2d6',500,'middle')
         for n in range(1,10):
             x=90+90*((n-1)%3);y=270-90*((n-1)//3)
             fill={1:'#457357',5:'#773c4c',9:'#8c702c'}.get(n,'#304d58')

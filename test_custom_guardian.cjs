@@ -60,13 +60,13 @@ async function match(code){
  }
  async function skip(side,round){await click('PASS');await wait(()=>map()&&num('Partei')!==side||phase()==='Ende');}
  vm.setTurboMode(true);vm.start();vm.greenFlag();await wait(map);
- // The already tested five-lesson path is represented by a fixture, not rerun here.
- set('BlockStufe',5);
+ // Native Scratch blueprints must work without any prior in-game CODE lesson.
+ assert.equal(num('BlockStufe'),0);
  await advance(2,1,1);assert.equal(Number(get('Besitz')[1]),1);
- await advance(4,2,1);assert.equal(num('Runde'),2);assert.equal(num('BlockStufe'),5);
+ await advance(4,2,1);assert.equal(num('Runde'),2);assert.equal(num('BlockStufe'),0);
  // Import rejects invalid data before installing a valid native-generated rule.
  action=2;importCode='WG1399292';await click('GEIST');await wait(()=>invalid===1&&map());assert.equal(num('GeistCode'),0);
- importCode=code;await click('GEIST');await wait(()=>map()&&get('GeistCode')===code);assert.equal(get('GeistName'),'Muffinmeister');
+ importCode=code;await click('GEIST');await wait(()=>map()&&get('GeistCode')===code);assert.equal(get('GeistName'),'Muffinmeister');assert.equal(num('BlockStufe'),0);
  action=3;await click('GEIST');await wait(()=>map()&&lastNote.includes('Wähle jetzt'));await click(get('Namen')[1]);await wait(()=>map()&&get('Geist am Ort')[1]===code);
  assert.equal(get('Geistname am Ort')[1],'Muffinmeister');assert.equal(Number(get('Geistform am Ort')[1]),2);assert.equal(num('Runde'),2);
  await skip(1,2);assert.equal(num('BlockStufe'),0);assert.equal(num('GeistCode'),0);
