@@ -1,60 +1,83 @@
-# Schulmission · Vier Runden für die Muffinbank
+# Schulmission · Die verlorene Paketgans
 
 ## Lernziel
 
-Die Spielenden stellen eine Menge als gleich große Gruppen dar, wechseln zwischen Mal- und Geteiltrechnung und prüfen ein Verteilergebnis mit der Umkehraufgabe. Beim Verteilen ganzer Stücke erklären sie, was der Rest bedeutet und weshalb er kleiner sein muss als die Zahl der Gruppen. Am Ende wählen und begründen sie in einer neuen Sachsituation, welche Rechnung passt. [Hamburger Bildungsplan Grundschule, Mathematik 1.2](https://dokumente.hamburg.de/resource/blob/122898/35b9d1599f2fa43cc76f979697addfe3/mathematik-gs-2022-data.pdf#page=46)
+Die Kinder bereiten gleich große Liefermengen vor, planen einen passenden Weg und überprüfen ihre Vorhersage durch ein selbst verändertes Scratch-Programm. Sie erklären, warum die Verteilung und der Weg funktionieren, und korrigieren mindestens einen Fehler.
 
-Der folgende Rahmen dient der Entwicklung in der Schule. Die fertigen Aufgaben, Zahlen, Materialien und Skripte entstehen dort. Die vorhandene kurze Grenzmission zählt vier Spielrunden, deren Aufgaben von den besuchten Stätten abhängen. Die vier aufeinander bezogenen Matheaufträge unten sind ein eigener Entwurf. Die native Umsetzung ist in [LERNQUALITAET.md](LERNQUALITAET.md#anschlussstellen-für-die-nativen-prototypen) beschrieben. Die gemeinsame Kindererprobung steht aus.
+Mathematischer Schwerpunkt: Mal- und Geteiltrechnung als Umkehroperationen, ganze Gruppen und Rest. Programmierung dient dazu, eine vorbereitete Lieferung tatsächlich ans Ziel zu bringen. [Hamburger Bildungsplan Grundschule, Mathematik 1.2](https://dokumente.hamburg.de/resource/blob/122898/35b9d1599f2fa43cc76f979697addfe3/mathematik-gs-2022-data.pdf#page=46)
 
-## Vier zusammenhängende Runden
+## Vorbereitung
 
-Die Gruppe bereitet Lieferungen in der Muffinbank vor. Die ersten beiden Runden greifen dieselbe Gruppenstruktur auf. Erst der Rest und dann der neue Lieferauftrag verändern die Situation.
+Eine persönliche Kopie von Geistreiche.sb3 im echten Scratch-Editor öffnen. Die Standardfigur genügt; eigene Kostüme, Namen und Begrüßungen sind freiwillig. Benötigt werden nur das Projekt, ein Blatt für Vorhersagen und Beobachtungen sowie bei Bedarf analoge Zählplättchen. Die Bedienung steht in [SPIELEN.md](SPIELEN.md).
 
-| Runde | Spielhandlung | Was sich dabei beobachten lässt |
+## Vier Phasen einer zusammenhängenden Mission
+
+| Phase | Handlung | Beobachtbares Lernmerkmal |
 |---|---|---|
-| 1 · Gruppen bilden | Gleich große Körbe legen. Die Gesamtmenge erst vorhersagen und dann mit den gelegten Stücken vergleichen. | Gruppenzahl, Stückzahl je Gruppe und Gesamtmenge werden in der Erklärung unterschieden und als Malaufgabe verbunden. |
-| 2 · Fair verteilen | Die Gesamtmenge aus Runde 1 auf dieselbe Zahl von Körben verteilen. Erst schätzen, dann legen und mit der Malaufgabe aus Runde 1 prüfen. | Die Körbe sind gleich gefüllt. Die Spielenden zeigen, welche Größe diesmal gesucht war, und erklären die Umkehroperation. |
-| 3 · Rest bestimmen | Eine veränderte Lieferung mit derselben Korbzahl fair verteilen. Übrige ganze Stücke sichtbar auf den Restplatz legen. | Alle Körbe enthalten gleich viel. Die Gruppe erklärt, warum eine weitere gleichmäßige Verteilrunde nicht möglich ist, und prüft Gesamtmenge = Gruppenzahl × Menge je Gruppe + Rest. |
-| 4 · Übertragen | Einen neuen Lieferauftrag in einem anderen Kontext lösen. Die Größe einer vollen Packung ist bekannt. Die Gruppe bestimmt, wie viele volle Packungen möglich sind und was mit dem Rest sinnvoll geschieht. | Die Gruppe entscheidet über die gesuchte Größe und begründet den Rechenweg. Das gelingt mit einer eigenen Skizze, Material oder einer Rechnung außerhalb der Muffinansicht. |
+| 1 · Lieferung vorbereiten | Die vier kurzen Muffinaufträge lösen: gleich große Gruppen bilden, fair verteilen, Rest bestimmen und volle Boxen packen. Vor dem Prüfen eine Vermutung formulieren. | Gruppenzahl, Menge je Gruppe und Gesamtmenge unterscheiden. Die Umkehraufgabe erklären; einen Rest begründen. |
+| 2 · Weg planen | Drei Boxen stehen bereit. Dorf und Weiler haben unterschiedlichen Bedarf. Einen Lieferweg auswählen und auf dem Raster vorhersagen; Feld 5 ist gesperrt. | Den gewählten Weg und die Verteilung der begrenzten Lieferung begründen. |
+| 3 · Programm verändern | Die Figur Paketgansprogramm und den eigenen Block Meine Paketgansroute im Scratch-Editor öffnen. Eine Schleife gezielt ändern oder durch einzelne Befehle ersetzen. Vor dem Start sagen, welche Felder die Gans erreichen wird. | Mindestens eine tatsächliche Änderung am nativen Programm; Beziehung zwischen Befehlsfolge und Bewegung erklären. |
+| 4 · Ausführen und korrigieren | Gans anklicken, Bewegung beobachten, gegebenenfalls fehlerhafte Anweisung finden und korrigieren. Erneut ausführen. Lieferung und veränderte Karte ansehen. | Fehler lokalisieren, begründet ändern, erneut testen. Zeigen, dass ein gültiges Programm die vorbereitete Lieferung ans Ziel bringt. |
 
-Der Tipp ist in jeder Runde kostenlos. Erst den nächsten Schritt anregen, zum Beispiel die Belegung der Körbe vergleichen. Dann Zeit zum Verbessern und zum Erklären geben. Die Lehrkraft oder die Testgruppe fragt nach dem beobachteten Rechenweg. Spielpunkte sagen darüber nichts aus.
+Die vier Muffinrunden sind bereits im Spiel enthalten; die vier Phasen oben organisieren den gesamten Unterrichtsabschnitt. Der Zeitbedarf wird mit Kindern erprobt, nicht aus automatisierten Tests abgeleitet.
 
-## Entwicklung und Leistungsnachweis
+### Kurzer Programmierauftrag
 
-In der Schule ein Lernspiel mit mindestens vier Fragerunden oder Leveln entwickeln, gemeinsam mit der Klasse testen und anhand einer Beobachtung verbessern. Für die Vorstellung eine Einleitung vorbereiten, den Ablauf skizzieren und das Ergebnis in maximal zehn Minuten zeigen.
+1. Wähle eine Route. Zeige mit dem Finger, welche Felder erreicht werden sollen.
+2. Verändere die erste Wiederholung in diesem Routenzweig von zwei auf einen Schritt. Sage voraus, was passieren wird.
+3. Teste. Finde die fehlerhafte Stelle und korrigiere sie.
+4. Entwickle eine eigene funktionierende Befehlsfolge, zum Beispiel mit einzelnen Bewegungsanweisungen statt einer Wiederholung. Vergleiche beide Lösungen.
 
-| Bewertung | Anteil | Möglicher Beleg aus der eigenen Arbeit |
-|---|---:|---|
-| Komplexität | 50 % | Ein selbst entwickelter Ablauf mit vier Runden, Eingabe, überprüfter Regel und mindestens einem Grenzfall. |
-| Lernziel | 10 % | Das Ziel benennen und zeigen, woran die Rechenidee in einer Handlung oder Erklärung erkennbar ist. |
-| Kreativität und Materialien | 20 % | Eigene Geschichte, Aufträge, Spielmaterialien oder Scratch-Gestaltung vorstellen. |
-| Strukturierte Durchführung | 20 % | Einleitung, Ablaufskizze, nachvollziehbare Vorführung und Rückblick auf den gemeinsam getesteten Ablauf. |
+Das vorgegebene Programm darf zunächst funktionieren. Die Kinder müssen nicht erst programmieren, um mitspielen zu können. Ein eigenes Programm ist erst dann ein Lernnachweis, wenn das Kind seine Änderung erklären und ausführen kann.
 
-Die Gruppe entscheidet in der Schule über die Zahlen und Restfälle, die vier Aufgabentexte, die Transfersituation, die Gestaltung der Körbe oder Plättchen und die Rollen bei der Vorführung. Sie setzt eine selbst gewählte Prüfregel oder Interaktion in Scratch um, testet einen passenden und einen unpassenden Fall mit der Klasse und dokumentiert ihre eigene Änderung. Bis dahin reichen leere Karten für Zahlen, Regeln und Erklärungen als Arbeitsmaterial. Eine analoge Stellprobe mit Plättchen kann die Gestaltung vorbereiten.
+## Kooperation und Hilfen
 
-## Vorstellung in höchstens zehn Minuten
+Zwei Kinder arbeiten an einer Projektkopie. Eines bedient und programmiert, das andere sagt voraus, überprüft Mengen und Wege und formuliert Rückmeldungen. Nach einer abgeschlossenen Aufgabe wechseln sie. Beide erklären wenigstens eine eigene Entscheidung.
 
-| Zeit | Abschnitt |
-|---|---|
-| 0:00–1:00 | Einleitung mit Ausgangssituation und Lernziel. |
-| 1:00–2:00 | Die vier Runden und die Bedienung kurz skizzieren. |
-| 2:00–7:00 | Je eine vorbereitete Handlung und Erklärung aus den vier Runden zeigen. |
-| 7:00–9:00 | Die eigene Scratch-Änderung und einen bei der gemeinsamen Erprobung bearbeiteten Testfall zeigen. |
-| 9:00–10:00 | Eine Beobachtung und die daraus entstandene Änderung vorstellen. |
+Die Grundinformation und informative Fehlerrückmeldungen sind kostenlos. Zusätzliche Hilfen können mit Honig freigeschaltet und danach ohne weitere Zahlung erneut angesehen werden. Wenn Honig fehlt, bleibt der Zugang zur Aufgabe erhalten; die Lehrkraft darf einen Denkimpuls geben. Buchstabensuche ist freiwillig und kein Maß für mathematisches oder programmierbezogenes Können.
 
-Die Zeitangaben gelten für die Präsentierenden. Aufgaben besitzen keinen Lesetimer und keine Antwortfrist. Vorher mit der eigenen Gruppe proben. Bei Bedarf Wege im Menü, Übergänge und Erklärtexte kürzen und genug Lesezeit lassen.
+## Kleine Erprobung
 
-## Anonymer Beobachtungsbogen
+Zunächst zwei bis drei Zweierteams beobachten, anschließend gegebenenfalls die ganze Klasse. Es geht um konkrete Schwächen und Verbesserungen, nicht um den Nachweis allgemeiner Lernwirksamkeit. Keine Namen oder identifizierenden Angaben notieren.
 
-Pro Testlauf die Runde, beobachtete Handlung, verwendete Hilfe und eine Änderungsidee eintragen. Namen und andere Identifikatoren bleiben weg. Beobachtungen auf diesen Versuch beziehen. „Nach dem Hinweis wurde der Restplatz genutzt“ ist eine Beobachtung. Die Felder bleiben bis zum gemeinsamen Test leer.
+Vor dem Spiel: „Du hast zwölf Dinge für drei gleich große Gruppen. Wie gehst du vor?“
+Nach dem Spiel, ohne Muffinansicht: „17 Gegenstände sollen in Packungen zu je fünf Stück. Wie viele volle Packungen erhältst du, was bleibt übrig und warum?“ Die Erklärung ist wichtiger als die bloße Zahl. Als späteren Transfer eine ähnliche Aufgabe mit anderen Zahlen erneut vorlegen.
 
-| Runde | Was wurde gelegt, gewählt oder erklärt? | Welche Hilfe wurde genutzt? | Was fiel beim Ablauf auf? |
+| Phase | Vorhersage / Erklärung | Tatsächliche Handlung oder Fehler | Hilfe / Korrektur |
 |---|---|---|---|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
-| 4 | | | |
+| Muffinbank | | | |
+| Wegplanung | | | |
+| Native Programmänderung | | | |
+| Test und Lieferung | | | |
+| Transfer ohne Spiel | | | |
 
-**Eine Änderung für die nächste Probe** ____________________
+**Beobachtete Schwierigkeit:** ____________________
 
-**Was wurde danach beobachtet?** ____________________
+**Eine daraus abgeleitete eigene Änderung:** ____________________
+
+**Was geschah beim erneuten Test?** ____________________
+
+Erfolg bedeutet hier: Die Kinder können eine Verteilung erklären, einen Weg vorhersagen, eine eigene Befehlsfolge verändern und deren Wirkung nachvollziehen. Spielpunkte, Abschluss allein oder Honigvorrat genügen nicht. Vergleichbare Lernwirkung, iPad-Tauglichkeit und allgemeine Unterrichtseignung bleiben bis zu tatsächlichen Beobachtungen offen.
+
+## Schulischer Leistungsnachweis
+
+Diese vorbereitete Spielgrundlage ersetzt nicht die geforderte eigene Entwicklungsarbeit der Auszubildenden in der Schule. Sie wählen, gestalten und implementieren mindestens eine eigene sinnvolle Veränderung, zum Beispiel eine neue Lieferaufgabe, eine eigene Figur mit Ereignisskript oder einen veränderten Lernweg. Sie testen gemeinsam mit der Klasse, verbessern die eigene Änderung anhand einer Beobachtung und dokumentieren, welche Arbeit von ihnen stammt.
+
+| Bewertung | Anteil | Möglicher Beleg der eigenen Entwicklungsarbeit |
+|---|---:|---|
+| Komplexität | 50 % | Mindestens vier Fragerunden bzw. Level; eigene native Regel oder Befehlsfolge einschließlich Test und Korrektur. |
+| Lernziel | 10 % | Kleines überprüfbares Lernziel; verständliche Erklärung der beobachteten Handlung. |
+| Kreativität und Materialvielfalt | 20 % | Eigene Geschichte, Aufträge, Kostüme, Bilder oder geeignete analoge Materialien. |
+| Strukturierte Durchführung | 20 % | Kurze Einführung, Ablauf, gemeinsame Testung, Verbesserung und nachvollziehbare Vorstellung. |
+
+### Präsentation in höchstens zehn Minuten
+
+| Zeit | Inhalt |
+|---|---|
+| 0:00–1:00 | Geschichte und Lernziel. |
+| 1:00–2:00 | Vier Phasen und Bedienung kurz erklären. |
+| 2:00–5:00 | Vier Muffinrunden anhand vorbereiteter Beispiele zeigen; eine Verteilung mit Rest begründen. |
+| 5:00–8:00 | Wegentscheidung, eigene native Scratch-Änderung, Vorhersage, Test und sichtbare Lieferung zeigen. |
+| 8:00–10:00 | Eigene Entwicklungsleistung, konkrete Beobachtung aus der gemeinsamen Erprobung und daraus entstandene Verbesserung vorstellen. |
+
+Vor der Präsentation proben. Nicht alle Aufgaben live lösen: vorbereitete Beispielzustände oder eigene Ablaufskizzen nutzen. Die zehn Minuten gelten für die Präsentation, nicht als Zeitdruck für die Kinder.
