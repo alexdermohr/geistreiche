@@ -82,20 +82,55 @@ TASKS=[
  ("Wo sind sechs Sterne?",["stars:6","stars:5","stars:4"],1,"Hier sind sechs Sterne.","Zähle langsam.","Zeige auf sechs Sterne."),
  ("3 Liter + 500 Milliliter = ?",["350 ml","3500 ml","3005 ml"],2,"3 Liter = 3000 ml; + 500 = 3500 ml.","1 Liter = 1000 ml","Drei Liter plus fünfhundert Milliliter. Wie viele Milliliter sind das?"),
  ("Welches Zeichen ist ein Dreieck?",["shape:circle","shape:square","shape:triangle"],3,"Ein Dreieck hat drei Ecken.","Zähle die Ecken.","Zeige auf das Dreieck."),
- ("Höre: Maus.|Welcher Buchstabe passt?",["M","S","L"],1,"Maus beginnt mit M.","Höre: Maus.","Höre das Wort Maus. Welcher Buchstabe steht am Anfang?"),
- ("Höre: Affe.|Welcher Buchstabe passt?",["L","A","M"],2,"Affe beginnt mit A.","Höre: Affe.","Höre das Wort Affe. Welcher Buchstabe steht am Anfang?"),
- ("Höre: Lama.|Welcher Buchstabe passt?",["A","M","L"],3,"Lama beginnt mit L.","Höre: Lama.","Höre das Wort Lama. Welcher Buchstabe steht am Anfang?")
+ ("Höre das Wort.|Welcher Buchstabe passt?",["M","S","L"],1,"Maus beginnt mit M.","Höre: Maus.","Höre das Wort Maus. Welcher Buchstabe steht am Anfang?"),
+ ("Höre das Wort.|Welcher Buchstabe passt?",["L","A","M"],2,"Affe beginnt mit A.","Höre: Affe.","Höre das Wort Affe. Welcher Buchstabe steht am Anfang?"),
+ ("Höre das Wort.|Welcher Buchstabe passt?",["A","M","L"],3,"Lama beginnt mit L.","Höre: Lama.","Höre das Wort Lama. Welcher Buchstabe steht am Anfang?"),
+ ("Höre die Silbe.|Welche Buchstaben passen?",["AM","MA","LA"],2,"M und A ergeben MA.","Höre noch einmal.","Höre: ma. Welche beiden Buchstaben passen?"),
+ ("Höre die Silbe.|Welche Buchstaben passen?",["LA","AL","MA"],1,"L und A ergeben LA.","Höre noch einmal.","Höre: la. Welche beiden Buchstaben passen?"),
+ ("LAMA|Welches Bild passt?",["pic:mouse","pic:llama","pic:fish"],2,"LAMA ist das Tier in der Mitte.","Verbinde LA und MA.","Lies das Wort oben. Verbinde die beiden Silben. Welches Bild passt?")
 ]
 INTRO_START=N*2+1
 INTRO_END=len(TASKS)
-assert INTRO_END==INTRO_START+2
+assert INTRO_END==INTRO_START+5
+# One additional task per reading level at each ordinary question site.
+# Actions have their own persistent state, not a second question game.
+# (base task ID, new task, independent public opponent candidate if applicable)
+VARIANTS=[
+ (1,("18 + 24 = ?",["42","32","44"],1,"18 + 24 = 42.","18 + 20 + 4","Was ist achtzehn plus vierundzwanzig?"),42),
+ (2,("Wo sind vier Sterne?",["stars:4","stars:3","stars:5"],1,"Hier sind vier Sterne.","Zähle langsam.","Zeige auf vier Sterne."),None),
+ (3,("48 : 6 = ?",["6","7","8"],3,"48 geteilt durch 6 ist 8.","6 mal 8","Was ist achtundvierzig geteilt durch sechs?"),8),
+ (4,("Wo sind zwei Sterne?",["stars:3","stars:2","stars:1"],2,"Hier sind zwei Sterne.","Zähle langsam.","Zeige auf zwei Sterne."),None),
+ (6,("Wo sind drei Muffins?",["muffins:4","muffins:2","muffins:3"],3,"Hier sind drei Muffins.","Zähle die Muffins.","Zeige auf drei Muffins."),None),
+ (7,("Welche Schreibweise stimmt?",["Kaze","Katze","Kattse"],2,"Katze schreibt man mit tz.","Nach dem kurzen a kommt tz.","Welche Schreibweise stimmt?"),"Katze"),
+ (8,("Höre das Wort.|Welcher Buchstabe passt?",["A","M","L"],1,"Affe beginnt mit A.","Höre genau hin.","Höre: Affe. Welcher Buchstabe steht am Anfang?"),None),
+ (9,("4-mal 6 Schritte.|Wie viele Schritte?",["10","24","20"],2,"4 mal 6 = 24.","6 + 6 + 6 + 6","Viermal sechs Schritte. Wie viele Schritte sind das?"),24),
+ (10,("Welches Zeichen passt?",["shape:square","shape:circle","shape:triangle"],1,"Das ist ein Quadrat.","Vier gleich lange Seiten.","Zeige auf das Quadrat."),None),
+ (11,("Aus Hase wird Nase.|Welcher Buchstabe ist neu?",["S","A","N"],3,"H wird durch N ersetzt.","Schau auf den Anfang.","Aus Hase wird Nase. Welcher Buchstabe ist neu?"),"N"),
+ (12,("OMA|Welches Bild passt?",["pic:llama","pic:fish","pic:grandma"],3,"OMA ist die Großmutter.","O und MA verbinden.","Lies das Wort oben. Welches Bild passt?"),None),
+ (13,("Warum sehen wir den Mond?",["Er leuchtet selbst","Er spiegelt Sonnenlicht","Er ist eine Lampe"],2,"Der Mond reflektiert Sonnenlicht.","Licht von der Sonne.","Warum sehen wir den Mond?"),"Er spiegelt Sonnenlicht"),
+ (14,("Wo sind fünf Sterne?",["stars:6","stars:4","stars:5"],3,"Hier sind fünf Sterne.","Zähle langsam.","Zeige auf fünf Sterne."),None),
+ (16,("Welche Zahl zeigt vier?",["4","3","5"],1,"Das ist die Zahl 4.","Zähle bis vier.","Zeige auf die Zahl vier."),None),
+ (17,("Was nehmen Wurzeln auf?",["Licht","Wasser","Steine"],2,"Wurzeln nehmen Wasser auf.","Wurzeln liegen im Boden.","Was nehmen Pflanzenwurzeln auf?"),"Wasser"),
+ (18,("Wo sind drei Sterne?",["stars:2","stars:3","stars:4"],2,"Hier sind drei Sterne.","Zähle langsam.","Zeige auf drei Sterne."),None),
+ (19,("2 Liter + 250 Milliliter = ?",["2250 ml","2500 ml","225 ml"],1,"2 Liter = 2000 ml; + 250 = 2250 ml.","1 Liter = 1000 ml","Zwei Liter plus zweihundertfünfzig Milliliter. Wie viele Milliliter sind das?"),"2250 ml"),
+ (20,("Welches Zeichen ist ein Kreis?",["shape:triangle","shape:circle","shape:square"],2,"Ein Kreis hat keine Ecken.","Suche die runde Form.","Zeige auf den Kreis."),None)
+]
+ALT_TASK=list(range(1,N*2+1))
+AI_VARIANTS={}
+for base,task,candidate in VARIANTS:
+    assert base<=N*2 and ALT_TASK[base-1]==base
+    TASKS.append(task);ALT_TASK[base-1]=len(TASKS)
+    if candidate is not None:AI_VARIANTS[len(TASKS)]=candidate
+assert all(1<=t[2]<=len(t[1])==3 for t in TASKS)
+assert all(str(c) in t[1] for i,t in enumerate(TASKS,1) if (c:=AI_VARIANTS.get(i)) is not None)
+
 WORDS=["KARTE","KARTEN","STERN","STERNE","ERNTE","TANTE","KANTE","KANTEN","RASTE","RASTEN","RATEN","RATTE","RATTEN","NASE","NASEN","RAKETE","RAKETEN","KASSE","KASSEN","TEE","TEES","SEE","SEEN","ARTEN","ERSTE","ASTERN","TASSE","TASSEN","TASTE","TASTEN","KETTE","KETTEN"]
 EARLY=["MAMA","OMA","LAMA","LIMO"]
 assert all(set(w)<=set("EKARTNS") and "E" in w and len(w)>=3 for w in WORDS)
-VARS={"Phase":"Start","Klick":0,"Aktion":0,"AktionPhase":"Start","Spieler":1,"SetupSpieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Audio":"Start","Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","RueckAudio":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","LeserAktuell":1,"MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0}
+VARS={"Phase":"Start","Klick":0,"Aktion":0,"AktionPhase":"Start","Spieler":1,"SetupSpieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Audio":"Start","Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","RueckAudio":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","LeserAktuell":1,"MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":8,"BasisAufgabe":0,"VersuchIndex":0,"Expeditionen":0}
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Leser":[1,1],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
-       "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE}
+       "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Alternativaufgabe":ALT_TASK,"Versuche":[0]*(N*2)}
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
 MID={n:"m_"+n for n in ("render","reise","voice","gans_schritt","gans_programm")}
@@ -236,11 +271,12 @@ def site_sprite(index,node):
             body=f'<ellipse cx="39" cy="33" rx="37" ry="29" fill="#78975e" fill-opacity=".72" stroke="{color}" stroke-width="{2.7 if reach else 1}"/>'
             if reach:body+='<ellipse cx="39" cy="33" rx="33" ry="25" fill="none" stroke="#fff4b1" stroke-width="1.5" stroke-dasharray="4 3"/>'
             body+=f'<g transform="translate(7 2) scale(.93)">{building(kind,color)}</g>'
-            body+=path("M61 3V24","none",INK,1.8)+path("M61 4L76 9L61 14Z",color,INK,1)+rect(2,49,76,15,"#f5e6b9",5,INK,.7)+text(40,60,label,9,INK,700)
+            flag=("M61 4L76 9L61 14Z" if owner==0 else "M61 4H76V15H61Z" if owner==1 else "M61 4H77L71 10L77 16H61Z")
+            body+=path("M61 3V24","none",INK,1.8)+path(flag,color,INK,1)+rect(2,49,76,15,"#f5e6b9",5,INK,.7)+text(40,60,label,9,INK,700)
             cs.append(costume(f"{owner}_{reach}",80,66,body))
     b=Blocks()
     b.recv("render",[b.iff(phase(b,"Karte","Reise"),[
-        b.iff(b.both(b.gt(b.item("Eltern",index),0),b.neg(b.eq(b.item("Besitz",index),b.v("Spieler")))),
+        b.iff(b.both(b.both(b.gt(b.item("Eltern",index),0),b.neg(b.eq(b.item("Besitz",index),b.v("Spieler")))),b.either(b.eq(b.v("Schulmission"),0),b.gt(index,2))),
               [b.costume(b.join(b.item("Besitz",index),"_1"))],[b.costume(b.join(b.item("Besitz",index),"_0"))]),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"Karte"),ishuman(b)),[b.set("Klick",100+index)])],y=180)
     return sprite("Ort "+str(index)+" "+label,b,cs,x,y,layer=10+index)
@@ -284,6 +320,17 @@ def petal(i,letter,early):
     x,y=(0,0) if i==0 else (math.sin(a)*64,math.cos(a)*64)
     return sprite("Blütenblatt "+str(i),b,cs,x,y,layer=30+i)
 def option_art(value):
+    if value.startswith("pic:"):
+        kind=value[4:]
+        if kind=="mouse":
+            return path("M22 51Q6 35 15 24","none","#a89c95",3)+f'<ellipse cx="46" cy="48" rx="26" ry="17" fill="#9e9993" stroke="{INK}"/>'+circle(73,40,15,"#a9a39c",INK)+circle(65,24,9,"#c9aaa7",INK)+circle(82,25,7,"#c9aaa7",INK)+circle(78,39,2,INK)+circle(88,45,3,"#a36b67")
+        if kind=="llama":
+            return rect(26,48,7,25,"#b58a63",2,INK)+rect(55,48,7,25,"#b58a63",2,INK)+f'<ellipse cx="42" cy="43" rx="28" ry="19" fill="#e1c49b" stroke="{INK}"/>'+rect(63,20,13,31,"#e1c49b",5,INK)+circle(72,20,12,"#e1c49b",INK)+path("M64 11L60 2L69 11M75 10L81 2L80 13","#b58a63",INK,1.3)+circle(76,18,2,INK)+path("M15 38L6 25","none","#b58a63",4)
+        if kind=="fish":
+            return f'<ellipse cx="54" cy="42" rx="28" ry="20" fill="#7fbcd0" stroke="{INK}"/>'+path("M80 42L103 24L103 60Z","#6395b4",INK)+circle(38,37,3,INK)+path("M50 28Q63 43 50 56","none",INK,1.4)
+        if kind=="grandma":
+            return circle(56,24,23,"#c3c0b9",INK)+circle(56,33,19,"#e6bc94",INK)+path("M24 78Q25 55 56 52Q87 55 88 78Z","#916b9f",INK,2)+circle(47,32,8,"none",INK,1.5)+circle(65,32,8,"none",INK,1.5)+path("M55 32H57M48 44Q56 49 64 44","none",INK,1.5)
+        raise ValueError(value)
     if value.startswith("stars:") or value.startswith("muffins:"):
         typ,n=value.split(":");n=int(n);out=""
         for i in range(n):
@@ -375,6 +422,7 @@ def terrain():
 BACKS=[
  backdrop("Start",panel("GEISTREICHE","Willkommen im Tal der Wissenskrone.|Kannst du schon lesen?")+f'<g transform="translate(198 103)">{flower_graphic()}</g>'),
  backdrop("Modus",panel("Wie möchtest du spielen?","Alle spielen auf derselben Weltkarte.")),
+ backdrop("Schulstart",panel("Vier Runden gegen Brokkolbert","Erobere möglichst viele Lernstätten.|Die Burgen bleiben geschützt.")+text(240,177,"4 Expeditionen · 4 Gegenzüge",20,INK,700)+lines(240,207,"Löse Aufgaben und entdecke die Buchstabiene.|Am Ende zählt der Besitz.",14)) ,
  backdrop("Lautstart",panel("Hören und entdecken","Höre das Wort. Welcher Buchstabe passt?")),
  backdrop("Lautfeedback",panel("Maus beginnt mit M","Du kannst in Geistreiche weiterlernen.|Die Buchstabiene hilft dir dabei.")),
  backdrop("Karte",terrain()),
@@ -392,6 +440,19 @@ BACKS=[
      path("M300 190V147L330 157L300 169Z","#e6be58",INK,2)+text(312,184,"Ziel",13,INK,700)),
  backdrop("Gegnerwahl",panel("Brokkolberts Stärke","Wähle, wie schwierig der Gegner sein soll.")),
 ]
+SITE_DESCRIPTIONS=[
+ ("Die Burg der blauen Seite","Stelle dich einer Rechenaufgabe."),
+ ("Die Burg der roten Seite","Stelle dich einer Rechenaufgabe."),
+ ("Verteile gerecht","Hier geht es um Mengen und Rechnen."),
+ ("Entdecke die Schrift","Hier geht es um Laute und Wörter."),
+ ("Entschlüssele die Magie","Hier geht es um Muster und Rechnen."),
+ ("Verändere Wörter","Hier geht es um Buchstaben und Bedeutung."),
+ ("Erforsche den Himmel","Hier geht es um die Natur und den Weltraum."),
+ ("Hilf der Paketgans","Hier geht es um Wege und Programmieren."),
+ ("Pflege den Zaubergarten","Hier geht es um Pflanzen und Natur."),
+ ("Betritt das Wasserwerk","Hier geht es um Mengen und Formen.")]
+for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
+    BACKS.append(backdrop("Brief "+str(i),panel(node[0],title+"|"+desc)+f'<g transform="translate(207 122)">{building(node[3],GOLD)}</g>'))
 for k,t in enumerate(TASKS,1):
     BACKS.append(backdrop("Aufgabe "+str(k),panel("Die Herausforderung",t[0])))
     BACKS.append(backdrop("Richtig "+str(k),panel("Geschafft!",t[3])+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
@@ -432,7 +493,7 @@ def paths():
                 b.change("J",1)]),b.change("Kopf",1)])]
 def legal(target):
     # Caller validates range; BFS traverses only owned territory.
-    return b.both(b.gt(item("Eltern",target()),0),b.neg(b.eq(item("Besitz",target()),v("Spieler"))))
+    return b.both(b.both(b.gt(item("Eltern",target()),0),b.neg(b.eq(item("Besitz",target()),v("Spieler")))),b.either(eq("Schulmission",0),b.gt(target(),2)))
 def map_screen():
     return [setv("Klick",0),*scores(),*paths(),setv("LeserAktuell",item("Leser",v("Spieler"))),setv("Honig",item("Honige",v("Spieler"))),
             setv("Phase","Karte"),*show("Karte",b.join("Zug ",v("Spieler")))]
@@ -463,7 +524,11 @@ def begin_task():
     return [setv("Klick",0),b.clear("Route"),setv("Temp",v("Ziel")),
         b.until(b.eq(v("Temp"),v("Startort")),[b.add("Route",v("Temp")),setv("Temp",item("Eltern",v("Temp")))]),
         setv("Phase","Reise"),*show("Karte"),b.send("reise"),
-        setv("Aufgabe",b.minus(b.times(v("Ziel"),2),item("Leser",v("Spieler")))),
+        setv("BasisAufgabe",b.minus(b.times(v("Ziel"),2),item("Leser",v("Spieler")))),
+        setv("Aufgabe",v("BasisAufgabe")),
+        setv("VersuchIndex",b.plus(b.times(b.minus(v("Spieler"),1),N),v("Ziel"))),
+        b.iff(b.eq(item("Versuche",v("VersuchIndex")),1),[setv("Aufgabe",item("Alternativaufgabe",v("BasisAufgabe"))),b.replace("Versuche",v("VersuchIndex"),0)],[b.replace("Versuche",v("VersuchIndex"),1)]),
+        b.iff(eq("Spieler",1),[b.change("Expeditionen",1)]),
         setv("Hinweis",""),setv("HinweisGenutzt",0),*task_scene()]
 def answer(ok=None,action_name=None):
     if ok is None:ok=b.eq(v("Antwort"),item("Loesung",v("Aufgabe")))
@@ -479,7 +544,7 @@ def answer(ok=None,action_name=None):
 def end_game():
     return [b.iff(eq("Sieg",0),[b.iff(b.gt(v("Blau"),v("Rot")),[setv("Sieg",1)],[b.iff(b.gt(v("Rot"),v("Blau")),[setv("Sieg",2)],[setv("Sieg",3)])])]),*screen("Ende",scene=b.join("Ende ",v("Sieg")),audio=b.join("Ende ",v("Sieg")))]
 def next_turn():
-    return [b.iff(b.either(b.gt(v("Sieg"),0),b.gt(v("Zug"),15)),end_game(),[
+    return [b.iff(b.either(b.gt(v("Sieg"),0),b.gt(v("Zug"),b.minus(b.times(v("Rundenlimit"),2),1))),end_game(),[
         setv("Spieler",b.minus(3,v("Spieler"))),b.change("Zug",1),
         b.iff(eq("Spieler",1),[b.change("Runde",1)]),
         b.iff(eq("Hotseat",1),screen("Uebergabe",audio="Uebergabe"),map_screen())])]
@@ -500,7 +565,7 @@ def opponent():
             b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
                 *[b.iff(eq("Aufgabe",k),[setv("GegnerKandidat",val)]) for k,val in [
                     (1,b.plus(12,15)),(3,b.div(36,4)),(5,b.div(12,3)),(7,"Wasser"),(9,b.times(3,4)),
-                    (11,"H"),(13,"Erde dreht sich"),(15,b.minus(3,2)),(17,"Licht + Wasser"),(19,b.join(b.plus(b.times(3,1000),500)," ml"))]],
+                    (11,"H"),(13,"Erde dreht sich"),(15,b.minus(3,2)),(17,"Licht + Wasser"),(19,b.join(b.plus(b.times(3,1000),500)," ml"))]+list(AI_VARIANTS.items())],
                 *[b.iff(b.eq(item("Option"+str(i),v("Aufgabe")),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)] ]),
             *answer(),b.wait(.9),*next_turn()],next_turn())]
 def open_flower():
@@ -523,6 +588,8 @@ def when(c,seq):actions.append(b.iff(b.both(b.eq(v("Phase"),v("AktionPhase")),c)
 when(b.both(eq("Aktion",1),p("Start")),read_choice(True))
 when(b.both(eq("Aktion",2),p("Start")),read_choice(False))
 when(b.both(eq("Aktion",3),p("Modus")),[setv("Hotseat",0),*screen("Gegnerwahl",audio="Gegnerwahl")])
+when(b.both(eq("Aktion",19),p("Modus")),[setv("Schulmission",1),setv("Rundenlimit",4),setv("Hotseat",0),*screen("Schulstart",audio="Schulstart")])
+when(b.both(eq("Aktion",34),p("Schulstart")),[*screen("Gegnerwahl",audio="Gegnerwahl")])
 for level in range(1,4):
     when(b.both(eq("Aktion",30+level),p("Gegnerwahl")),[setv("GegnerStufe",level),*map_screen()])
 when(b.both(eq("Aktion",4),p("Modus")),[setv("Hotseat",1),setv("SetupSpieler",2),*screen("Start",audio="Start")])
@@ -573,19 +640,20 @@ for i,(l,early) in enumerate(zip("EKARTNS",["M","A","L","O","I",None,None])):
             [setv("Wort",b.join(v("Wort"),early or "")),*([setv("Audio","Buchstabe "+early),b.send("voice",False)] if early else [])])])])
 for i in range(1,N+1):
     when(b.both(eq("Aktion",100+i),b.both(p("Karte"),ishuman(b))),[
-        b.iff(legal(lambda:i),[setv("Ziel",i),*screen("Brief",audio="Brief")])])
+        b.iff(legal(lambda:i),[setv("Ziel",i),*screen("Brief",scene="Brief "+str(i),audio="Brief "+str(i))])])
 # Render native monitors only when meaningful. No solution variable monitor.
 b.recv("render",[
     *[b.iff(p(*phases),[b.monitor(n,True)],[b.monitor(n,False)]) for n,phases in
-      [("Runde",["Karte","Reise","Uebergabe"]),("Spieler",["Karte","Reise","Uebergabe","Ende"]),("Blau",["Karte","Reise","Ende"]),("Rot",["Karte","Reise","Ende"]),("Sieg",["Ende"]),("Wort",["Blume"]),("Wortmeldung",["Blume"]),("Honig",["Blume","Aufgabe","Muffins","Gans"]),("Hinweis",["Aufgabe","Muffins","Gans"]),("Ziel",["Brief"]),("MuffinVorrat",["Muffins"]),("GansMeldung",["Gans"])]]
+      [("Runde",["Karte","Reise","Uebergabe"]),("Spieler",["Karte","Reise","Uebergabe","Ende"]),("Blau",["Karte","Reise","Ende"]),("Rot",["Karte","Reise","Ende"]),("Sieg",["Ende"]),("Wort",["Blume"]),("Wortmeldung",["Blume"]),("Honig",["Blume","Aufgabe","Muffins","Gans"]),("Hinweis",["Aufgabe","Muffins","Gans"]),("MuffinVorrat",["Muffins"]),("GansMeldung",["Gans"])]]
 ])
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Leser","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe") for x in [b.clear(name),*[b.add(name,z) for z in LISTS[name]]]],*screen("Start",audio="Start")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Leser","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche") for x in [b.clear(name),*[b.add(name,z) for z in LISTS[name]]]],*screen("Start",audio="Start")]
 b.hat("event_whenflagclicked",[*init,b.forever([
     b.iff(b.both(p("Karte"),b.both(eq("Hotseat",0),eq("Spieler",2))),opponent(),[
         b.waituntil(b.gt(v("Klick"),0)),setv("Aktion",v("Klick")),setv("AktionPhase",v("Phase")),setv("Klick",0),*actions])])],x=30,y=300)
 # Spoken audio is built in advance and stored in SB3. It is not a phoneme-quality corpus.
 VOICE={"Start":"Willkommen in Geistreiche. Kannst du schon lesen? Tippe links, wenn ja. Tippe rechts, wenn noch nicht.",
-       "Modus":"Spiele gegen Baron Brokkolbert: tippe links. Zu zweit am selben Gerät: tippe rechts.",
+       "Modus":"Spiele gegen Baron Brokkolbert: tippe links. Zu zweit am selben Gerät: tippe rechts. Für vier kurze Schulrunden tippe unten.",
+       "Schulstart":"Vier Runden gegen Brokkolbert. Erobere möglichst viele Lernstätten. Die Burgen bleiben geschützt. Am Ende zählt der Besitz.",
        "Lautfeedback":"Maus beginnt mit M. Die Buchstabiene hilft dir beim Lesenlernen.",
        "Zug 1":"Blau ist am Zug.","Zug 2":"Rot ist am Zug.",
        "Brief":"Eine Lernstätte. Möchtest du die Herausforderung beginnen?",
@@ -600,6 +668,8 @@ VOICE={"Start":"Willkommen in Geistreiche. Kannst du schon lesen? Tippe links, w
        "Gans Erfolg":"Geschafft. Die Gans hat das Ziel erreicht.",
        "Abbruch":"Die Stätte bleibt unverändert. Du kannst später noch einmal zurückkehren.",
        "Ende 1":"Morgenfeder gewinnt die Wissenskrone.","Ende 2":"Krawallkamm gewinnt die Wissenskrone.","Ende 3":"Unentschieden. Beide Reiche teilen die Wissenskrone."}
+for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
+    VOICE["Brief "+str(i)]=node[0]+". "+title+". "+desc+" Tippe auf Start, um die Herausforderung zu beginnen."
 for i,t in enumerate(TASKS,1):
     VOICE["Aufgabe "+str(i)]=t[5]
     VOICE["Richtig "+str(i)]="Geschafft. "+t[3]
@@ -657,6 +727,8 @@ targets=[stage,*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2)
 targets += [
  button("Ja","Ja",1,-82,-70,["Start"]),button("Noch nicht","Noch nicht",2,82,-70,["Start"]),
  button("Einzelspieler","Brokkolbert",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
+ button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
+ button("Schule beginnen","Weiter",34,0,-105,["Schulstart"],140),
  button("Laut weiter","Weiter",5,-75,-105,["Lautfeedback"]),
  button("Laut überspringen","Zur Karte",18,92,-105,["Lautstart","Lautfeedback"],130),
  button("Übergabe","Bereit",6,0,-85,["Uebergabe"]),
@@ -666,7 +738,7 @@ targets += [
  button("Wort prüfen","Prüfen",10,-55,-134,["Blume"],90,36),
  button("Wort leeren","Neu",11,55,-134,["Blume"],86,36),
  button("Löschen","←",12,-165,-134,["Blume"],76,36),
- button("Hören","Hören",13,180,136,["Start","Modus","Lautstart","Lautfeedback","Aufgabe","Feedback","Blume","Uebergabe","Ende","Brief","Muffins","Gans","Gegnerwahl"],80,32),
+ button("Hören","Hören",13,180,136,["Start","Modus","Lautstart","Lautfeedback","Aufgabe","Feedback","Blume","Uebergabe","Ende","Brief","Muffins","Gans","Gegnerwahl","Schulstart"],80,32),
  button("Herausforderung beginnen","Start",14,-76,-75,["Brief"]),button("Abbrechen","Zurück",15,76,-75,["Brief"]),
  button("Passen","Passen",16,185,-150,["Karte"],85,32,ishuman),
  button("Karte hören","Hören",13,0,-151,["Karte"],84,32,ishuman),

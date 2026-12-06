@@ -46,7 +46,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await flag.click();await sleep(2500);await snap('01-start');
   await tap(322,250);await snap('02-laut-start');
   await tap(240,194);await snap('03-laut-korrektur');
-  await tap(165,285);await tap(104,194);await tap(165,285);await tap(240,194);await tap(165,285);await tap(376,194);await tap(165,285);await snap('04-modus');
+  await tap(165,285);await tap(104,194);await tap(165,285);await tap(240,194);await tap(165,285);await tap(376,194);await tap(165,285);await tap(240,194);await tap(165,285);await tap(104,194);await tap(165,285);await tap(240,194);await tap(165,285);await snap('04-modus');
   await tap(322,205);await tap(158,250);await waitText('Runde');await snap('05-karte');
   await tap(240,180);
   for(const [x,y] of [[240,180],[240,116],[240,180],[240,116]])await tap(x,y,250);

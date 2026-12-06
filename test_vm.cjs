@@ -4,7 +4,7 @@ const VMmod=require(process.env.SCRATCH_VM || 'scratch-vm');
 const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
 const VM=VMmod.default||VMmod,Storage=StorageMod.ScratchStorage||StorageMod.default||StorageMod;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function game(hotseat,reader){
+async function game(hotseat,reader,school=false){
  const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
   await vm.loadProject(fs.readFileSync(__dirname+'/Geistreiche.sb3'));
@@ -21,15 +21,38 @@ async function game(hotseat,reader){
     await phase('Lautstart');assert.equal(Number(get('Aufgabe')),21);
     await click('Antwort 2');await phase('Lautfeedback');assert.equal(Number(get('Richtig')),0);
     await click('Laut weiter');await phase('Lautstart');assert.equal(Number(get('Aufgabe')),21);
-    for(let i=1;i<=3;i++){
-      await click('Antwort '+i);await phase('Lautfeedback');assert.equal(Number(get('Richtig')),1);
-      await click('Laut weiter');if(i<3){await phase('Lautstart');assert.equal(Number(get('Aufgabe')),21+i)}
+    const choices=[1,2,3,2,1,2];
+    for(let i=0;i<choices.length;i++){
+      await click('Antwort '+choices[i]);await phase('Lautfeedback');assert.equal(Number(get('Richtig')),1);
+      await click('Laut weiter');if(i+1<choices.length){await phase('Lautstart');assert.equal(Number(get('Aufgabe')),22+i)}
     }
   }
-  await phase('Modus');await click(hotseat?'Zwei Spieler':'Einzelspieler');
+  await phase('Modus');await click(school?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
+  if(school){await phase('Schulstart');await click('Schule beginnen')}
   if(hotseat){await phase('Start');await click('Ja')}else{await phase('Gegnerwahl');await click('Gegner leicht')}
   await phase('Karte');assert.equal(Number(get('Leser')[0]),reader?1:0);
   assert.equal(Number(get('Spieler')),1);
+  if(school){
+    assert.equal(Number(get('Rundenlimit')),4);assert.equal(Number(get('Schulmission')),1);
+    // Deliberately fail the first task, then revisit the same site and check
+    // the alternative ID. Complete exactly four actual expeditions.
+    const seen=[];
+    for(let turn=0;turn<4;turn++){
+      assert.equal(Number(get('Runde')),turn+1);
+      const available=get('Eltern').map((x,i)=>Number(x)>0&&Number(get('Besitz')[i])!==1&&i>=2?i+1:0).filter(Boolean);
+      assert(available.length>0);
+      const n=turn<2&&available.includes(4)?4:available[0];
+      await click(dest(n));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+      const id=Number(get('Aufgabe'));seen.push([n,id]);const correct=Number(get('Loesung')[id-1]);
+      await click('Antwort '+(turn===0?correct%3+1:correct));await phase('Feedback');
+      assert.equal(Number(get('Richtig')),turn===0?0:1);
+      await click('Nächster Zug');await wait(()=>get('Phase')==='Ende'||(get('Phase')==='Karte'&&Number(get('Spieler'))===1),25000);
+    }
+    await phase('Ende');assert.equal(Number(get('Expeditionen')),4);assert.equal(Number(get('Zug')),8);
+    assert.equal(seen[0][0],4);assert.equal(seen[1][0],4);assert.notEqual(seen[0][1],seen[1][1]);
+    assert.deepEqual(get('Besitz').slice(0,2).map(Number),[1,2]);
+    console.log('PASS school four expeditions, protected castles, per-player task variation');return;
+  }
   // Neutral, common central flower; opening never changes strategic turn.
   await click('Zentrale Buchstabiene');await phase('Blume');
   const indices=reader?[1,2,3,4,0]:[0,1,0,1]; // KARTE / MAMA
@@ -99,4 +122,4 @@ async function game(hotseat,reader){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete',reader?'reader':'beginner');
  } finally {vm.stopAll();vm.quit()}
 }
-(async()=>{await game(true,true);await game(false,false)})().catch(e=>{console.error(e);process.exit(1)});
+(async()=>{await game(true,true);await game(false,false);await game(false,false,true)})().catch(e=>{console.error(e);process.exit(1)});
