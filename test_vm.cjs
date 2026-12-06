@@ -74,6 +74,25 @@ async function game(hotseat,school=false){
   if(!hotseat){await phase('Gegnerwahl');await click('Gegner leicht')}
   await phase('Karte');
   assert.equal(Number(get('Spieler')),1);
+  if(hotseat&&school==='flower'){
+    const letters=get('BlumenBuchstaben');assert.equal(letters.length,12);
+    const keys=get('BlumenWoerter');assert(keys.length>=400);
+    const enter=async(word)=>{for(const l of word){const idx=letters[Number(get('BlumenNr'))-1].indexOf(l);assert(idx>=0);const old=String(get('Wort'));await click('Blütenblatt '+idx);await wait(()=>get('Wort')===old+l)}};
+    await click('Karte Blume');await phase('Blume');
+    await enter('ENTE');await click('Wort prüfen');await wait(()=>get('Funde1').includes('ENTE')&&get('Wort')==='');
+    assert.equal(Number(get('Honig')),1);
+    await enter('ENTE');await click('Wort prüfen');await wait(()=>get('Wortmeldung')==='Schon gefunden'&&get('Wort')==='');assert.equal(Number(get('Honig')),1);
+    await click('Blume nachher');await wait(()=>Number(get('BlumenNr'))===2);
+    await enter('WALD');await click('Wort prüfen');await wait(()=>get('Funde1').includes('WALD')&&get('Wort')==='');assert.equal(Number(get('Honig')),2);
+    await enter('WELT');await click('Wort prüfen');await wait(()=>get('Wortmeldung')==='Mitte fehlt');assert.equal(get('Wort'),'WELT');
+    await click('Wort leeren');await wait(()=>get('Wort')==='');
+    await click('Zurück');await phase('Karte');assert.equal(Number(get('BlumenNr')),2);
+    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+    assert.equal(Number(get('BlumenNr')),1);assert.deepEqual(get('Funde2'),[]);
+    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+    assert.equal(Number(get('BlumenNr')),2);assert.equal(Number(get('Honig')),2);
+    console.log('PASS independent flower selection, new word, duplicates, required centre, editable input');return;
+  }
   if(hotseat&&school==='guard'){
     const turn=async()=>{await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
     const pass=async()=>{await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
@@ -211,6 +230,8 @@ async function game(hotseat,school=false){
     assert(index>=0);get('Versuche')[3]=index;
     await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Logical');
     const beforeTurn=Number(get('Zug')), beforeOwner=Number(get('Besitz')[3]);
+    const learned=Number(get('Aufgabe'))-1, taskCount=get('Loesung').length;
+    assert.equal(Number(get('LernPruefungen')[learned]),0);
     const initial=get('LogikReihe').map(Number);assert.notDeepEqual(initial,[1,2,3,4]);
     await click('Logik prüfen');await wait(()=>Number(get('LogikFehler'))>0);
     assert.equal(get('Phase'),'Logical');assert.equal(Number(get('Zug')),beforeTurn);assert.equal(Number(get('Besitz')[3]),beforeOwner);
@@ -228,7 +249,12 @@ async function game(hotseat,school=false){
     await click('Logik Tipp');await wait(()=>Number(get('LogikFehler'))===5);
     assert.equal(Number(get('Besitz')[3]),beforeOwner);
     await click('Logik prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[3]),1);
-    console.log('PASS native logical swaps, violated clue, retry, flower state, and conquest');return;
+    assert.equal(Number(get('LernPruefungen')[learned]),2);
+    assert.equal(Number(get('LernErfolge')[learned]),1);
+    assert.equal(Number(get('LernHilfen')[learned]),1);
+    assert.equal(Number(get('LernSelbst')[learned]),0);
+    assert.equal(Number(get('LernPruefungen')[taskCount+learned]),0);
+    console.log('PASS native logical swaps, violated clue, retry, flower state, conquest, and learning evidence');return;
   }
   if(hotseat&&school==='humor'){
     const ids=[];
@@ -340,8 +366,39 @@ async function game(hotseat,school=false){
       const before=Number(get('Zug'));
       await click(dest(target));
       if(!own){
-        await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
-        await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));await phase('Feedback');
+        await phase('Brief');await click('Herausforderung beginnen');
+        await wait(()=>['Aufgabe','Muffins','Gans','Logical'].includes(get('Phase')));
+        if(get('Phase')==='Muffins'){
+          for(let basket=1;basket<=3;basket++)for(let n=1;n<=4;n++){
+            await click('Korb '+basket);await wait(()=>Number(get('Koerbe')[basket-1])===n);
+          }
+          await click('Muffin prüfen');
+        }else if(get('Phase')==='Gans'){
+          const goose=rt.targets.find(t=>t.getName().startsWith('Paketgans'));
+          const blocks=goose.blocks._blocks;
+          const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
+          assert(def);let id=def.next;
+          for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){
+            assert(id);blocks[id].mutation.proccode=name;id=blocks[id].next;
+          }
+          if(typeof goose.blocks.resetCache==='function')goose.blocks.resetCache();
+          await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1&&Number(get('GansFehler'))===0);
+          await click('Gans prüfen');
+        }else if(get('Phase')==='Logical'){
+          // Independent data oracle: logical tasks are appended to the task list.
+          const solutions=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
+            'import json;from logicals import PUZZLES,validate;print(json.dumps([validate(p)[0] for p in PUZZLES]))'],{cwd:__dirname,encoding:'utf8'}));
+          const solution=solutions[Number(get('Aufgabe'))-(get('Loesung').length-solutions.length)-1];
+          assert.equal(solution.length,Number(get('LogikN')));
+          for(let k=0;k<solution.length;k++){
+            const order=get('LogikReihe').map(Number);if(order[k]===solution[k])continue;
+            const j=order.indexOf(solution[k])+1;
+            await click('Logik Karte '+(k+1));await wait(()=>Number(get('LogikAuswahl'))===k+1);
+            await click('Logik Karte '+j);await wait(()=>Number(get('LogikAuswahl'))===0&&Number(get('LogikReihe')[k])===solution[k]);
+          }
+          await click('Logik prüfen');
+        }else await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));
+        await phase('Feedback');
         assert.equal(Number(get('Besitz')[target-1]),1);
         await click('Nächster Zug');
       }
@@ -353,5 +410,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical')};
+const scenarios={hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

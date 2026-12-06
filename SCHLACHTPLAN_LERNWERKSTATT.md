@@ -1,0 +1,59 @@
+# Geistreiche – Schlachtplan Lernwerkstatt (Entwurf)
+Zielgruppe primär Klasse 4, ca. 9–11. Eine native Scratch-Engine. Die integrierte Fassung verzichtet auf Sprachbank und Lesemodus; UI und Geistschmiede bleiben gemeinsame Integrationsbereiche. Jede Stufe endet mit spielbarer, getesteter Integration. Keine Lernwirkung aus automatisierten Tests ableiten.
+
+## 1. Honigwabe
+In diesem PR: zwölf Blüten, persönliche Wortfunde, Pflichtmitte, Fehlerkorrektur, keine doppelte Belohnung. Wörterbank ist kuratiert und erweiterbar; gültige nicht enthaltene Wörter nicht als falsch bezeichnen. Wortfamilien, Wortverwandlungen (MAUS–HAUS–HAUT–LAUT), Komposita als nächste eigene Aufgabenmechaniken; nicht mit beliebigen Blütenwortmengen vermischen. Wortbedeutungen ergänzen, ausgewählte seltene Wörter erklären; echte Wortlisten-Erprobung.
+
+## 2. Wissenskompass
+In diesem PR: Beobachtungsdaten je Spieler und Aufgabe, unabhängig von Eroberung. Nächster Schritt: eindeutige Kompetenz-ID, fachliche Schwierigkeit, Aufgabentyp, Transferpartner pro Aufgabe; manuell kuratieren, nicht pauschal aus Ort ableiten. Unterstützung/Standard/Knobler unabhängig von Lesen/Gegner. Zwei unabhängige erfolgreiche Anwendungen → Transfer anbieten; wiederholte Fehler → passende Hilfen anbieten; manuell übersteuerbar. Kein öffentliches Ranking, keine dauerhafte Diagnose. Fachlich notwendige Hinweise kostenfrei. Eigene Orte im freiwilligen Übungsmodus zugänglich machen, ohne strategischen Vorteil oder Besitzverlust; noch nicht implementiert.
+
+## 3. Muffinwahnsinn
+- Bestehende Muffinverteilung parametrisieren: 12:3, 17:4 mit Rest, volle Boxen, Rücknahme, sichtbare Gleichheit. Erst das vorhandene native Modell erweitern.
+- Brüche: gleich große Stücke auswählen, 3/4 und 6/8 akzeptieren, Begründung und Transfer.
+- Markt: Einkauf mit Budget, mehrere richtige Kombinationen; Zielwert erreichen und minimale Kosten optional. Kein Zwang zur Optimallösung. Beispiel 20 Gold, Käse 4/6, Muffin 3/4, Apfel 2/2; 28 Punkte erreichbar, minimale Kosten 19.
+- Bauflächen: Raster, Umfang vs. Fläche, verschiedene gültige Formen.
+- Waage: Gewichte kombinieren und Gleichheit herstellen.
+- Zeit: Uhrzeiten und Zeitspannen, keine Echtzeitstrafe.
+Je Mechanik datengetriebene Aufgabenvarianten, Vorwärts/Rückwärts, Fehlertypen, Hilfe, Abbruch, native Prüfung, Brokkolbert mit eigenem Verfahren.
+
+## 4. Eigenleben (Identitäten, Vorschläge)
+| Ort | Lernschwerpunkt / Figur |
+|---|---|
+| Muffinbank | Verteilung / König Krümel |
+| Bibliothek | Textbelege / Eule Klugschnabel |
+| Runenwerk | Muster und Technik / Professor Murks |
+| Wortdorf | Wortfamilien / Buchstabiene |
+| Sternenturm | Weltraum / Brokkolbert |
+| Gansenpost | Algorithmen / Gans Günther |
+| Zaubergarten | Experimente / Wurzelbert |
+| Wasserwerk | Mengen / Kapitän Platsch |
+| Windmühle | Zeit, Energie / Professor Murks |
+| Zifferntor | Zahlen, Runden / Troll Torsten |
+| Nordwacht | Orientierung, Zeit / Troll Torsten |
+| Frostturm | Temperatur / Eisgeist |
+| Mondwarte | Mondphasen / Brokkolbert |
+| Glockenhof | Muster, Zeit / Gnom Bimmel |
+| Silbenhain | Silben, Wortbau / Buchstabiene |
+| Rechenfels | Sachrechnen / Zwerg Geizbert |
+| Wortquell | Rechtschreibstrategien / Eule Klugschnabel |
+| Rätselhöhle | Deduktion / Geist Herbert |
+| Klangwald | Reime, Sprachrhythmus / Erzähler Schnarchbert |
+| Sonnenhain | Pflanzen / Wurzelbert |
+| Runenbrück | Text und Englisch / Troll Torsten |
+| Kartenwald | Karten, Wege / Günther |
+| Märcheneck | Textverständnis / Schnarchbert |
+| Buchentor | Grammatik / Klugschnabel |
+| Silbermine | Ressourcen, Brüche / Geizbert |
+| Kristalltor | Geometrie / Gnom Knirsch |
+| Pilzgarten | Pilze und Wald / Wurzelbert |
+| Quellenhof | Wasserkreislauf / Kapitän Platsch |
+Humor aus Figuren und absurden Problemen, nicht aus Fehlern der Kinder. Keine neue Engine pro Ort.
+
+## 5. Geistesblitz
+PR #19 ist Basis. Nächste Iteration: visuelles Abhaken von Hinweisen, optionale Ausschlussmarkierungen, fünf Karten, danach zweidimensionale Zuordnungsraster. Eindeutigkeit aller Logical-Daten per vollständiger Enumeration; gezielte Hilfe ohne Lösung.
+
+## 6. Zusammenhängende Quest
+Prototyp Muffinskandal: Textbelege/Logical identifizieren die Lieferung; 38 Muffins in Boxen (6 volle Sechserboxen, 2 Rest) planen; anhand der tatsächlichen Karte eine legale Route wählen; Gansenprogramm im Scratch-Editor korrigieren und testen. Ergebnisse vorheriger Aufgaben werden als Zustandsdaten weiterverwendet. Vier Begegnungen in Schulmission, keine zweite Spielengine; optionaler Pfad, keine Sackgasse durch falsche Antwort. Die Karte muss tatsächliche Wege und Zugregeln respektieren.
+
+## Abnahme vor Erweiterung
+Native VM beider Modi und alle Tests, echte Touchprüfung der 480×360 Bühne, keine überlappenden Klickziele, neue Blüten und Wortfunde getrennt pro Spieler, keine Audioabhängigkeit neuer Daten, Ausgleich für Kinder mit Leseschwierigkeiten, kurze menschliche Erprobung mit Viertklässlern und dokumentierte Transferaufgabe. Weitere Features erst nach Integration.
