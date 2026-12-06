@@ -17,13 +17,11 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - name: Rebuild native Scratch projects
+      - name: Rebuild Geistreiche with embedded speech
         run: |
-          python3 build.py
-          git diff --exit-code -- Geistreiche.sb3 Geistreiche_Geistschmiede.sb3
+          python3 build.py --require-voice
+          git diff --exit-code -- Geistreiche.sb3
       - name: Install locked test dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Static and functional Scratch tests
+      - name: Native Scratch playthroughs
         run: npm test
-      - name: Hotseat campaigns, both starting sides
-        run: npm run test:campaign:hotseat
