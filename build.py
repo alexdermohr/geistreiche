@@ -8,6 +8,7 @@ import blockmagic as bm
 import hotseat as hs
 import guardians as gd
 import opponent as op
+import learning as le
 ROOT=Path(__file__).resolve().parent
 assets={}
 def svg(w,h,body):return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>'
@@ -49,10 +50,10 @@ def music_score():
     return dict(name='Morgenfeder',assetId=h,md5ext=h+'.wav',dataFormat='wav',format='',rate=rate,sampleCount=n)
 MUSIC=music_score()
 V="""Phase Runde Blau Rot XP Stufe Honig Held Klasse Gestalt Modus Auswahl Ansicht Seite BX BY RX RY BOrt ROrt Start Ziel SeiteAkteur Akteur Knoten Nachbar Kante Index Kopf EndeIndex Cursor Punkt WegX WegY VonX VonY ReiseSchritt ReiseLänge PfadOK Sattel Zielwert BestWert BestZiel GrenzWert Besuch Besitzer Schutzgeist Bedarf Anzahl Treffer Fehler Reparatur Extra HonigGenutzt HilfeWahl AntwortOK Gewonnen Sieg Art Fach FrageID AltFrage AntwortArt AufgabenKey Zusatz A B C D Lösung Text1 Text2 Erklärung Hinweis Eingabe Fehlerwort I J AnzahlWörter LernRichtig LernVersuche Korrekturen Limit Skill SkillMathe SkillSprache SkillRoute Entdeckt KopfSlot HandSlot FußSlot BesitzVorschau Meldung Ortsinfo RückzugOrt ProfilGeladen ProfilWunsch ProfilGültig ProfilEingabe ProfilTeil ProfilIndex ProfilZeichen ProfilZahl ProfilSumme Musik AntwortText KlickAntwort FrageIndex Akzeptiert Kandidat BestAlter BestFrage AuswahlStart AufgabenBild BildIndex BildDaten PX PY NX NY Schritte Schrittlimit Raster Abbruch Profilcode WerkA WerkB WerkOp Weiter DialogText DialogWort DialogPuffer DialogNr DialogIndex Dialog1 Dialog2 Dialog3 Dialog4 Dialog5 FeedbackLösung Aufgabe ProfilSichtbar MenüArt MenüAktiv MenüWahl MenüErlaubt MenüNr MenüInfo MenüInfo2 Schnellstart HainAktion HainPuffer HainZeile1 HainZeile2 ProfilBlau ProfilRot ErgebnisBlau ErgebnisRot""".split()
-V+=bm.VARS+hs.VARS+gd.VARS+op.VARS+['Blüte','Blütenzeichen','Blütenlimit','Pangramm']
+V+=bm.VARS+hs.VARS+gd.VARS+op.VARS+le.VARS+['Blüte','Blütenzeichen','Blütenlimit','Pangramm']
 vars={n:'v'+str(i) for i,n in enumerate(V)}
 L="""X Y Namen Typ FachID Besitz Schutz Ertrag BeuteMarke N1 N2 N3 N4 N5 Eltern Distanz FachBesitz Warteschlange Route Wortliste WortAnzeige Gefunden Beute FragenBenutzt FrageLösung FrageErklärung FrageTyp FrageAlternativen FrageZuletzt BildA BildB BildC Profilteile Gestalten Klassen""".split()
-L+=bm.LISTS+hs.LISTS+gd.LISTS+gd.SCRATCH_LISTS+op.LISTS+['Blüten']
+L+=bm.LISTS+hs.LISTS+gd.LISTS+gd.SCRATCH_LISTS+op.LISTS+le.LISTS+['Blüten']
 lists={n:'l'+str(i) for i,n in enumerate(L)}
 messages={}
 lid=lists['Beute']
@@ -543,6 +544,7 @@ initial={
 'BildA':[a for f in (3,4,5) for a,c,d in VISUALS[f]],'BildB':[c for f in (3,4,5) for a,c,d in VISUALS[f]],'BildC':[d for f in (3,4,5) for a,c,d in VISUALS[f]],'Profilteile':[]}
 initial.update({n:[] for n in bm.LISTS+hs.LISTS+gd.SCRATCH_LISTS})
 initial.update({n:[0]*34 for n in gd.LISTS})
+initial.update(le.initial_data())
 initial.update(Gestalten=['Eule','Waschbär','Gans'],Klassen=['Zahlenritter','Wortmagier','Entdecker'])
 for k in range(5):initial['N'+str(k+1)]=[a[k] if k<len(a) else 0 for a in adj]
 # Single writer controller.
@@ -619,8 +621,8 @@ register_menu('Rucksack','Dein Rucksack',menu_rows([
     (1,'Brille · Sprachhilfe',False),(2,'Zählstab · Mathekorrektur',False),
     (3,'Kompass · Weg +3',False),(4,'Stiefel · Weg +2',False),
     (5,'Hut · Lesekorrektur',False),(6,'Laterne · Sachkorrektur',False),
-    (7,'Fertigkeiten',False),(8,'Rechenwerkstatt',False),(9,'Lernbuch',False),(0,'Zur Karte',True)
-],2,143,44,height=38),disabled=set(range(1,8)))
+    (7,'Fertigkeiten',False),(8,'Rechenwerkstatt',False),(9,'Lernbuch',False),(10,'Muffinbank',False),(11,'Lernprofil',False),(0,'Zur Karte',True)
+],2,137,39,height=34),disabled=set(range(1,8)))
 register_menu('Fertigkeit','Fertigkeiten',menu_rows([(1,'Mathe verbessern',False),(2,'Sprache verbessern',False),
     (3,'Orientierung verbessern',False),(0,'Zurück zum Rucksack',True)],1,151,51),disabled={1,2,3})
 register_menu('Rechenart','Wissenswerkstatt',menu_rows([(1,'+  Addieren',True),(2,'×  Multiplizieren',False)],1,202,56))
@@ -639,6 +641,7 @@ register_menu('BlockEdit','Programm ändern',[
 for n,(_,question,answer,explanation) in enumerate(bm.EXAMPLES,1):
     a,c=question[2:].split(', 2 ',1)
     register_menu('Vorhersage '+str(n),'',menu_rows([(1,a,False),(2,c,False)],1,250,51),backdrop='Blockbeispiel '+str(n))
+le.art(globals())
 def menu(kind,info='',info2='',allowed=None):
     backdrop,buttons=MENUS[kind]
     allowed=allowed if allowed is not None else '|'+''.join(str(btn[0])+'|' for btn in buttons)
@@ -756,7 +759,7 @@ def retreat(side,loc,x,y):
         *[b.iff(both(b.gt(item('N'+str(k),v(loc)),0),b.eq(item('Besitz',item('N'+str(k),v(loc))),side)),[b.set('RückzugOrt',item('N'+str(k),v(loc)))]) for k in reversed(range(1,6))],
         b.set(loc,v('RückzugOrt')),*reset_pos(x,y,loc)]
 def math_question(f):
-    hard=lambda:gt('Schutzgeist',0)
+    hard=lambda:gt('Aufgabenstufe',0)
     if f==1:
         return [b.set('A',b.rand(2,9)),b.set('B',b.rand(1,9)),b.set('C',b.rand(1,9)),b.set('D',b.plus(b.times(v('A'),1000),b.plus(b.times(v('B'),100),b.times(v('C'),10)))),
             b.iff(hard(),[b.set('Lösung',v('D')),b.set('Text1',join(v('A'),' Tausender, ',v('B'),' Hunderter')),b.set('Text2',join(v('C'),' Zehner, 0 Einer. Welche Zahl?'))],[b.set('Lösung',v('B')),b.set('Text1',join('Die Zahl lautet ',v('D'),'.')),b.set('Text2','Welche Ziffer steht bei den Hundertern?')]),
@@ -776,17 +779,17 @@ def math_question(f):
 def visual_task(f):
     seq=[b.set('BildIndex',b.rand(1,12)),b.set('BildDaten',b.plus((f-3)*12,v('BildIndex'))),
         b.set('A',item('BildA',v('BildDaten'))),b.set('B',item('BildB',v('BildDaten'))),b.set('C',item('BildC',v('BildDaten'))),
-        b.iff(gt('Schutzgeist',0),[b.set('AufgabenBild',join('V',f,'-',v('BildIndex'),'-1'))],[b.set('AufgabenBild',join('V',f,'-',v('BildIndex'),'-0'))]),
+        b.iff(gt('Aufgabenstufe',0),[b.set('AufgabenBild',join('V',f,'-',v('BildIndex'),'-1'))],[b.set('AufgabenBild',join('V',f,'-',v('BildIndex'),'-0'))]),
         b.set('Text1',v('AufgabenBild')),b.set('Text2','Bildaufgabe')]
     if f==3:
-        return seq+[b.set('D',b.plus(b.times(v('A'),2),v('B'))),b.iff(gt('Schutzgeist',0),[
+        return seq+[b.set('D',b.plus(b.times(v('A'),2),v('B'))),b.iff(gt('Aufgabenstufe',0),[
             b.set('Lösung',v('A')),b.set('Erklärung',join('Ziehe ',v('B'),' von ',v('D'),' ab und teile durch 2.'))],[
             b.set('Lösung',v('D')),b.set('Erklärung',join('Zwei Steine und das Gewicht: ',v('A'),' + ',v('A'),' + ',v('B'),'.'))])]
     if f==4:
-        return seq+[b.set('D',b.times(v('A'),v('B'))),b.iff(gt('Schutzgeist',0),[b.set('Lösung',b.minus(v('D'),4)),b.set('Erklärung','Multipliziere Spalten und Reihen, ziehe 4 ab.')],[b.set('Lösung',v('D')),b.set('Erklärung','Multipliziere Spalten mit Reihen.')])]
-    return seq+[b.iff(gt('Schutzgeist',0),[b.set('Lösung',b.plus(v('A'),b.plus(v('B'),v('C')))),b.set('Erklärung','Addiere die Werte über allen drei Balken.')],[b.set('Lösung',b.plus(v('A'),v('C'))),b.set('Erklärung','Addiere die Werte über Mo und Mi.')])]
+        return seq+[b.set('D',b.times(v('A'),v('B'))),b.iff(gt('Aufgabenstufe',0),[b.set('Lösung',b.minus(v('D'),4)),b.set('Erklärung','Multipliziere Spalten und Reihen, ziehe 4 ab.')],[b.set('Lösung',v('D')),b.set('Erklärung','Multipliziere Spalten mit Reihen.')])]
+    return seq+[b.iff(gt('Aufgabenstufe',0),[b.set('Lösung',b.plus(v('A'),b.plus(v('B'),v('C')))),b.set('Erklärung','Addiere die Werte über allen drei Balken.')],[b.set('Lösung',b.plus(v('A'),v('C'))),b.set('Erklärung','Addiere die Werte über Mo und Mi.')])]
 def math_variant(f):
-    hard=lambda:gt('Schutzgeist',0)
+    hard=lambda:gt('Aufgabenstufe',0)
     if f==1:
         return [b.set('A',b.rand(2,8)),b.set('B',b.rand(1,9)),b.set('C',b.rand(1,9)),
             b.set('D',b.plus(b.times(v('A'),1000),b.plus(b.times(v('B'),100),b.times(v('C'),10)))),
@@ -838,7 +841,7 @@ def question_art():
     ])]
 def hint_dialog():
     return [*hide_dialog(),b.iff(eq('Phase','Schutzgeistduell'),[b.set('Phase','Schutzgeisttipp'),b.showvar('Text1',False),b.showvar('Text2',False)]),b.back('Tipp'),
-        b.iff(special_hint(),dialog_lines(join(v('Hinweis'),' ',v('Zusatz'))),dialog_lines(v('Hinweis'))),
+        *dialog_lines(join(v('Hinweis'),' ',v('Zusatz'))),
         *advance(),*hide_dialog(),b.iff(eq('Phase','Schutzgeisttipp'),[b.set('Phase','Schutzgeistduell')]),*question_art()]
 def answer_entry(prompt):
     # Only genuine free answers need the native Scratch input.
@@ -856,7 +859,7 @@ def bank_question():
     return [b.set('AuswahlStart',b.rand(0,7)),b.set('BestAlter',1000000),b.set('BestFrage',0),b.set('Kandidat',0),
         b.repeat(8,[
             b.set('FrageID',b.plus(1,b.mod(b.plus(v('AuswahlStart'),v('Kandidat')),8))),
-            b.iff(gt('Schutzgeist',0),[b.change('FrageID',8)]),
+            b.iff(gt('Aufgabenstufe',0),[b.change('FrageID',8)]),
             b.set('FrageIndex',b.plus(b.times(b.minus(v('Art'),6),16),v('FrageID'))),
             b.set('AufgabenKey',join('F',v('Art'),'-',v('FrageID'))),
             b.iff(both(not_(b.contains('FragenBenutzt',v('AufgabenKey'))),b.lt(item('FrageZuletzt',v('FrageIndex')),v('BestAlter'))),[
@@ -877,7 +880,7 @@ def feedback(custom=False):
         b.iff(both(gt('Art',5),b.eq(int(custom),0)),[b.dynback(join('FB ',v('AufgabenKey'),'-',v('AntwortOK')))],[b.dynback(join('Reaktion ',v('BildIndex'),'-',v('AntwortOK'))),b.set('FeedbackLösung',join('Lösung: ',v('Lösung'))),b.showvar('FeedbackLösung'),*dialog_lines(v('Erklärung'))]),*advance(),*hide_dialog()]
 def generate_standard():
     # Siege switches among four subject families, same engine.
-    return [b.iff(eq('Art',0),[b.set('FrageID',b.plus(1,b.mod(b.minus(v('EndeIndex'),1),4))),b.iff(eq('FrageID',1),[b.set('Art',2)],[b.iff(eq('FrageID',2),[b.set('Art',6)],[b.iff(eq('FrageID',3),[b.set('Art',9)],[b.set('Art',14)])])])]),
+    return [*le.tier(globals()),b.iff(eq('Art',0),[b.set('FrageID',b.plus(1,b.mod(b.minus(v('EndeIndex'),1),4))),b.iff(eq('FrageID',1),[b.set('Art',2)],[b.iff(eq('FrageID',2),[b.set('Art',6)],[b.iff(eq('FrageID',3),[b.set('Art',9)],[b.set('Art',14)])])])]),
         b.set('AntwortOK',0),b.set('Akzeptiert',''),b.set('AntwortArt',2),*hint_fields(),b.iff(lt('Art',6),[
             b.set('AufgabenKey',''),b.until(both(not_(eq('AufgabenKey','')),not_(b.contains('FragenBenutzt',v('AufgabenKey')))),[
                 b.set('A',0),b.set('B',0),b.set('C',0),b.set('D',0),b.set('AufgabenBild','Rechnen'),b.set('AltFrage',b.rand(1,2)),
@@ -904,8 +907,8 @@ def parc_question():
             not_(b.eq(b.letter(b.plus(v('NX'),b.times(7,b.minus(v('NY'),1))),v('Raster')),'#')))
     def done():
         return either(both(eq('PX',7),eq('PY',5)),not_(lt('Schritte',v('Schrittlimit'))),eq('Abbruch',1))
-    return [b.set('AufgabenKey',''),b.until(both(not_(eq('AufgabenKey','')),not_(b.contains('FragenBenutzt',v('AufgabenKey')))),[
-        b.iff(gt('Schutzgeist',0),[b.set('FrageID',b.rand(9,16))],[b.set('FrageID',b.rand(1,8))]),
+    return [*le.tier(globals()),b.set('AufgabenKey',''),b.until(both(not_(eq('AufgabenKey','')),not_(b.contains('FragenBenutzt',v('AufgabenKey')))),[
+        b.iff(gt('Aufgabenstufe',0),[b.set('FrageID',b.rand(9,16))],[b.set('FrageID',b.rand(1,8))]),
         b.set('AufgabenKey',join('P',v('FrageID')))
     ]),b.add('FragenBenutzt',v('AufgabenKey')),
     *[b.iff(eq('FrageID',i),[b.back('Parcours '+str(i)),b.set('Raster',g),b.set('Schrittlimit',n)]) for i,(g,n) in enumerate(MAZES,1)],
@@ -1048,7 +1051,7 @@ def profile_import():
 def inventory():
     return [b.set('Phase','Inventar'),*hud('bag'),b.set('HilfeWahl',-1),b.showlist('Beute',False),b.showvar('Skill',False),
         b.until(eq('HilfeWahl',0),[
-            b.set('MenüErlaubt','|0|8|9|'),
+            b.set('MenüErlaubt','|0|8|9|10|11|'),
             *[b.iff(b.contains('Beute',name),[b.set('MenüErlaubt',join(v('MenüErlaubt'),str(i)+'|'))]) for i,(_,name,_,_) in enumerate(GEAR,1)],
             b.iff(gt('Skill',0),[b.set('MenüErlaubt',join(v('MenüErlaubt'),'7|'))]),
             *menu('Rucksack',join('Kopf: ',v('KopfSlot'),' · Hand: ',v('HandSlot')),join('Füße: ',v('FußSlot'),' · Skillpunkte: ',v('Skill')),allowed=False),
@@ -1060,7 +1063,7 @@ def inventory():
                 *menu('Fertigkeit',join('Mathe ',v('SkillMathe'),'/3 · Sprache ',v('SkillSprache'),'/3'),join('Route ',v('SkillRoute'),'/3 · Punkte: ',v('Skill')),allowed=False),
                 b.set('J',v('MenüWahl')),
                 *[b.iff(both(eq('J',i),lt(n,3)),[b.change(n,1),b.change('Skill',-1)]) for i,n in enumerate(['SkillMathe','SkillSprache','SkillRoute'],1)]
-            ]),b.iff(eq('HilfeWahl',8),workshop()),b.iff(eq('HilfeWahl',9),learnbook())
+            ]),b.iff(eq('HilfeWahl',8),workshop()),b.iff(eq('HilfeWahl',9),learnbook()),b.iff(eq('HilfeWahl',10),le.practice(globals())),b.iff(eq('HilfeWahl',11),le.profile_menu(globals()))
         ]),*resume_map()]
 blockacademy=bm.install(globals())
 init_hotseat,handoff=hs.install(globals())
@@ -1089,7 +1092,7 @@ for n,values in initial.items():
         elif n=='FrageZuletzt':main.append(b.repeat(len(TASKS),[b.add(n,0)]))
 b.procedure('Setze eine neue Partie zurück',main,3900,40,warp=True)
 main=[b.call('Setze eine neue Partie zurück',warp=True)]
-main += [*hud('start'),*hide_dialog(),b.set('Weiter',0),b.showvar('Text1',False),b.showvar('Text2',False),b.showvar('AnzahlWörter',False),b.showvar('Skill',False),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('Profilcode',False),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.showvar('MenüInfo',False),b.showvar('MenüInfo2',False),b.showvar('HainZeile1',False),b.showvar('HainZeile2',False),b.showlist('Gefunden',False),b.showlist('Beute',False),b.set('Runde',1),b.set('Blüte',1),b.set('Partei',1),b.set('Startpartei',1),b.showvar('AmZug',False),b.set('Stufe',1),b.set('Musik',1),b.set('Held','Morgenfeder'),b.set('Gestalt',1),b.set('Klasse',1),b.set('KopfSlot','leer'),b.set('HandSlot','leer'),b.set('FußSlot','leer'),b.set('BOrt',33),b.set('ROrt',34),
+main += [*hud('start'),*hide_dialog(),b.set('Weiter',0),b.showvar('Text1',False),b.showvar('Text2',False),b.showvar('AnzahlWörter',False),b.showvar('Skill',False),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('Profilcode',False),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.showvar('MenüInfo',False),b.showvar('MenüInfo2',False),b.showvar('HainZeile1',False),b.showvar('HainZeile2',False),b.showlist('Gefunden',False),b.showlist('Beute',False),b.set('Runde',1),b.set('Blüte',1),b.set('Partei',1),b.set('Startpartei',1),b.showvar('AmZug',False),b.set('Stufe',1),b.set('Lernprofil',2),b.set('Musik',1),b.set('Held','Morgenfeder'),b.set('Gestalt',1),b.set('Klasse',1),b.set('KopfSlot','leer'),b.set('HandSlot','leer'),b.set('FußSlot','leer'),b.set('BOrt',33),b.set('ROrt',34),
     *reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),*menu('Start'),b.set('Modus',v('MenüWahl')),b.iff(eq('Modus',1),[b.set('Schnellstart',1)]),b.iff(eq('Modus',4),[b.set('Modus',1)]),b.iff(gt('Modus',4),[b.set('Hotseat',1),b.change('Modus',-4)]),b.iff(eq('Modus',3),[b.set('Modus',2),*profile_import()]),b.iff(eq('Modus',1),[b.set('Limit',4),b.replace('Besitz',3,1),b.replace('Besitz',4,1),b.replace('Besitz',5,2),b.replace('Besitz',6,2),*[b.replace('Schutz',i,1) for i in (3,4,5,6)],b.set('BOrt',4),b.set('ROrt',5),*reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),*count_owners()],[b.set('Limit',24)]),
     b.iff(eq('ProfilGeladen',1),hero_select(True),[b.iff(eq('Schnellstart',0),hero_select())]),
     b.iff(eq('Hotseat',1),[*init_hotseat(),*handoff()]),b.iff(eq('Modus',1),[*note('Erobere Orte mit Wissen. Die Buchstabiene am Kartenrand kannst du jederzeit besuchen – ohne Zugverlust.')],[*note('Wähle eine helle Stätte. Die Buchstabiene am Kartenrand kannst du jederzeit besuchen – ohne Zugverlust.')]),b.set('Meldung','Wähle eine Stätte. Dein Gegner wartet.'),b.set('Ortsinfo','Stätte · Biene · CODE'),*overview()]
@@ -1393,6 +1396,7 @@ for value in range(16):
     q.hat('event_whenthisspriteclicked',[q.iff(current(),[q.set('MenüWahl',value)])],400,40)
     if value<10:q.hat('event_whenkeypressed',[q.iff(current(),[q.set('MenüWahl',value)])],400,200,{'KEY_OPTION':[str(value),None]})
     targets.append(sprite('Menü '+str(value),q,costumes,layer=180+value))
+targets.extend(le.sprites(globals()))
 stage=dict(isStage=True,name='Stage',variables={id:[n,0] for n,id in vars.items()},lists={lists[n]:[n,initial[n]] for n in L},broadcasts={},blocks={},comments={},currentCostume=0,costumes=backs,sounds=[],volume=80,layerOrder=0,tempo=60,videoTransparency=50,videoState='off',textToSpeechLanguage=None)
 monitor=[]
 for n,x,y,visible in [('Runde',5,4,False),('Blau',112,4,False),('Rot',220,4,False),('XP',5,4,False),('Stufe',140,4,False),('Honig',360,4,False),('Text1',25,180,False),('Text2',25,210,False),('AnzahlWörter',25,82,False),('Skill',320,105,False),('Schritte',8,26,False),('Schrittlimit',170,26,False),('Profilcode',8,273,False),('Meldung',5,24,False),('AmZug',5,24,False),('Ortsinfo',5,332,False),('BlockStufe',12,290,False),('BlockStatus',10,266,False),('BlockText',10,90,False),('BlockX',10,242,False),('BlockY',140,242,False),('BlockZähler',12,242,False),('BlockSchalter',160,242,False),('BlockLampe',305,242,False)]:
@@ -1402,6 +1406,7 @@ for n,x,y,mode in [('Aufgabe',5,4,'default'),('MenüInfo',25,75,'large'),('Menü
 monitor.append(dict(id=lists['Gefunden'],mode='list',opcode='data_listcontents',params={'LIST':'Gefunden'},spriteName=None,value=[],width=145,height=165,x=12,y=88,visible=False))
 monitor.append(dict(id=lists['Beute'],mode='list',opcode='data_listcontents',params={'LIST':'Beute'},spriteName=None,value=[],width=280,height=108,x=90,y=202,visible=False))
 monitor.append(dict(id=lists['Dein Programm'],mode='list',opcode='data_listcontents',params={'LIST':'Dein Programm'},spriteName=None,value=[],width=220,height=148,x=10,y=114,visible=False))
+monitor.extend(le.monitors(globals()))
 controller=sprite('Spielregie',b,asset('Regie',svg(1,1,''),0,0),SOUNDS,1)
 project=dict(targets=[stage,controller]+targets,monitors=monitor,extensions=[],meta=dict(semver='3.0.0',vm='0.2.0',agent='Geistreiche native Scratch generator'))
 # Validate every reference and asset, including exact incoming parent edges.

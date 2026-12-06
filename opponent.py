@@ -30,7 +30,7 @@ LISTS=['Fragetext','Option 1','Option 2','Option 3']
 def install(g):
     b,v,eq,gt,lt,item,join,both,either,not_=[g[k] for k in ('b','v','eq','gt','lt','item','join','both','either','not_')]
     def answer(x):return b.set('AntwortText',x)
-    def hard():return gt('Schutzgeist',0)
+    def hard():return gt('Aufgabenstufe',0)
     # Bounded strategies, expressed only in terms of visible task inputs.
     def math():
         return [

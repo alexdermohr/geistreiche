@@ -4,7 +4,7 @@ parked in a single inactive slot. Physical positions and map ownership remain
 shared and never change perspective. No copy of the game rules.
 """
 from guardians import PERSONAL as GUARD_PERSONAL
-PERSONAL="""Held Klasse Gestalt XP Stufe Honig HonigGenutzt Skill SkillMathe SkillSprache SkillRoute KopfSlot HandSlot FußSlot Entdeckt AnzahlWörter LernRichtig LernVersuche Korrekturen BlockStufe BlockAbschluss BlockSchutzgeistbonus Blüte""".split()+GUARD_PERSONAL
+PERSONAL="""Held Klasse Gestalt XP Stufe Honig HonigGenutzt Skill SkillMathe SkillSprache SkillRoute KopfSlot HandSlot FußSlot Entdeckt AnzahlWörter LernRichtig LernVersuche Korrekturen BlockStufe BlockAbschluss BlockSchutzgeistbonus Blüte""".split()+GUARD_PERSONAL+['Lernprofil']
 PRIVATE=['Ertrag','BeuteMarke','Gefunden','Beute','FrageZuletzt']
 VARS=['Hotseat','Partei','Startpartei','WechselIndex','WechselWert','AmZug']
 LISTS=['Andere Werte','Wechselliste']+['Andere '+n for n in PRIVATE]
@@ -28,7 +28,7 @@ def install(g):
         return seq
     b.procedure('Wechsle die aktive Partei',swap(),3400,40)
     def initialize():
-        defaults={'Held':'Rot','Klasse':1,'Gestalt':1,'Stufe':1,'Blüte':1,'KopfSlot':'leer','HandSlot':'leer','FußSlot':'leer'}
+        defaults={'Held':'Rot','Klasse':1,'Lernprofil':2,'Gestalt':1,'Stufe':1,'Blüte':1,'KopfSlot':'leer','HandSlot':'leer','FußSlot':'leer'}
         seq=[b.clear('Andere Werte'),*[b.add('Andere Werte',defaults.get(n,0)) for n in PERSONAL]]
         for n in PRIVATE:
             seq += [b.clear('Andere '+n)]
