@@ -1,58 +1,23 @@
-# Schutzgeister – kleine, wirksame Erweiterung
+# Schutzgeister, Entgeisterung und Begeisterung
 
-## Entscheidung
+## Regeln
 
-Der Rechengeist bleibt als einfacher Einstieg; freie Textfragen bleiben auf
-Hotseat beschränkt. Der erste neue Geist ist der Logikgeist: Die beiden
-Bedingungen müssen gleichzeitig erfüllt sein. Irrlicht/Pfadgeist entfällt
-vorerst wegen Überschneidung mit der Gansenpost. Tanzgeist (Muster/Schleifen
-vorhersagen) und Truggeist (Programmfehler beheben) erst nach einer
-vollständigen, im Spiel getesteten Logikgeist-Integration.
+- Je eigener Lernstätte darf ein geprüfter Schutzgeist stehen; keine globale Höchstzahl, kein Verbrauch und keine Grenze pro Zug. Burgen sind ausgenommen.
+- Misslungene Angriffe verändern Besitz und Geist nicht.
+- Solo und Schulmission: roter Besitz einer Lernstätte bedeutet entgeistert; die Einnahme durch das Kind begeistert sie wieder. Kein weiterer dauerhafter Weltzustand.
+- Ein besiegter Schutzgeist wird Ungeist, ohne seine Originalparameter zu verlieren. Die Rückeroberung erfordert auch seine Reparatur. Danach wird er wieder zum Schutzgeist. Brokkolbert stellt keine eigenen Geister her.
+- Hotseat bleibt symmetrisch; der bisherige Geist wird beim erfolgreichen gegnerischen Besitzwechsel entfernt. Eigene Textfragen nur im Hotseat.
 
-## Logikgeist (Professor Wennundsonst)
+## Logikgeist
 
-Beispiel: „Größer als 8 UND gerade“. Antwortkarten 8, 9, 10. 8 erfüllt nur
-die zweite Bedingung; 9 nur die erste; 10 beide. Die Antwortposition wechselt.
-16 Parameterkombinationen, pro Kombination alle sechs Reihenfolgen möglich.
-Die Beschränkung auf eine verständliche, prüfbare Familie ist beabsichtigt:
-keine beliebigen unlösbaren Verteidigungsprogramme.
+Professor Wennundsonst: „Größer als 8 UND gerade“. 8 erfüllt nur die zweite Bedingung, 9 nur die erste, 10 beide. 16 Regelparameterkombinationen und sechs Antwortreihenfolgen. Die native, editierbare Scratch-Vorlage verwendet eine Schleife mit UND-Bedingung. Die Spielregie validiert Parameter und Lösung; der Gegner berechnet aus der öffentlichen Regel.
 
-Das native Scratch-Programm erzeugt die Schwelle und gerade/ungerade,
-durchläuft vier Zahlen und prüft beide Bedingungen. Die Stationierung
-speichert Parameter, nicht eine veränderliche Referenz auf die Vorlage.
-Der Spielkern prüft Parameter und richtige/falsche Testantworten. Beim
-Angriff wird die Regel angezeigt; Brokkolbert berechnet unabhängig aus
-den sichtbaren Parametern eine passende Antwort statt die Lösungsposition
-zu lesen. Das Scratch-Projekt bleibt ohne Erweiterungen offline lauffähig.
+## Reparatur
 
-## Balance
+Brokkolberts Operatorwechsel wird durch eine begrenzte, real ausgeführte native Programmvariante dargestellt. Beim Rechengeist werden Plus und Mal an den Eingaben 2 und 3 und den gespeicherten Parametern geprüft. Beim Logikgeist entscheiden UND/ODER tatsächlich über drei Zahlen; genau die richtige darf durchkommen. Die Auswahl ist eine Programmreparatur im Spiel, keine Behauptung, beliebige Scratch-Codeblöcke zur Laufzeit umzuschreiben. Falsche Reparatur lässt den Ort und Geist entgeistert. Erfolgreiche Reparatur erhält den ursprünglichen Geist.
 
-- Höchstens zwei aktive Geister pro Spieler, ein Geist pro eigener
-  Lernstätte, keine Burgen; Stationierung einmal pro Zug ohne Expedition.
-- Stationierung nur nach gültigem Test; keine Stapel, keine Ressourcen-
-  oder Mana-Wirtschaft, keine Schwierigkeitsskalierung durch freie Texte.
-- Wenn die erste Stättenaufgabe gelingt, aber der Geist den Angriff
-  abwehrt, erlischt seine Schutzkraft. Der Besitz bleibt. Der Ort kann
-  erst nach einem Besitzwechsel erneut bewacht werden. Die einmalige
-  Verteidigung verhindert eine dauerhafte Blockade selbst bei einem
-  absichtlich sehr schweren Rätsel. Normale Fehlversuche verbrauchen
-  keine Schutzkraft.
-- Brokkolbert verwendet dieselben Platzierungsgrenzen und bevorzugt den
-  freien eigenen Ort mit geringster Graphdistanz zur blauen Burg.
-  Leicht: Rechengeist; normal/knifflig: Logikgeist. Er löst gegnerische
-  Geister über sichtbare Parameter und seine bestehende Antwortstrategie.
+Die Muffinbank startet mit allen zwölf Muffins in einem Korb. Die Gansenpost besitzt zusätzlich Brokkolberts fehlerhafte native Gansenroute; diese kann im Scratch-Editor korrigiert oder per direkter Navigation bewältigt werden. Das Runenwerk verwendet bei der Begeisterung eine vorhandene Zuordnungsaufgabe. Die übrigen Orte haben zunächst entgeisterte Kostüme und ihre vorhandene Aufgabenrotation. Alle nutzen dieselbe Regie.
 
-## Abnahme und Grenzen
+## Abnahme und weiterer Ausbau
 
-Der Logikgeist ist in den kanonischen Generator, beide getrennt editierbaren
-Werkstattfiguren, Kartenmarker, Stationierung, Angriff und Bot eingebunden.
-Die Aufgaben-Emitter laufen ausschließlich zur Build-Zeit; die Scratch-VM
-führt Schleife, Bedingungen und Berechnungen nativ aus. Die Vorlage kann
-die dokumentierten Zahlen-/Paritätsparameter verändern; beliebige geänderte
-Bedingungen werden nicht als neue Regelfamilie veröffentlicht. Der Spielkern
-behält eine eindeutige Referenzprüfung. Die 16 Regelfälle und je sechs
-Antwortreihenfolgen sind unit-getestet. Native VM-Tests verändern echte
-Scratch-Blöcke und prüfen die komplette Eroberung, die Schutzgrenzen und
-Brokkolberts Verwendung. Reale Kindererprobung und gemessene strategische
-Balance sind noch offen. Weitere Geister erst nach dieser vertikalen
-Integration und Rückmeldung aus Spielpartien.
+Native VM-Szenarien prüfen unbegrenzte Stationierung, erfolglose und erfolgreiche Angriffe, unveränderliche Geistparameter, Reparatur und Rückkehr. Kindererprobung, tatsächliche strategische Balance und weitere individuelle Reparaturhandlungen bleiben Entwicklungsaufgaben. Tanz- und Runengeister erst nach ihrem zusätzlichen Spielnutzen; Pfadgeist überschneidet sich mit der Gansenpost, Debugging ist bereits durch Ungeister integriert.
