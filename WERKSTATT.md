@@ -1,8 +1,8 @@
-# Hirnreiche – Wächterwerkstatt
+# Geistreiche – Wächterwerkstatt
 
 ## Vom Spielen zum eigenen Scratch-Projekt (Klasse 4)
 
-Die Blockwerkbank im Hauptspiel führt ausgewählte Befehle mit einem kleinen eigenen Interpreter aus. Die **[Wächterwerkstatt](Hirnreiche_Waechterwerkstatt.sb3)** ist dagegen ein echtes, unabhängiges Scratch-Projekt: sechs Figuren, 238 native Blöcke, keine komplexe Spielregie, keine Erweiterungen.
+Die Blockwerkbank im Hauptspiel führt ausgewählte Befehle mit einem kleinen eigenen Interpreter aus. Die **[Wächterwerkstatt](Geistreiche_Waechterwerkstatt.sb3)** ist dagegen ein echtes, unabhängiges Scratch-Projekt: sechs Figuren, 238 native Blöcke, keine komplexe Spielregie, keine Erweiterungen.
 
 Öffne die Datei im [Scratch-Editor](https://scratch.mit.edu/projects/editor/) oder TurboWarp Desktop: Datei → Von deinem Computer laden. Speichere zuerst eine eigene Kopie. Wähle eine Figur in der Figurenliste und öffne den Reiter **Skripte** bzw. **Code**. Jede Figur enthält einen kommentierten Arbeitsauftrag. Die grüne Flagge setzt die Beispiele zurück; die übrigen Figuren reagieren auf Anklicken.
 

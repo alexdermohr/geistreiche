@@ -14,7 +14,7 @@ async function open(file){
  return {vm,rt,v,get,num,set,phase,find};
 }
 async function blueprint(){
- const {vm,rt,get,num}=await open('Hirnreiche_Waechterwerkstatt.sb3');try{
+ const {vm,rt,get,num}=await open('Geistreiche_Waechterwerkstatt.sb3');try{
  let answers=0,err=null;
  rt.on('QUESTION',q=>{if(q!=null){try{assert.equal(num('Wächterlösung'),num('Wächter A')*num('Wächter B')+num('Zusatz'));answers++;setTimeout(()=>rt.emit('ANSWER',String(get('Wächterlösung'))),5)}catch(e){err=e}}});
  vm.setTurboMode(true);vm.start();vm.greenFlag();await sleep(250);
@@ -25,7 +25,7 @@ async function blueprint(){
  }finally{vm.stopAll();vm.quit()}
 }
 async function match(code){
- const {vm,rt,v,get,num,set,phase,find}=await open('Hirnreiche.sb3');let menuPoll,advancePoll;try{
+ const {vm,rt,v,get,num,set,phase,find}=await open('Geistreiche.sb3');let menuPoll,advancePoll;try{
  let setup=['5','8','Blau','1','4','7','8','Rot','3','5','7','1'],last='',err=null,action=0,importCode='',bad=false,custom=[],pass=false,profile=0,invalid=0,hintState=null,hintUsed=false,hintChecked=false;
  rt.on('QUESTION',q=>{if(q==null)return;try{
     last=String(q);let a='';
@@ -81,7 +81,7 @@ async function match(code){
  }finally{clearInterval(menuPoll);clearInterval(advancePoll);vm.stopAll();vm.quit()}
 }
 async function offline(code){
- const {vm,rt,v,get,num,set,phase,find}=await open('Hirnreiche.sb3');let menuPoll,advancePoll;try{
+ const {vm,rt,v,get,num,set,phase,find}=await open('Geistreiche.sb3');let menuPoll,advancePoll;try{
  let setup=['2','8','Solo','1','4','7'],err=null,last='',traces=[],seen='';
  rt.on('QUESTION',q=>{if(q==null)return;try{
     last=String(q);let a=setup.length?setup.shift():q.includes('1 Start')?'1':q.includes('Deine Zahl')||q.includes('Wort, Zahl oder Ziffernfolge')?'999999':'';

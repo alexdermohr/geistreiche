@@ -11,7 +11,7 @@ async function play(mode,seed,accuracy=1){
  function correct(){responseSeed=(Math.imul(responseSeed,1664525)+1013904223)>>>0;return responseSeed/4294967296<accuracy}
  let advancePoll,menuPoll;const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
- await vm.loadProject(fs.readFileSync(path.join(__dirname,'Hirnreiche.sb3')));
+ await vm.loadProject(fs.readFileSync(path.join(__dirname,'Geistreiche.sb3')));
  const stage=rt.getTargetForStage(),v=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
  const get=n=>v[n].value,num=n=>Number(get(n)),phase=()=>get('Phase'),find=n=>rt.targets.find(t=>t.getName()===n);
  const click=n=>{const t=find(n);assert(t,n);rt.startHats('event_whenthisspriteclicked',null,t)};

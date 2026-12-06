@@ -226,7 +226,7 @@ def workshop_project(g):
     global_vars.update(local_vars)
     try:
         # Stage header and six clearly distinguished learning stations.
-        body=rect(0,0,480,360,'#213847')+txt(240,27,'HIRNREICHE · WÄCHTERWERKSTATT',20,'#f1d08a',700,'middle')
+        body=rect(0,0,480,360,'#213847')+txt(240,27,'GEISTREICHE · WÄCHTERWERKSTATT',20,'#f1d08a',700,'middle')
         body+=txt(240,44,'Grüne Flagge · Figur anklicken · im Code verändern',12,'#fff2d6',600,'middle')
         rows=[('1 Günther','Ereignis + Reihenfolge'),('2 Paketgans','Bewegung'),('3 Muffins','Wiederholung'),('4 Lampe','Falls / sonst'),('5 Drachen','Variablen'),('6 Wächter','B: Rechnen · Q: Quiz')]
         for i,(title,desc) in enumerate(rows):
@@ -302,9 +302,9 @@ def workshop_project(g):
         for n,x,y in [('Muffins',324,174),('Schalter',9,319),('Drachen',165,319),('Wächterpunkte',323,319)]:
             monitors.append(dict(id=local_vars[n],mode='default',opcode='data_variable',params={'VARIABLE':n},spriteName=None,value=0,width=0,height=0,x=x,y=y,visible=True,sliderMin=0,sliderMax=100,isDiscrete=True))
         monitors.append(dict(id=local_vars['Wächtercode'],mode='default',opcode='data_variable',params={'VARIABLE':'Wächtercode'},spriteName=None,value='',width=0,height=0,x=15,y=48,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True))
-        project=dict(targets=ts,monitors=monitors,extensions=[],meta=dict(semver='3.0.0',vm='0.2.0',agent='Hirnreiche native Scratch workshop'))
+        project=dict(targets=ts,monitors=monitors,extensions=[],meta=dict(semver='3.0.0',vm='0.2.0',agent='Geistreiche native Scratch workshop'))
         names={a['md5ext'] for t in ts for a in t['costumes']+t['sounds']}
-        out=root/'Hirnreiche_Waechterwerkstatt.sb3'
+        out=root/'Geistreiche_Waechterwerkstatt.sb3'
         with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
             def put(name,data):
                 info=zipfile.ZipInfo(name,date_time=(2026,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED

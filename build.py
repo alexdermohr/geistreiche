@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hirnreiche — builds an editable, extension-free Scratch 3 adventure."""
+"""Geistreiche — builds an editable, extension-free Scratch 3 adventure."""
 import hashlib, html, io, json, math, random, struct, wave, zipfile
 from pathlib import Path
 from content import FAMILIES, BANK, WORDS, WORD_DISPLAY, LETTERS
@@ -279,7 +279,7 @@ def title_screen():
     for x,y,col in [(90,205,'#648dca'),(390,205,'#c46c58')]:
         body+=f'<g transform="translate({x} {y})"><ellipse cy="28" rx="57" ry="12" fill="#3c5956" opacity=".3"/><path d="M-46-17V-40L-36-54L-26-40V-11H26V-40L36-54L46-40V26H-46Z" fill="#c6bd9f" stroke="#51696a" stroke-width="2"/><path d="M-48-39L-36-58L-24-39M24-39L36-58L48-39" fill="{col}" stroke="#51696a" stroke-width="2"/><path d="M-10 26V9Q0-2 10 9V26Z" fill="#53686b"/><path d="M0-12V-44L23-36L0-28" fill="{col}" stroke="#51696a" stroke-width="2"/></g>'
     body+='<g transform="translate(240 164)"><circle r="49" fill="#f3d37d" opacity=".23"/><circle r="38" fill="#f3d37d" opacity=".20"/><path d="M-38-25L-22-9L0-34L22-9L38-25L29 21H-29Z" fill="#f4ce72" stroke="#9e7a43" stroke-width="3"/><rect x="-28" y="13" width="56" height="10" rx="3" fill="#e1ae55" stroke="#9e7a43"/><circle cy="3" r="8" fill="#b68eae" stroke="#936e8b"/></g>'
-    body+=rect(20,21,440,88,'#243b4a',10,'#c4a66f')+txt(240,62,'HIRNREICHE',35,'#f3d38e',700,'middle')+txt(240,86,'DER WETTSTREIT UM DIE GOLDENE WISSENSKRONE',11.5,'#fff2d6',700,'middle')
+    body+=rect(20,21,440,88,'#243b4a',10,'#c4a66f')+txt(240,62,'GEISTREICHE',35,'#f3d38e',700,'middle')+txt(240,86,'DER WETTSTREIT UM DIE GOLDENE WISSENSKRONE',11.5,'#fff2d6',700,'middle')
     body+=rect(20,204,440,28,'#243b4a',7,'#c4a66f')+txt(240,223,'Rette den Mittwoch mit Wissen!',16,'#f1d08a',700,'middle')
     return asset('Start',svg(480,360,body))
 backs += [
@@ -1401,7 +1401,7 @@ monitor.append(dict(id=lists['Gefunden'],mode='list',opcode='data_listcontents',
 monitor.append(dict(id=lists['Beute'],mode='list',opcode='data_listcontents',params={'LIST':'Beute'},spriteName=None,value=[],width=280,height=108,x=90,y=202,visible=False))
 monitor.append(dict(id=lists['Dein Programm'],mode='list',opcode='data_listcontents',params={'LIST':'Dein Programm'},spriteName=None,value=[],width=220,height=148,x=10,y=114,visible=False))
 controller=sprite('Spielregie',b,asset('Regie',svg(1,1,''),0,0),SOUNDS,1)
-project=dict(targets=[stage,controller]+targets,monitors=monitor,extensions=[],meta=dict(semver='3.0.0',vm='0.2.0',agent='Hirnreiche native Scratch generator'))
+project=dict(targets=[stage,controller]+targets,monitors=monitor,extensions=[],meta=dict(semver='3.0.0',vm='0.2.0',agent='Geistreiche native Scratch generator'))
 # Validate every reference and asset, including exact incoming parent edges.
 for target in project['targets']:
     dd=target['blocks'];incoming={i:[] for i in dd}
@@ -1413,7 +1413,7 @@ for target in project['targets']:
             if len(fld)>1 and fld[1] is not None:assert fld[1] in vars.values() or fld[1] in lists.values(),(i,fld)
     for i,bl in dd.items():assert incoming[i]==([] if bl['topLevel'] else [bl['parent']]),(target['name'],i,bl,incoming[i])
     for co in target['costumes']+target['sounds']:assert co['md5ext'] in assets
-out=ROOT/'Hirnreiche.sb3'
+out=ROOT/'Geistreiche.sb3'
 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
     def put(name,data):
         info=zipfile.ZipInfo(name,date_time=(2026,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED

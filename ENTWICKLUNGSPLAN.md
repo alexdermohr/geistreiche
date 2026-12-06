@@ -1,4 +1,4 @@
-# Hirnreiche – Entwicklungsplan ab 0.4
+# Geistreiche – Entwicklungsplan ab 0.4
 
 ## Ziel und Grenzen
 Viertklassgerechtes Fantasy-Lernstrategiespiel: Wissen erobert die Welt, Programmierung gestaltet sie, andere Spieler prüfen diese Gestaltung. Multiplayer zuerst. Bestehende 64×48-Karte mit 32 Lernstätten, zwei Burgen, Buchstabiene, Charakterentwicklung, Blockmagie und native Scratch-Werkstatt erhalten. Keine zusätzliche Währung, Armeen, Lebenspunkte, Talentbäume, Vollkopie des Scratch-Editors oder öffentliche KI-Chatfunktion. Keine externe KI; vorhandene lokale Heim-PC-KI (heimgewebe-assist-ollama.service, am 05.12.2026 aktiv). Native Scratch-Datei bleibt offline spielbar. Eine optionale TurboWarp-Anbindung darf nicht Voraussetzung sein.
@@ -44,3 +44,7 @@ P2 erweitert: vier freie Kurzantwortfragen je WQ1-Wächter, zehn Fachfamilien, n
 ## Umsetzung 0.7
 
 P4: Standardaufgabenerzeugung und Antwortprüfung gemeinsam für Mensch und Offline-Gegner. Keine automatische neutrale Einnahme und kein gewürfelter Erfolg mehr; kein kostenloses Aufwerten roter Wächter. Rechenstrategien mit konkreten Fehlern bei größeren mehrschrittigen Aufgaben, begrenztes eigenes Stichwortwissen, tatsächlich gewählte Antworten, bei unbekannten offenen Fragen ehrlich keine Lösung. Separate Gegnerstatistik. Neutrale Eroberung durch richtige berechnete Antworten und neutraler Rückzug nach falschen Antworten sind im realen Scratch-VM-Test nachgewiesen; neue Reparaturfrage und unabhängige menschliche Lernstatistik geprüft. Alle bisherigen regulären VM-Programme bestanden. Orientierung vorerst textbasiert für Offline-Gegner, freie WQ1-Wächter weiterhin nur Hotseat. P3 (Lernprofile, weitere Aufgabenformen, reale Unterrichts-/Grafikabnahme) und P5 (lokales Sprachmodell) bleiben offen.
+
+## Umbenennung 0.8 – Geistreiche
+
+Projektname, Repository und SB3-Dateinamen wurden auf Geistreiche umgestellt. Die Spielregeln bleiben unverändert; HR1/HR2 sowie WG1/WQ1 bleiben kompatibel. Historische Nachweise und Artefakte vor der Umbenennung sind über die Git-Historie erreichbar.

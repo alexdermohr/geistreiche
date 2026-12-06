@@ -3,7 +3,7 @@ import hashlib, json, zipfile, collections, xml.etree.ElementTree as ET
 from pathlib import Path
 from content import WORDS, WORD_DISPLAY, LETTERS
 from flowers import FLOWERS, ALL_WORDS, ALL_DISPLAY
-p=Path(__file__).with_name('Hirnreiche.sb3')
+p=Path(__file__).with_name('Geistreiche.sb3')
 with zipfile.ZipFile(p) as z:
     assert z.testzip() is None
     project=json.loads(z.read('project.json'))
@@ -94,7 +94,7 @@ with zipfile.ZipFile(p) as z:
     print('PASS assets, graph, words, question data, 72 visual scenes, 24 native routines')
     print('blocks',sum(len(t['blocks']) for t in targets),'assets',len(z.namelist())-1,'words',len(ALL_WORDS),'castle distance',distances(33)[34])
     print('sha256',hashlib.sha256(p.read_bytes()).hexdigest())
-with zipfile.ZipFile(p.with_name('Hirnreiche_Waechterwerkstatt.sb3')) as z:
+with zipfile.ZipFile(p.with_name('Geistreiche_Waechterwerkstatt.sb3')) as z:
     assert z.testzip() is None
     w=json.loads(z.read('project.json'))
     assert w['extensions']==[] and len(w['targets'])==7

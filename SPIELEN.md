@@ -1,8 +1,8 @@
-# Hirnreiche spielen – Version 0.8
+# Geistreiche spielen – Version 0.8
 
 ## Start
 
-[Hirnreiche.sb3](Hirnreiche.sb3) im [Scratch-Editor](https://scratch.mit.edu/projects/editor/) oder TurboWarp Desktop laden (Datei → Von deinem Computer laden), dann die grüne Flagge anklicken.
+[Geistreiche.sb3](Geistreiche.sb3) im [Scratch-Editor](https://scratch.mit.edu/projects/editor/) oder TurboWarp Desktop laden (Datei → Von deinem Computer laden), dann die grüne Flagge anklicken.
 
 | Schaltfläche | Modus |
 |---|---|
@@ -37,7 +37,7 @@ Nach einem verbrauchten Zug folgt im Einzelspieler Brokkolbert, im Hotseat die a
 CODE öffnet die Burgwerkstatt von jedem Ort aus, ohne den strategischen Standort zu verändern. Fünf aufeinander aufbauende Lektionen mit Einführungsbeispiel, Vorhersage und je zwei praktisch ausgeführten Aufgaben: Ereignis/Reihenfolge, Bewegung, Wiederholung, Falls/sonst, Variablen. Die kombinierte Wächterprüfung (6) setzt alle fünf voraus. Die Blockwerkbank zeigt eine Programmliste und anklickbare, farbige Befehle; bis zu zwölf Zeilen, keine frei verschachtelbaren Programme. Testlauf und Einzelschritt, Rückmeldung und Korrektur ohne Zeitlimit. Üben gibt keine XP und keinen Gegenzug. Nach Nachweis der jeweiligen Stufe kann bei acht Lernstätten im Briefing das Blockduell gewählt werden. Sie ersetzt die erste Teilaufgabe durch eine neue Transferaufgabe; übrige Aufgaben, Schwellen, Reparaturen, XP und Gegenzug bleiben erhalten. Die Wächterprüfung ermöglicht einmal je Karte eine kostenlose normale Wächterverstärkung, unter demselben Einmal-pro-Runde-Limit wie Honig.
 
 ## Eigene Wächter
-Nach den fünf Grundlektionen WACHE öffnen. Die Schaltflächen erlauben Rechenwächterbau, Import eines WG1- oder WQ1-Codes aus der [echten Scratch-Wächterwerkstatt](Hirnreiche_Waechterwerkstatt.sb3), Stationieren, Entfernen und im Hotseat den Quizwächterbau. Name und Gestalt auswählen. Beim Stationieren eine eigene fachlich passende Stätte anklicken: WG1 an Konfettiwerk oder Muffinbank, WQ1 an einer Stätte der gewählten Fachfamilie 6–15. Der Stern markiert den persönlichen Wächter, beim Angriff erscheint die gewählte Figur mit Namen. Die erste Teilaufgabe (und ggf. ihre Reparatur) stammt aus dem eigenen Bauplan, alle weiteren Aufgaben bleiben regulär. Ein eigener Wächter hat in der ersten Teilaufgabe Vorrang vor einem optionalen Blockduell. Die reguläre Schwelle, XP und Wächterstärke ändern sich nicht. Wenn die Stätte verloren geht, wird der stationierte Wächter entfernt; der persönliche Entwurf bleibt in der Werkstatt erhalten.
+Nach den fünf Grundlektionen WACHE öffnen. Die Schaltflächen erlauben Rechenwächterbau, Import eines WG1- oder WQ1-Codes aus der [echten Scratch-Wächterwerkstatt](Geistreiche_Waechterwerkstatt.sb3), Stationieren, Entfernen und im Hotseat den Quizwächterbau. Name und Gestalt auswählen. Beim Stationieren eine eigene fachlich passende Stätte anklicken: WG1 an Konfettiwerk oder Muffinbank, WQ1 an einer Stätte der gewählten Fachfamilie 6–15. Der Stern markiert den persönlichen Wächter, beim Angriff erscheint die gewählte Figur mit Namen. Die erste Teilaufgabe (und ggf. ihre Reparatur) stammt aus dem eigenen Bauplan, alle weiteren Aufgaben bleiben regulär. Ein eigener Wächter hat in der ersten Teilaufgabe Vorrang vor einem optionalen Blockduell. Die reguläre Schwelle, XP und Wächterstärke ändern sich nicht. Wenn die Stätte verloren geht, wird der stationierte Wächter entfernt; der persönliche Entwurf bleibt in der Werkstatt erhalten.
 
 WG1-Format: Präfix WG1 + sechs Ziffern für Rechenregel, A-Minimum, A-Maximum, B-Minimum, B-Maximum, Zusatz. Regel 1 Addition, 2 Multiplikation, 3 Multiplikation plus Zusatz. Zahlen 1–9, Minimum kleiner Maximum; Zusatz 0 für Regeln 1/2, 1–9 für Regel 3. Beispiel WG1337292 (3–7 mal 2–9, dann +2). Die zentrale Spielregie prüft die Regel und berechnet die Lösung selbst. Falsche oder ungültige Codes verändern den bisherigen Entwurf nicht. Ein Korrekturversuch verwendet andere Zahlen. Die native Werkstatt besitzt ein B-Tasten-Skript, das einen Code und eine Probeaufgabe erzeugt; Kinder verändern echte Setze-, Zufalls- und Rechenblöcke. Details: [WERKSTATT.md](WERKSTATT.md).
 
@@ -69,7 +69,7 @@ Version 0.8: 17.819 native Blöcke, 1.077 Grafik-/Tonassets, 434 Wörter in zwö
 - Zusätzlich zwei vollständige Hotseat-Kampagnen, beide Startseiten bis zum Burgsieg in Runde 9; insgesamt 15 erfolgreiche Prüfläufe.
 - Echte Scratch-Ereignisse für Auswahl, Wortblüte, Kartenpfeile, Hinweise, Menüs, Zugwechsel und optionalen Profilcode. Eigene Wächter: gültiger/ungültiger Import, fachliches Veto, Stationierung, Fehler, neue Reparatur, Hinweis ohne zusätzlichen Versuch, Besitzverlust und Offline-Gegnerantwort. Alle zwölf Blüten und Pangramme, rundenabhängige Freischaltung und unabhängige Spielerzustände.
 - Statischer Nachweis, dass Brokkolberts Standard-Antwortroutine nicht auf Lösungsschlüssel oder Antworturteile zugreift; tatsächliche Antworten, richtige und falsche Eroberungsprüfungen und unabhängige menschliche Lernstatistik geprüft.
-- Spiel SHA256 `681e9acb84854677eeb679b2fa62d232174ac0dd3cbd18893ff4fa5a06d7e82b`; Werkstatt SHA256 `3e337735cededf77b127e48c14092d16323fb2a3a7cc6649610e9a1dc6b451e1`.
+- Spiel SHA256 `f800ea65a85196bfb8e1389798582adf3f71f002d458a96840e7b91b383d4f56`; Werkstatt SHA256 `0136c457e71d0ff006079a42d0089ff4fc8b7ea843376da6a3fee577a73007d9`.
 
 Für die VM-Tests Node.js und `npm install`, dann `npm test` sowie `npm run test:campaign:hotseat`. Die Tests automatisieren Eingaben und verkürzen Wartezeiten; einzelne Fixtures setzen definierte Spielzustände. Keine belastbare Aussage über reale Gewinnraten oder menschliche Spielzeit. Historische Nachweise stehen in der Git-Historie.
 

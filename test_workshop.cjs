@@ -5,7 +5,7 @@ const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
 const VM=VMmod.default||VMmod, Storage=StorageMod.ScratchStorage||StorageMod.default||StorageMod;
 const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
- await vm.loadProject(fs.readFileSync(path.join(__dirname,'Hirnreiche_Waechterwerkstatt.sb3')));
+ await vm.loadProject(fs.readFileSync(path.join(__dirname,'Geistreiche_Waechterwerkstatt.sb3')));
  const stage=rt.getTargetForStage(),v=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
  const num=n=>Number(v[n].value),find=n=>rt.targets.find(t=>t.getName()===n);
  const wait=async(f,ms=12000)=>{const end=Date.now()+ms;while(Date.now()<end){if(f())return;await sleep(20)}throw Error('timeout')};

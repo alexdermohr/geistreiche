@@ -14,7 +14,7 @@ async function open(file){
  return {vm,rt,v,get,num,set,phase,find};
 }
 async function native(){
- const {vm,rt,get,num}=await open('Hirnreiche_Waechterwerkstatt.sb3');try{
+ const {vm,rt,get,num}=await open('Geistreiche_Waechterwerkstatt.sb3');try{
  let count=0,error=null;
  rt.on('QUESTION',q=>{if(q!=null)try{assert(get('Frage '+num('Quiznummer')));if(q)assert.equal(q,get('Frage '+num('Quiznummer')));count++;setTimeout(()=>rt.emit('ANSWER',get('Lösung '+num('Quiznummer'))),5)}catch(e){error=e}});
  vm.setTurboMode(true);vm.start();vm.greenFlag();await sleep(250);
@@ -25,7 +25,7 @@ async function native(){
  }finally{vm.stopAll();vm.quit()}
 }
 async function game(code){
- const {vm,rt,v,get,num,set,phase,find}=await open('Hirnreiche.sb3');let menuPoll,advancePoll;try{
+ const {vm,rt,v,get,num,set,phase,find}=await open('Geistreiche.sb3');let menuPoll,advancePoll;try{
  let setup=['6','8','Blau','1','4','7','8','Rot','3','5','7','1'],last='',error=null,mode=2,input='',review=true,reviewCount=0,invalid=0,bad=false,tries=[],place=false;
  rt.on('QUESTION',q=>{if(q==null)return;try{
     last=String(q);let a='';
