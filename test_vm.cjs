@@ -54,8 +54,22 @@ async function game(hotseat,reader,school=false){
     await click('Geist Begrüßung testen');await phase('Schmiede');
     await click('1 HALLO Blau');await wait(()=>heard);rt._primitives.looks_say=originalSay;
     await click('Schmiede Code');await phase('SchmiedeHallo');
-    await click('Geist Rätselcode');await phase('SchmiedeCode');
-    const t=rt.targets.find(x=>x.getName()==='3 RÄTSEL Blau'),blocks=t.blocks._blocks;
+    await click('Geist Bewegung');await phase('SchmiedeBewegung');
+    const move=rt.targets.find(x=>x.getName()==='3 BEWEGUNG');
+    await click('3 BEWEGUNG');await wait(()=>Number(get('GeistUebung'))===1);assert.equal(move.x,-45);
+    const mb=Object.values(move.blocks._blocks).find(x=>x.opcode==='motion_changexby');
+    move.blocks._blocks[mb.inputs.DX.block].fields.NUM.value='80';move.blocks.resetCache();
+    await click('3 BEWEGUNG');await wait(()=>move.x===-5);
+    await click('Geist Tanz');await phase('SchmiedeTanz');
+    const dancer=rt.targets.find(x=>x.getName()==='4 TANZ');
+    const loop=Object.values(dancer.blocks._blocks).find(x=>x.opcode==='control_repeat');
+    dancer.blocks._blocks[loop.inputs.TIMES.block].fields.NUM.value='5';dancer.blocks.resetCache();
+    let hops=0;const oldMove=rt._primitives.motion_changeyby;
+    rt._primitives.motion_changeyby=(args,u)=>{if(u.target===dancer&&Number(args.DY)>0)hops++;return oldMove(args,u)};
+    await click('4 TANZ');await wait(()=>Number(get('GeistUebung'))===1);
+    rt._primitives.motion_changeyby=oldMove;assert.equal(hops,5);
+    await click('Geist Rechnen');await phase('SchmiedeCode');
+    const t=rt.targets.find(x=>x.getName()==='5 RÄTSEL Blau'),blocks=t.blocks._blocks;
     const setArt=Object.values(blocks).find(x=>x.opcode==='data_setvariableto'&&x.fields.VARIABLE.value==='GeistArt');
     assert(setArt,'Native editable task block missing');setArt.inputs.VALUE={name:'VALUE',block:null,shadow:null};
     // A native variable-setting block is altered using Scratch VM's real
@@ -82,7 +96,32 @@ async function game(hotseat,reader,school=false){
     assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),2);await turn();await pass();
     await task(13);await phase('GeistDuell');assert.equal(Number(get('Besitz')[12]),1);
     await click('Geist Antwort '+Number(get('GeistRichtig')));await phase('Feedback');assert.equal(Number(get('Besitz')[12]),2);assert.equal(Number(get('GeistArtAmOrt')[12]),0);
-    console.log('PASS native editable guardian, both test cases, protected station, two-challenge capture');return;
+    console.log('PASS native editable guardian, both test cases, protected station, two-challenge capture');
+    // Red now owns 13; author a different question with actual native text
+    // blocks, test, station, then let blue recapture after both challenges.
+    await turn();await pass();
+    await click('Geistschmiede');await phase('Schmiede');await click('2 HALLO Rot');await wait(()=>Number(get('GeistErweckt'))===1);
+    await click('Schmiede Code');await phase('SchmiedeHallo');await click('Geist Rätselcode');await phase('SchmiedeCode');
+    await click('Geist eigene Frage');await phase('SchmiedeText');
+    const qt=rt.targets.find(x=>x.getName()==='8 FRAGE Rot'),qb=qt.blocks._blocks;
+    for(const [name,value] of [['GeistTextfrage','Welche Farbe hat Schnee?'],['GeistTextloesung','Weiß']]){
+      const set=Object.values(qb).find(x=>x.opcode==='data_setvariableto'&&x.fields.VARIABLE.value===name);
+      qb[set.inputs.VALUE.block].fields.TEXT.value=value;
+    }
+    qt.blocks.resetCache();
+    await click('Geist Frage erzeugen');await phase('GeistTextProbe');assert.equal(Number(get('GeistTestFalsch')),1);
+    assert.equal(get('GeistTextfrage'),'Welche Farbe hat Schnee?');
+    let asked=false;const onQuestion=question=>{if(question==='Welche Farbe hat Schnee?')asked=true};
+    rt.on('QUESTION',onQuestion);
+    await click('Geist Text testen');await wait(()=>asked);rt.emit('ANSWER','Weiß');
+    await wait(()=>Number(get('GeistTestRichtig'))===1);rt.removeListener('QUESTION',onQuestion);
+    await click('Geist stationieren');await phase('GeistPlatz');await click(dest(13));await phase('Karte');
+    assert.equal(Number(get('GeistArtAmOrt')[12]),3);assert.equal(get('GeistFrageAmOrt')[12],'Welche Farbe hat Schnee?');
+    await pass();
+    await task(13);await phase('GeistTextDuell');assert.equal(Number(get('Besitz')[12]),2);
+    asked=false;rt.on('QUESTION',onQuestion);await click('Geist Text antworten');await wait(()=>asked);rt.emit('ANSWER','Weiß');
+    await phase('Feedback');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),0);
+    rt.removeListener('QUESTION',onQuestion);console.log('PASS authored native text guardian, typed answer and real conquest');return;
   }
   if(school){
     assert.equal(Number(get('Rundenlimit')),4);assert.equal(Number(get('Schulmission')),1);
