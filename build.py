@@ -172,10 +172,23 @@ for site,prompt,options,correct,feedback in HUMOR_VARIANTS:
     AI_VARIANTS[len(TASKS)]=options[correct-1]
 from raetselvielfalt import expand as expand_site_riddles
 expand_site_riddles(TASKS, TASK_POOLS, AI_VARIANTS, SITE_TASKS, question, wrap_riddle)
+from entgeisterung import REPAIR_ENCOUNTERS, PILOT_DAMAGE
+# Authored restoration tasks belong to the same bank, not a second runtime.
+# Append before Logicals to preserve their contiguous suffix used in tests.
+assert set(REPAIR_ENCOUNTERS)|set(PILOT_DAMAGE)=={n[0] for n in NODES[2:]}
+assert not set(REPAIR_ENCOUNTERS)&set(PILOT_DAMAGE)
+REPAIR_TASKS={}
+REPAIR_DAMAGE=dict(PILOT_DAMAGE)
+for site,(name,*_) in enumerate(NODES,1):
+    if name not in REPAIR_ENCOUNTERS:continue
+    damage,task=REPAIR_ENCOUNTERS[name]
+    REPAIR_DAMAGE[name]=damage
+    assert len(set(task[1]))==3 and 1<=task[2]<=3
+    TASKS.append(task);REPAIR_TASKS[site]=len(TASKS)
 from logicals import append_tasks as append_logicals, native_condition
 LOGICALS=append_logicals(TASKS, TASK_POOLS, question)
-# Repair encounters reuse the native learning activities and their existing task IDs.
-REPAIR_TASKS={3:3,8:8,5:next(t for t in TASK_POOLS[4] if t in LOGICALS)}
+REPAIR_TASKS.update({3:3,8:8,5:next(t for t in TASK_POOLS[4] if t in LOGICALS)})
+assert set(REPAIR_TASKS)==set(range(3,N+1))
 TASK_POOL=[];TASK_OFFSETS=[];TASK_COUNTS=[]
 for pool in TASK_POOLS:
     TASK_OFFSETS.append(len(TASK_POOL)+1)
@@ -200,7 +213,8 @@ VARS.update({"WeltWandel":"","UngeistWahl":0,"UngeistIst":0,"UngeistOK":0,"Blume
 LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerter":FLOWER_KEYS,
     "LernPruefungen":[0]*(2*len(TASKS)), "LernErfolge":[0]*(2*len(TASKS)),
     "LernSelbst":[0]*(2*len(TASKS)), "LernHilfen":[0]*(2*len(TASKS)),
-    "LernArt":["logical" if i in LOGICALS else "muffins" if i==5 else "gansenroute" if i==15 else "quiz" for i in range(1,len(TASKS)+1)]})
+    "ReparaturAufgabe":[REPAIR_TASKS.get(i,0) for i in range(1,N+1)],
+    "LernArt":["logical" if i in LOGICALS else "muffins" if i==3 else "gansenroute" if i==8 else "quiz" for i in range(1,len(TASKS)+1)]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
 MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm")}
@@ -732,7 +746,7 @@ SITE_DESCRIPTIONS=[
 for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
     BACKS.append(backdrop("Brief "+str(i),panel(node[0],title+"|"+desc)+f'<g transform="translate(207 122)">{building(node[3],GOLD)}</g>'))
     if i>2:
-        damage={3:"Brokkolbert hat alle Muffins in seinen Korb gepackt. Verteile gerecht.",8:"Brokkolbert hat den Gansenweg verdreht. Finde den richtigen Weg.",5:"Brokkolbert hat die Zuordnung der Runen durcheinandergebracht. Ordne sie."}.get(i,"Brokkolbert hat hier Unordnung gestiftet. Löse die Herausforderung und begeistere die Stätte.")
+        damage=REPAIR_DAMAGE[node[0]]
         BACKS.append(backdrop("Brief E "+str(i),panel("Entgeistert: "+node[0],damage)+f'<g transform="translate(207 122)">{building(node[3],"#87728f")}</g>'))
 for task,(puzzle,_) in LOGICALS.items():
     n=len(puzzle["labels"])
@@ -750,7 +764,7 @@ for task,(puzzle,_) in LOGICALS.items():
     BACKS.append(backdrop("Logical "+str(task),body))
 for k,t in enumerate(TASKS,1):
     if k in LOGICALS: continue
-    BACKS.append(backdrop("Aufgabe "+str(k),panel("Die Herausforderung",t[0])))
+    BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_TASKS.values() and k not in (3,8) else "Die Herausforderung",t[0])))
     BACKS.append(backdrop("Richtig "+str(k),panel("Geschafft!",t[3])+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
     BACKS.append(backdrop("Falsch "+str(k),panel("Noch nicht gelöst",t[3])+circle(240,180,38,"#edcc76",INK,2)+text(240,193,"?",42,INK,700)))
 for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht."),("Logical","Alle Hinweise passen. Gut kombiniert!")]:
@@ -821,10 +835,10 @@ def begin_task():
         setv("BasisAufgabe",v("Ziel")),
         setv("VersuchIndex",b.plus(b.times(b.minus(v("Spieler"),1),N),v("Ziel"))),
         setv("Aufgabe",item("Aufgabenpool",b.plus(item("Aufgabenoffset",v("BasisAufgabe")),item("Versuche",v("VersuchIndex"))))),
-        # Restoration of the three pilot sites deliberately reuses their concrete learning task.
-        b.iff(b.both(entgeistert(b,lambda:v("Ziel")),
-            b.either(eq("Ziel",3),b.either(eq("Ziel",5),eq("Ziel",8)))),
-            [b.iff(eq("Ziel",site),[setv("Aufgabe",task)]) for site,task in REPAIR_TASKS.items()],
+        # The existing owner is the authoritative curse state. Repair encounters
+        # are site-specific and do not consume the ordinary visit rotation.
+        b.iff(entgeistert(b,lambda:v("Ziel")),
+            [setv("Aufgabe",item("ReparaturAufgabe",v("Ziel")))],
             [b.replace("Versuche",v("VersuchIndex"),b.rep("operator_mod",NUM1=b.plus(item("Versuche",v("VersuchIndex")),1),NUM2=item("Aufgabenzahl",v("BasisAufgabe"))))]),
         setv("WeltWandel",""),
         b.iff(eq("Spieler",1),[b.change("Expeditionen",1)]),
@@ -1243,7 +1257,7 @@ targets += [
 targets += [
  hud_display("Gegner-Zugmeldung","GegnerAnzeige",range(1,8),["Reise"],0,-164,420,28,
     lambda n:("Brokkolbert ist am Zug","Brokkolbert zieht","Brokkolbert greift an",
-              "Stätte erobert","Angriff abgewehrt","Stätte erreicht","Kein Zug möglich")[n-1],
+              "Stätte entgeistert","Angriff abgewehrt","Stätte erreicht","Kein Zug möglich")[n-1],
     when=lambda q:q.gt(q.v("GegnerAnzeige"),0)),
  hud_display("Rundenanzeige","Runde",range(1,17),["Karte","Reise"],-198,167,76,22,lambda n:"Runde "+str(n)),
  hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-106,167,96,22,lambda n:"Blau: 1 Feld" if n==1 else "Rot: 1 Feld"),

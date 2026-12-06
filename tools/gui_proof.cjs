@@ -84,10 +84,24 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const flag=page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first();
   await flag.waitFor({state:'visible',timeout:60000});
   const full=page.locator('img[alt="Enter full screen mode"]').first();
-  if(await full.count()&&await full.isVisible()){await full.click();await sleep(500)}
-  await flag.click();await sleep(2500);await snap('01-start');
+  if(!process.argv.includes('--entgeisterung')&&await full.count()&&await full.isVisible()){await full.click();await sleep(500)}
   if(process.argv.includes('--entgeisterung')){
-    const until=async(test)=>{for(let i=0;i<150;i++){const v=await state();if(v&&test(v))return v;await sleep(100)}throw Error('state timeout '+JSON.stringify(await state()))};
+    // Bootstrap via the actual VM; the browser flag can be covered by site
+    // chrome. Only startup is programmatic; all gameplay inputs are touch.
+    for(let i=0;i<150;i++){if(await state())break;await sleep(200)}
+    assert(await state(),'VM not loaded');
+    // Dismiss external TurboWarp's startup/load-project modal if present.
+    // Never force game clicks through an overlay.
+    await page.keyboard.press('Escape');
+    const close=page.locator('[class*="modal_close-button"],[class*="close-button_close-button"],[aria-label="Close"],[aria-label="Schließen"]').filter({visible:true});
+    for(let i=0;i<3;i++){if(!(await close.count()))break;await close.first().click({timeout:3000});await sleep(250)}
+    await page.evaluate(()=>window.__geistreicheVM.greenFlag());
+    const b=await box();
+    console.log('STAGE INPUT',await page.evaluate(({x,y})=>{const el=document.elementFromPoint(x,y);return el?.outerHTML.slice(0,600)},{x:b.x+b.width*158/480,y:b.y+b.height*205/360}));
+  }else await flag.click();
+  await sleep(2500);await snap('01-start');
+  if(process.argv.includes('--entgeisterung')){
+    const until=async(test)=>{for(let i=0;i<150;i++){const v=await state();if(v&&test(v))return v;await sleep(100)}throw Error('state timeout '+JSON.stringify(Object.fromEntries(Object.entries(await state()||{}).filter(([k,v])=>!Array.isArray(v)))))};
     const target=async(name)=>{
       for(let i=0;i<100;i++){
         const pos=await page.evaluate(name=>{

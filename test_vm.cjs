@@ -119,6 +119,33 @@ async function game(hotseat,school=false){
   const actorRound=async(round)=>{await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===round,25000);assertMap()};
   const siteCostume=n=>rt.targets.find(t=>t.getName()===dest(n)).getCostumes()[rt.targets.find(t=>t.getName()===dest(n)).currentCostume].name;
   const guardCostume=n=>{const t=rt.targets.find(t=>t.getName()==='Wache '+n);return t.getCostumes()[t.currentCostume].name};
+  if(!hotseat&&school==='repair-catalog'){
+    const repairs=get('ReparaturAufgabe').map(Number);
+    assert.deepEqual(repairs.slice(0,2),[0,0]);assert.equal(repairs.length,30);
+    assert.equal(new Set(repairs.slice(2)).size,28);
+    assert.equal(get('LernArt')[repairs[2]-1],'muffins');
+    assert.equal(get('LernArt')[repairs[7]-1],'gansenroute');
+    assert.equal(get('LernArt')[repairs[4]-1],'logical');
+    for(let n=3;n<=30;n++){
+      if([3,5,8].includes(n))continue; // dedicated native activity scenarios
+      const origin=Array.from({length:30},(_,i)=>i+1).find(i=>adjacent(i,n));assert(origin);
+      // Isolated fixture for each actual, legal repair encounter.
+      // Keep unique turn IDs; extend only the test's round limit.
+      vars.Rundenlimit.value=60;vars.Runde.value=1;vars.Ort.value=[origin,2];
+      vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[origin-1]=1;vars.Besitz.value[n-1]=2;
+      if(origin===2)vars.Besitz.value[1]=2; // origin can be a castle without changing it
+      await refresh();assert(siteCostume(n).endsWith('E'));
+      const before=Number(get('Versuche')[n-1]);
+      await begin(n);await phase('Aufgabe');
+      assert.equal(Number(get('Aufgabe')),repairs[n-1]);
+      await solveScene();await phase('Feedback');
+      assert.equal(get('WeltWandel'),'Begeistert');assert.equal(Number(get('Besitz')[n-1]),1);
+      assert.equal(Number(get('Versuche')[n-1]),before);
+      // A real opponent turn follows; next fixture resets ownership only.
+      const round=Number(get('Runde'))+1;await click('Nächster Zug');await actorRound(round);
+    }
+    console.log('PASS 25 authored restoration encounters, legal capture and independent visit rotation');return;
+  }
   if(!hotseat&&school==='entgeisterung'){
     // A real opponent attack against a player-authored guardian. Only the
     // scenario's starting positions/ownership and chance outcomes are fixtures.
@@ -658,5 +685,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'repair-catalog':()=>game(false,'repair-catalog'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
