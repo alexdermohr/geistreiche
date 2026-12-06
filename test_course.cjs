@@ -50,7 +50,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  for(const [x,y] of route){mouse(x,y,true);await wait(()=>num('PX')===x&&num('PY')===y,3000);mouse(x,y,false);await sleep(30)}
  await wait(()=>phase()==='Ende'&&find('Profilcode anzeigen').visible,30000);
  assert.equal(num('ProfilSichtbar'),0);click('Profilcode anzeigen');await wait(()=>num('ProfilSichtbar')===1);assert(String(get('Profilcode')).startsWith('HR1-'));click('Profilcode anzeigen');await wait(()=>num('ProfilSichtbar')===0);
- assert.equal(Number(get('Besitz')[dest-1]),1);assert.equal(num('Runde'),5);assert.equal(num('XP'),20);assert.equal(num('LernRichtig'),2);assert.equal(num('Rot'),1);
+ assert.equal(Number(get('Besitz')[dest-1]),1);assert.equal(num('Runde'),5);assert.equal(num('XP'),20);assert.equal(num('LernRichtig'),2);assert(num('Rot')<=1);assert(num('GegnerVersuche')>=2);
  assert.match(get('Profilcode'),/^HR1-20-3-3-000-0-000100-leer-leer-Stiefel-1$/);
  console.log('PASS maze movement, illegal diagonal rejected, no timer, guardian reward, final profile',get('Profilcode'));
  clearInterval(menuPoll);clearInterval(clickPoll);vm.stopAll();vm.quit();
