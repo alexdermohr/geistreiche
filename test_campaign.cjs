@@ -26,14 +26,14 @@ async function play(mode,seed,accuracy=1){
    if(num('Besuch')===34)siegeSubjects.push(num('Art'));
    const key=String(get('AufgabenKey'));
    if(key.startsWith('F')){
-      const tier=num('Wächter')>0?1:0,tag=num('Art')+':'+tier;
+      const tier=num('Schutzgeist')>0?1:0,tag=num('Art')+':'+tier;
       let seen=encountered.get(tag)||new Set();
       assert(!seen.has(key)||seen.size===8,'question repeated before family tier exhausted: '+tag+' '+key);
       seen.add(key);encountered.set(tag,seen);
    }
    const art=String(get('AufgabenBild'));
    if(num('Art')>=3&&num('Art')<=5&&art.startsWith('V'+num('Art')+'-')){
-      visual++;const a=num('A'),b=num('B'),c=num('C'),hard=num('Wächter')>0;
+      visual++;const a=num('A'),b=num('B'),c=num('C'),hard=num('Schutzgeist')>0;
       const solution=num('Art')===3?(hard?a:2*a+b):num('Art')===4?a*b-(hard?4:0):a+c+(hard?b:0);
       assert.equal(num('Lösung'),solution,'visual solution');
    }

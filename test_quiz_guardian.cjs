@@ -14,13 +14,13 @@ async function open(file){
  return {vm,rt,v,get,num,set,phase,find};
 }
 async function native(){
- const {vm,rt,get,num}=await open('Geistreiche_Waechterwerkstatt.sb3');try{
+ const {vm,rt,get,num}=await open('Geistreiche_Geistschmiede.sb3');try{
  let count=0,error=null;
  rt.on('QUESTION',q=>{if(q!=null)try{assert(get('Frage '+num('Quiznummer')));if(q)assert.equal(q,get('Frage '+num('Quiznummer')));count++;setTimeout(()=>rt.emit('ANSWER',get('Lösung '+num('Quiznummer'))),5)}catch(e){error=e}});
  vm.setTurboMode(true);vm.start();vm.greenFlag();await sleep(250);
  vm.postIOData('keyboard',{key:'q',isDown:true});await sleep(60);vm.postIOData('keyboard',{key:'q',isDown:false});
  const end=Date.now()+10000;while(!count&&Date.now()<end){if(error)throw error;await sleep(10)}
- assert.equal(count,1);const code=get('Wächtercode');assert.equal(code.split('|').length,10);assert(code.startsWith('WQ1|9|'));
+ assert.equal(count,1);const code=get('Geistcode');assert.equal(code.split('|').length,10);assert(code.startsWith('WQ1|9|'));
  console.log('PASS native WQ1 export and generated quiz');return code;
  }finally{vm.stopAll();vm.quit()}
 }
@@ -30,21 +30,21 @@ async function game(code){
  rt.on('QUESTION',q=>{if(q==null)return;try{
     last=String(q);let a='';
     if(setup.length)a=setup.shift();
-    else if(q.includes('Wächter: 1 bauen'))a=String(mode);
+    else if(q.includes('Schutzgeist: 1 bauen'))a=String(mode);
     else if(q.includes('WG1-Bauplan'))a=input;
     else if(q.includes('fachlich korrekt/eindeutig')){a=review?'1':'2';reviewCount++}
-    else if(q.includes('Name deines Wächters'))a='Froschprofessor';
+    else if(q.includes('Name deines Schutzgeistes'))a='Froschprofessor';
     else if(q.includes('Gestalt: 1 Eule'))a='3';
     else if(q.includes('Ungültiger Bauplan'))invalid++;
     else if(q.includes('Zug abgeben?')||q.includes('1 Start'))a='1';
-    else if(q.includes('Wächteraufgabe')){assert.equal(num('WacheQuiz'),1);tries.push({q:get('WacheFrage'),a:get('Lösung')});a=bad?'999999':String(get('Lösung'))}
+    else if(q.includes('Schutzgeistaufgabe')){assert.equal(num('GeistQuiz'),1);tries.push({q:get('GeistFrage'),a:get('Lösung')});a=bad?'999999':String(get('Lösung'))}
     else if(q.includes('Deine Zahl')||q.includes('Wort, Zahl oder Ziffernfolge'))a=bad?'999999':String(get('Lösung'));
     setTimeout(()=>rt.emit('ANSWER',a),6);
  }catch(e){error=e}});
  const wait=async(f,ms=20000)=>{let end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(8)}throw Error('timeout '+phase()+' round '+get('Runde')+' side '+get('Partei')+' '+last)};
  const click=async n=>{const t=find(n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
  const map=()=>phase()==='Karte'&&num('Auswahl')===0;
- let lastNote='';menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','Startpartei'].includes(kind))return setup.shift();if(['Übergabe','Passen','Briefing'].includes(kind))return 1;if(kind==='Wächterbau')return mode;if(kind==='Wachform')return 3;if(kind==='QuizPrüfen'){reviewCount++;return review?1:2}throw Error('unexpected menu '+kind)},e=>{error=e});
+ let lastNote='';menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','Startpartei'].includes(kind))return setup.shift();if(['Übergabe','Passen','Briefing'].includes(kind))return 1;if(kind==='Geistschmiede')return mode;if(kind==='Geistform')return 3;if(kind==='QuizPrüfen'){reviewCount++;return review?1:2}throw Error('unexpected menu '+kind)},e=>{error=e});
  advancePoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){lastNote=String(get('DialogText'));if(lastNote.includes('Ungültiger Bauplan'))invalid++;rt.startHats('event_whenthisspriteclicked',null,find('Weiter'))}}catch(e){error=e}},15);
  async function skip(side){await click('PASS');await wait(()=>map()&&num('Partei')!==side)}
  async function attack(correct){bad=!correct;await click(get('Namen')[16]);const end=Date.now()+30000;
@@ -57,16 +57,16 @@ async function game(code){
  vm.setTurboMode(true);vm.start();vm.greenFlag();await wait(map);
  // Explicit fixture: Blue owns nature site 17, Red owns adjacent site 18.
  set('BlockStufe',5);get('Besitz')[16]=1;get('Schutz')[16]=1;get('Besitz')[17]=2;get('Schutz')[17]=1;set('BOrt',17);set('BX',Number(get('X')[16]));set('BY',Number(get('Y')[16]));set('ROrt',18);set('RX',Number(get('X')[17]));set('RY',Number(get('Y')[17]));
- input='WQ1|9|Gleiche Frage?|a|Gleiche Frage?|b|Dritte?|c|Vierte?|d';await click('WACHE');await wait(()=>invalid===1&&map());assert.equal(num('WacheCode'),0);
- input=code;review=false;await click('WACHE');await wait(()=>invalid===2&&map());assert.equal(num('WacheCode'),0);assert.equal(reviewCount,1);
- review=true;await click('WACHE');await wait(()=>map()&&get('WacheCode')===code);assert.equal(reviewCount,5);
- mode=3;await click('WACHE');await wait(()=>map()&&lastNote.includes('Wähle jetzt'));await click(get('Namen')[17]);await wait(()=>map()&&lastNote.includes('Keine eigene'));assert.equal(Number(get('Wache am Ort')[17]),0);
- await click('WACHE');await wait(()=>map()&&lastNote.includes('Wähle jetzt'));await click(get('Namen')[16]);await wait(()=>map()&&get('Wache am Ort')[16]===code);
- await skip(1);assert.equal(num('WacheCode'),0);
+ input='WQ1|9|Gleiche Frage?|a|Gleiche Frage?|b|Dritte?|c|Vierte?|d';await click('GEIST');await wait(()=>invalid===1&&map());assert.equal(num('GeistCode'),0);
+ input=code;review=false;await click('GEIST');await wait(()=>invalid===2&&map());assert.equal(num('GeistCode'),0);assert.equal(reviewCount,1);
+ review=true;await click('GEIST');await wait(()=>map()&&get('GeistCode')===code);assert.equal(reviewCount,5);
+ mode=3;await click('GEIST');await wait(()=>map()&&lastNote.includes('Wähle jetzt'));await click(get('Namen')[17]);await wait(()=>map()&&lastNote.includes('Keine eigene'));assert.equal(Number(get('Geist am Ort')[17]),0);
+ await click('GEIST');await wait(()=>map()&&lastNote.includes('Wähle jetzt'));await click(get('Namen')[16]);await wait(()=>map()&&get('Geist am Ort')[16]===code);
+ await skip(1);assert.equal(num('GeistCode'),0);
  // Three repairs from existing Sachunterricht artifact? use 2 extra via skill/fixture not necessary.
  await attack(false);assert.equal(Number(get('Besitz')[16]),1);assert.equal(tries.length,2);assert.notEqual(tries[0].q,tries[1].q);
- assert.equal(get('WacheCode'),code);
- await skip(1);await attack(true);assert.equal(Number(get('Besitz')[16]),2);assert.equal(Number(get('Wache am Ort')[16]),0);
+ assert.equal(get('GeistCode'),code);
+ await skip(1);await attack(true);assert.equal(Number(get('Besitz')[16]),2);assert.equal(Number(get('Geist am Ort')[16]),0);
  for(const {q,a} of tries){const fields=code.split('|');assert.equal(fields[fields.indexOf(q)+1],a)}
  console.log('PASS WQ1 validation, explicit review/veto, ownership restriction, actual quiz and distinct repair, capture and removal');
  }finally{clearInterval(menuPoll);clearInterval(advancePoll);vm.stopAll();vm.quit()}

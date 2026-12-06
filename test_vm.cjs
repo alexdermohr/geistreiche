@@ -25,7 +25,7 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
    try {
      let a='';
      if(setup.length)a=setup.shift();
-     else if(q.includes('Wächter')&&q.includes('1 Start'))a=brief;
+     else if(q.includes('Schutzgeist')&&q.includes('1 Start'))a=brief;
      else if(q.includes('Deine Zahl')||q.includes('Wähle 1, 2 oder 3.')||q.includes('Wort, Zahl oder Ziffernfolge')){questions++;a=wrong-->0?'999':String(get('Lösung'))}
      else if(q.includes('Bitte 1, 2 oder 3'))a=String(get('Lösung'));
      last.push([String(q),a]);if(last.length>10)last.shift();

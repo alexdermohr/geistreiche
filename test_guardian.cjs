@@ -24,7 +24,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
      let a='';
      if(setup.length)a=setup.shift();
      else if(q.includes('1 Start')){if(hold){pending=q;return}a=brief.shift()??'1'}
-     else if(q.includes('Wächter bei')&&q.includes('verstärken?'))a='1';
+     else if(q.includes('Schutzgeist bei')&&q.includes('verstärken?'))a='1';
      else if(q.includes('Deine Zahl')||q.includes('Wähle 1, 2 oder 3.')||q.includes('Wort, Zahl oder Ziffernfolge')){attempts++;used.push(String(get('AufgabenKey')));const solution=String(get('Lösung'));a=wrongAll?(q.includes('Wähle 1, 2')?(solution==='1'?'2':'1'):'999999'):solution}
      else if(q.includes('Kopf:')||q.includes('Skill:'))a=inventory.shift()??'0';
      last.push([String(q),a]);if(last.length>10)last.shift();console.log('Q',phase(),String(q).slice(0,100),'=>',a);
@@ -32,7 +32,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
    }catch(e){error=e}
  };
  rt.on('QUESTION',answer);
- const menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','ProfilHeld'].includes(kind))return setup.shift();if(kind==='Briefing'){if(hold){pending=kind;return null}return brief.shift()??'1'}if(kind==='WächterHonig')return 1;if(['Rucksack','Fertigkeit'].includes(kind))return inventory.shift()??'0';throw Error('unexpected menu '+kind)},e=>{error=e});
+ const menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','ProfilHeld'].includes(kind))return setup.shift();if(kind==='Briefing'){if(hold){pending=kind;return null}return brief.shift()??'1'}if(kind==='SchutzgeistHonig')return 1;if(['Rucksack','Fertigkeit'].includes(kind))return inventory.shift()??'0';throw Error('unexpected menu '+kind)},e=>{error=e});
  vm.setTurboMode(true);vm.start();vm.greenFlag();
  const clickPoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible)click('Weiter');if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){attempts++;used.push(String(get('AufgabenKey')));const solution=Number(get('Lösung'));click('Antwort '+(wrongAll?(solution===1?2:1):solution));}}catch(e){error=e}},20);
  const wait=async(f,ms=20000)=>{const end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(15)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+JSON.stringify(last))};
