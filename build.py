@@ -3,6 +3,7 @@
 import hashlib, html, io, json, math, random, struct, wave, zipfile
 from pathlib import Path
 from content import FAMILIES, BANK, WORDS, WORD_DISPLAY, LETTERS
+from flowers import FLOWERS, ALL_WORDS, ALL_DISPLAY
 import blockmagic as bm
 import hotseat as hs
 import guardians as gd
@@ -47,10 +48,10 @@ def music_score():
     return dict(name='Morgenfeder',assetId=h,md5ext=h+'.wav',dataFormat='wav',format='',rate=rate,sampleCount=n)
 MUSIC=music_score()
 V="""Phase Runde Blau Rot XP Stufe Honig Held Klasse Gestalt Modus Auswahl Ansicht Seite BX BY RX RY BOrt ROrt Start Ziel SeiteAkteur Akteur Knoten Nachbar Kante Index Kopf EndeIndex Cursor Punkt WegX WegY VonX VonY ReiseSchritt ReiseLänge PfadOK Sattel Zielwert BestWert BestZiel GrenzWert Besuch Besitzer Wächter Bedarf Anzahl Treffer Fehler Reparatur Extra HonigGenutzt HilfeWahl AntwortOK Gewonnen Sieg Art Fach FrageID AltFrage AntwortArt AufgabenKey Zusatz A B C D Lösung Text1 Text2 Erklärung Hinweis Eingabe Fehlerwort I J AnzahlWörter LernRichtig LernVersuche Korrekturen Limit Skill SkillMathe SkillSprache SkillRoute Entdeckt KopfSlot HandSlot FußSlot BesitzVorschau Meldung Ortsinfo RückzugOrt ProfilGeladen ProfilWunsch ProfilGültig ProfilEingabe ProfilTeil ProfilIndex ProfilZeichen ProfilZahl ProfilSumme Musik GegnerChance AntwortText KlickAntwort FrageIndex Akzeptiert Kandidat BestAlter BestFrage AuswahlStart AufgabenBild BildIndex BildDaten PX PY NX NY Schritte Schrittlimit Raster Abbruch Profilcode WerkA WerkB WerkOp Weiter DialogText DialogWort DialogPuffer DialogNr DialogIndex Dialog1 Dialog2 Dialog3 Dialog4 Dialog5 FeedbackLösung Aufgabe ProfilSichtbar MenüArt MenüAktiv MenüWahl MenüErlaubt MenüNr MenüInfo MenüInfo2 Schnellstart HainAktion HainPuffer HainZeile1 HainZeile2 ProfilBlau ProfilRot ErgebnisBlau ErgebnisRot""".split()
-V+=bm.VARS+hs.VARS+gd.VARS
+V+=bm.VARS+hs.VARS+gd.VARS+['Blüte','Blütenzeichen','Blütenlimit','Pangramm']
 vars={n:'v'+str(i) for i,n in enumerate(V)}
 L="""X Y Namen Typ FachID Besitz Schutz Ertrag BeuteMarke N1 N2 N3 N4 N5 Eltern Distanz FachBesitz Warteschlange Route Wortliste WortAnzeige Gefunden Beute FragenBenutzt FrageLösung FrageErklärung FrageTyp FrageAlternativen FrageZuletzt BildA BildB BildC Profilteile Gestalten Klassen""".split()
-L+=bm.LISTS+hs.LISTS+gd.LISTS
+L+=bm.LISTS+hs.LISTS+gd.LISTS+gd.SCRATCH_LISTS+['Blüten']
 lists={n:'l'+str(i) for i,n in enumerate(L)}
 messages={}
 lid=lists['Beute']
@@ -432,16 +433,17 @@ for f,rows in VISUALS.items():
     for i,(a,c,d) in enumerate(rows,1):
         for hard in (False,True):backs.append(visual_scene(f,i,a,c,d,hard))
 # Word flower and its input surfaces share one geometry/letter source.
-HIVE_CELLS=[(1,LETTERS[0],322,160)]+[(i,l,x,y) for i,(l,(x,y)) in enumerate(zip(LETTERS[1:],[(322,105),(370,132),(370,188),(322,215),(274,188),(274,132)]),2)]
-HIVE_CONTROLS=[(8,'Letzter weg',67,324,113,42,False),(9,'Leeren',184,324,104,42,False),(10,'Prüfen',301,324,112,42,True),(11,'Zur Karte',418,324,110,42,False)]
+HIVE_POS=[(322,160),(322,105),(370,132),(370,188),(322,215),(274,188),(274,132)]
+HIVE_CONTROLS=[(8,'Letzter weg',67,324,113,42,False),(9,'Leeren',184,324,104,42,False),(10,'Prüfen',301,324,112,42,True),(11,'Zur Karte',418,324,110,42,False),(12,'Nächste Blüte',82,277,145,38,False)]
 def hive_cell(i,l,x,y):
     pts=' '.join(f'{x+27*math.cos(math.radians(30+j*60)):.1f},{y+27*math.sin(math.radians(30+j*60)):.1f}' for j in range(6))
     fill='#f0be4d' if i==1 else '#f3e7b6'
     return f'<polygon points="{pts}" fill="{fill}" stroke="#ac9453" stroke-width="2"/>'+txt(x,y+8,l,23,'#4d4934',700,'middle')
-hive=rect(0,0,480,360,'#334d41')+rect(8,44,464,308,'#405e48',12,'#d7c58b')
-hive+=txt(20,66,'BUCHSTABIENE',18,'#f8d77f',700)+txt(20,82,f'{LETTERS[0]} ist Pflicht · ab 3 Buchstaben · Wiederholen erlaubt',12,'#fff2d6',600)
-hive+=rect(165,243,296,55,'#304b40',7,'#a89455')
-backs.append(asset('Hain',svg(480,360,hive)))
+for flower,(letters,pangram,words) in enumerate(FLOWERS,1):
+    hive=rect(0,0,480,360,'#334d41')+rect(8,44,464,308,'#405e48',12,'#d7c58b')
+    hive+=txt(20,66,f'BUCHSTABIENE · Blüte {flower}',18,'#f8d77f',700)+txt(20,82,f'{letters[0]} ist Pflicht · ab 3 Buchstaben · Wiederholen erlaubt',12,'#fff2d6',600)
+    hive+=rect(165,243,296,55,'#304b40',7,'#a89455')
+    backs.append(asset('Hain' if flower==1 else f'Hain {flower}',svg(480,360,hive)))
 backs.append(panel('Werkstatt','Wissenswerkstatt',['Wähle zwei Zahlen für deine eigene Aufgabe.']))
 backs.extend(bm.art(globals()))
 backs.extend(gd.art(globals()))
@@ -535,10 +537,10 @@ def control_art(name,label,color):
 initial={
 'X':[x for x,y in coords],'Y':[y for x,y in coords],'Namen':names,'Typ':types,'FachID':fids,
 'Besitz':[0]*32+[1,2],'Schutz':[0]*34,'Ertrag':[0]*34,'BeuteMarke':[0]*34,
-'Wortliste':WORDS,'WortAnzeige':WORD_DISPLAY,'Gefunden':[],'Beute':[],'FragenBenutzt':[],'Eltern':[],'Distanz':[],'FachBesitz':[],'Warteschlange':[],'Route':[],
+'Wortliste':ALL_WORDS,'WortAnzeige':ALL_DISPLAY,'Blüten':[f[0] for f in FLOWERS],'Gefunden':[],'Beute':[],'FragenBenutzt':[],'Eltern':[],'Distanz':[],'FachBesitz':[],'Warteschlange':[],'Route':[],
 'FrageLösung':[a for q,o,a,e in TASKS],'FrageErklärung':[e for q,o,a,e in TASKS],'FrageTyp':[1 if isinstance(a,int) else 2 for q,o,a,e in TASKS],'FrageAlternativen':ALTERNATIVES,'FrageZuletzt':[0]*len(TASKS),
 'BildA':[a for f in (3,4,5) for a,c,d in VISUALS[f]],'BildB':[c for f in (3,4,5) for a,c,d in VISUALS[f]],'BildC':[d for f in (3,4,5) for a,c,d in VISUALS[f]],'Profilteile':[]}
-initial.update({n:[] for n in bm.LISTS+hs.LISTS})
+initial.update({n:[] for n in bm.LISTS+hs.LISTS+gd.SCRATCH_LISTS})
 initial.update({n:[0]*34 for n in gd.LISTS})
 initial.update(Gestalten=['Eule','Waschbär','Gans'],Klassen=['Zahlenritter','Wortmagier','Entdecker'])
 for k in range(5):initial['N'+str(k+1)]=[a[k] if k<len(a) else 0 for a in adj]
@@ -599,7 +601,9 @@ register_menu('Held','Deine Spielfigur',[
 register_menu('Passen','Zug abgeben?',menu_rows([(1,'Zug beenden',True),(2,'Zur Karte',False)],1,202,56))
 register_menu('Startpartei','Wer beginnt?',menu_rows([(1,'Blau',True),(2,'Rot',False)],1,202,56))
 register_menu('Übergabe','Spielerwechsel',menu_rows([(1,'Ich bin bereit',True)],1,244,56))
-register_menu('Wächterbau','Eigener Wächter',menu_rows([(1,'Wächter bauen',True),(2,'WG1-Code laden',False),(3,'Wächter stationieren',False),(4,'Wächter entfernen',False),(0,'Zur Karte',False)],2,149,58))
+register_menu('Wächterbau','Eigener Wächter',menu_rows([(1,'Rechenwächter bauen',True),(5,'Quizwächter bauen',False),(2,'Bauplan laden',False),(3,'Stationieren',False),(4,'Entfernen',False),(0,'Zur Karte',False)],2,149,58),disabled={5})
+register_menu('Wachfach','Fach des Quizwächters',menu_rows([(i,label,False) for i,label in enumerate(['Wortarten','Rechtschreibung','Lesen','Natur','Wasser','Karte','Gesellschaft','Technik','Englisch','Richtungen'],6)],2,135,44,height=38))
+register_menu('QuizPrüfen','Fachliche Prüfung',[(1,'Korrekt und eindeutig',131,319,211,42,True),(2,'Ändern',349,319,211,42,False)])
 register_menu('Wachregel','Rechenregel',menu_rows([(1,'Addieren',False),(2,'Multiplizieren',False),(3,'Mal, dann plus',False)],1,145,55))
 register_menu('Wachform','Gestalt des Wächters',menu_rows([(1,'Eule',False),(2,'Waschbär',False),(3,'Gans',False)],1,145,55))
 register_menu('ProfilHeld','Profil übernommen',menu_rows([(2,'Name ändern',False),(1,'Los geht’s',True)],1,224,53))
@@ -732,7 +736,7 @@ def active_arrival():
 def active_siege():
     return either(both(eq('Partei',1),eq('Besuch',34),can_siege(1)),both(eq('Partei',2),eq('Besuch',33),can_siege(2)))
 def resume_map():
-    return [*hud('map'),*active_start(),*bfs(),b.dynback(v('Seite')),b.set('Auswahl',0),b.set('Phase','Karte'),b.iff(eq('Hotseat',1),[b.iff(eq('Partei',1),[b.set('AmZug',join('BLAU: ',v('Held')))],[b.set('AmZug',join('ROT: ',v('Held')))]),b.showvar('AmZug'),b.showvar('Meldung',False)],[b.showvar('Meldung')]),b.iff(eq('Ansicht',0),[b.showvar('Ortsinfo')],[b.showvar('Ortsinfo',False)])]
+    return [*hud('map'),*flower_state(),*active_start(),*bfs(),b.dynback(v('Seite')),b.set('Auswahl',0),b.set('Phase','Karte'),b.iff(eq('Hotseat',1),[b.iff(eq('Partei',1),[b.set('AmZug',join('BLAU: ',v('Held')))],[b.set('AmZug',join('ROT: ',v('Held')))]),b.showvar('AmZug'),b.showvar('Meldung',False)],[b.showvar('Meldung')]),b.iff(eq('Ansicht',0),[b.showvar('Ortsinfo')],[b.showvar('Ortsinfo',False)])]
 def overview():
     return [b.set('Ansicht',0),b.set('Seite',1),*resume_map()]
 def report(msg,secs=1.5):
@@ -826,7 +830,7 @@ def special_hint():
         both(is_route(),either(eq('Klasse',3),gt('SkillRoute',0),eq('HandSlot','Kompass'))),
         both(gt('Art',8),lt('Art',14),eq('HandSlot','Laterne')))
 def question_art():
-    return [b.iff(eq('Phase','Wächterduell'),[b.back('Eigener Wächter'),b.showvar('Text1'),b.showvar('Text2')],[
+    return [b.iff(eq('Phase','Wächterduell'),[b.back('Eigener Wächter'),b.showvar('Text1',False),b.showvar('Text2',False),b.set('FeedbackLösung',v('Text1')),b.showvar('FeedbackLösung'),*dialog_lines(v('WacheFrage'))],[
         b.iff(lt('Art',6),[b.dynback(v('AufgabenBild')),
             b.iff(eq('AufgabenBild','Rechnen'),dialog_lines(join(v('Text1'),' ',v('Text2'))))
         ],[b.dynback(v('AufgabenKey'))])
@@ -837,7 +841,7 @@ def hint_dialog():
         *advance(),*hide_dialog(),b.iff(eq('Phase','Wächtertipp'),[b.set('Phase','Wächterduell')]),*question_art()]
 def answer_entry(prompt):
     # Only genuine free answers need the native Scratch input.
-    def enter():return b.ask(prompt)
+    def enter():return b.ask(prompt() if callable(prompt) else prompt)
     body=[b.iff(b.eq(b.ans(),'h'),[*hint_dialog(),enter()],[enter()])]
     return [enter(),b.until(both(not_(b.eq(b.ans(),'h')),not_(b.eq(b.ans(),''))),body),b.set('AntwortText',b.ans())]
 def click_entry():
@@ -865,12 +869,12 @@ def bank_question():
         b.set('AntwortArt',item('FrageTyp',v('FrageIndex'))),b.set('Akzeptiert',item('FrageAlternativen',v('FrageIndex'))),
         b.dynback(v('AufgabenKey')),
         b.iff(eq('AntwortArt',1),click_entry(),answer_entry('Wort, Zahl oder Ziffernfolge. h = Tipp'))]
-def feedback():
+def feedback(custom=False):
     return [b.set('Phase','Rückmeldung'),b.set('BildIndex',1),
         b.iff(is_language(),[b.set('BildIndex',2)]),
         b.iff(both(gt('Art',8),lt('Art',14)),[b.set('BildIndex',3)]),
         b.iff(either(eq('Art',14),eq('Art',15)),[b.set('BildIndex',4)]),
-        b.iff(gt('Art',5),[b.dynback(join('FB ',v('AufgabenKey'),'-',v('AntwortOK')))],[b.dynback(join('Reaktion ',v('BildIndex'),'-',v('AntwortOK'))),b.set('FeedbackLösung',join('Lösung: ',v('Lösung'))),b.showvar('FeedbackLösung'),*dialog_lines(v('Erklärung'))]),*advance(),*hide_dialog()]
+        b.iff(both(gt('Art',5),b.eq(int(custom),0)),[b.dynback(join('FB ',v('AufgabenKey'),'-',v('AntwortOK')))],[b.dynback(join('Reaktion ',v('BildIndex'),'-',v('AntwortOK'))),b.set('FeedbackLösung',join('Lösung: ',v('Lösung'))),b.showvar('FeedbackLösung'),*dialog_lines(v('Erklärung'))]),*advance(),*hide_dialog()]
 def standard_question():
     # Siege switches among four subject families, same engine.
     return [b.iff(eq('Art',0),[b.set('FrageID',b.plus(1,b.mod(b.minus(v('EndeIndex'),1),4))),b.iff(eq('FrageID',1),[b.set('Art',2)],[b.iff(eq('FrageID',2),[b.set('Art',6)],[b.iff(eq('FrageID',3),[b.set('Art',9)],[b.set('Art',14)])])])]),
@@ -917,7 +921,7 @@ def parc_question():
     b.change('LernVersuche',1),b.set('Phase','Rückmeldung'),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.dynback(join('Reaktion 1-',v('AntwortOK'))),
     b.iff(eq('AntwortOK',1),dialog_lines('Paket zugestellt!'),dialog_lines('Plane einen Umweg um die Mauern.')),*advance(),*hide_dialog(),b.set('Phase','Aufgabe')]
 def question():
-    return [*hud('task'),b.set('Aufgabe',join(v('EndeIndex'),'/',v('Anzahl'))),b.iff(both(eq('EndeIndex',1),b.eq(b.length(item('Wache am Ort',v('Besuch'))),9)),guardian_challenge(),[b.iff(both(eq('BlockDuell',1),eq('EndeIndex',1)),[
+    return [*hud('task'),b.set('Aufgabe',join(v('EndeIndex'),'/',v('Anzahl'))),b.iff(both(eq('EndeIndex',1),b.gt(b.length(item('Wache am Ort',v('Besuch'))),3)),guardian_challenge(),[b.iff(both(eq('BlockDuell',1),eq('EndeIndex',1)),[
         b.set('BlockLektion',v('BlockFach')),b.set('BlockProbe',3),b.iff(gt('Wächter',0),[b.set('BlockProbe',4)]),b.iff(eq('BlockLetzteProbe',v('BlockProbe')),[b.set('BlockProbe',b.minus(7,v('BlockProbe')))]),b.set('BlockLetzteProbe',v('BlockProbe')),b.call('Blockmagie: baue ein Programm'),b.set('AntwortOK',v('BlockErfolg')),b.set('Phase','Aufgabe'),b.change('LernVersuche',1),b.iff(eq('AntwortOK',1),[b.change('LernRichtig',1)])
     ],[b.iff(both(eq('Art',16),b.eq(b.mod(v('EndeIndex'),2),1)),parc_question(),standard_question())])])]
 GEAR=[(7,'Brille der Großbuchstaben','KopfSlot','Brille'),(2,'Zählstab der Zahldrachen','HandSlot','Stab'),
@@ -934,6 +938,13 @@ def allowed_honey(n):
     return both(eq('HonigGenutzt',0),b.gt(v('Honig'),n-1))
 def example():
     return [*honig(1),*hint_fields(),*note(join('Summse: ',v('Zusatz')))]
+def flower_state():
+    return [b.set('Blütenlimit',v('Runde')),b.iff(gt('Blütenlimit',len(FLOWERS)),[b.set('Blütenlimit',len(FLOWERS))]),
+        b.iff(either(lt('Blüte',1),gt('Blüte',v('Blütenlimit'))),[b.set('Blüte',1)]),
+        b.set('Blütenzeichen',item('Blüten',v('Blüte')))]
+def hive_scene():
+    return [*flower_state(),b.iff(eq('Blüte',1),[b.back('Hain')],[b.dynback(join('Hain ',v('Blüte')))]),
+        b.set('Meldung',join('Blüte ',v('Blüte'),' / ',v('Blütenlimit')))]
 def hive_loop():
     # Eingabe is the only word buffer; the two display lines are projections.
     def display_word():
@@ -944,33 +955,35 @@ def hive_loop():
                 b.change('I',1)]),
             b.showvar('HainZeile1'),b.iff(not_(eq('HainZeile2','')),[b.showvar('HainZeile2')],[b.showvar('HainZeile2',False)])]
     verify=[b.set('Fehlerwort',0),b.set('I',1),
-        b.repeat(b.length(v('Eingabe')),[b.iff(not_(b.has(LETTERS,b.letter(v('I'),v('Eingabe')))),[b.set('Fehlerwort',1)]),b.change('I',1)]),
+        b.repeat(b.length(v('Eingabe')),[b.iff(not_(b.has(v('Blütenzeichen'),b.letter(v('I'),v('Eingabe')))),[b.set('Fehlerwort',1)]),b.change('I',1)]),
         b.iff(lt('Fehlerwort',1),[
             b.iff(b.lt(b.length(v('Eingabe')),3),[b.set('Meldung','Mindestens 3 Buchstaben.')],[
-                b.iff(not_(b.has(v('Eingabe'),LETTERS[0])),[b.set('Meldung',LETTERS[0]+' fehlt.')],[
+                b.iff(not_(b.has(v('Eingabe'),b.letter(1,v('Blütenzeichen')))),[b.set('Meldung',join(b.letter(1,v('Blütenzeichen')),' fehlt.'))],[
                     b.iff(b.contains('Gefunden',v('Eingabe')),[b.set('Meldung','Schon gefunden.'),b.set('Eingabe','')],[
                         b.iff(b.contains('Wortliste',v('Eingabe')),[b.set('Punkt',('rep',b.new('data_itemnumoflist',{'ITEM':v('Eingabe')},{'LIST':['Wortliste',lists['Wortliste']]}))),
                             b.add('Gefunden',item('WortAnzeige',v('Punkt'))),b.set('Meldung',join(item('WortAnzeige',v('Punkt')),'! +1 Honig, +1 XP')),
-                            b.change('Honig',1),b.change('XP',1),b.change('AnzahlWörter',1),*levels(),b.play('Honig'),b.set('Eingabe','')],
+                            b.change('Honig',1),b.change('XP',1),b.change('AnzahlWörter',1),b.play('Honig'),
+                            b.set('Pangramm',1),b.set('I',1),b.repeat(7,[b.iff(not_(b.has(v('Eingabe'),b.letter(v('I'),v('Blütenzeichen')))),[b.set('Pangramm',0)]),b.change('I',1)]),
+                            b.iff(eq('Pangramm',1),[b.set('Meldung',join('Alle sieben Buchstaben! ',item('WortAnzeige',v('Punkt')),'! +1 Honig, +1 XP')),b.play('Fanfare')]),*levels(),b.set('Eingabe','')],
                             [b.set('Meldung','Nicht in unserer Wortliste – kann stimmen.')])
                     ])
                 ])
             ])
         ],[b.set('Meldung','Nur Blütenbuchstaben.')])]
-    return [*hud('hive'),b.set('Entdeckt',1),b.back('Hain'),b.showvar('AnzahlWörter',False),
-        b.set('Meldung','Bilde ein Wort.'),b.showvar('Meldung'),b.showlist('Gefunden'),b.set('Eingabe',''),*display_word(),
+    return [*hud('hive'),b.set('Entdeckt',1),*hive_scene(),b.showvar('AnzahlWörter',False),
+        b.showvar('Meldung'),b.showlist('Gefunden'),b.set('Eingabe',''),*display_word(),
         b.set('HainAktion',0),b.set('Phase','Hain'),
         b.until(eq('HainAktion',11),[
             b.set('HainAktion',0),b.waituntil(gt('HainAktion',0)),
             b.iff(both(lt('HainAktion',8),b.lt(b.length(v('Eingabe')),33)),[
-                b.iff(b.lt(b.length(v('Eingabe')),32),[b.set('Eingabe',join(v('Eingabe'),b.letter(v('HainAktion'),LETTERS)))])
+                b.iff(b.lt(b.length(v('Eingabe')),32),[b.set('Eingabe',join(v('Eingabe'),b.letter(v('HainAktion'),v('Blütenzeichen'))))])
             ]),
             b.iff(eq('HainAktion',8),[
                 b.iff(not_(eq('Eingabe','')),[b.set('HainPuffer',''),b.set('I',1),
                     b.repeat(b.minus(b.length(v('Eingabe')),1),[b.set('HainPuffer',join(v('HainPuffer'),b.letter(v('I'),v('Eingabe')))),b.change('I',1)]),b.set('Eingabe',v('HainPuffer'))])
             ]),
             b.iff(eq('HainAktion',9),[b.set('Eingabe','')]),
-            b.iff(eq('HainAktion',10),verify),*display_word()
+            b.iff(eq('HainAktion',10),verify),b.iff(both(eq('HainAktion',12),gt('Blütenlimit',1)),[b.change('Blüte',1),b.set('Eingabe',''),*hive_scene()]),*display_word()
         ]),b.set('Phase','Menü'),b.showlist('Gefunden',False),b.showvar('HainZeile1',False),b.showvar('HainZeile2',False),
         b.set('HainAktion',0),b.set('Meldung','Summse wartet auf weitere Wörter.'),*resume_map()]
 def workshop():
@@ -1068,7 +1081,7 @@ for n,values in initial.items():
         if n=='Besitz':main += [b.repeat(32,[b.add(n,0)]),b.add(n,1),b.add(n,2)]
         elif n in ('Schutz','Ertrag','BeuteMarke')+tuple(gd.LISTS):main.append(b.repeat(34,[b.add(n,0)]))
         elif n=='FrageZuletzt':main.append(b.repeat(len(TASKS),[b.add(n,0)]))
-main += [*hud('start'),*hide_dialog(),b.set('Weiter',0),b.showvar('Text1',False),b.showvar('Text2',False),b.showvar('AnzahlWörter',False),b.showvar('Skill',False),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('Profilcode',False),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.showvar('MenüInfo',False),b.showvar('MenüInfo2',False),b.showvar('HainZeile1',False),b.showvar('HainZeile2',False),b.showlist('Gefunden',False),b.showlist('Beute',False),b.set('Runde',1),b.set('Partei',1),b.set('Startpartei',1),b.showvar('AmZug',False),b.set('Stufe',1),b.set('Musik',1),b.set('Held','Morgenfeder'),b.set('Gestalt',1),b.set('Klasse',1),b.set('KopfSlot','leer'),b.set('HandSlot','leer'),b.set('FußSlot','leer'),b.set('BOrt',33),b.set('ROrt',34),
+main += [*hud('start'),*hide_dialog(),b.set('Weiter',0),b.showvar('Text1',False),b.showvar('Text2',False),b.showvar('AnzahlWörter',False),b.showvar('Skill',False),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('Profilcode',False),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.showvar('MenüInfo',False),b.showvar('MenüInfo2',False),b.showvar('HainZeile1',False),b.showvar('HainZeile2',False),b.showlist('Gefunden',False),b.showlist('Beute',False),b.set('Runde',1),b.set('Blüte',1),b.set('Partei',1),b.set('Startpartei',1),b.showvar('AmZug',False),b.set('Stufe',1),b.set('Musik',1),b.set('Held','Morgenfeder'),b.set('Gestalt',1),b.set('Klasse',1),b.set('KopfSlot','leer'),b.set('HandSlot','leer'),b.set('FußSlot','leer'),b.set('BOrt',33),b.set('ROrt',34),
     *reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),*menu('Start'),b.set('Modus',v('MenüWahl')),b.iff(eq('Modus',1),[b.set('Schnellstart',1)]),b.iff(eq('Modus',4),[b.set('Modus',1)]),b.iff(gt('Modus',4),[b.set('Hotseat',1),b.change('Modus',-4)]),b.iff(eq('Modus',3),[b.set('Modus',2),*profile_import()]),b.iff(eq('Modus',1),[b.set('Limit',4),b.replace('Besitz',3,1),b.replace('Besitz',4,1),b.replace('Besitz',5,2),b.replace('Besitz',6,2),*[b.replace('Schutz',i,1) for i in (3,4,5,6)],b.set('BOrt',4),b.set('ROrt',5),*reset_pos('BX','BY','BOrt'),*reset_pos('RX','RY','ROrt'),*count_owners()],[b.set('Limit',24)]),
     b.iff(eq('ProfilGeladen',1),hero_select(True),[b.iff(eq('Schnellstart',0),hero_select())]),
     b.iff(eq('Hotseat',1),[*init_hotseat(),*handoff()]),b.iff(eq('Modus',1),[*note('Erobere Orte mit Wissen. Die Buchstabiene am Kartenrand kannst du jederzeit besuchen – ohne Zugverlust.')],[*note('Wähle eine helle Stätte. Die Buchstabiene am Kartenrand kannst du jederzeit besuchen – ohne Zugverlust.')]),b.set('Meldung','Wähle eine Stätte. Dein Gegner wartet.'),b.set('Ortsinfo','Stätte · Biene · CODE'),*overview()]
@@ -1090,7 +1103,7 @@ turn=[b.set('Auswahl',0),b.waituntil(gt('Auswahl',0)),b.set('Phase','Menü'),b.s
                 b.iff(both(b.gt(item('Eltern',v('Besuch')),0),either(lt('Besuch',33),active_siege())),[
                     *active_route(),
                     b.set('Phase','Briefing'),b.set('Wächter',item('Schutz',v('Besuch'))),b.iff(gt('Besitzer',0),[b.iff(eq('Wächter',0),[b.set('Wächter',1)])]),
-                    b.set('Extra',0),b.set('HilfeWahl',0),b.set('Art',item('Typ',v('Besuch'))),b.set('BlockDuell',0),b.set('BlockFach',0),b.set('BlockLetzteProbe',0),b.set('WacheVorA',0),b.set('WacheVorB',0),
+                    b.set('Extra',0),b.set('HilfeWahl',0),b.set('Art',item('Typ',v('Besuch'))),b.set('BlockDuell',0),b.set('BlockFach',0),b.set('BlockLetzteProbe',0),b.set('WacheVorA',0),b.set('WacheVorB',0),b.set('WacheVariante',0),b.iff(b.gt(b.length(item('Wache am Ort',v('Besuch'))),9),[b.set('WacheVariante',b.rand(0,3))]),
                     *[b.iff(eq('Art',f),[b.set('BlockFach',n)]) for f,n in [(16,2),(2,3),(13,4),(5,5)]],
                     b.iff(both(is_math(),gt('SkillMathe',1)),[b.set('Extra',b.minus(v('SkillMathe'),1))]),b.iff(both(is_language(),gt('SkillSprache',1)),[b.set('Extra',b.minus(v('SkillSprache'),1))]),
                     b.iff(both(eq('HandSlot','Stab'),is_math(),lt('Extra',2)),[b.change('Extra',1)]),
@@ -1102,7 +1115,7 @@ turn=[b.set('Auswahl',0),b.waituntil(gt('Auswahl',0)),b.set('Phase','Menü'),b.s
                         b.set('MenüErlaubt','|1|2|'),
                         b.iff(allowed_honey(1),[b.set('MenüErlaubt',join(v('MenüErlaubt'),'3|'))]),
                         b.iff(both(allowed_honey(2),lt('Extra',2)),[b.set('MenüErlaubt',join(v('MenüErlaubt'),'4|'))]),
-                        b.iff(both(gt('BlockFach',0),not_(b.gt(v('BlockFach'),v('BlockStufe'))),not_(b.eq(b.length(item('Wache am Ort',v('Besuch'))),9))),[b.set('MenüErlaubt',join(v('MenüErlaubt'),'5|'))]),
+                        b.iff(both(gt('BlockFach',0),not_(b.gt(v('BlockFach'),v('BlockStufe'))),not_(b.gt(b.length(item('Wache am Ort',v('Besuch'))),3))),[b.set('MenüErlaubt',join(v('MenüErlaubt'),'5|'))]),
                         *menu('Briefing',item('Namen',v('Besuch')),join(v('Bedarf'),' von ',v('Anzahl'),' richtig · Korrekturen: ',b.plus(v('Extra'),1)),allowed=False),
                         b.set('HilfeWahl',v('MenüWahl')),
                         b.iff(eq('HilfeWahl',5),[b.set('BlockDuell',1),b.set('HilfeWahl',1)]),
@@ -1158,7 +1171,7 @@ enemy=[b.set('Akteur',2),b.set('Start',v('ROrt')),*subject_count(2),*bfs(),b.set
         b.iff(eq('Besitzer',0),[b.set('Gewonnen',1)],[
             b.set('Anzahl',b.plus(3,v('Wächter'))),b.iff(eq('Modus',1),[b.change('Anzahl',-1)]),b.iff(eq('Ziel',33),[b.set('Anzahl',5)]),
             b.set('GegnerChance',65),b.iff(b.eq(item('FachID',v('Ziel')),2),[b.set('GegnerChance',60)]),b.iff(b.eq(item('FachID',v('Ziel')),3),[b.set('GegnerChance',68)]),b.iff(b.eq(item('FachID',v('Ziel')),4),[b.set('GegnerChance',58)]),b.iff(eq('Modus',1),[b.set('GegnerChance',52)]),b.iff(eq('Wächter',2),[b.change('GegnerChance',-15)]),
-            b.set('Treffer',0),b.set('Reparatur',0),b.set('EndeIndex',1),b.set('Besuch',v('Ziel')),b.set('WacheVorA',0),b.set('WacheVorB',0),
+            b.set('Treffer',0),b.set('Reparatur',0),b.set('EndeIndex',1),b.set('Besuch',v('Ziel')),b.set('WacheVorA',0),b.set('WacheVorB',0),b.set('WacheVariante',0),
             b.repeat(v('Anzahl'),[*enemy_attempt(),b.iff(eq('AntwortOK',0),[b.iff(eq('Reparatur',0),[b.set('Reparatur',1),*enemy_attempt()])]),b.iff(eq('AntwortOK',1),[b.change('Treffer',1)]),b.change('EndeIndex',1)]),
             b.iff(b.gt(v('Treffer'),b.minus(v('Anzahl'),2)),[b.set('Gewonnen',1)])
         ]),
@@ -1233,15 +1246,15 @@ for i,(x,y) in enumerate(coords,1):
     q.hat('event_whenflagclicked',[q.visible(False),q.forever([
         q.iff(q.both(is_map(q),in_page(q,lambda:x,lambda:y)),[
             *draw_coord(q,lambda:x,lambda:y),q.iff(q.eq(q.var('Ansicht'),0),[q.new('looks_setsizeto',{'SIZE':58})],[q.new('looks_setsizeto',{'SIZE':100})]),
-            q.iff(q.eq(q.length(q.item('Wache am Ort',i)),9),[q.iff(q.eq(boost(),2),[q.dynco(q.join(owner(),'-1-w'))],[q.dynco(q.join(owner(),'-0-w'))])],[q.iff(q.eq(boost(),2),[q.dynco(q.join(owner(),'-1'))],[q.dynco(q.join(owner(),'-0'))])]),
+            q.iff(q.gt(q.length(q.item('Wache am Ort',i)),3),[q.iff(q.eq(boost(),2),[q.dynco(q.join(owner(),'-1-w'))],[q.dynco(q.join(owner(),'-0-w'))])],[q.iff(q.eq(boost(),2),[q.dynco(q.join(owner(),'-1'))],[q.dynco(q.join(owner(),'-0'))])]),
             q.iff(q.eq(q.var('Phase'),'Karte'),[
                 q.iff(q.gt(q.item('Eltern',i),0),[q.new('looks_seteffectto',{'VALUE':8},{'EFFECT':['BRIGHTNESS',None]})],[q.new('looks_seteffectto',{'VALUE':-22},{'EFFECT':['BRIGHTNESS',None]})]),
                 q.iff(q.bool('sensing_touchingobject',TOUCHINGOBJECTMENU=q.menu('sensing_touchingobjectmenu','TOUCHINGOBJECTMENU','_mouse_')),[q.set('Ortsinfo',q.join(q.item('Namen',i),q.join(' · Wächter ',boost())))])
             ],[q.new('looks_cleargraphiceffects')]),q.visible(True)
         ],[q.visible(False)]),q.wait(.05)
     ])])
-    q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q.both(q.eq(q.var('Auswahl'),0),q.eq(q.var('Hotseat'),1))) if i==39 else q.both(q.eq(q.var('Phase'),'Karte'),q.eq(q.var('Auswahl'),0)),[q.set('Auswahl',i)])],400,40)
-    targets.append(sprite(names[i-1],q,[landmark(i,o,g) for o in range(3) for g in (False,True)]+([landmark(i,o,g,True) for o in (1,2) for g in (False,True)] if types[i-1]==2 else []),layer=i+1))
+    q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q.eq(q.var('Auswahl'),0)),[q.set('Auswahl',i)])],400,40)
+    targets.append(sprite(names[i-1],q,[landmark(i,o,g) for o in range(3) for g in (False,True)]+([landmark(i,o,g,True) for o in (1,2) for g in (False,True)] if types[i-1] in (2,*range(6,16)) else []),layer=i+1))
 for side,x,y,co,name in [(1,'BX','BY',hero_cost,'Held'),(2,'RX','RY',[enemy_cost]+red_cost,'Baron Brokkolbert')]:
     q=B();xx=lambda:q.var(x);yy=lambda:q.var(y)
     q.hat('event_whenflagclicked',[q.visible(False),q.forever([
@@ -1262,17 +1275,20 @@ targets.append(sprite('Buchstabenhain',q,bee,layer=43))
 q=B()
 q.hat('event_whenflagclicked',[q.visible(False),q.forever([q.iff(q.eq(q.var('Phase'),'Parcours'),[q.go(q.plus(-144,q.times(48,q.minus(q.var('PX'),1))),q.minus(74,q.times(40,q.minus(q.var('PY'),1)))),q.new('looks_setsizeto',{'SIZE':72}),q.visible(True)],[q.visible(False)]),q.wait(.025)])])
 targets.append(sprite('Paketgans',q,hero_art('Postgans','#d0a252',3),layer=44))
-# Always-visible puzzle preview: exact same source as Hain, no gameplay mutation.
+# The map and touch garden project the same selected flower; no separate letter state.
 q=B()
-mini=rect(1,1,44,142,'#3b5147',6,'#d7c58b')+txt(23,14,'BIENE',10,'#f8d77f',700,'middle')
-mini+=rect(9,20,28,25,'#f0be4d',5,'#a88034')+txt(23,38,LETTERS[0],19,'#4d4934',700,'middle')
-for i,l in enumerate(LETTERS[1:]):
-    x=4+(i%2)*20;y=49+(i//2)*23
-    mini+=rect(x,y,18,21,'#f3e7b6',4,'#ac9453')+txt(x+9,y+15,l,14,'#4d4934',700,'middle')
-mini+=txt(23,126,f'{LETTERS[0]} ist Pflicht',7.4,'#fff2d6',600,'middle')+txt(23,138,'Antippen',8,'#f8d77f',700,'middle')
-q.hat('event_whenflagclicked',[q.go(-216,52),q.forever([q.iff(is_map(q),[q.visible(True)],[q.visible(False)]),q.wait(.025)])])
+mini_costumes=[]
+for flower,(letters,_,_) in enumerate(FLOWERS,1):
+    mini=rect(1,1,44,142,'#3b5147',6,'#d7c58b')+txt(23,14,'BIENE '+str(flower),9,'#f8d77f',700,'middle')
+    mini+=rect(9,20,28,25,'#f0be4d',5,'#a88034')+txt(23,38,letters[0],19,'#4d4934',700,'middle')
+    for i,l in enumerate(letters[1:]):
+        x=4+(i%2)*20;y=49+(i//2)*23
+        mini+=rect(x,y,18,21,'#f3e7b6',4,'#ac9453')+txt(x+9,y+15,l,14,'#4d4934',700,'middle')
+    mini+=txt(23,126,f'{letters[0]} ist Pflicht',7.4,'#fff2d6',600,'middle')+txt(23,138,'Antippen',8,'#f8d77f',700,'middle')
+    mini_costumes.append(asset('Blüte '+str(flower),svg(46,144,mini),23,72))
+q.hat('event_whenflagclicked',[q.go(-216,52),q.forever([q.iff(is_map(q),[q.dynco(q.join('Blüte ',q.var('Blüte'))),q.visible(True)],[q.visible(False)]),q.wait(.025)])])
 q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q.eq(q.var('Auswahl'),0)),[q.set('Auswahl',35)])],400,40)
-targets.append(sprite('HAIN',q,asset('Buchstabenblüte',svg(46,144,mini),23,72),layer=85))
+targets.append(sprite('HAIN',q,mini_costumes,layer=85))
 for i,(label,col,y) in enumerate([('BEUTE','#695d86',40),('KARTE','#4b7480',-5),('CODE','#517a82',-50),('PASS','#8b6954',-95),('WACHE','#9b7a46',-140)],36):
     q=B()
     q.hat('event_whenflagclicked',[q.go(216,y),q.forever([q.visible(False),q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q.eq(q.var('Hotseat'),1)) if i==39 else q.eq(q.var('Phase'),'Karte'),[q.visible(True),q.wait(.05)],[q.wait(.05)])])])
@@ -1334,18 +1350,33 @@ q.hat('event_whenflagclicked',[q.forever([
 targets.append(sprite('Kartenmusik',q,asset('Musik',svg(1,1,''),0,0),[MUSIC],layer=120))
 targets.extend(bm.sprites(globals()))
 q=B()
-q.hat('event_whenflagclicked',[q.visible(False),q.forever([q.iff(q.eq(q.var('Phase'),'Wächterduell'),[q.go(0,35),q.dynco(q.join('',q.item('Wachform am Ort',q.var('Besuch')))),q.new('looks_setsizeto',{'SIZE':135}),q.visible(True)],[q.visible(False)]),q.wait(.05)])])
+q.hat('event_whenflagclicked',[q.visible(False),q.forever([q.iff(q.eq(q.var('Phase'),'Wächterduell'),[q.go(182,112),q.dynco(q.join('',q.item('Wachform am Ort',q.var('Besuch')))),q.new('looks_setsizeto',{'SIZE':65}),q.visible(True)],[q.visible(False)]),q.wait(.05)])])
 targets.append(sprite('Persönlicher Wächter',q,[hero_art(str(i),'#a58cba',i) for i in (1,2,3)],layer=170))
-# Word garden controls write one mailbox; word validation and rewards stay in the controller.
-for value,label,body,key in [*[(i,l,hive_cell(i,l,x,y),l.lower()) for i,l,x,y in HIVE_CELLS],*[(btn[0],btn[1],menu_button(btn),{8:'left arrow',9:'down arrow',10:'space',11:'0'}[btn[0]]) for btn in HIVE_CONTROLS]]:
+# One sprite per distinct letter, with position/art per flower. The controller
+# receives only a validated position; keyboard and touch share the mailbox.
+for letter in sorted(set(''.join(f[0] for f in FLOWERS))):
+    q=B();positions=[(flower,letters.index(letter)+1) for flower,(letters,_,_) in enumerate(FLOWERS,1) if letter in letters]
+    costumes=[asset('Blüte '+str(flower),svg(480,360,hive_cell(pos,letter,*HIVE_POS[pos-1]))) for flower,pos in positions]
+    def shown():return q.both(q.eq(q.var('Phase'),'Hain'),q.has(q.var('Blütenzeichen'),letter))
+    def action():
+        return [q.iff(q.both(shown(),q.eq(q.var('HainAktion'),0)),[
+            *[q.iff(q.eq(q.var('Blüte'),flower),[q.set('HainAktion',pos)]) for flower,pos in positions]
+        ])]
+    q.hat('event_whenflagclicked',[q.go(0,0),q.forever([q.iff(shown(),[q.dynco(q.join('Blüte ',q.var('Blüte'))),q.visible(True)],[q.visible(False)]),q.wait(.025)])])
+    q.hat('event_whenthisspriteclicked',action(),400,40)
+    q.hat('event_whenkeypressed',action(),400,200,{'KEY_OPTION':[letter.lower(),None]})
+    targets.append(sprite('Biene '+letter,q,costumes,layer=195))
+for btn in HIVE_CONTROLS:
+    value,label=btn[:2];key={8:'left arrow',9:'down arrow',10:'space',11:'0',12:'right arrow'}[value]
     q=B()
-    def hive_active():return q.both(q.eq(q.var('Phase'),'Hain'),q.eq(q.var('HainAktion'),0))
-    q.hat('event_whenflagclicked',[q.go(0,0),q.forever([q.iff(q.eq(q.var('Phase'),'Hain'),[q.visible(True)],[q.visible(False)]),q.wait(.025)])])
+    def shown():return q.both(q.eq(q.var('Phase'),'Hain'),q.gt(q.var('Blütenlimit'),1)) if value==12 else q.eq(q.var('Phase'),'Hain')
+    def hive_active():return q.both(shown(),q.eq(q.var('HainAktion'),0))
+    q.hat('event_whenflagclicked',[q.go(0,0),q.forever([q.iff(shown(),[q.visible(True)],[q.visible(False)]),q.wait(.025)])])
     q.hat('event_whenthisspriteclicked',[q.iff(hive_active(),[q.set('HainAktion',value)])],400,40)
     q.hat('event_whenkeypressed',[q.iff(hive_active(),[q.set('HainAktion',value)])],400,200,{'KEY_OPTION':[key,None]})
-    targets.append(sprite('Biene '+label,q,asset(label,svg(480,360,body)),layer=195+value))
+    targets.append(sprite('Biene '+label,q,asset(label,svg(480,360,menu_button(btn))),layer=195+value))
 # Native menu sprites only publish a validated selection. The controller applies it.
-for value in range(13):
+for value in range(16):
     costumes=[asset(kind,svg(480,360,menu_button(btn))) for kind,(_,buttons) in MENUS.items() for btn in buttons if btn[0]==value]
     if not costumes:continue
     q=B()
@@ -1361,7 +1392,7 @@ for n,x,y,visible in [('Runde',5,4,False),('Blau',112,4,False),('Rot',220,4,Fals
     monitor.append(dict(id=vars[n],mode='default',opcode='data_variable',params={'VARIABLE':n},spriteName=None,value=0,width=0,height=0,x=x,y=y,visible=visible,sliderMin=0,sliderMax=100,isDiscrete=True))
 for n,x,y,mode in [('Aufgabe',5,4,'default'),('MenüInfo',25,75,'large'),('MenüInfo2',25,99,'large'),('HainZeile1',170,245,'large'),('HainZeile2',170,272,'large'),('FeedbackLösung',25,104,'large'),*[(n,25,142+i*30,'large') for i,n in enumerate(DIALOG_LINES)]]:
     monitor.append(dict(id=vars[n],mode=mode,opcode='data_variable',params={'VARIABLE':n},spriteName=None,value='',width=0,height=0,x=x,y=y,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True))
-monitor.append(dict(id=lists['Gefunden'],mode='list',opcode='data_listcontents',params={'LIST':'Gefunden'},spriteName=None,value=[],width=145,height=209,x=12,y=88,visible=False))
+monitor.append(dict(id=lists['Gefunden'],mode='list',opcode='data_listcontents',params={'LIST':'Gefunden'},spriteName=None,value=[],width=145,height=165,x=12,y=88,visible=False))
 monitor.append(dict(id=lists['Beute'],mode='list',opcode='data_listcontents',params={'LIST':'Beute'},spriteName=None,value=[],width=280,height=108,x=90,y=202,visible=False))
 monitor.append(dict(id=lists['Dein Programm'],mode='list',opcode='data_listcontents',params={'LIST':'Dein Programm'},spriteName=None,value=[],width=220,height=148,x=10,y=114,visible=False))
 controller=sprite('Spielregie',b,asset('Regie',svg(1,1,''),0,0),SOUNDS,1)
@@ -1385,6 +1416,6 @@ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
     put('project.json',json.dumps(project,ensure_ascii=False,separators=(',',':')))
     for name,data in sorted(assets.items()):put(name,data)
 with zipfile.ZipFile(out) as z:assert z.testzip() is None
-print(f'{out}: {out.stat().st_size} bytes, {sum(len(t["blocks"]) for t in project["targets"])} blocks, {len(assets)} assets, {len(WORDS)} words')
+print(f'{out}: {out.stat().st_size} bytes, {sum(len(t["blocks"]) for t in project["targets"])} blocks, {len(assets)} assets, {len(ALL_WORDS)} words')
 print('SHA256',hashlib.sha256(out.read_bytes()).hexdigest())
 bm.workshop_project(globals())
