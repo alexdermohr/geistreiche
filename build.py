@@ -196,7 +196,7 @@ LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n i
        "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
 VARS.update({"LogikN":0,"LogikAuswahl":0,"LogikTausch":0,"LogikFehler":0,"LogikBotI":0,"LogikBotJ":0})
 LISTS.update({"LogikAnzahl":[len(LOGICALS[i][0]["labels"]) if i in LOGICALS else 0 for i in range(1,len(TASKS)+1)],"LogikReihe":[]})
-VARS.update({"WeltWandel":"","UngeistWahl":0,"UngeistIst":0,"UngeistOK":0,"BlumenNr":1,"LernFehlerAktuell":0,"LernHilfeAktuell":0})
+VARS.update({"WeltWandel":"","UngeistWahl":0,"UngeistIst":0,"UngeistOK":0,"BlumenNr":1,"LernFehlerAktuell":0,"LernHilfeAktuell":0,"GegnerAnzeige":0})
 LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerter":FLOWER_KEYS,
     "LernPruefungen":[0]*(2*len(TASKS)), "LernErfolge":[0]*(2*len(TASKS)),
     "LernSelbst":[0]*(2*len(TASKS)), "LernHilfen":[0]*(2*len(TASKS)),
@@ -294,10 +294,14 @@ class Blocks:
         return k
 def sprite(name,blocks,cs,x=0,y=0,visible=False,sounds=None,layer=1):
     return dict(isStage=False,name=name,variables={},lists={},broadcasts={},blocks=blocks.d,comments={},currentCostume=0,costumes=cs,sounds=sounds or [],volume=100,layerOrder=layer,visible=visible,x=x,y=y,size=100,direction=90,draggable=False,rotationStyle="don't rotate")
-def phase(b,*names):
+def phase(b,*names,internal=False):
     result=b.eq(b.v("Phase"),names[0])
     for n in names[1:]:result=b.either(result,b.eq(b.v("Phase"),n))
-    return result
+    if internal:return result
+    # Public sprite rendering stays on the map throughout the bot's private
+    # task phases, even if a nested task broadcasts render directly.
+    result=b.both(b.eq(b.v("GegnerAnzeige"),0),result)
+    return b.either(result,b.gt(b.v("GegnerAnzeige"),0)) if "Reise" in names else result
 def ishuman(b):
     return b.either(b.eq(b.v("Hotseat"),1),b.eq(b.v("Spieler"),1))
 def entgeistert(b,index):
@@ -309,7 +313,7 @@ def button(name,label,action,x,y,phases,w=116,h=40,cond=None):
     visible=phase(b,*phases)
     if cond:visible=b.both(visible,cond(b))
     b.recv("render",[b.iff(visible,[b.show()],[b.show(False)])])
-    clickable=phase(b,*phases)
+    clickable=b.both(phase(b,*phases),ishuman(b))
     if cond:clickable=b.both(clickable,cond(b))
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),clickable),[b.set("Klick",action)])],y=160)
     primary=name in ("Herausforderung beginnen","Nächster Zug","Muffin prüfen","Gans prüfen","Wort prüfen","Übergabe")
@@ -450,6 +454,19 @@ def hero(side):
         b.recv("render",[b.iff(b.eq(b.v("Hotseat"),0),[b.costume("Brokkolbert")],[b.costume("Held")])],y=350)
     t=sprite("Held "+str(side),b,cs,layer=40+side);t["size"]=63
     return t
+def opponent_target():
+    b=Blocks()
+    def active():
+        return b.both(b.gt(b.v("GegnerAnzeige"),1),b.lt(b.v("GegnerAnzeige"),7))
+    b.recv("render",[b.iff(active(),[
+        b.go(b.item("X",b.v("Ziel")),b.item("Y",b.v("Ziel"))),
+        b.iff(b.eq(b.v("GegnerAnzeige"),5),[b.costume("Abgewehrt")],
+              [b.iff(b.either(b.eq(b.v("GegnerAnzeige"),4),b.eq(b.v("GegnerAnzeige"),6)),
+                     [b.costume("Erreicht")],[b.costume("Ziel")])]),b.show()],[b.show(False)])])
+    cs=[costume(name,62,46,rect(1,1,60,44,"none",8,color,3))
+        for name,color in (("Ziel","#f1bd45"),("Erreicht","#77cb75"),("Abgewehrt","#b64349"))]
+    return sprite("Gegner-Ziel",b,cs,layer=9)
+
 def flower_graphic(w=86,h=86,letters=None):
     body=""
     for i in range(6):
@@ -744,10 +761,13 @@ b=Blocks()
 def v(n):return b.v(n)
 def setv(n,a):return b.set(n,a)
 def item(n,i):return b.item(n,i)
-def p(*names):return phase(b,*names)
+def p(*names):return phase(b,*names,internal=True)
 def eq(n,a):return b.eq(v(n),a)
 def show(scene):
-    return [b.back(scene),b.send("render")]
+    # The internal Phase still drives the native task and guardian checks.
+    # Only public map/outcome scenes may reach the backdrop during a bot turn.
+    return [b.iff(b.either(eq("GegnerAnzeige",0),p("Karte","Reise","Ende")),
+                  [b.back(scene),b.send("render")])]
 def screen(phase_name,scene=None):
     return [setv("Klick",0),setv("Phase",phase_name),*show(scene or phase_name)]
 def scores():
@@ -793,7 +813,9 @@ def travel():
     return [setv("Klick",0),b.clear("Route"),b.add("Route",v("Ziel")),
         setv("Phase","Reise"),*show("Karte"),b.send("reise"),setv("Klick",0)]
 def move_owned():
-    return [*travel(),b.replace("Ort",v("Spieler"),v("Ziel")),*next_turn()]
+    return [*travel(),b.replace("Ort",v("Spieler"),v("Ziel")),
+        b.iff(b.gt(v("GegnerAnzeige"),0),[setv("GegnerAnzeige",6),*show("Karte"),b.wait(.9)]),
+        *next_turn()]
 def begin_task():
     return [*travel(),
         setv("BasisAufgabe",v("Ziel")),
@@ -976,18 +998,18 @@ def logical_opponent():
                 b.replace("LogikReihe",v("LogikBotI"),item("LogikReihe",v("LogikBotJ"))),
                 b.replace("LogikReihe",v("LogikBotJ"),v("LogikTausch")),
                 b.change("LogikBotI",-1)]),
-            *logical_check()])]),b.send("render"),*answer(eq("LogikFehler",0),"Logical")]
+            *logical_check()])]),*answer(eq("LogikFehler",0),"Logical")]
 
 def end_game():
     return [b.iff(eq("Sieg",0),[b.iff(b.gt(v("Blau"),v("Rot")),[setv("Sieg",1)],[b.iff(b.gt(v("Rot"),v("Blau")),[setv("Sieg",2)],[setv("Sieg",3)])])]),*screen("Ende",scene=b.join("Ende ",v("Sieg")))]
 def next_turn():
-    return [b.iff(b.either(b.gt(v("Sieg"),0),b.gt(v("Zug"),b.minus(b.times(v("Rundenlimit"),2),1))),end_game(),[
+    return [setv("GegnerAnzeige",0),b.iff(b.either(b.gt(v("Sieg"),0),b.gt(v("Zug"),b.minus(b.times(v("Rundenlimit"),2),1))),end_game(),[
         setv("Klick",0),setv("Spieler",b.minus(3,v("Spieler"))),b.change("Zug",1),setv("Wort",""),setv("Wortmeldung",""),
         b.iff(eq("Spieler",1),[b.change("Runde",1)]),
         b.iff(eq("Hotseat",1),screen("Uebergabe"),map_screen())])]
 def opponent():
     # Strategy uses graph/ownership only. It never consults Loesung while choosing an answer.
-    return [b.wait(.55),setv("BesteWahl",0),setv("BesterWert",-1000),setv("I",1),b.repeat(N,[
+    return [setv("GegnerAnzeige",1),b.send("render"),b.wait(.55),setv("BesteWahl",0),setv("BesterWert",-1000),setv("I",1),b.repeat(N,[
         b.iff(legal(lambda:v("I")),[
             setv("Wert",b.minus(20,b.times(2,item("DistanzBlau",v("I"))))),
             b.iff(b.eq(item("Besitz",v("I")),0),[b.change("Wert",2)]),
@@ -1000,8 +1022,8 @@ def opponent():
         b.change("I",1)]),
         b.iff(b.gt(v("BesteWahl"),0),[
             setv("Ziel",v("BesteWahl")),setv("GegnerLetztesZiel",v("BesteWahl")),
-            b.iff(b.eq(item("Besitz",v("Ziel")),2),move_owned(),[
-            *begin_task(),b.wait(.6),b.iff(p("Logical"),logical_opponent(),[setv("Antwort",b.rand(1,3)),
+            b.iff(b.eq(item("Besitz",v("Ziel")),2),[setv("GegnerAnzeige",2),*move_owned()],[
+            setv("GegnerAnzeige",3),*begin_task(),b.wait(.6),b.iff(p("Logical"),logical_opponent(),[setv("Antwort",b.rand(1,3)),
             setv("GegnerKandidat",""),
             b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
                 *[b.iff(eq("Aufgabe",k),[setv("GegnerKandidat",val)]) for k,val in [
@@ -1016,7 +1038,10 @@ def opponent():
                     ],[
                         b.iff(eq("GeistArt",1),[setv("GegnerKandidat",b.plus(v("GeistA"),v("GeistB")))],[setv("GegnerKandidat",b.times(v("GeistA"),v("GeistB")))]),
                         *[b.iff(b.eq(v("GeistWahl"+str(i)),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)]])]),
-                *guard_answer(v("Antwort"))]),b.wait(.9),*next_turn()])],next_turn())]
+                *guard_answer(v("Antwort"))]),
+            b.iff(eq("Richtig",1),[setv("GegnerAnzeige",4)],[setv("GegnerAnzeige",5)]),
+            setv("Phase","Reise"),*show("Karte"),b.wait(.9),*next_turn()])],
+            [setv("GegnerAnzeige",7),b.send("render"),b.wait(.9),*next_turn()])]
 def open_flower():
     return [setv("RueckPhase",v("Phase")),
             setv("Honig",item("Honige",v("Spieler"))),setv("BlumenNr",item("Blumenwahl",v("Spieler"))),*screen("Blume")]
@@ -1137,7 +1162,7 @@ b.hat("event_whenflagclicked",[*init,b.forever([
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments={},currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,spirit_workshop(1),spirit_workshop(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2),flower_button(),map_honey(),*[spirit_marker(i,n) for i,n in enumerate(NODES,1) if i>2],*[spirit_choice(i) for i in range(1,4)]]
+targets=[stage,spirit_workshop(1),spirit_workshop(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2),opponent_target(),flower_button(),map_honey(),*[spirit_marker(i,n) for i,n in enumerate(NODES,1) if i>2],*[spirit_choice(i) for i in range(1,4)]]
 targets += [
  button("Einzelspieler","Brokkolbert",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
@@ -1216,6 +1241,10 @@ targets += [
         lambda n:"" if n==0 else "Alle Hinweise passen. Prüfe jetzt!" if n==5 else "Schau dir Hinweis "+str(n)+" noch einmal an.")
 ]
 targets += [
+ hud_display("Gegner-Zugmeldung","GegnerAnzeige",range(1,8),["Reise"],0,-164,420,28,
+    lambda n:("Brokkolbert ist am Zug","Brokkolbert zieht","Brokkolbert greift an",
+              "Stätte erobert","Angriff abgewehrt","Stätte erreicht","Kein Zug möglich")[n-1],
+    when=lambda q:q.gt(q.v("GegnerAnzeige"),0)),
  hud_display("Rundenanzeige","Runde",range(1,17),["Karte","Reise"],-198,167,76,22,lambda n:"Runde "+str(n)),
  hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-106,167,96,22,lambda n:"Blau: 1 Feld" if n==1 else "Rot: 1 Feld"),
  hud_display("Reiseanzeige","Spieler",[1,2],["Reise"],-106,167,96,22,lambda n:"Blau zieht" if n==1 else "Rot zieht"),
