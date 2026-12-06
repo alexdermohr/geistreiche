@@ -602,7 +602,7 @@ register_menu('Held','Deine Spielfigur',[
 register_menu('Passen','Zug abgeben?',menu_rows([(1,'Zug beenden',True),(2,'Zur Karte',False)],1,202,56))
 register_menu('Startpartei','Wer beginnt?',menu_rows([(1,'Blau',True),(2,'Rot',False)],1,202,56))
 register_menu('Übergabe','Spielerwechsel',menu_rows([(1,'Ich bin bereit',True)],1,244,56))
-register_menu('Geistschmiede','Geistschmiede',menu_rows([(1,'Rechengeist bauen',True),(5,'Quizgeist bauen',False),(2,'Bauplan laden',False),(3,'Stationieren',False),(4,'Entfernen',False),(0,'Zur Karte',False)],2,149,58),disabled={5})
+register_menu('Geistschmiede','Deine Schutzgeister',menu_rows([(2,'Scratch-Bauplan laden',True),(3,'Stationieren',False),(1,'Rechengeist eingeben',False),(5,'Quizgeist eingeben',False),(4,'Entfernen',False),(0,'Zur Karte',False)],2,149,58),headings=[(25,92,'Geistreiche_Geistschmiede.sb3 im Scratch-Editor öffnen.'),(25,109,'Dort programmieren, hier den Bauplan laden.')],disabled={5})
 register_menu('Geistfach','Fach des Quizgeistes',menu_rows([(i,label,False) for i,label in enumerate(['Wortarten','Rechtschreibung','Lesen','Natur','Wasser','Karte','Gesellschaft','Technik','Englisch','Richtungen'],6)],2,135,44,height=38))
 register_menu('QuizPrüfen','Fachliche Prüfung',[(1,'Korrekt und eindeutig',131,319,211,42,True),(2,'Ändern',349,319,211,42,False)])
 register_menu('Geistregel','Rechenregel',menu_rows([(1,'Addieren',False),(2,'Multiplizieren',False),(3,'Mal, dann plus',False)],1,145,55))

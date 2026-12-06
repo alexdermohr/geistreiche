@@ -124,4 +124,4 @@ def clear(g,site):
 def art(g):
     rect,txt,svg,asset=g['rect'],g['txt'],g['svg'],g['asset']
     body=rect(0,0,480,360,'#213847')+rect(12,48,456,252,'#304d58',13,'#b99e64')+txt(25,79,'Schutzgeistduell',21,'#f1d08a',700)
-    return [asset('Eigener Schutzgeist',svg(480,360,body)),g['panel']('Geistschmiede','Deine Schutzgeister',['Programmiere in Scratch: Geistreiche_Geistschmiede.sb3.','Lade hier deinen Bauplan (WG1 oder WQ1).','Oder nutze die einfache Eingabe als Alternative.','Stationiere an einer eigenen passenden Lernstätte.'])]
+    return [asset('Eigener Schutzgeist',svg(480,360,body)),g['panel']('Geistschmiede','Die Geistschmiede',['Baue eine Rechenregel (WG1) oder ein Quiz (WQ1).','Setze den Schutzgeist an einer passenden eigenen Stätte ein.','Er stellt dort eine echte wechselnde Aufgabe.','Keine zusätzlichen XP, kein zusätzlicher Zug.'])]
