@@ -8,7 +8,7 @@ Geistreiche.sb3 in Scratch 3 öffnen (Datei → Von deinem Computer laden) und d
 
 ## Geistschmiede und Schutzgeister
 
-Die Geistschmiede ist eine freiwillige Nebenquest. Der direkte Einsteigerweg: Geist antippen, kleines Rätsel lösen, an einer eigenen Stätte einsetzen. Für den Lernweg im normalen Scratch-Editor nur einmal die Figur GEISTSCHMIEDE Blau bzw. Rot wählen. Links stehen sechs nummerierte native Skripte: 1 Begrüßen, 2 Bewegen, 3 Tanzen, 4 Rechnen, 5 Eigene Frage, 6 Antwort prüfen. Die Bühne verwendet dieselben Nummern; technische Ereignisskripte stehen rechts abseits. Beide Spieler können ihre Vorlagen getrennt bearbeiten. Der Rechengeist ist in allen Modi verfügbar. Textfragegeister sind im Hotseat verfügbar. Stationierung höchstens einmal pro Zug an einer eigenen unbewachten Stätte; Eroberung erst nach normaler Aufgabe und Schutzgeistaufgabe.
+Die Geistschmiede ist eine freiwillige Nebenquest. Der direkte Einsteigerweg: Geist antippen, kleines Rätsel lösen, an einer eigenen Stätte einsetzen. Für den Lernweg im normalen Scratch-Editor nur einmal die Figur GEISTSCHMIEDE Blau bzw. Rot wählen. Im linken Codebereich stehen sieben nummerierte native Skripte: 1 Begrüßen, 2 Bewegen, 3 Tanzen, 4 Rechnen, 5 Eigene Frage, 6 Antwort prüfen, 7 Logikgeist. Die Bühne verwendet dieselben Nummern; technische Ereignisskripte stehen rechts abseits. Beide Spieler können ihre Vorlagen getrennt bearbeiten. Rechen- und Logikgeister sind in allen Modi verfügbar; Textfragegeister im Hotseat. Der Logikgeist verlangt zwei gleichzeitig erfüllte Bedingungen und erzeugt plausible falsche Antworten. Maximal zwei aktive Geister je Reich, einmal pro Zug ohne Expedition an einer freien eigenen Lernstätte (keine Burgen). Erst normale Aufgabe, dann Geistaufgabe. Bei einem Fehler bleibt die Stätte beim Besitzer, aber der Geist ist verbraucht; neuer Schutz dort erst nach Besitzwechsel. Brokkolbert setzt eigene Geister und löst den Logikgeist anhand seiner öffentlichen Regel. [Mechanik und weitere Entwicklung](SCHUTZGEISTER.md).
 
 ## Entwicklung
 
@@ -27,8 +27,8 @@ Für den lokalen optionalen Desktop-Start: python3 tools/install.py (mit vorhand
 
 Die alte Spielengine und alle alten Tests sind aus dem aktiven Quellbaum entfernt. Historischer Quellstand: [legacy/geistreiche-20261206](https://github.com/alexdermohr/geistreiche/tree/legacy/geistreiche-20261206). Bytegenaue frühere Installationsartefakte: [legacy/installed-20261206](https://github.com/alexdermohr/geistreiche/tree/legacy/installed-20261206). Die neue Version ist das einzige Hauptspiel. Weitere Entwicklungsarbeiten folgen dem Masterplan.
 
-### Geistschmiede: die sechs Übungen
-Im Scratch-Editor links Code öffnen und eine der beiden ersten Figuren GEISTSCHMIEDE Blau oder Rot wählen. Nummer 1: Gruß verändern. Nummer 2: 40 → 80. Nummer 3: Wiederhole 3 → 5. Nummer 4: Zufallsgrenzen ändern und testen. Nummer 5: eine eigene Frage und Lösung im Hotseat erfinden. Nummer 6: die native Wenn-dann-sonst-Antwortprüfung untersuchen. Nicht alle Übungen sind vor dem ersten Schutzgeist erforderlich. Auf kleineren Bildschirmen mit der normalen Scratch-Minus-Schaltfläche herauszoomen. Keine Editorerweiterung.
+### Geistschmiede: die sieben Übungen
+Im Scratch-Editor links Code öffnen und eine der beiden ersten Figuren GEISTSCHMIEDE Blau oder Rot wählen. Nummer 1: Gruß verändern. Nummer 2: 40 → 80. Nummer 3: Wiederhole 3 → 5. Nummer 4: Zufallsgrenzen ändern und testen. Nummer 5: eine eigene Frage und Lösung im Hotseat erfinden. Nummer 6: die native Wenn-dann-sonst-Antwortprüfung untersuchen. Nummer 7: die Zufallsgrenzen des Logikgeistes verändern, die Schleife mit UND-Bedingung verstehen und richtige/falsche Antworten testen. Nicht alle Übungen sind vor dem ersten Schutzgeist erforderlich. Auf kleineren Bildschirmen mit der normalen Scratch-Minus-Schaltfläche herauszoomen. Keine Editorerweiterung.
 
 ### Rätselwerkstatt 0.1
 

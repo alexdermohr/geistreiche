@@ -120,8 +120,15 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await waitText('Jetzt finde die richtige Zahl.');await snap('23-geistprobe');
   for(const x of [104,240,376])await tap(x,194);
   await waitText('Geschafft! Setze deinen Geist ein.');await snap('24-geist-getestet');await geometry("GeistProbe",[]);
+  await tap(78,330);await waitText('Runde');
+  await tap(50,344);await tap(240,190,1300);await snap('24a-geistwahl');await geometry("Schmiede",[]);
+  await tap(240,292);assert.equal((await state()).Phase,'SchmiedeLogik');await snap('24b-logikwerkstatt');await geometry("SchmiedeLogik",[]);
+  await tap(378,330);await waitText('GeistFrage');await snap('24c-logikprobe');await geometry("GeistProbe",[]);
+  const correct=Number((await state()).GeistRichtig);
+  await tap([104,240,376][correct%3],194);await waitText('Falsche Antwort erkannt.');
+  await tap([104,240,376][correct-1],194);await waitText('Geschafft! Setze deinen Geist ein.');
   await tap(395,330);await snap('25-geistplatz');
-  await tapSite(3);await waitText('Runde');await snap('26-schutzgeist-auf-karte');
+  await tapSite(3);await waitText('Runde');assert.equal(Number((await state()).GeistArtAmOrt[2]),4);await snap('26-schutzgeist-auf-karte');
   const worst=await page.evaluate(()=>{
     const vm=window.__geistreicheVM,stage=vm.runtime.getTargetForStage();
     const tasks=stage.getCostumes().map((c,i)=>({c,i})).filter(({c})=>/^Aufgabe \d+$/.test(c.name))
