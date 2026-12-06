@@ -26,14 +26,14 @@ async function play(mode,seed,accuracy=1){
    if(num('Besuch')===34)siegeSubjects.push(num('Art'));
    const key=String(get('AufgabenKey'));
    if(key.startsWith('F')){
-      const tier=num('Schutzgeist')>0?1:0,tag=num('Art')+':'+tier;
+      const tier=num('Aufgabenstufe'),tag=num('Art')+':'+tier;
       let seen=encountered.get(tag)||new Set();
       assert(!seen.has(key)||seen.size===8,'question repeated before family tier exhausted: '+tag+' '+key);
       seen.add(key);encountered.set(tag,seen);
    }
    const art=String(get('AufgabenBild'));
    if(num('Art')>=3&&num('Art')<=5&&art.startsWith('V'+num('Art')+'-')){
-      visual++;const a=num('A'),b=num('B'),c=num('C'),hard=num('Schutzgeist')>0;
+      visual++;const a=num('A'),b=num('B'),c=num('C'),hard=num('Aufgabenstufe')>0;
       const solution=num('Art')===3?(hard?a:2*a+b):num('Art')===4?a*b-(hard?4:0):a+c+(hard?b:0);
       assert.equal(num('Lösung'),solution,'visual solution');
    }
@@ -43,13 +43,13 @@ async function play(mode,seed,accuracy=1){
     if(setup.length)a=setup.shift();
     else if(q.includes('1 Start'))a='1';
     else if(q.includes('Deine Zahl')||q.includes('Wort, Zahl oder Ziffernfolge')){
-        if(!typedHintDone){typedHintDone=true;hintPending={key:String(get('AufgabenKey')),round:num('Runde'),attempts:num('LernVersuche')};a='h'}
+        if(!typedHintDone){v.Honig.value=1;typedHintDone=true;hintPending={key:String(get('AufgabenKey')),round:num('Runde'),attempts:num('LernVersuche')};a='h'}
         else{observeQuestion();a=correct()?String(get('Lösung')):'999999'}
     }
     else enters++;
     setTimeout(()=>rt.emit('ANSWER',a),2);
  }catch(e){error=e}});
- menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','ProfilHeld'].includes(kind))return setup.shift();if(kind==='Briefing')return 1;throw Error('unexpected menu '+kind)},e=>{error=e});
+ menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','ProfilHeld'].includes(kind))return setup.shift();if(kind==='Briefing')return 1;if(kind==='Aufgabenhilfe')return hintPending?1:0;throw Error('unexpected menu '+kind)},e=>{error=e});
  advancePoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){if(stage.getCostumes()[stage.currentCostume].name==='Tipp'){assert(hintPending);assert.equal(String(get('AufgabenKey')),hintPending.key);assert.equal(num('Runde'),hintPending.round);assert.equal(num('LernVersuche'),hintPending.attempts);assert(String(get('DialogText')).includes(String(get('Hinweis'))));hints++;hintPending=null}enters++;click('Weiter')}}catch(e){error=e}},10);
  vm.setTurboMode(true);vm.start();vm.greenFlag();
  const wait=async(f,ms=20000)=>{let end=Date.now()+ms;while(Date.now()<end){if(error)throw error;if(f())return;await sleep(5)}throw Error('timeout '+phase()+' round '+get('Runde')+' '+last)};
@@ -72,7 +72,7 @@ async function play(mode,seed,accuracy=1){
     while(phase()!=='Ende'&&!(phase()==='Karte'&&num('Runde')>before)){
         if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){
             if(!choiceHintDone){
-                choiceHintDone=true;await wait(()=>find('Tipp').visible);hintPending={key:String(get('AufgabenKey')),round:num('Runde'),attempts:num('LernVersuche')};click('Tipp');
+                choiceHintDone=true;v.Honig.value=1;await wait(()=>find('Tipp').visible);hintPending={key:String(get('AufgabenKey')),round:num('Runde'),attempts:num('LernVersuche')};click('Tipp');
                 await wait(()=>hintPending===null&&phase()==='Auswahlfrage'&&num('KlickAntwort')===0);continue;
             }
             observeQuestion();const solution=Number(get('Lösung')),answer=correct()?solution:solution%3+1,answeredBefore=num('LernVersuche'),keyBefore=String(get('AufgabenKey'));assert(answer>=1&&answer<=3);

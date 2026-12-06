@@ -56,7 +56,7 @@ async function game(code){
  }
  vm.setTurboMode(true);vm.start();vm.greenFlag();await wait(map);
  // Explicit fixture: Blue owns nature site 17, Red owns adjacent site 18.
- set('BlockStufe',5);get('Besitz')[16]=1;get('Schutz')[16]=1;get('Besitz')[17]=2;get('Schutz')[17]=1;set('BOrt',17);set('BX',Number(get('X')[16]));set('BY',Number(get('Y')[16]));set('ROrt',18);set('RX',Number(get('X')[17]));set('RY',Number(get('Y')[17]));
+ get('Besitz')[16]=1;get('Schutz')[16]=1;get('Besitz')[17]=2;get('Schutz')[17]=1;set('BOrt',17);set('BX',Number(get('X')[16]));set('BY',Number(get('Y')[16]));set('ROrt',18);set('RX',Number(get('X')[17]));set('RY',Number(get('Y')[17]));
  input='WQ1|9|Gleiche Frage?|a|Gleiche Frage?|b|Dritte?|c|Vierte?|d';await click('GEIST');await wait(()=>invalid===1&&map());assert.equal(num('GeistCode'),0);
  input=code;review=false;await click('GEIST');await wait(()=>invalid===2&&map());assert.equal(num('GeistCode'),0);assert.equal(reviewCount,1);
  review=true;await click('GEIST');await wait(()=>map()&&get('GeistCode')===code);assert.equal(reviewCount,5);

@@ -47,7 +47,7 @@ async function match(code){
  const wait=async(f,ms=20000)=>{let end=Date.now()+ms;while(Date.now()<end){if(err)throw err;if(f())return;await sleep(8)}throw Error('timeout '+phase()+' round '+get('Runde')+' side '+get('Partei')+' '+last)};
  const click=async n=>{const t=find(n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
  const map=()=>phase()==='Karte'&&num('Auswahl')===0;
- let lastNote='';menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','Startpartei'].includes(kind))return setup.shift();if(['Übergabe','Passen','Briefing'].includes(kind))return 1;if(kind==='Geistschmiede')return action;if(kind==='Geistform')return 2;throw Error('unexpected menu '+kind)},e=>{err=e});
+ let lastNote='';menuPoll=driveMenus(rt,v,kind=>{if(['Start','Held','Startpartei'].includes(kind))return setup.shift();if(['Übergabe','Passen','Briefing'].includes(kind))return 1;if(kind==='Aufgabenhilfe')return 0;if(kind==='Geistschmiede')return action;if(kind==='Geistform')return 2;throw Error('unexpected menu '+kind)},e=>{err=e});
  advancePoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){lastNote=String(get('DialogText'));if(lastNote.includes('Ungültiger Bauplan'))invalid++;rt.startHats('event_whenthisspriteclicked',null,find('Weiter'))}}catch(e){err=e}},15);
  async function advance(dest,side,round,correct=true){
    bad=!correct;await click(get('Namen')[dest-1]);
@@ -61,15 +61,15 @@ async function match(code){
  async function skip(side,round){await click('PASS');await wait(()=>map()&&num('Partei')!==side||phase()==='Ende');}
  vm.setTurboMode(true);vm.start();vm.greenFlag();await wait(map);
  // The already tested five-lesson path is represented by a fixture, not rerun here.
- set('BlockStufe',5);
+
  await advance(2,1,1);assert.equal(Number(get('Besitz')[1]),1);
- await advance(4,2,1);assert.equal(num('Runde'),2);assert.equal(num('BlockStufe'),5);
+ await advance(4,2,1);assert.equal(num('Runde'),2);
  // Import rejects invalid data before installing a valid native-generated rule.
  action=2;importCode='WG1399292';await click('GEIST');await wait(()=>invalid===1&&map());assert.equal(num('GeistCode'),0);
  importCode=code;await click('GEIST');await wait(()=>map()&&get('GeistCode')===code);assert.equal(get('GeistName'),'Muffinmeister');
  action=3;await click('GEIST');await wait(()=>map()&&lastNote.includes('Wähle jetzt'));await click(get('Namen')[1]);await wait(()=>map()&&get('Geist am Ort')[1]===code);
  assert.equal(get('Geistname am Ort')[1],'Muffinmeister');assert.equal(Number(get('Geistform am Ort')[1]),2);assert.equal(num('Runde'),2);
- await skip(1,2);assert.equal(num('BlockStufe'),0);assert.equal(num('GeistCode'),0);
+ await skip(1,2);assert.equal(num('GeistCode'),0);
  await advance(3,2,2);assert.equal(num('Runde'),3);assert.equal(get('GeistCode'),code);
  await skip(1,3);
  await advance(2,2,3,false);assert.equal(Number(get('Besitz')[1]),1);assert.equal(get('Geist am Ort')[1],code);assert.equal(custom.length,2);assert(custom[0].a!==custom[1].a||custom[0].b!==custom[1].b);
@@ -113,9 +113,9 @@ async function offline(code){
  // the player answer listener to wrong for this encounter below.
  await wait(()=>phase()==='Karte'&&num('Runde')===2,30000);
  assert(traces.length>=1,'real AI guardian answers missing');
- for(const [a,sol,x,y] of traces){assert.equal(a,x*y);assert.equal(sol,x*y+2)}
+ for(const [a,sol,x,y] of traces){assert.equal(a,x*y+2);assert.equal(sol,x*y+2)}
  assert.equal(Number(get('Besitz')[1]),1);
- console.log('PASS offline opponent computes actual answers from operands, overlooks extra addition');
+ console.log('PASS offline opponent computes actual answers from operands, includes extra addition');
  }finally{clearInterval(menuPoll);clearInterval(advancePoll);vm.stopAll();vm.quit()}
 }
 (async()=>{const code=await blueprint();await match(code);await offline(code)})().catch(e=>{console.error(e);process.exit(1)});

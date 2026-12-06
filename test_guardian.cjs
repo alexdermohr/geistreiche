@@ -42,10 +42,10 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  set('Besitz',[...Array(32).fill(1),1,2]);get('Besitz')[4]=2;get('Besitz')[5]=2;
  set('Schutz',[...Array(32).fill(1),0,0]);get('Schutz')[4]=2;
  set('BOrt',4);set('BX',Number(get('X')[3]));set('BY',Number(get('Y')[3]));set('ROrt',6);set('RX',Number(get('X')[5]));set('RY',Number(get('Y')[5]));set('Blau',30);set('Rot',2);set('Runde',5);
- set('Honig',8);set('XP',95);set('Stufe',1);set('Beute',['Brille der Großbuchstaben','Zählstab der Zahldrachen']);
- // First select an owned site and invest honey in its guard. No turn.
- click(get('Namen')[3]);await wait(()=>phase()==='Karte'&&num('Honig')===5);
- assert.equal(Number(get('Schutz')[3]),2);assert.equal(num('Runde'),5);
+ set('Honig',3);set('XP',95);set('Stufe',1);set('Beute',['Brille der Großbuchstaben','Zählstab der Zahldrachen']);
+ // First select an owned site and verify that defense no longer costs honey. No turn.
+ click(get('Namen')[3]);await sleep(100);await wait(()=>phase()==='Karte'&&num('Auswahl')===0);
+ assert.equal(Number(get('Schutz')[3]),1);assert.equal(num('Runde'),5);
  // Attack the reinforced enemy site. Briefing must not advance until answered.
  await wait(()=>find(get('Namen')[4]).visible);hold=true;click(get('Namen')[4]);await wait(()=>pending!==null);
  const oldpos=num('ROrt'),oldBlue=num('BOrt'),oldown=JSON.stringify(get('Besitz'));await sleep(350);
@@ -57,14 +57,14 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  inventory=['1','7','2','0'];click('BEUTE');await wait(()=>phase()==='Karte'&&num('SkillSprache')===1);
  assert.equal(num('Skill'),0);assert.equal(get('KopfSlot'),'Brille');assert.equal(num('Runde'),6);
  console.log('PASS inventory equipment and skill allocation without turn');
- // Next attack fails all answers; extra repair costs 2 honey, no new guard/owner.
- attempts=0;used=[];wrongAll=true;brief=['4','1'];const beforeXP=num('XP');
+ // Next attack fails all answers; repair remains free, no new guard/owner.
+ attempts=0;used=[];wrongAll=true;brief=['1'];const beforeXP=num('XP');
  await wait(()=>find(get('Namen')[5]).visible);click(get('Namen')[5]);await wait(()=>phase()==='Karte'&&num('Runde')===7,35000);
  assert.equal(num('Honig'),3);assert.equal(Number(get('Besitz')[5]),2);assert.equal(num('XP'),beforeXP);
- assert.equal(attempts,6);assert.equal(new Set(used).size,6);assert.equal(num('BOrt'),5);assert.equal(num('ROrt'),6);
+ assert.equal(attempts,5);assert.equal(new Set(used).size,5);assert.equal(num('BOrt'),5);assert.equal(num('ROrt'),6);
  assert.equal(num('BX'),Number(get('X')[4]));assert.equal(num('BY'),Number(get('Y')[4]));
  // An owned reachable site can be visited without consuming a challenge turn.
  click(get('Namen')[3]);await wait(()=>phase()==='Karte'&&num('BOrt')===4);assert.equal(num('Runde'),7);assert.equal(num('XP'),beforeXP);console.log('PASS owned-site travel, no turn, no XP');
- console.log('PASS failed guardian attack + paid extra repair + enemy response; no ownership/XP farming');
+ console.log('PASS failed guardian attack + free repair + enemy response; no ownership/XP farming');
  clearInterval(menuPoll);clearInterval(clickPoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -60,25 +60,25 @@ async function play(starter){
  assert.equal(num('Hotseat'),1);assert.equal(num('Partei'),starter);
  const origOwners=JSON.stringify(get('Besitz'));
  await click('HAIN');await wait(()=>phase()==='Hain');await word('KARTE');await word('KARTE');await click('Biene Zur Karte');await wait(()=>map()&&num('Honig')===1);
- assert.equal(num('XP'),1);assert.equal(get('Gefunden').length,1);assert.equal(num('Runde'),1);
+ assert.equal(num('XP'),0);assert.equal(get('Gefunden').length,1);assert.equal(num('Runde'),1);
  // A canceled attack changes neither location nor turn.
  cancel=true;const first=starter===1?5:4,loc=num(starter===1?'BOrt':'ROrt');await click(get('Namen')[first-1]);await wait(()=>map()&&lastMenu==='Briefing');cancel=false;
  assert.equal(num(starter===1?'BOrt':'ROrt'),loc);assert.equal(JSON.stringify(get('Besitz')),origOwners);
  await advance(first,starter,1,true);assert.equal(Number(get('Besitz')[first-1]),starter);assert.equal(num('XP'),0);assert.equal(num('Honig'),0);assert.equal(get('Gefunden').length,0);
- await click('HAIN');await wait(()=>phase()==='Hain');await word('KARTE');await click('Biene Zur Karte');await wait(()=>map()&&num('Honig')===1);assert.equal(num('XP'),1);
+ await click('HAIN');await wait(()=>phase()==='Hain');await word('KARTE');await click('Biene Zur Karte');await wait(()=>map()&&num('Honig')===1);assert.equal(num('XP'),0);
  // Other player retakes the same site, and gets independent XP credit.
- await advance(first,3-starter,1,true);assert.equal(Number(get('Besitz')[first-1]),3-starter);assert.equal(num('Honig'),1);assert.equal(get('Gefunden').length,1);assert.equal(num('XP'),31);
+ await advance(first,3-starter,1,true);assert.equal(Number(get('Besitz')[first-1]),3-starter);assert.equal(num('Honig'),1);assert.equal(get('Gefunden').length,1);assert.equal(num('XP'),30);
  // Starter fails; no ownership, progress or position changes.
- const before=JSON.stringify(get('Besitz'));await advance(first,starter,2,false);assert.equal(JSON.stringify(get('Besitz')),before);assert.equal(num('XP'),31);assert.equal(num('Honig'),1);
+ const before=JSON.stringify(get('Besitz'));await advance(first,starter,2,false);assert.equal(JSON.stringify(get('Besitz')),before);assert.equal(num('XP'),30);assert.equal(num('Honig'),1);
  // Pass is a real turn, confirmed and independent of capture.
  pass=true;await click('PASS');await wait(()=>map()&&num('Partei')===starter&&num('Runde')===3);pass=false;
- assert.equal(num('XP'),31);assert.equal(JSON.stringify(get('Besitz')),before);
- await advance(first,starter,3,true);assert.equal(num('XP'),31);
+ assert.equal(num('XP'),30);assert.equal(JSON.stringify(get('Besitz')),before);
+ await advance(first,starter,3,true);assert.equal(num('XP'),30);
  // Opponent fails, starter keeps the field. End via two confirmed passes.
  await advance(first,3-starter,3,false);assert.equal(Number(get('Besitz')[first-1]),starter);
  pass=true;await click('PASS');await wait(()=>map()&&num('Partei')===3-starter);await click('PASS');await collectProfiles();
  assert.equal(num('Sieg'),starter);assert.equal(num('Runde'),5);assert.equal(profiles.length,2);
- assert.deepEqual(profiles.map(x=>x.side).sort(),[1,2]);assert(profiles.every(x=>/^HR1-31-/.test(x.code)));
+ assert.deepEqual(profiles.map(x=>x.side).sort(),[1,2]);assert(profiles.every(x=>/^HR1-30-/.test(x.code)));
  console.log('PASS Hotseat start',starter,'winner',num('Sieg'),'questions',questions,'profiles',JSON.stringify(profiles));
  }finally{clearInterval(menuPoll);clearInterval(advancePoll);vm.stopAll();vm.quit()}
 }
