@@ -204,6 +204,8 @@ for title,desc,reader,candidate,beginner in EXTRA_CONTENT:
 PAIR_EXTRA=[5,7,9,10,19,0,8,1,6,2,12,18,10,2,15,14,17,16,11,4]
 for other in PAIR_EXTRA:
     ALT_TASK.extend(SITE_TASKS[20+other*2:22+other*2])
+from raetselwerkstatt import apply as upgrade_riddles
+upgrade_riddles(TASKS, SITE_TASKS, ALT_TASK, AI_VARIANTS)
 assert len(SITE_TASKS)==len(ALT_TASK)==2*N
 # Preserve both existing variants, then rotate in the authored reader riddles.
 # One flat native list and per-slot offsets/counts, with no second game engine.

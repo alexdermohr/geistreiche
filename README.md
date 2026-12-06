@@ -36,3 +36,5 @@ Das Projekt ist eine gewöhnliche Scratch-3-SB3 ohne Erweiterungen. Öffne den C
 ### Rätselwerkstatt 0.1
 
 Toms 22 humorvolle Quizfragen rotieren an passenden Lernorten nach den vorhandenen Leseraufgaben; Lösungen und fachliche Erklärungen bleiben erhalten. Die Muffinbank erhält das Gänsefest-Motiv. Die drei weiteren alten Muffinrunden (Gänsealarm, Muffin-Murks, Gänsepost) werden nicht als Altcontroller wieder eingeführt. Sie bleiben Ideen für spätere eigenständige Lernhandlungen.
+
+Die Rätselwerkstatt 2.0 überarbeitet zusätzlich 36 bestehende Leseraufgaben; die 22 Varianten aus 0.1 bleiben in der Aufgabenrotation erhalten.
