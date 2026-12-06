@@ -43,7 +43,26 @@ async function game(hotseat,reader,school=false){
   assert.equal(pools.length,offsets[59]-1+counts[59]);
   assert(readerTotal>=90);
   const wait=async(f,ms=12000)=>{let end=Date.now()+ms;while(Date.now()<end){if(f())return;await sleep(10)}throw Error('timeout '+get('Phase')+' actor='+get('Spieler')+' click='+get('Klick')+' action='+get('Aktion'))};
-  const phase=s=>wait(()=>get('Phase')===s);
+  const adjacent=(a,b)=>get('KanteA').some((x,i)=>(Number(x)===a&&Number(get('KanteB')[i])===b)||(Number(x)===b&&Number(get('KanteB')[i])===a));
+  const assertMap=()=>{
+    const actor=Number(get('Spieler')),origin=Number(get('Ort')[actor-1]);
+    assert.equal(Number(get('Startort')),origin);
+    get('Eltern').forEach((parent,i)=>assert.equal(Number(parent),adjacent(origin,i+1)?origin:0,'Legal map parent '+(i+1)));
+  };
+  const phase=async s=>{await wait(()=>get('Phase')===s);if(s==='Karte')assertMap()};
+  const travelByTurn=new Map();
+  const oldGlide=rt._primitives.motion_glidesecstoxy;
+  rt._primitives.motion_glidesecstoxy=(args,u)=>{
+    if(/^Held /.test(u.target.getName())&&get('Phase')==='Reise'){
+      const side=Number(get('Spieler')),turn=Number(get('Zug')),origin=Number(get('Ort')[side-1]),route=get('Route').map(Number);
+      assert.equal(route.length,1,'Journey may contain exactly one edge');
+      assert(adjacent(origin,route[0]),'Journey crossed a non-neighbor edge');
+      const prev=travelByTurn.get(turn);
+      if(prev)assert.deepEqual(prev,[side,origin,route[0]],'Second movement in one turn');
+      else travelByTurn.set(turn,[side,origin,route[0]]);
+    }
+    return oldGlide(args,u);
+  };
   const click=async n=>{let t=rt.targets.find(t=>t.getName()===n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
   const dest=i=>rt.targets.find(t=>t.getName().startsWith('Ort '+i+' ')).getName();
   const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.025)},u);
@@ -120,7 +139,7 @@ async function game(hotseat,reader,school=false){
     assert.equal(Number(get('GeistTestRichtig')),0);
     await click('Geist Antwort '+correct);await wait(()=>Number(get('GeistTestRichtig'))===1);
     await click('Geist stationieren');await phase('GeistPlatz');
-    await click(dest(14));await wait(()=>String(get('GeistMeldung')).includes('eigene'));assert.equal(Number(get('GeistArtAmOrt')[13]),0);
+    await click(dest(14));await wait(()=>Number(get('Aktion'))===114&&get('GeistMeldung')==='Wähle eine eigene unbewachte Lernstätte.');assert.equal(Number(get('GeistArtAmOrt')[13]),0);
     await click(dest(13));await phase('Karte');assert.equal(Number(get('Zug')),turnBefore);assert.equal(Number(get('GeistArtAmOrt')[12]),2);
     await pass();
     await task(13);await phase('GeistDuell');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistSoll')),a*b);
@@ -150,10 +169,49 @@ async function game(hotseat,reader,school=false){
     await click('Geist stationieren');await phase('GeistPlatz');await click(dest(13));await phase('Karte');
     assert.equal(Number(get('GeistArtAmOrt')[12]),3);assert.equal(get('GeistFrageAmOrt')[12],'Welche Farbe hat Schnee?');
     await pass();
+    // Defender was not teleported after losing the site. Leave by one edge,
+    // let the opponent pass, then recapture the guarded location.
+    assert.equal(Number(get('Ort')[0]),13);
+    await click(dest(17));await phase('Uebergabe');assert.equal(Number(get('Ort')[0]),17);
+    await click('Übergabe');await phase('Karte');await pass();
     await task(13);await phase('GeistTextDuell');assert.equal(Number(get('Besitz')[12]),2);
     asked=false;rt.on('QUESTION',onQuestion);await click('Geist Text antworten');await wait(()=>asked);rt.emit('ANSWER','Weiß');
     await phase('Feedback');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),0);
     rt.removeListener('QUESTION',onQuestion);console.log('PASS authored native text guardian, typed answer and real conquest');return;
+  }
+  if(hotseat&&school==='step'){
+    const handoff=async()=>{await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
+    const pass=async()=>{await click('Passen');await handoff()};
+    const capture=async n=>{
+      const actor=Number(get('Spieler')),from=Number(get('Ort')[actor-1]);
+      assert(adjacent(from,n));
+      await click(dest(n));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+      assert.deepEqual(get('Route').map(Number),[n]);
+      await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));await phase('Feedback');
+      assert.equal(Number(get('Ort')[actor-1]),n);
+      await click('Nächster Zug');await handoff();
+    };
+    await capture(19);await pass();await capture(5);await pass();
+    // A formerly legal multi-edge transit through our own territory is now impossible.
+    assert.equal(Number(get('Ort')[0]),5);
+    const turn=Number(get('Zug'));
+    await click(dest(1));await sleep(180);assert.equal(get('Phase'),'Karte');assert.equal(Number(get('Ort')[0]),5);
+    assert.equal(Number(get('Zug')),turn);
+    // Word/flower interaction never grants a second movement or uses a turn.
+    await click('Karte Blume');await phase('Blume');await click('Zurück');await phase('Karte');assert.equal(Number(get('Zug')),turn);
+    const first=rt.targets.find(t=>t.getName()===dest(19)),second=rt.targets.find(t=>t.getName()===dest(17));
+    rt.startHats('event_whenthisspriteclicked',null,first);rt.startHats('event_whenthisspriteclicked',null,second);
+    await handoff();assert.equal(Number(get('Ort')[0]),19);assert.equal(Number(get('Zug')),turn+1);
+    await pass();
+    await click(dest(1));await handoff();assert.equal(Number(get('Ort')[0]),1);await pass();
+    const before=Number(get('Zug'));
+    await click(dest(4));await phase('Brief');await click('Abbrechen');await phase('Karte');
+    assert.equal(Number(get('Zug')),before);assert.equal(Number(get('Ort')[0]),1);
+    await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+    await click('Antwort '+(Number(get('Loesung')[Number(get('Aufgabe'))-1])%3+1));await phase('Feedback');
+    assert.equal(Number(get('Ort')[0]),1);await click('Nächster Zug');await handoff();
+    assert.equal(Number(get('Zug')),before+1);
+    console.log('PASS exactly one neighboring edge per turn; owned moves, distant rejection, double-click, flower, cancellation and failure');return;
   }
   if(hotseat&&school==='humor'){
     const ids=[];
@@ -205,7 +263,7 @@ async function game(hotseat,reader,school=false){
   await click(dest(3));await phase('Brief');await click('Herausforderung beginnen');await phase(reader?'Muffins':'Aufgabe');
   if(reader){
     await click('Muffin Tipp');await wait(()=>Number(get('Honige')[0])===0);
-    await click('Korb 1');await wait(()=>Number(get('Koerbe')[0])===1);
+    await click('Korb plus 1');await wait(()=>Number(get('Koerbe')[0])===1);
     await click('Korb minus 1');await wait(()=>Number(get('Koerbe')[0])===0);
     await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Noch nicht gleichmäßig verteilt.');
     assert.equal(get('Phase'),'Muffins');assert.equal(Number(get('Besitz')[2]),0);
@@ -259,17 +317,25 @@ async function game(hotseat,reader,school=false){
   } else {
     await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===2,25000);assert.equal(Number(get('Zug')),3);
     for(let i=0;i<16&&get('Phase')!=='Ende';i++){
-      const legal=get('Eltern').map((parent,i)=>Number(parent)>0&&Number(get('Besitz')[i])!==1?i+1:0).filter(Boolean);
+      const legal=get('Eltern').map((parent,i)=>Number(parent)>0?i+1:0).filter(Boolean);
       assert(legal.length>0,'No legal target while game still active');
-      const target=legal.includes(2)?2:legal.find(n=>Number(get('Besitz')[n-1])===0)||legal[0];
-      await click(dest(target));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
-      await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));await phase('Feedback');
-      assert.equal(Number(get('Besitz')[target-1]),1);
-      await click('Nächster Zug');await wait(()=>get('Phase')==='Ende'||(get('Phase')==='Karte'&&Number(get('Spieler'))===1),25000);
+      const target=legal.includes(2)?2:legal.find(n=>Number(get('Besitz')[n-1])===0)||legal.find(n=>Number(get('Besitz')[n-1])===2)||legal[0];
+      const own=Number(get('Besitz')[target-1])===1;
+      const before=Number(get('Zug'));
+      await click(dest(target));
+      if(!own){
+        await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+        await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));await phase('Feedback');
+        assert.equal(Number(get('Besitz')[target-1]),1);
+        await click('Nächster Zug');
+      }
+      await wait(()=>get('Phase')==='Ende'||(get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Zug'))>before),25000);
+      if(get('Phase')==='Karte')assertMap();
     }
     await phase('Ende');assert([1,2,3].includes(Number(get('Sieg'))));
   }
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete',reader?'reader':'beginner');
  } finally {vm.stopAll();vm.quit()}
 }
-(async()=>{await game(true,true);await game(false,false);await game(false,false,true);await game(true,true,'guard');await game(true,true,'humor')})().catch(e=>{console.error(e);process.exit(1)});
+const scenarios={hotseat:()=>game(true,true),solo:()=>game(false,false),school:()=>game(false,false,true),guard:()=>game(true,true,'guard'),humor:()=>game(true,true,'humor'),step:()=>game(true,true,'step')};
+(async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

@@ -25,9 +25,11 @@ def route(a,b,nodes):
     if (x<240<u) or (u<240<x):
         return f"M{x} {y}L{u} {v}"
     dx,dy=u-x,v-y; length=math.hypot(dx,dy)
-    bend=(13 if (a+b)%2 else -13)
+    # Each trail follows its own gentle, asymmetric arc; cap the offset on
+    # short links so paths remain unambiguous in dense settlements.
+    bend=min(length*.19,9+(a*7+b*11)%8)*(1 if (a*3+b)%2 else -1)
     nx,ny=-dy/length*bend,dx/length*bend
-    return f"M{x} {y}C{x+dx*.3+nx:.1f} {y+dy*.3+ny:.1f} {x+dx*.7+nx:.1f} {y+dy*.7+ny:.1f} {u} {v}"
+    return f"M{x} {y}C{x+dx*.26+nx:.1f} {y+dy*.26+ny:.1f} {x+dx*.73+nx*.65:.1f} {y+dy*.73+ny*.65:.1f} {u} {v}"
 def landscape(nodes,edges):
     q=['<defs><linearGradient id="grass" x1="0" y1="0" x2="0.85" y2="1"><stop stop-color="#e9e4b9"/><stop offset="1" stop-color="#b2c994"/></linearGradient></defs>',
        r(0,0,480,360,"url(#grass)"),
@@ -47,11 +49,18 @@ def landscape(nodes,edges):
       p("M280 270Q313 253 346 268T412 276Q453 253 480 274V308H280Z","#91b7a4"),
       p("M410 282Q431 270 453 278Q475 284 470 297Q443 307 419 297Z","#83b6c4","#719d9c",1.3),
       p("M422 290Q442 285 458 290M437 295H457","none","#d0e6dc",1.1)])
+    # Small irregular clearings soften the broad terrain boundaries without
+    # adding fictional crossings or competing with the path graph.
+    q.extend([p("M8 106Q24 91 45 100T77 117Q59 138 33 132T8 106Z","#c0d29a"),
+              p("M88 159Q108 140 130 153T159 180Q142 194 117 188T88 159Z","#d9deaa"),
+              p("M291 86Q314 77 342 90T368 121Q343 131 319 120T291 86Z","#c0cfb0"),
+              p("M323 200Q345 184 367 195T397 223Q372 235 348 220T323 200Z","#b8d0b1"),
+              p("M19 266Q38 252 63 268T88 301Q62 306 38 292T19 266Z","#d9c89e")])
     # Patches of woods, hills and little flowers are decorative, never routes.
     rng=random.Random(3107)
-    for i in range(165):
+    for i in range(220):
         x=rng.randrange(6,474);y=rng.randrange(28,307)
-        if abs(x-240)<30 or any(abs(x-(n[1]+240))<29 and abs(y-(180-n[2]))<25 for n in nodes):continue
+        if abs(x-240)<30 or any(abs(x-(n[1]+240))<25 and abs(y-(180-n[2]))<22 for n in nodes):continue
         color=rng.choice(["#a6bd83","#dce4b8","#b0c58e","#e8e5be"])
         q.append(e(x,y,rng.uniform(1,3),rng.uniform(.7,1.8),color))
     for x,y,s in [(13,43,.7),(59,34,.65),(76,77,.9),(85,70,.7),(146,83,.85),(155,91,.6),(145,137,.7),(74,192,.65),(139,274,.8),(149,282,.6),(204,98,.85),(194,255,.7),(283,149,.75),(337,148,.75),(345,142,.6),(411,87,.85),(403,94,.6),(407,201,.7),(339,255,.8),(348,267,.6),(415,255,.72)]:
