@@ -39,13 +39,23 @@ async function game(hotseat,reader,school=false){
     const capture=async(n)=>{await task(n);await phase('Feedback');assert.equal(Number(get('Besitz')[n-1]),Number(get('Spieler')));await turn()};
     for(const n of [19,9,5,7,17,15,13,14])await capture(n);
     const turnBefore=Number(get('Zug'));
-    await click('Geistschmiede');await phase('Schmiede');await click('Schutzgeist Blau');await wait(()=>Number(get('GeistErweckt'))===1);
+    await click('Geistschmiede');await phase('Schmiede');await click('1 HALLO Blau');await wait(()=>Number(get('GeistErweckt'))===1);
     await click('Schmiede Code');await phase('SchmiedeHallo');
+    const greeting=rt.targets.find(x=>x.getName()==='1 HALLO Blau');
+    const gblocks=greeting.blocks._blocks;
+    const event=Object.values(gblocks).find(x=>x.opcode==='event_whenthisspriteclicked');
+    assert(event&&event.x===24&&event.y===24);
+    const say=gblocks[event.next];assert.equal(say.opcode,'looks_say');
+    const literal=gblocks[say.inputs.MESSAGE.block];assert(literal);literal.fields.TEXT.value='Moin, ich bin Fips!';
+    if(typeof greeting.blocks.resetCache==='function')greeting.blocks.resetCache();
+    let heard=false;
+    const originalSay=rt._primitives.looks_say;
+    rt._primitives.looks_say=(args,util)=>{if(args.MESSAGE==='Moin, ich bin Fips!')heard=true;return originalSay(args,util)};
     await click('Geist Begrüßung testen');await phase('Schmiede');
-    await click('Schutzgeist Blau');await sleep(100);
+    await click('1 HALLO Blau');await wait(()=>heard);rt._primitives.looks_say=originalSay;
     await click('Schmiede Code');await phase('SchmiedeHallo');
     await click('Geist Rätselcode');await phase('SchmiedeCode');
-    const t=rt.targets.find(x=>x.getName()==='Schutzgeist Blau'),blocks=t.blocks._blocks;
+    const t=rt.targets.find(x=>x.getName()==='3 RÄTSEL Blau'),blocks=t.blocks._blocks;
     const setArt=Object.values(blocks).find(x=>x.opcode==='data_setvariableto'&&x.fields.VARIABLE.value==='GeistArt');
     assert(setArt,'Native editable task block missing');setArt.inputs.VALUE={name:'VALUE',block:null,shadow:null};
     // A native variable-setting block is altered using Scratch VM's real
@@ -128,7 +138,7 @@ async function game(hotseat,reader,school=false){
    assert.equal(Number(get('Spieler')),1);assert.equal(Number(get('Runde')),2);
    // Beginner workshop: no editor, no mandatory manual wrong answer.
    const before=Number(get('Zug'));
-   await click('Geistschmiede');await phase('Schmiede');await click('Schutzgeist Blau');await wait(()=>Number(get('GeistErweckt'))===1);
+   await click('Geistschmiede');await phase('Schmiede');await click('1 HALLO Blau');await wait(()=>Number(get('GeistErweckt'))===1);
    await click('Schmiede weiter');await phase('GeistProbe');await wait(()=>Number(get('GeistTestFalsch'))===1);
    assert.equal(Number(get('GeistTestRichtig')),0);
    assert.equal(Number(get('GeistArt')),1);assert(Number(get('GeistSoll'))<=6);

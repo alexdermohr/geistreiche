@@ -208,7 +208,7 @@ LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n i
        "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Basisaufgaben":SITE_TASKS,"Alternativaufgabe":ALT_TASK,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N}
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","voice","gans_schritt","gans_programm","geist_programm","geist_pruefen")}
+MID={n:"m_"+n for n in ("render","reise","voice","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_erwacht")}
 SERIAL=0
 class Blocks:
     def __init__(self):self.d={}
@@ -367,26 +367,38 @@ def spirit_marker(index,node):
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"Karte","GeistPlatz"),ishuman(b)),[b.set("Klick",100+index)])],y=160)
     t=sprite("Wache "+str(index),b,[costume("Schutzgeist",56,56,spirit_art("#dbc2ef"))],x-19,y+15,layer=44)
     t["size"]=31;return t
+# Keep the first teaching stack short, native, and in the foreground of
+# the first two sprite workspaces. Technical scripts remain editable but are
+# placed away from the first lesson. Arithmetic lives on a separate sprite.
 def spirit_workshop(side):
     b=Blocks()
     active=lambda:b.eq(b.v("Spieler"),side)
-    b.recv("render",[b.iff(b.both(phase(b,"Schmiede"),active()),[b.go(0,-10),b.show()],[b.say(""),b.show(False)])])
-    wake=b.procedure("Mein Geist erwacht",[
-        b.say("Hallo! Ich bin dein Schutzgeist."),
+    greeting=b.say("Hallo! Ich bin dein Schutzgeist.")
+    b.hat("event_whenthisspriteclicked",[greeting,b.send("geist_erwacht")],x=24,y=24)
+    b.hat("event_whenbroadcastreceived",[b.iff(b.both(phase(b,"Schmiede"),active()),[b.go(0,-10),b.show()],[b.say(""),b.show(False)])],
+          {"BROADCAST_OPTION":["render",MID["render"]]},x=920,y=400)
+    b.hat("event_whenbroadcastreceived",[b.iff(b.both(phase(b,"Schmiede"),active()),[
         b.repeat(3,[b.new("motion_changeyby",{"DY":8}),b.wait(.12),b.new("motion_changeyby",{"DY":-8}),b.wait(.12)]),
-        b.set("GeistErweckt",1),b.send("render")],40,100)
+        b.set("GeistErweckt",1),b.send("render")])],{"BROADCAST_OPTION":["geist_erwacht",MID["geist_erwacht"]]},x=920,y=650)
+    t=sprite("1 HALLO Blau" if side==1 else "2 HALLO Rot",b,[costume("Geist",56,56,spirit_art("#9ebdeb" if side==1 else "#e5aaab"))],0,-10,layer=31)
+    t["size"]=155
+    t["comments"]["erste_aenderung"]={"blockId":greeting,"x":350,"y":70,"width":160,"height":65,"minimized":False,"text":"HIER ÄNDERN! Schreibe deinen eigenen Gruß."}
+    return t
+def spirit_program(side):
+    b=Blocks()
+    active=lambda:b.eq(b.v("Spieler"),side)
     make=b.procedure("Meine Aufgabe",[
         b.set("GeistA",b.rand(1,3)),b.set("GeistB",b.rand(1,3)),b.set("GeistArt",1),
-        b.iff(b.eq(b.v("GeistArt"),1),[b.set("GeistErwartet",b.plus(b.v("GeistA"),b.v("GeistB")))],[b.set("GeistErwartet",b.times(b.v("GeistA"),b.v("GeistB")))])],40,450)
+        b.iff(b.eq(b.v("GeistArt"),1),[b.set("GeistErwartet",b.plus(b.v("GeistA"),b.v("GeistB")))],[b.set("GeistErwartet",b.times(b.v("GeistA"),b.v("GeistB")))])],24,24)
     check=b.procedure("Meine Antwortprüfung",[
-        b.iff(b.eq(b.v("GeistAntwortZahl"),b.v("GeistErwartet")),[b.set("GeistProgramOK",1)],[b.set("GeistProgramOK",0)])],40,900)
-    b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"Schmiede"),active()),[b.call("Mein Geist erwacht")])],y=20,x=520)
-    b.recv("geist_programm",[b.iff(b.both(phase(b,"SchmiedeCode"),active()),[b.call("Meine Aufgabe")])],y=450)
-    b.recv("geist_pruefen",[b.iff(b.both(phase(b,"GeistProbe"),active()),[b.call("Meine Antwortprüfung")])],y=950)
-    t=sprite("Schutzgeist Blau" if side==1 else "Schutzgeist Rot",b,[costume("Geist",56,56,spirit_art("#9ebdeb" if side==1 else "#e5aaab"))],0,-10,layer=31)
-    t["size"]=155
-    for i,(block,body,y) in enumerate([(wake,"1. Ereignis und Reihenfolge: Ändere den Sage-Block. Probiere andere Wiederholungen und Bewegungen. Klicke deinen Geist auf der Bühne.",120),(make,"2. Variablen und Zufall: Ändere die Zufallsgrenzen (ganze Zahlen 1–9). GeistArt 1 bedeutet plus, 2 mal. Die beiden Rechenzweige berechnen die erwartete Antwort. Erzeuge in der Geistschmiede eine neue Aufgabe.",460),(check,"3. Bedingung: Wenn die Antwort stimmt, setze GeistProgramOK auf 1, sonst auf 0. Teste in der Werkstatt mindestens eine richtige und eine falsche Antwort. Die Spielregie prüft die fachliche Korrektheit unabhängig.",940)]):
-        t["comments"]["geist_comment_"+str(i)]={"blockId":block,"x":340,"y":y,"width":290,"height":120,"minimized":False,"text":body}
+        b.iff(b.eq(b.v("GeistAntwortZahl"),b.v("GeistErwartet")),[b.set("GeistProgramOK",1)],[b.set("GeistProgramOK",0)])],24,600)
+    b.hat("event_whenbroadcastreceived",[b.iff(b.both(phase(b,"SchmiedeCode"),active()),[b.call("Meine Aufgabe")])],
+          {"BROADCAST_OPTION":["geist_programm",MID["geist_programm"]]},x=1000,y=450)
+    b.hat("event_whenbroadcastreceived",[b.iff(b.both(phase(b,"GeistProbe"),active()),[b.call("Meine Antwortprüfung")])],
+          {"BROADCAST_OPTION":["geist_pruefen",MID["geist_pruefen"]]},x=1000,y=650)
+    t=sprite("3 RÄTSEL Blau" if side==1 else "4 RÄTSEL Rot",b,[costume("Rätsel",56,56,spirit_art("#9ebdeb" if side==1 else "#e5aaab")+circle(45,12,10,GOLD,INK)+text(45,16,"?",14,INK,700))],layer=1)
+    t["comments"]["geist_task"]={"blockId":make,"x":460,"y":40,"width":180,"height":85,"minimized":False,"text":"Ändere zuerst nur die 3 der ersten Zufallszahl in eine 4."}
+    t["comments"]["geist_check"]={"blockId":check,"x":460,"y":610,"width":210,"height":80,"minimized":False,"text":"Später: Probiere richtige und falsche Antworten."}
     return t
 def spirit_choice(i):
     b=Blocks()
@@ -565,11 +577,11 @@ BACKS=[
  backdrop("Gegnerwahl",panel("Brokkolberts Stärke","Wähle, wie schwierig der Gegner sein soll.")),
  backdrop("Schmiede",panel("Geistschmiede","Tippe auf deinen Geist.|Was passiert?")+
     rect(53,250,374,42,"#e8d9af",8,INK)+text(240,267,"Antippen → Hallo sagen → hüpfen",16,INK,700)+text(240,283,"Das ist schon ein kleines Programm.",12,INK)),
- backdrop("SchmiedeHallo",panel("Dein erstes eigenes Programm","Im Scratch-Editor: Wähle deinen Schutzgeist.|Klicke auf den Reiter Code.")+
+ backdrop("SchmiedeHallo",panel("Dein erstes eigenes Programm","Im Editor: Figur 1 HALLO Blau oder 2 HALLO Rot.|Klicke auf Code. Der lila Block steht ganz oben.")+
     rect(65,132,350,48,"#9264cf",8)+text(240,162,"sage Hallo! Ich bin dein Schutzgeist.",15,"white",700)+
     text(240,212,"Ändere die Begrüßung.",20,INK,700)+text(240,239,"Zum Beispiel: Moin! Ich heiße Fips.",15,INK)+
     text(240,269,"Tippe danach wieder auf deinen Geist.",14,INK)),
- backdrop("SchmiedeCode",panel("Verändere dein Rätsel","Im Scratch-Editor: Wähle deinen Schutzgeist.|Suche den Block Meine Aufgabe.")+
+ backdrop("SchmiedeCode",panel("Verändere dein Rätsel","Im Editor: Figur 3 RÄTSEL Blau oder 4 RÄTSEL Rot.|Oben steht Meine Aufgabe.")+
     rect(91,138,298,42,"#e58d31",7)+text(240,165,"setze GeistA auf Zufallszahl 1 bis 3",15,"white",700)+
     text(240,212,"Ändere nur die 3 in eine 4.",18,INK,700)+
     text(240,237,"Probiere danach dein neues Rätsel aus.",14,INK)+
@@ -874,8 +886,8 @@ VOICE={"Start":"Willkommen in Geistreiche. Kannst du schon lesen? Tippe links, w
        "Modus":"Spiele gegen Baron Brokkolbert: tippe links. Zu zweit am selben Gerät: tippe rechts. Für vier kurze Schulrunden tippe unten.",
        "Schulstart":"Vier Runden gegen Brokkolbert. Erobere möglichst viele Lernstätten. Die Burgen bleiben geschützt. Am Ende zählt der Besitz.",
        "Schmiede":"Willkommen in der Geistschmiede. Tippe auf deinen Geist und beobachte, was er macht. Dann kannst du sein erstes Rätsel ausprobieren.",
-       "SchmiedeHallo":"Dein erstes eigenes Programm. Wähle im Scratch Editor deinen Schutzgeist und den Reiter Code. Suche den lila Sage Block im Programm Mein Geist erwacht. Ändere den Text. Tippe danach wieder auf deinen Geist, um deine Änderung zu sehen.",
-       "SchmiedeCode":"Möchtest du dein Programm verändern? Wähle im Scratch Editor deinen Schutzgeist. Suche Meine Aufgabe. Ändere in der ersten Zufallszahl nur die drei in eine vier. Probiere es danach aus.",
+       "SchmiedeHallo":"Dein erstes eigenes Programm. Wähle in der Figurenliste ganz vorne die Figur eins Hallo Blau oder zwei Hallo Rot. Öffne Code. Oben steht ein kurzer Blockstapel. Ändere den Text im lila Sage Block. Tippe danach wieder auf deinen Geist, um deine Änderung zu sehen.",
+       "SchmiedeCode":"Möchtest du dein Programm verändern? Wähle die Figur drei Rätsel Blau oder vier Rätsel Rot. Ganz oben steht Meine Aufgabe. Ändere in der ersten Zufallszahl nur die drei in eine vier. Probiere es danach aus.",
        "GeistProbe":"Probiere eine richtige und eine falsche Zahl. Dein Geist prüft die Antwort.",
        "GeistProbeEinfach":"Der Geist hat schon eine falsche Antwort erkannt. Jetzt bist du dran. Welche Zahl ist richtig?",
        "GeistProbeFehler":"Dein Geist muss noch üben, falsche Antworten zu erkennen. Überprüfe sein Programm.",
@@ -962,7 +974,7 @@ voice_sprite=sprite("Audio",vb,[costume("unsichtbar",1,1,"")],sounds=voice_sound
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments={},currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2),flower_button(),voice_sprite,map_honey(),*[spirit_marker(i,n) for i,n in enumerate(NODES,1) if i>2],spirit_workshop(1),spirit_workshop(2),*[spirit_choice(i) for i in range(1,4)]]
+targets=[stage,spirit_workshop(1),spirit_workshop(2),spirit_program(1),spirit_program(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2),flower_button(),voice_sprite,map_honey(),*[spirit_marker(i,n) for i,n in enumerate(NODES,1) if i>2],*[spirit_choice(i) for i in range(1,4)]]
 targets += [
  button("Ja","Ja",1,-82,-70,["Start"]),button("Noch nicht","Noch nicht",2,82,-70,["Start"]),
  button("Einzelspieler","Brokkolbert",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
