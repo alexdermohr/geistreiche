@@ -8,6 +8,14 @@ async function game(hotseat,reader,school=false){
  const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
   await vm.loadProject(fs.readFileSync(__dirname+'/Geistreiche.sb3'));
+  // Real site costumes must fit the board and leave distinct tap areas.
+  const sites=rt.targets.filter(t=>/^Ort \d+ /.test(t.getName()));
+  assert.equal(sites.length,30);
+  for(const a of sites){
+    assert(Math.abs(a.x)+28<=240 && Math.abs(a.y)+23<=180,'Site outside stage: '+a.getName());
+    for(const b of sites)if(a!==b)assert(Math.abs(a.x-b.x)>=56 || Math.abs(a.y-b.y)>=46,
+      'Overlapping site hit areas: '+a.getName()+' / '+b.getName());
+  }
   const stage=rt.getTargetForStage(),vars=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
   const get=n=>vars[n].value;
   const wait=async(f,ms=12000)=>{let end=Date.now()+ms;while(Date.now()<end){if(f())return;await sleep(10)}throw Error('timeout '+get('Phase')+' actor='+get('Spieler')+' click='+get('Klick')+' action='+get('Aktion'))};

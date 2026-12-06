@@ -45,36 +45,36 @@ INK="#25423c"; PAPER="#f9edcb"; BLUE="#326caa"; RED="#ae5148"; GOLD="#deb65a"
 # 28 conquerable locations on a continuous 30-node world. The river can
 # be crossed only at the two outer bridges; the central flower is neutral.
 NODES=[
-    ('Morgenfeder', -206, 9, 'castle'),
-    ('Krawallkamm', 200, 6, 'castle'),
-    ('Muffinbank', -193, 68, 'muffin'),
-    ('Bibliothek', -199, -46, 'book'),
-    ('Runenwerk', -128, 60, 'gear'),
-    ('Wortdorf', -128, -52, 'house'),
-    ('Sternenturm', 129, 71, 'star'),
-    ('Gansenpost', 135, -45, 'post'),
-    ('Zaubergarten', 205, 60, 'leaf'),
-    ('Wasserwerk', 197, -50, 'water'),
-    ('Windmühle', -205, 125, 'gear'),
-    ('Zifferntor', -136, 113, 'castle'),
-    ('Nordwacht', -66, 127, 'castle'),
-    ('Frostturm', 66, 118, 'star'),
-    ('Mondwarte', 131, 131, 'star'),
-    ('Glockenhof', 198, 115, 'house'),
-    ('Silbenhain', -65, 69, 'book'),
-    ('Rechenfels', 67, 59, 'gear'),
-    ('Wortquell', -135, 4, 'book'),
-    ('Rätselhöhle', -74, 11, 'gear'),
-    ('Klangwald', 75, 5, 'book'),
-    ('Sonnenhain', 135, 12, 'leaf'),
-    ('Runenbrück', -64, -49, 'book'),
-    ('Kartenwald', 66, -53, 'post'),
-    ('Märcheneck', -208, -102, 'book'),
-    ('Buchentor', -135, -104, 'house'),
-    ('Silbermine', -69, -101, 'gear'),
-    ('Kristalltor', 66, -100, 'gear'),
-    ('Pilzgarten', 129, -103, 'leaf'),
-    ('Quellenhof', 205, -102, 'water'),
+    ('Morgenfeder', -204, 10, 'castle'),
+    ('Krawallkamm', 204, 26, 'castle'),
+    ('Muffinbank', -200, 64, 'muffin'),
+    ('Bibliothek', -208, -45, 'book'),
+    ('Runenwerk', -128, 81, 'gear'),
+    ('Wortdorf', -134, -19, 'house'),
+    ('Sternenturm', 134, 58, 'star'),
+    ('Gansenpost', 130, -52, 'post'),
+    ('Zaubergarten', 203, 79, 'leaf'),
+    ('Wasserwerk', 199, -27, 'water'),
+    ('Windmühle', -204, 115, 'gear'),
+    ('Zifferntor', -132, 131, 'castle'),
+    ('Nordwacht', -62, 115, 'castle'),
+    ('Frostturm', 60, 127, 'star'),
+    ('Mondwarte', 132, 112, 'star'),
+    ('Glockenhof', 203, 132, 'house'),
+    ('Silbenhain', -64, 60, 'book'),
+    ('Rechenfels', 68, 72, 'gear'),
+    ('Wortquell', -135, 32, 'book'),
+    ('Rätselhöhle', -72, 6, 'gear'),
+    ('Klangwald', 74, 15, 'book'),
+    ('Sonnenhain', 135, 3, 'leaf'),
+    ('Runenbrück', -65, -50, 'book'),
+    ('Kartenwald', 62, -42, 'post'),
+    ('Märcheneck', -200, -99, 'book'),
+    ('Buchentor', -130, -72, 'house'),
+    ('Silbermine', -62, -102, 'gear'),
+    ('Kristalltor', 66, -99, 'gear'),
+    ('Pilzgarten', 135, -104, 'leaf'),
+    ('Quellenhof', 204, -80, 'water'),
 ]
 EDGES=[(1, 3), (1, 4), (3, 5), (4, 6), (2, 9), (7, 9), (2, 10), (8, 10), (3, 11), (12, 13), (13, 14), (7, 15), (14, 15), (9, 16), (15, 16), (5, 17), (13, 17), (7, 18), (1, 19), (5, 19), (6, 19), (17, 20), (18, 21), (2, 22), (7, 22), (8, 22), (20, 23), (8, 24), (21, 24), (4, 25), (6, 26), (23, 27), (26, 27), (24, 28), (27, 28), (28, 29), (10, 30), (29, 30)]
 assert len(NODES)==30 and len(EDGES)==38
@@ -353,11 +353,19 @@ def site_sprite(index,node):
     cs=[]
     for owner,color in enumerate((GOLD,BLUE,RED)):
         for reach in (0,1):
-            body=path("M2 28Q1 14 12 11Q18 3 35 6Q53 5 54 23L51 33H5Z","#a0b57c","none")
-            if reach:body+=path("M2 28Q1 14 12 11Q18 3 35 6Q53 5 54 23L51 33H5Z","none","#fff3ab",2.5)
+            # Neutral sites are actual landmarks, not a row of identical tokens.
+            body=""
+            if reach:
+                body+=path("M3 28Q2 14 12 11Q18 3 35 6Q53 5 54 23L51 33H5Z","#f6e5a5","#fff7d4",2)
+            else:
+                body+='<ellipse cx="28" cy="27" rx="22" ry="7" fill="#546746" fill-opacity=".22"/>'
             body+=f'<g transform="translate(6 0) scale(.66)">{landmark(label,kind,color,building)}</g>'
-            flag=("M43 3L55 7L43 12Z" if owner==0 else "M43 3H55V13H43Z" if owner==1 else "M43 3H55L50 8L55 13H43Z")
-            body+=path("M43 2V19","none",INK,1.4)+path(flag,color,INK,.8)+rect(0,33,56,12,"#f5e6b9",3,INK,.6)+text(28,42,label,min(9,94/len(label)),INK,700)
+            # Only occupied sites carry a claim flag. The gold glow denotes a legal destination.
+            if owner:
+                flag="M43 3H55V13H43Z" if owner==1 else "M43 3H55L50 8L55 13H43Z"
+                body+=path("M43 2V19","none",INK,1.4)+path(flag,color,INK,.8)
+            lw=min(56,max(30,len(label)*4.7+7))
+            body+=rect((56-lw)/2,33,lw,12,"#f7ecd0",3,"#a6a17b",.45)+text(28,42,label,min(9.4,(lw-4)/(.54*len(label))),INK,700)
             cs.append(costume(f"{owner}_{reach}",56,46,body))
     b=Blocks()
     b.recv("render",[b.iff(phase(b,"Karte","Reise","GeistPlatz"),[

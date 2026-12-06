@@ -4,6 +4,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const output=process.env.GUI_EVIDENCE||path.join(__dirname,'..','gui-evidence');
 const file=path.resolve(__dirname,'..','Geistreiche.sb3');
 const uri='https://raw.githubusercontent.com/alexdermohr/geistreiche/local-test/Geistreiche.sb3';
+// Site taps follow the built project's authoritative coordinates.
+const sitePoints=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
+ 'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); print(json.dumps({int(t["name"].split()[1]):[240+t["x"],180-t["y"]] for t in p["targets"] if t["name"].startswith("Ort ")}))',
+ file],{encoding:'utf8'}));
+
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  fs.mkdirSync(output,{recursive:true});
@@ -36,6 +41,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
    throw Error('Text not visible: '+s+' '+(await page.locator('body').innerText()).slice(0,800));
   };
   const tap=async(x,y,delay=650)=>{let b=await box();await page.touchscreen.tap(b.x+b.width*x/480,b.y+b.height*y/360);await sleep(delay)};
+  const tapSite=async(i)=>tap(...sitePoints[i]);
   const snap=async(name)=>{const b=await box();await page.screenshot({path:path.join(output,name+'.png'),clip:b});
     console.log('SCREEN',name,JSON.stringify(b),(await page.locator('body').innerText()).split('TurboWarp ist')[0].replace(/\n/g,' | ').slice(0,350))};
   await page.goto('https://turbowarp.org/?'+new URLSearchParams({project_url:uri}),{waitUntil:'domcontentloaded',timeout:60000});
@@ -51,16 +57,16 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   for(const [x,y] of [[240,180],[240,153],[240,180],[240,153]])await tap(x,y,250);
   await waitText('MAMA');await snap('06-wort');
   await tap(205,344);await waitText('Neues Wort');await snap('07-honig');
-  await waitText('Runde');await tap(37,122);await snap('08-brief');
+  await waitText('Runde');await tapSite(3);await snap('08-brief');
   await tap(164,255,1700);await snap('09-aufgabe');
   await tap(400,315);await waitText('Zähle die Muffins.');await snap('10-tipp');
   await tap(240,194);await snap('11-feedback');
   await tap(240,284);await snap('12-uebergabe');await tap(240,265);await waitText('Runde');await snap('13-rot');
   // Reader 2 can reach Gansenpost through Wasserwerk. Test blocked native
   // default route and manual valid path using actual touch input.
-  await tap(443,230);await tap(164,255,1700);await tap(240,194);await tap(240,284);await tap(240,265);await waitText('Runde');
+  await tapSite(10);await tap(164,255,1700);await tap(240,194);await tap(240,284);await tap(240,265);await waitText('Runde');
   await tap(425,344);await tap(240,265);await waitText('Runde');
-  await tap(375,230);await tap(164,255,1700);await snap('14-gans');
+  await tapSite(8);await tap(164,255,1700);await snap('14-gans');
   await tap(402,163,1600);await waitText('Weg gesperrt!');await snap('15-programm-blockiert');
   await tap(402,125);
   await tap(82,315);for(let i=0;i<4;i++)await tap(140,315);await tap(198,315);await snap('16-route');
@@ -68,7 +74,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await tap(240,284);await tap(240,265);await waitText('Runde');
   // New game with reader 1: actual distribution and correction at the muffinbank.
   await flag.click();await sleep(1800);await tap(158,250);await tap(322,205);await tap(158,250);await waitText('Runde');
-  await tap(37,122);await tap(164,255,1700);await waitText('MuffinVorrat');await snap('18-muffinbank');
+  await tapSite(3);await tap(164,255,1700);await waitText('MuffinVorrat');await snap('18-muffinbank');
   await tap(104,186);await tap(104,263);await tap(240,325);await waitText('Noch nicht gleichmäßig verteilt.');
   for(let i=0;i<4;i++){for(const x of [104,240,376])await tap(x,186,250)}
   assert(!(await page.locator('body').innerText()).includes('Noch nicht gleichmäßig verteilt.'),'stale correction');await snap('19-muffins-verteilt');await tap(240,325);await snap('20-muffin-erfolg');
@@ -80,7 +86,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   for(const x of [104,240,376])await tap(x,194);
   await waitText('Geschafft! Setze deinen Geist ein.');await snap('24-geist-getestet');
   await tap(395,344);await snap('25-geistplatz');
-  await tap(37,122);await waitText('Runde');await snap('26-schutzgeist-auf-karte');
+  await tapSite(3);await waitText('Runde');await snap('26-schutzgeist-auf-karte');
   const speech=await page.evaluate(()=>window.__voiceProbe.filter(x=>x.duration>.4&&x.state==='running'));
   assert(speech.length>=5,'Expected multiple real speech-buffer starts: '+JSON.stringify(speech));
   console.log('PASS actual touch path and '+speech.length+' running audio buffer starts');

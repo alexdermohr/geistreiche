@@ -25,18 +25,28 @@ def route(a,b,nodes):
     if (x<240<u) or (u<240<x):
         return f"M{x} {y}L{u} {v}"
     dx,dy=u-x,v-y; length=math.hypot(dx,dy)
-    bend=(8 if (a+b)%2 else -8)
+    bend=(13 if (a+b)%2 else -13)
     nx,ny=-dy/length*bend,dx/length*bend
     return f"M{x} {y}C{x+dx*.3+nx:.1f} {y+dy*.3+ny:.1f} {x+dx*.7+nx:.1f} {y+dy*.7+ny:.1f} {u} {v}"
 def landscape(nodes,edges):
-    q=['<defs><linearGradient id="grass" x1="0" y1="0" x2="0.85" y2="1"><stop stop-color="#e0e4b7"/><stop offset="1" stop-color="#c5d5a0"/></linearGradient></defs>',
+    q=['<defs><linearGradient id="grass" x1="0" y1="0" x2="0.85" y2="1"><stop stop-color="#e9e4b9"/><stop offset="1" stop-color="#b2c994"/></linearGradient></defs>',
        r(0,0,480,360,"url(#grass)"),
-       p("M0 25H201Q197 69 162 95T66 101Q21 138 0 124Z","#adc69a"),
-       p("M262 25H480V125Q430 111 394 87T327 105Q288 85 262 25Z","#c0c6c2"),
-       p("M0 196Q66 210 88 248T193 260L213 308H0Z","#e0cba3"),
-       p("M276 210Q337 195 371 230T480 219V308H266Z","#aac9aa"),
+       p("M0 25H201Q197 69 162 95T66 101Q21 138 0 124Z","#9eb98a"),
+       p("M262 25H480V125Q430 111 394 87T327 105Q288 85 262 25Z","#c4c3cd"),
+       p("M0 196Q66 210 88 248T193 260L213 308H0Z","#d8bd94"),
+       p("M276 210Q337 195 371 230T480 219V308H266Z","#a9c5ac"),
        p("M0 143Q59 127 92 155T204 140L202 199Q124 220 70 191T0 204Z","#cdd7a1"),
        p("M274 121Q343 139 378 115T480 147V208Q431 198 389 210T273 190Z","#d3dfaa")]
+    # Layered hills and rocky ridges give the two banks different character.
+    q.extend([
+      p("M0 25H197Q161 50 131 44T68 57Q31 54 0 78Z","#82a77a"),
+      p("M0 27H185Q150 35 118 31T0 55Z","#71956d"),
+      p("M267 25H480V79Q455 51 422 62T360 45Q318 62 267 25Z","#a7aeb7"),
+      p("M0 246Q39 226 76 252T144 270L195 308H0Z","#c8ad82"),
+      p("M0 286Q45 265 76 287T147 308H0Z","#bca17c"),
+      p("M280 270Q313 253 346 268T412 276Q453 253 480 274V308H280Z","#91b7a4"),
+      p("M410 282Q431 270 453 278Q475 284 470 297Q443 307 419 297Z","#83b6c4","#719d9c",1.3),
+      p("M422 290Q442 285 458 290M437 295H457","none","#d0e6dc",1.1)])
     # Patches of woods, hills and little flowers are decorative, never routes.
     rng=random.Random(3107)
     for i in range(165):
@@ -44,12 +54,12 @@ def landscape(nodes,edges):
         if abs(x-240)<30 or any(abs(x-(n[1]+240))<29 and abs(y-(180-n[2]))<25 for n in nodes):continue
         color=rng.choice(["#a6bd83","#dce4b8","#b0c58e","#e8e5be"])
         q.append(e(x,y,rng.uniform(1,3),rng.uniform(.7,1.8),color))
-    for x,y,s in [(18,86,.65),(78,87,.72),(147,91,.76),(143,145,.65),(72,198,.65),(136,260,.7),(200,95,.65),(195,255,.7),(285,149,.7),(338,150,.75),(414,90,.65),(402,202,.72),(340,260,.7),(415,260,.72)]:
+    for x,y,s in [(13,43,.7),(59,34,.65),(76,77,.9),(85,70,.7),(146,83,.85),(155,91,.6),(145,137,.7),(74,192,.65),(139,274,.8),(149,282,.6),(204,98,.85),(194,255,.7),(283,149,.75),(337,148,.75),(345,142,.6),(411,87,.85),(403,94,.6),(407,201,.7),(339,255,.8),(348,267,.6),(415,255,.72)]:
         q.append(tree(x,y,s,y<100))
-    for x,y,s in [(290,36,.67),(322,39,.63),(402,38,.68),(195,304,.48),(285,304,.48)]:
+    for x,y,s in [(285,34,.8),(315,35,.9),(337,34,.65),(399,36,.92),(414,33,.56),(76,302,.5),(195,304,.48),(285,304,.48)]:
         q.append(mountain(x,y,s))
     # Narrow meandering river, two real bridges. No extra decorative crossing.
-    river="M239 -8C222 27 253 48 239 79S228 125 241 153S254 211 239 243S225 284 241 368"
+    river="M231 -8C224 20 253 35 240 59C218 87 221 112 239 138C259 162 261 193 242 219C220 246 230 264 240 281C250 305 226 331 239 368"
     q.extend([p(river,"none","#8fa997",30),p(river,"none","#6399ad",24),p(river,"none","#8ec7d4",17),p(river,"none","#b9e0db",2)])
     for a,b in edges:
         d=route(a,b,nodes)
@@ -61,16 +71,30 @@ def landscape(nodes,edges):
             angle=math.degrees(math.atan2(v-y,u-x))
             if angle>90 or angle< -90:angle+=180
             q.append(f'<g transform="translate(240 {cy:.2f}) rotate({angle:.2f})">'+r(-22,-7,44,14,"#99744f",2,"#735a43",1.3)+''.join(p(f"M{i} -6V6","none","#d8b484",1) for i in range(-19,22,6))+p("M-22 -7H22M-22 7H22","none","#6f543c",1.4)+'</g>')
-    q.append(c(240,180,43,"#c0d29a","#93b275",1.5))
+    q.append(p("M201 172Q207 147 232 140Q266 136 282 164Q291 195 267 214Q245 225 220 213Q199 206 201 172Z","#c9d6a0","#8eaa76",1.7))
     for a in range(0,360,40):
         x=240+math.sin(math.radians(a))*38;y=180+math.cos(math.radians(a))*38
         q.append(c(round(x,1),round(y,1),1.7,"#f7e4a4"))
+    # A tiny compass ornament on the old cartographer's empty patch of meadow.
+    q.append(c(110,287,11,"#e8d7b1","#9e9271",.8))
+    q.append(p("M110 275L113 284L121 287L113 290L110 299L107 290L99 287L107 284Z","#a38c69","#796c53",.7))
+    q.append(p("M110 275L113 284L110 287L107 284Z","#f4e3b7"))
     return "".join(q)
 
 def landmark(label,kind,color,fallback):
     # A recognisable place, not a generic subject icon. 66 x 50 local space.
     roof="#a56f57"; wall="#f0ddae"
     house=lambda x,y,w,h: r(x,y,w,h,wall,1,INK,.8)+p(f"M{x-3} {y}l{w/2+3} -{h*.65} {w/2+3} {h*.65}Z",roof,INK,1)+r(x+w*.4,y+h*.47,w*.22,h*.53,"#705b49",1)
+    if label in ("Morgenfeder","Krawallkamm"):
+        warm=label=="Morgenfeder"
+        roof="#6f9cae" if warm else "#a16b68"
+        art=p("M5 45L9 35H57L62 45Z","#777e6b",INK)
+        art+=r(8,16,15,28,wall,1,INK)+r(43,15,15,29,wall,1,INK)+r(22,22,22,22,wall,1,INK)
+        art+=p("M5 17L15 1L26 17Z",roof,INK,1.3)+p("M40 16L50 0L61 16Z",roof,INK,1.3)
+        art+=p("M21 22V15H26V20H30V15H35V20H39V15H45V22Z",wall,INK,1)
+        art+=p("M28 44V33Q33 26 38 33V44Z","#4d5b55")
+        art+=r(13,23,5,8,"#8cb4c0",1,INK,.7)+r(48,22,5,8,"#8cb4c0",1,INK,.7)
+        return art
     if label=="Windmühle":
         return p("M22 44L25 14H42L46 44Z",wall,INK)+p("M20 15L33 2L47 15Z",roof,INK)+p("M33 21L11 7L13 3L35 17L51 1L55 5L37 22L54 40L50 44L32 25L15 41L11 37Z","#e7d4ac",INK,1)+c(34,21,3,"#79614d")
     if label in ("Rätselhöhle","Silbermine","Rechenfels","Kristalltor"):
