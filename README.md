@@ -45,3 +45,11 @@ Zwei neue, ortsbezogene Leser-Rätsel für jeden der 30 Kartenorte (28 Lernstät
 Zwölf neue, eindeutig geprüfte Reihenfolge- und Zuordnungsrätsel in Bibliothek, Runenwerk, Wortdorf, Rätselhöhle, Kartenwald und Märcheneck, je zwei zusätzliche Varianten in der bestehenden Leserrotation. Zwei Karten antippen, um sie zu tauschen; die obere Zeile benennt die Position oder die Figur. Prüfen und Tipp markieren bei einem Fehler die erste verletzte Regel, ohne die Lösung zu verraten. Bei korrekter Zuordnung ermöglicht Prüfen die reguläre Eroberung einschließlich Schutzgeist. Die Blume kann ohne Verlust der Zuordnung geöffnet werden. Brokkolbert testet unabhängig gemischte Kandidaten anhand derselben Hinweise. Keine zweite Engine oder Auswahl vorgefertigter Reihenfolgen. 
 
 Daten- und Eindeutigkeitstests: `python3 -m unittest test_logicals`; nativer Test: `node test_vm.cjs logical`. Die 3–4 Karten sind der Einstieg; mehrdimensionale Einsteinraster und Ausschlussmarkierungen folgen später.
+
+### Operation Honigwabe und Wissenskompass – erster Ausbauschritt
+
+12 persönlich wechselbare Buchstabenblüten, 631 verschiedene kuratierte Wortformen (707 Blütenzuordnungen). Mitte muss vorkommen, mindestens drei Buchstaben, Wiederholungen erlaubt. Ein Wort gibt pro Spieler und Partie nur einmal Honig, unabhängig von der Blüte; maximal drei Honige gleichzeitig. Fehlende Mitte und unbekannte Wörter werden unterschieden; unbekannt bedeutet nicht falsch geschrieben. Fehlerhafte Eingabe bleibt korrigierbar. Der Einsteigerpfad bleibt vorerst unverändert. Persönlicher Fundzähler in der Blume. Die bestehende Sprachbank wird nicht erweitert; neue Wörter sind textbasiert. 
+
+Wissenskompass-Grundlage: pro Spieler und Aufgabe getrennte Listen für Prüfungen, Erfolge, selbstständige Erfolge (keine frühere Fehlprüfung oder Hilfe in der Begegnung) und Hilfen. Erfolge werden beim fachlichen Aufgabenabschluss verbucht, nicht beim Besitzwechsel. Nur menschliche Spieler, nur innerhalb der Partie, keine Noten oder Diagnostik; noch keine adaptive Aufgabenauswahl. 
+
+Tests: `python3 -m unittest test_flower_bank`, `node test_vm.cjs flower`.

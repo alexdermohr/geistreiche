@@ -83,6 +83,25 @@ async function game(hotseat,reader,school=false){
   if(hotseat){await phase('Start');await click('Ja')}else{await phase('Gegnerwahl');await click('Gegner leicht')}
   await phase('Karte');assert.equal(Number(get('Leser')[0]),reader?1:0);
   assert.equal(Number(get('Spieler')),1);
+  if(hotseat&&school==='flower'){
+    const letters=get('BlumenBuchstaben');assert.equal(letters.length,12);
+    const keys=get('BlumenWoerter');assert(keys.length>=400);
+    const enter=async(word)=>{for(const l of word){const idx=letters[Number(get('BlumenNr'))-1].indexOf(l);assert(idx>=0);const old=String(get('Wort'));await click('Blütenblatt '+idx);await wait(()=>get('Wort')===old+l)}};
+    await click('Karte Blume');await phase('Blume');
+    await enter('ENTE');await click('Wort prüfen');await wait(()=>get('Funde1').includes('ENTE')&&get('Wort')==='');
+    assert.equal(Number(get('Honig')),1);
+    await enter('ENTE');await click('Wort prüfen');await wait(()=>get('Wortmeldung')==='Schon gefunden'&&get('Wort')==='');assert.equal(Number(get('Honig')),1);
+    await click('Blume nachher');await wait(()=>Number(get('BlumenNr'))===2);
+    await enter('WALD');await click('Wort prüfen');await wait(()=>get('Funde1').includes('WALD')&&get('Wort')==='');assert.equal(Number(get('Honig')),2);
+    await enter('WELT');await click('Wort prüfen');await wait(()=>get('Wortmeldung')==='Mitte fehlt');assert.equal(get('Wort'),'WELT');
+    await click('Wort leeren');await wait(()=>get('Wort')==='');
+    await click('Zurück');await phase('Karte');assert.equal(Number(get('BlumenNr')),2);
+    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+    assert.equal(Number(get('BlumenNr')),1);assert.deepEqual(get('Funde2'),[]);
+    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+    assert.equal(Number(get('BlumenNr')),2);assert.equal(Number(get('Honig')),2);
+    console.log('PASS independent flower selection, new word, duplicates, required centre, editable input');return;
+  }
   if(hotseat&&school==='guard'){
     const turn=async()=>{await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
     const pass=async()=>{await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
@@ -365,5 +384,5 @@ async function game(hotseat,reader,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete',reader?'reader':'beginner');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={hotseat:()=>game(true,true),solo:()=>game(false,false),school:()=>game(false,false,true),guard:()=>game(true,true,'guard'),humor:()=>game(true,true,'humor'),step:()=>game(true,true,'step'),logical:()=>game(true,true,'logical')};
+const scenarios={hotseat:()=>game(true,true),solo:()=>game(false,false),school:()=>game(false,false,true),guard:()=>game(true,true,'guard'),humor:()=>game(true,true,'humor'),step:()=>game(true,true,'step'),logical:()=>game(true,true,'logical'),flower:()=>game(true,true,'flower')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
