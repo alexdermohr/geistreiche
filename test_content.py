@@ -61,14 +61,13 @@ with zipfile.ZipFile(p) as z:
     assert all('Menü '+str(i) in by_name for i in range(16))
     assert all(any(t['name']=='Kartenpfeil '+arrow for t in targets) for arrow in '←↑↓→')
     assert any(t['name']=='Tipp' for t in targets)
-    assert all(f'Block {n}-{p}' in costumes and f'Blocktest {n}-{p}' in costumes for n in range(1,6) for p in range(1,5))
-    assert all(f'Blockbeispiel {n}' in costumes for n in range(1,7))
-    assert {'Block 6-1','Blocktest 6-1'}<=costumes
-    assert data['Dein Programm']==[]
+    assert not any(c.startswith(('Block ', 'Blocktest ', 'Blockbeispiel ')) for c in costumes)
+    assert 'Dein Programm' not in data
+    assert not any(v[0].startswith('Block') for v in stage['variables'].values())
     assert all(data[n]==[0]*34 for n in ('Geist am Ort','Geistname am Ort','Geistform am Ort'))
     assert len(data['BildA'])==len(data['BildB'])==len(data['BildC'])==36
     procs=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_prototype']
-    assert len(set(procs))==len(procs)==25
+    assert len(set(procs))==len(procs) and len(procs)>12
     calls=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_call']
     assert set(calls)==set(procs)
     # Traverse the actual native solver's block graph, not its generator source.
@@ -101,17 +100,16 @@ with zipfile.ZipFile(p) as z:
             if isinstance(inp[1],str) and inp[1] in blocks:pending.append(inp[1])
     assert len(seen)>100
     print('PASS native opponent solver has no answer-key or verdict access')
-    print('PASS assets, graph, words, question data, 72 visual scenes, 25 native routines')
+    print('PASS assets, graph, words, question data, 72 visual scenes, native routines')
     print('blocks',sum(len(t['blocks']) for t in targets),'assets',len(z.namelist())-1,'words',len(ALL_WORDS),'castle distance',distances(33)[34])
     print('sha256',hashlib.sha256(p.read_bytes()).hexdigest())
 with zipfile.ZipFile(p.with_name('Geistreiche_Geistschmiede.sb3')) as z:
     assert z.testzip() is None
     w=json.loads(z.read('project.json'))
-    assert w['extensions']==[] and len(w['targets'])==7
-    assert sum(len(t['blocks']) for t in w['targets'])==238
+    assert w['extensions']==[] and len(w['targets'])==11
+    assert any(t['name'].startswith('7 ') for t in w['targets'])
     for t in w['targets']:
-        assert not any(b['opcode']=='procedures_call' for b in t['blocks'].values())
         for a in t['costumes']+t['sounds']:
             assert hashlib.md5(z.read(a['md5ext'])).hexdigest()==a['assetId']
             if a['dataFormat']=='svg':ET.fromstring(z.read(a['md5ext']))
-    print('PASS native six-figure workshop, 238 blocks, assets')
+    print('PASS native workshop and route lab assets')

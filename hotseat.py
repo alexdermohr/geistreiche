@@ -4,7 +4,7 @@ parked in a single inactive slot. Physical positions and map ownership remain
 shared and never change perspective. No copy of the game rules.
 """
 from guardians import PERSONAL as GUARD_PERSONAL
-PERSONAL="""Held Klasse Gestalt XP Stufe Honig HonigGenutzt Skill SkillMathe SkillSprache SkillRoute KopfSlot HandSlot FußSlot Entdeckt AnzahlWörter LernRichtig LernVersuche Korrekturen BlockStufe BlockAbschluss BlockSchutzgeistbonus Blüte""".split()+GUARD_PERSONAL+['Lernprofil']
+PERSONAL="""Held Klasse Gestalt XP Stufe Honig Skill SkillMathe SkillSprache SkillRoute KopfSlot HandSlot FußSlot Entdeckt AnzahlWörter LernRichtig LernVersuche Korrekturen Blüte""".split()+GUARD_PERSONAL+['Lernprofil']
 PRIVATE=['Ertrag','BeuteMarke','Gefunden','Beute','FrageZuletzt']
 VARS=['Hotseat','Partei','Startpartei','WechselIndex','WechselWert','AmZug']
 LISTS=['Andere Werte','Wechselliste']+['Andere '+n for n in PRIVATE]
@@ -39,6 +39,6 @@ def install(g):
             b.iff(eq('Startpartei',1),[b.call('Wechsle die aktive Partei')])]
     def handoff():
         return [b.set('Phase','Übergabe'),b.set('Auswahl',0),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),b.showvar('AmZug',False),*[b.showvar(n,False) for n in ('XP','Stufe','Honig','Profilcode')],
-            b.showlist('Beute',False),b.showlist('Gefunden',False),b.showlist('Dein Programm',False),
+            b.showlist('Beute',False),b.showlist('Gefunden',False),
             *g['hud']('start'),b.iff(eq('Partei',1),[b.set('AmZug',join('BLAU: ',v('Held')))],[b.set('AmZug',join('ROT: ',v('Held')))]),*menu('Übergabe',v('AmZug'),'Gib das Gerät weiter.')]
     return initialize,handoff
