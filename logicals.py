@@ -54,15 +54,11 @@ def append_tasks(tasks, pools, question):
         site = puzzle["site"]
         assert 3 <= site <= 30
         task_id = len(tasks)+1
-        instruction = ("Ordne von links nach rechts. " if puzzle["slots"][0].isdigit() else
-                       "Jede Figur bekommt genau eine Karte. ")
-        spoken = puzzle["title"] + ". " + instruction + "Tippe zwei Karten an, um sie zu tauschen. " + " ".join(c[0] for c in puzzle["clues"])
-        # Uniform task IDs and audio keys for the existing rotation. These
-        # placeholder options are never presented; no answer key is used.
+        # Placeholder options are never presented; no answer key is used.
         tasks.append(question(puzzle["title"], ["A","B","C"], 1,
-                              "Alle Hinweise passen.", "Prüfe die Hinweise.", spoken))
+                              "Alle Hinweise passen.", "Prüfe die Hinweise."))
         logicals[task_id] = (puzzle, start)
-        pools[2*(site-1)].append(task_id)
+        pools[site-1].append(task_id)
     return logicals
 
 def native_condition(b, clue):
