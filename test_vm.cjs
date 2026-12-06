@@ -74,6 +74,126 @@ async function game(hotseat,school=false){
   if(!hotseat){await phase('Gegnerwahl');await click('Gegner leicht')}
   await phase('Karte');
   assert.equal(Number(get('Spieler')),1);
+  if(!hotseat&&school==='opponent'){
+    // All fixtures use real map edges and the actual native opponent script.
+    // Override randomness only in this test, so every outcome is reproducible.
+    const marker=rt.targets.find(t=>t.getName()==='Gegner-Ziel');
+    const status=rt.targets.find(t=>t.getName()==='Gegner-Zugmeldung');
+    assert(marker&&status);
+    const publicSprite=n=>/^(Ort \d+ |Held [12]$|Wache \d+$|Zentrale Buchstabiene$|Blütenblatt \d+$|Rundenanzeige$|Reiseanzeige$|Blauer Besitz$|Roter Besitz$|Gegner-Ziel$|Gegner-Zugmeldung$)/.test(n);
+    const active=()=>Number(get('GegnerAnzeige'))>0;
+    const board=()=>stage.sprite.costumes[stage.currentCostume].name;
+    let phases=[],publicFrames=[],caseName='',wantSuccess=true,wantGuardSuccess=true,attemptedInput=false;
+    const oldSet=rt._primitives.data_setvariableto;
+    rt._primitives.data_setvariableto=(a,u)=>{
+      const r=oldSet(a,u);
+      if(active())assert.equal(Number(get('Klick')),0,'Input entered the bot turn');
+      return r;
+    };
+    const oldShow=rt._primitives.looks_show;
+    rt._primitives.looks_show=(a,u)=>{
+      if(active()){
+        const n=u.target.getName();
+        assert.equal(board(),'Karte','Opponent changed the visible backdrop');
+        assert(publicSprite(n),'Private sprite leaked: '+n+' / '+caseName);
+        if(n==='Gegner-Zugmeldung'||n==='Gegner-Ziel')publicFrames.push([n,Number(get('GegnerAnzeige'))]);
+      }
+      return oldShow(a,u);
+    };
+    const oldBackdrop=rt._primitives.looks_switchbackdropto;
+    rt._primitives.looks_switchbackdropto=(a,u)=>{
+      const r=oldBackdrop(a,u);
+      if(active())assert.equal(board(),'Karte','Opponent exposed a task or feedback backdrop');
+      return r;
+    };
+    const oldRandom=rt._primitives.operator_random;
+    rt._primitives.operator_random=(a,u)=>{
+      if(active()){
+        const lo=Number(a.FROM),hi=Number(a.TO);
+        if(lo===1&&hi===100)return 100; // skip candidate override
+        if(get('Phase')==='Logical')return hi; // leave a deterministic candidate unchanged
+        if(lo===1&&hi===3&&get('Phase')==='Aufgabe'){
+          const right=Number(get('Loesung')[Number(get('Aufgabe'))-1]);
+          return wantSuccess?right:right%3+1;
+        }
+        if(lo===1&&hi===3&&get('Phase')==='GeistDuell'){
+          const right=Number(get('GeistRichtig'));
+          return wantGuardSuccess?right:right%3+1;
+        }
+      }
+      return oldRandom(a,u);
+    };
+    const oldWait=rt._primitives.control_wait;
+    const logicalSolutions=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
+      'import json;from logicals import PUZZLES,validate;print(json.dumps([validate(p)[0] for p in PUZZLES]))'],{cwd:__dirname,encoding:'utf8'}));
+    rt._primitives.control_wait=(a,u)=>{
+      if(active()){
+        phases.push(get('Phase'));
+        assert.equal(board(),'Karte');
+        if(!attemptedInput){
+          attemptedInput=true;
+          for(const name of ['Passen','Antwort 1','Geist Antwort 1','Logik Karte 1','Blütenblatt 0','Karte Blume',dest(Number(get('Ort')[1]))]){
+            const t=rt.targets.find(x=>x.getName()===name);assert(t,name);
+            rt.startHats('event_whenthisspriteclicked',null,t);
+          }
+        }
+        if(get('Phase')==='Logical'){
+          const solution=logicalSolutions[Number(get('Aufgabe'))-(get('Loesung').length-logicalSolutions.length)-1];
+          assert(solution); vars.LogikReihe.value=solution.slice();
+          if(!wantSuccess)[vars.LogikReihe.value[0],vars.LogikReihe.value[1]]=[vars.LogikReihe.value[1],vars.LogikReihe.value[0]];
+        }
+      }
+      return oldWait(a,u);
+    };
+    const run=async(name,{origin=2,target=9,owner=0,success=true,guard=false,guardSuccess=true,logical=false}={})=>{
+      caseName=name;wantSuccess=success;wantGuardSuccess=guardSuccess;
+      phases=[];publicFrames=[];attemptedInput=false;
+      assert.equal(Number(get('GegnerAnzeige')),0);
+      // Reset only the fixture state, never the opponent's strategy or native answer checker.
+      vars.Ort.value=[1,origin];vars.Besitz.value=[1,2,...Array(28).fill(0)];
+      for(let n=1;n<=30;n++)if(adjacent(origin,n))get('Besitz')[n-1]=2;
+      get('Besitz')[origin-1]=2;get('Besitz')[target-1]=owner;
+      for(const list of ['GeistArtAmOrt','GeistAAmOrt','GeistBAmOrt'])vars[list].value=Array(30).fill(0);
+      if(guard){get('GeistArtAmOrt')[target-1]=1;get('GeistAAmOrt')[target-1]=2;get('GeistBAmOrt')[target-1]=3;}
+      vars.GegnerLetztesZiel.value=0;
+      const slot=30+target-1;
+      get('Versuche')[slot]=0;
+      if(logical){
+        const offset=Number(get('Aufgabenoffset')[target-1])-1;
+        const count=Number(get('Aufgabenzahl')[target-1]);
+        const ids=get('Aufgabenpool').slice(offset,offset+count);
+        const index=ids.findIndex(id=>Number(get('LogikAnzahl')[Number(id)-1])>0);
+        assert(index>=0);get('Versuche')[slot]=index;
+      }
+      const before=Number(get('Zug'));
+      await click('Passen');
+      await wait(()=>Number(get('Zug'))===before+2&&Number(get('Spieler'))===1&&get('Phase')==='Karte'&&!status.visible&&!marker.visible,25000);
+      assert.equal(Number(get('GegnerLetztesZiel')),target,name);
+      assert.equal(board(),'Karte');
+      const captured=owner!==2&&success&&(!guard||guardSuccess);
+      const result=owner===2?6:captured?4:5;
+      assert(publicFrames.some(([n,v])=>n==='Gegner-Zugmeldung'&&v===1),name+' missing turn notice');
+      assert(publicFrames.some(([n,v])=>n==='Gegner-Ziel'&&v===(owner===2?2:3)),name+' missing visible target');
+      assert(publicFrames.some(([n,v])=>n==='Gegner-Ziel'&&v===result),name+' missing visible outcome');
+      assert(publicFrames.some(([n,v])=>n==='Gegner-Zugmeldung'&&v===result),name+' missing result notice');
+      assert.equal(Number(get('Ort')[1]),owner===2||captured?target:origin);
+      assert.equal(Number(get('Besitz')[target-1]),captured?2:owner);
+      if(guard)assert.equal(Number(get('GeistArtAmOrt')[target-1]),captured?0:1);
+      assert(attemptedInput);
+      if(logical)assert(phases.includes('Logical'));
+      if(guard)assert(phases.includes('GeistDuell'));
+      assert(!rt.targets.some(t=>t.visible&&/^Antwort \d+$|^Logik Karte |^Geist Antwort /.test(t.getName())));
+      console.log('PASS private opponent '+name);
+    };
+    await run('owned movement',{owner:2});
+    await run('neutral capture');
+    await run('failed enemy attack',{owner:1,success:false});
+    await run('guard repels attack',{owner:1,guard:true,guardSuccess:false});
+    await run('guard overcome',{owner:1,guard:true});
+    await run('logical capture',{origin:8,target:24,logical:true});
+    await run('logical attack fails',{origin:8,target:24,logical:true,success:false});
+    return;
+  }
   if(hotseat&&school==='flower'){
     const letters=get('BlumenBuchstaben');assert.equal(letters.length,12);
     const keys=get('BlumenWoerter');assert(keys.length>=400);
@@ -410,5 +530,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower')};
+const scenarios={opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
