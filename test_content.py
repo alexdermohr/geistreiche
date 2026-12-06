@@ -97,11 +97,20 @@ with zipfile.ZipFile(p) as z:
 with zipfile.ZipFile(p.with_name('Geistreiche_Geistschmiede.sb3')) as z:
     assert z.testzip() is None
     w=json.loads(z.read('project.json'))
-    assert w['extensions']==[] and len(w['targets'])==7
-    assert sum(len(t['blocks']) for t in w['targets'])==238
+    assert w['extensions']==[]
+    workshop={t['name']:t for t in w['targets']}
+    assert {'1 Günther','2 Paketgans','3 Muffins','4 Glühbirne','5 Drachen','6 Dein Schutzgeist','7 Wegfinder','Rechengeist (B)','Quizgeist (Q)','Labor wechseln'}<=workshop.keys()
+    assert {c['name'] for c in workshop['Stage']['costumes']}=={'Werkstatt','Routenlabor'}
+    assert any(v[0]=='Wegpunkte' for v in workshop['Stage']['lists'].values())
     for t in w['targets']:
-        assert not any(b['opcode']=='procedures_call' for b in t['blocks'].values())
+        blocks=t['blocks']
+        procs={b['mutation']['proccode'] for b in blocks.values() if b['opcode']=='procedures_prototype'}
+        calls={b['mutation']['proccode'] for b in blocks.values() if b['opcode']=='procedures_call'}
+        assert calls==procs
+        for k,b in blocks.items():
+            for child in [b['next']]+[i[1] for i in b['inputs'].values() if isinstance(i[1],str)]:
+                if child is not None:assert child in blocks and blocks[child]['parent']==k,(t['name'],k,child)
         for a in t['costumes']+t['sounds']:
             assert hashlib.md5(z.read(a['md5ext'])).hexdigest()==a['assetId']
             if a['dataFormat']=='svg':ET.fromstring(z.read(a['md5ext']))
-    print('PASS native six-figure workshop, 238 blocks, assets')
+    print('PASS native workshop, independent routes, procedure links and assets')
