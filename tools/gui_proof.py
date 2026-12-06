@@ -1,143 +1,85 @@
-"""Experimental real TurboWarp UI probe; only public project and touch events.
-No VM state writes or solution-key access. Screenshots include actual DOM monitors.
+"""Real TurboWarp browser acceptance; use local SB3 bytes via a scoped route.
+No VM state writes or solution-key access. All interaction uses actual stage
+touch events; native block edits are tested separately in the Scratch VM.
 """
+import argparse
 from pathlib import Path
 from urllib.parse import urlencode
-import io, json, os, re, time, zipfile
-from PIL import Image
 from playwright.sync_api import sync_playwright
+import time
 
-OUT = Path("gui-evidence")
-OUT.mkdir(exist_ok=True)
-BASE = os.environ.get("PROJECT_SHA", os.environ["GITHUB_SHA"])
-URL = "https://turbowarp.org/?" + urlencode({"project_url": f"https://raw.githubusercontent.com/alexdermohr/geistreiche/{BASE}/Geistreiche.sb3"})
-with zipfile.ZipFile("Geistreiche.sb3") as z:
-    stage = json.loads(z.read("project.json"))["targets"][0]
-    lists = {v[0]: v[1] for v in stage["lists"].values()}
-    i = lists["Namen"].index("Konfettiwerk")
-    target = (48 + 6*lists["X"][i], 43 + 6*lists["Y"][i])
-
+parser=argparse.ArgumentParser()
+parser.add_argument('--project',type=Path,default=Path('Geistreiche.sb3'))
+parser.add_argument('--out',type=Path,default=Path('gui-evidence'))
+parser.add_argument('--chromium')
+parser.add_argument('--width',type=int,default=1180)
+parser.add_argument('--height',type=int,default=820)
+parser.add_argument('--start-only',action='store_true')
+args=parser.parse_args()
+args.out.mkdir(parents=True,exist_ok=True)
+project=args.project.resolve()
+local='https://raw.githubusercontent.com/alexdermohr/geistreiche/local-test/Geistreiche.sb3'
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(headless=True, args=["--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
-    context = browser.new_context(viewport={"width":1180,"height":820}, device_scale_factor=1, has_touch=True, locale="en-US")
-    page = context.new_page()
-    page.set_default_timeout(12000)
-    page.on("pageerror", lambda e: print("PAGE ERROR:", str(e)[:500], flush=True))
+    options=dict(headless=True,args=['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+    if args.chromium:options['executable_path']=args.chromium
+    browser=pw.chromium.launch(**options)
+    context=browser.new_context(viewport={'width':args.width,'height':args.height},device_scale_factor=1,has_touch=True,locale='de-DE')
+    page=context.new_page()
+    page.route(local,lambda r:r.fulfill(path=project,content_type='application/octet-stream',headers={'Access-Control-Allow-Origin':'*'}))
+    page.on('pageerror',lambda e: print('PAGE ERROR:',str(e)[:400],flush=True))
     def box():
-        for _ in range(80):
-            candidates = [b for x in page.locator("canvas").all() if (b:=x.bounding_box()) and b["width"]>=300 and b["height"]>=225 and abs(b["width"]/b["height"]-4/3)<.03]
-            if candidates:
-                return max(candidates,key=lambda b:b["width"]*b["height"])
-            page.wait_for_timeout(250)
-        raise RuntimeError("no visible 4:3 stage canvas")
-    def tap(x,y, delay=650):
+        for _ in range(120):
+            candidates=[b for x in page.locator('canvas').all() if (b:=x.bounding_box()) and b['width']>=240 and b['height']>=180 and abs(b['width']/b['height']-4/3)<.03]
+            if candidates:return max(candidates,key=lambda b:b['width']*b['height'])
+            page.wait_for_timeout(200)
+        raise AssertionError('No stage canvas')
+    def tap(x,y,delay=160):
         b=box()
-        page.touchscreen.tap(b["x"]+b["width"]*x/480,b["y"]+b["height"]*y/360)
+        page.touchscreen.tap(b['x']+b['width']*x/480,b['y']+b['height']*y/360)
         page.wait_for_timeout(delay)
-    def stage_text():
-        return page.locator("body").inner_text()
-    def wait_text(s, timeout=16000):
+    def wait_text(s,timeout=20000):
         end=time.monotonic()+timeout/1000
         while time.monotonic()<end:
-            if s in stage_text(): return
-            page.wait_for_timeout(250)
-        raise AssertionError(f"visible text {s!r} absent; text={stage_text()[:1000]!r}")
+            if s in page.locator('body').inner_text():return
+            page.wait_for_timeout(100)
+        raise AssertionError(f'Visible text {s!r} absent; {page.locator("body").inner_text()[:1000]!r}')
     def snap(name):
-        b=box()
-        img=Image.open(io.BytesIO(page.screenshot(clip=b))).convert("RGB")
-        img.save(OUT/(name+".png"))
-        img.thumbnail((600,450))
-        img.save(OUT/(name+".jpg"),quality=68,optimize=True)
-        print(name, "stage", b, "text:", stage_text()[:1500].replace("\n"," | "), flush=True)
-    def color(expected, timeout=8000, x=9.6, y=36):
-        end=time.monotonic()+timeout/1000
-        e=tuple(bytes.fromhex(expected))
-        while time.monotonic()<end:
-            im=Image.open(io.BytesIO(page.screenshot(clip=box()))).convert("RGB")
-            p=im.getpixel((int(im.width*x/480),int(im.height*y/360)))
-            if max(abs(x-y) for x,y in zip(p,e))<18:return
-            page.wait_for_timeout(300)
-        raise AssertionError(f"expected background {e}, observed {p}")
-    try:
-        page.goto(URL, wait_until="domcontentloaded",timeout=60000)
-        box()
-        full=page.locator('img[alt="Enter full screen mode"]').first
-        if full.count() and full.is_visible():
-            full.click()
-            page.wait_for_timeout(500)
-        flag=page.locator('img[class*="green-flag_green-flag"], img[title="Go"]').first
-        flag.wait_for(state="visible",timeout=60000)
-        started=time.monotonic()
-        flag.click()
-        color("e5c27a",timeout=30000,x=35,y=240)
-        print("START_READY_SECONDS",round(time.monotonic()-started,2),flush=True)
-        snap("01-start")
-        if os.environ.get("START_ONLY"): browser.close(); raise SystemExit(0)
-        tap(131,247)
-        wait_text("Buchstabiene", timeout=25000)
-        snap("02-intro")
-        tap(384,329)
-        color("695d86",timeout=35000,x=440,y=132)
-        snap("03-map")
-        tap(24,275)
-        color("695d86",x=8,y=267)
-        snap("04-muted")
-        tap(456,140)
-        color("e5c27a",x=335,y=314)
-        snap("05-inventory")
-        tap(349,319)
-        color("695d86",timeout=35000,x=440,y=132)
-        tap(456,230)
-        wait_text("Gelernt:")
-        color("e5c27a",x=55,y=304)
-        snap("06-code")
-        tap(131,304)
-        color("695d86",timeout=35000,x=440,y=132)
-        tap(456,320)
-        wait_text("Lerne zuerst CODE")
-        color("e5c27a",x=336,y=314)
-        snap("07-geistschmiede")
-        tap(384,329)
-        color("695d86",timeout=35000,x=440,y=132)
-        tap(24,128)
-        color("334d41")
-        snap("08-hive")
-        letters={"E":(322,160),"K":(322,105),"A":(370,132),"R":(370,188),"T":(322,215)}
-        for letter in "KARTE": tap(*letters[letter],delay=220)
-        snap("09-word")
-        tap(301,324)
-        wait_text("+1 Honig")
-        snap("10-word-found")
-        tap(418,324)
-        color("695d86",timeout=35000,x=440,y=132)
-        tap(*target,delay=1500)
-        wait_text("Konfettiwerk",timeout=25000)
-        snap("11-briefing")
-        tap(240,154)
-        for q in range(2):
-            wait_text("Deine Zahl")
-            snap(f"12-question-{q+1}")
-            t=stage_text().replace("\n"," ")
-            m=re.search(r"(\d+) Gnome brauchen je (\d+) Schrauben",t)
-            n=re.search(r"(\d+) Kekse für (\d+) Gänse",t)
-            if m: answer=int(m[1])*int(m[2])
-            elif n: answer=int(n[1])//int(n[2])
-            else: raise AssertionError("Unrecognized displayed math task: "+t[:1200])
-            inputs=page.locator('input:visible').all()
-            b=box()
-            fields=[x for x in inputs if (r:=x.bounding_box()) and b["x"]-2 <= r["x"] < b["x"]+b["width"] and b["y"] <= r["y"] < b["y"]+b["height"]]
-            assert len(fields)==1, f"expected one stage answer field, got {len(fields)}"
-            fields[0].fill(str(answer))
-            fields[0].press("Enter")
-            wait_text("Lösung:")
-            snap(f"13-feedback-{q+1}")
-            tap(384,329)
-        color("695d86",timeout=60000,x=440,y=132)
-        assert re.search(r"Runde\s+2(?:\s|$)",stage_text()),stage_text()[:1000]
-        snap("14-after-turn")
-        print("GUI flow completed; inspect screenshots for exact visual layout and round/ownership.",flush=True)
-    except Exception:
-        page.screenshot(path=str(OUT/"failure-page.png"))
-        raise
-    finally:
-        browser.close()
+        b=box();page.screenshot(path=args.out/(name+'.png'),clip=b)
+        print(name,'stage',b,'monitors',page.locator('body').inner_text().split('TurboWarp ist')[0].replace('\n',' | '),flush=True)
+    def word(s):
+        positions={'E':(240,202),'K':(283,202),'A':(262,165),'R':(218,165),'T':(197,202),'N':(218,239),'S':(262,239)}
+        for letter in s:tap(*positions[letter])
+        wait_text(s);tap(261,287)
+    page.goto('https://turbowarp.org/?'+urlencode({'project_url':local}),wait_until='domcontentloaded',timeout=60000)
+    flag=page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first
+    flag.wait_for(state='visible',timeout=60000)
+    full=page.locator('img[alt="Enter full screen mode"]').first
+    if full.count() and full.is_visible():full.click();page.wait_for_timeout(500)
+    flag.click();page.wait_for_timeout(4000);snap('01-start')
+    tap(131,202);wait_text('Hilf Summse');snap('02-region')
+    word('KARTE');wait_text('Neu! +1 Honig');snap('03-word')
+    tap(77,163);wait_text('1/4: 3 Körbe mit je 4.');snap('04-muffin')
+    word('ENTE');wait_text('Neu! +1 Honig')
+    word('SEE');wait_text('Neu! +1 Honig')
+    snap('05-during-task-words')
+    tap(190,334);wait_text('Vergleiche 3 Körbe. Was ist gleich?');snap('06-help1')
+    tap(240,334);wait_text('Gib jedem Korb einen Muffin.');snap('07-help2')
+    tap(290,334);wait_text('Eine Verteilrunde braucht 3 Muffins.');snap('08-help3')
+    tap(190,334);wait_text('Vergleiche 3 Körbe. Was ist gleich?')
+    assert '1/4: 3 Körbe mit je 4.' in page.locator('body').inner_text()
+    if args.start_only:
+        browser.close();raise SystemExit(0)
+    for r in range(1,5):
+        wait_text(f'{r}/4:')
+        for x,y in [(47,141),(47,231),(370,141)]:
+            for _ in range(4):tap(x,y,120)
+        tap(390,288);wait_text({1:'12 = 3 × 4 + 0',2:'12 = 3 × 4 + 0',3:'14 = 3 × 4 + 2',4:'14 = 4 × 3 + 2'}[r])
+        snap(f'09-muffin-round-{r}')
+        tap(384,329,350)
+    wait_text('Dorf: 3 Boxen');snap('10-packed')
+    tap(403,293);wait_text('Weiler: Feld 7.');snap('11-route')
+    tap(32,232);wait_text('Die Paketgans ist zurück!');snap('12-arrival')
+    tap(384,329,350);wait_text('Lieferung beendet');snap('13-restored')
+    tap(77,330,350);wait_text('Lernaufgaben geschafft.');snap('14-end')
+    print('PASS real browser touch mission including words, hints, four learning rounds, route and return',flush=True)
+    browser.close()

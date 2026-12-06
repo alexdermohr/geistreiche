@@ -1,3 +1,5 @@
+> Historischer Vergleichsstand: Die Messungen beziehen sich auf die frühere 32-Stätten-Kampagne mit damaliger Honig-/XP-Ökonomie. Sie sind keine Abnahme der Paketgans-Region oder der neuen Honigregeln. Der native Simulationsdriver bleibt als Vergleichsgrundlage erhalten.
+
 # Strategie- und Balanceuntersuchung (6. Dezember 2026)
 
 Basis: f4c9539dd2d99d0d171378b45750eff5933889d9, native Scratch-Spielregie 0.8.

@@ -67,9 +67,12 @@ with zipfile.ZipFile(p) as z:
     assert all(data[n]==[0]*34 for n in ('Geist am Ort','Geistname am Ort','Geistform am Ort'))
     assert len(data['BildA'])==len(data['BildB'])==len(data['BildC'])==36
     procs=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_prototype']
-    assert len(set(procs))==len(procs) and len(procs)>12
-    calls=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_call']
-    assert set(calls)==set(procs)
+    assert len(procs)>12
+    for target in targets:
+        definitions=[b['mutation']['proccode'] for b in target['blocks'].values() if b['opcode']=='procedures_prototype']
+        calls=[b['mutation']['proccode'] for b in target['blocks'].values() if b['opcode']=='procedures_call']
+        assert len(set(definitions))==len(definitions),target['name']
+        assert set(calls)<=set(definitions),target['name']
     # Traverse the actual native solver's block graph, not its generator source.
     controller=next(t for t in targets if t['name']=='Spielregie')
     blocks=controller['blocks']

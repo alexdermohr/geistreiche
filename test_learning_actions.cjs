@@ -26,7 +26,7 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const arrange=async(target)=>{for(let i=1;i<=4;i++)while(counts()[i-1]>target[i-1])await sub(i);for(let i=1;i<=4;i++)while(counts()[i-1]<target[i-1])await add(i)};
  const check=async(ok,msg)=>{const old=num('LernVersuche');await action('Muffin Prüfen',()=>num('LernVersuche')===old+1);assert.equal(num('AntwortOK'),ok);assert(String(get('MuffinMeldung')).includes(msg),get('MuffinMeldung'))};
  const next=async(round)=>{await wait(()=>num('Weiter')===1&&find('Weiter').visible);click('Weiter');if(round<=4)await wait(()=>num('MuffinRunde')===round&&num('AntwortOK')===0&&find('Muffin Prüfen').visible)};
- await action('Muffin Tipp',()=>String(get('MuffinMeldung')).includes('jedem'));assert.equal(num('LernVersuche'),attempts);
+ await action('Muffin Tipp',()=>get('MuffinMeldung')===get('MuffinInfo'));assert.equal(num('LernVersuche'),attempts);
  await check(0,'Vorrat');await arrange([5,4,3,0]);await check(0,'Vergleiche');await arrange([4,4,4,0]);await check(1,'12 = 3 × 4 + 0');console.log('PASS groups, incorrect equal-total distribution, repair, free hint');await next(2);
  await arrange([4,4,4,0]);await check(1,'12 = 3 × 4 + 0');console.log('PASS fair division');await next(3);
  await arrange([5,5,4,0]);await check(0,'Rest zurück');await arrange([4,4,4,0]);assert.equal(counts()[4],2);await check(1,'14 = 3 × 4 + 2');console.log('PASS division with remainder and corrective feedback');await next(4);

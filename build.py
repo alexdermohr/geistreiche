@@ -10,6 +10,7 @@ import guardians as gd
 import opponent as op
 import learning as le
 import paketgans as pg
+import native_creative as nc
 ROOT=Path(__file__).resolve().parent
 assets={}
 def svg(w,h,body):return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>'
@@ -51,10 +52,10 @@ def music_score():
     return dict(name='Morgenfeder',assetId=h,md5ext=h+'.wav',dataFormat='wav',format='',rate=rate,sampleCount=n)
 MUSIC=music_score()
 V="""Phase Runde Blau Rot XP Stufe Honig Held Klasse Gestalt Modus Auswahl Ansicht Seite BX BY RX RY BOrt ROrt Start Ziel SeiteAkteur Akteur Knoten Nachbar Kante Index Kopf EndeIndex Cursor Punkt WegX WegY VonX VonY ReiseSchritt ReiseLänge PfadOK Sattel Zielwert BestWert BestZiel GrenzWert Besuch Besitzer Schutzgeist Bedarf Anzahl Treffer Fehler Reparatur Extra HilfeWahl AntwortOK Gewonnen Sieg Art Fach FrageID AltFrage AntwortArt AufgabenKey Zusatz A B C D Lösung Text1 Text2 Erklärung Hinweis Eingabe Fehlerwort I J AnzahlWörter LernRichtig LernVersuche Korrekturen Limit Skill SkillMathe SkillSprache SkillRoute Entdeckt KopfSlot HandSlot FußSlot BesitzVorschau Meldung Ortsinfo RückzugOrt ProfilGeladen ProfilWunsch ProfilGültig ProfilEingabe ProfilTeil ProfilIndex ProfilZeichen ProfilZahl ProfilSumme Musik AntwortText KlickAntwort FrageIndex Akzeptiert Kandidat BestAlter BestFrage AuswahlStart AufgabenBild BildIndex BildDaten PX PY NX NY Schritte Schrittlimit Raster Abbruch Profilcode WerkA WerkB WerkOp Weiter DialogText DialogWort DialogPuffer DialogNr DialogIndex Dialog1 Dialog2 Dialog3 Dialog4 Dialog5 FeedbackLösung Aufgabe ProfilSichtbar MenüArt MenüAktiv MenüWahl MenüErlaubt MenüNr MenüInfo MenüInfo2 Schnellstart HainAktion HainPuffer HainZeile1 HainZeile2 ProfilBlau ProfilRot ErgebnisBlau ErgebnisRot""".split()
-V+=hs.VARS+gd.VARS+op.VARS+le.VARS+pg.VARS+['Blüte','Blütenzeichen','Blütenlimit','Pangramm','TippStufe','TippWahl','TippPhase','TippDrei']
+V+=hs.VARS+gd.VARS+op.VARS+le.VARS+pg.VARS+nc.VARS+['Blüte','Blütenzeichen','Blütenlimit','Pangramm','TippStufe','TippWahl','TippPhase','TippDrei']
 vars={n:'v'+str(i) for i,n in enumerate(V)}
 L="""X Y Namen Typ FachID Besitz Schutz Ertrag BeuteMarke N1 N2 N3 N4 N5 Eltern Distanz FachBesitz Warteschlange Route Wortliste WortAnzeige Gefunden Beute FragenBenutzt FrageLösung FrageErklärung FrageTyp FrageAlternativen FrageZuletzt BildA BildB BildC Profilteile Gestalten Klassen""".split()
-L+=hs.LISTS+gd.LISTS+gd.SCRATCH_LISTS+op.LISTS+le.LISTS+pg.LISTS+['Blüten']
+L+=hs.LISTS+gd.LISTS+gd.SCRATCH_LISTS+op.LISTS+le.LISTS+pg.LISTS+nc.LISTS+['Blüten']
 lists={n:'l'+str(i) for i,n in enumerate(L)}
 messages={}
 lid=lists['Beute']
@@ -282,7 +283,6 @@ def title_screen():
         body+=f'<g transform="translate({x} {y})"><ellipse cy="28" rx="57" ry="12" fill="#3c5956" opacity=".3"/><path d="M-46-17V-40L-36-54L-26-40V-11H26V-40L36-54L46-40V26H-46Z" fill="#c6bd9f" stroke="#51696a" stroke-width="2"/><path d="M-48-39L-36-58L-24-39M24-39L36-58L48-39" fill="{col}" stroke="#51696a" stroke-width="2"/><path d="M-10 26V9Q0-2 10 9V26Z" fill="#53686b"/><path d="M0-12V-44L23-36L0-28" fill="{col}" stroke="#51696a" stroke-width="2"/></g>'
     body+='<g transform="translate(240 164)"><circle r="49" fill="#f3d37d" opacity=".23"/><circle r="38" fill="#f3d37d" opacity=".20"/><path d="M-38-25L-22-9L0-34L22-9L38-25L29 21H-29Z" fill="#f4ce72" stroke="#9e7a43" stroke-width="3"/><rect x="-28" y="13" width="56" height="10" rx="3" fill="#e1ae55" stroke="#9e7a43"/><circle cy="3" r="8" fill="#b68eae" stroke="#936e8b"/></g>'
     body+=rect(20,21,440,88,'#243b4a',10,'#c4a66f')+txt(240,62,'GEISTREICHE',35,'#f3d38e',700,'middle')+txt(240,86,'BEKÄMPFT DIE ENTGEISTERUNG',16,'#fff2d6',700,'middle')
-    body+=rect(20,204,440,28,'#243b4a',7,'#c4a66f')+txt(240,223,'Rette den Mittwoch mit Wissen!',16,'#f1d08a',700,'middle')
     return asset('Start',svg(480,360,body))
 backs += [
 title_screen(),
@@ -545,7 +545,7 @@ initial={
 initial.update({n:[] for n in hs.LISTS+gd.SCRATCH_LISTS})
 initial.update({n:[0]*34 for n in gd.LISTS})
 initial.update(le.initial_data())
-initial.update({n:[] for n in pg.LISTS})
+initial.update({n:[] for n in pg.LISTS+nc.LISTS})
 initial.update(Gestalten=['Eule','Waschbär','Gans'],Klassen=['Zahlenritter','Wortmagier','Entdecker'])
 for k in range(5):initial['N'+str(k+1)]=[a[k] if k<len(a) else 0 for a in adj]
 # Single writer controller.
@@ -595,7 +595,7 @@ def register_menu(name,title,buttons,*,backdrop=None,headings=(),disabled=()):
             if btn[0] in disabled:body+=menu_button(btn,True)
         backs.append(asset(backdrop,svg(480,360,body)))
     MENUS[name]=(backdrop,buttons)
-register_menu('Start','',[(7,'Paketgans · sofort',131,202,211,38,True),(8,'Paketgans · Held',349,202,211,38,False)]+menu_rows([(1,'Schulmission · sofort',True),(2,'Kampagne',False),
+register_menu('Start','',[(7,'Paketgans · sofort',131,202,211,38,True),(8,'Paketgans · eigener Held',349,202,211,38,False)]+menu_rows([(1,'Schulmission · sofort',True),(2,'Kampagne',False),
     (3,'Profil laden',False),(4,'Schulmission / eigener Held',False),(5,'Zu zweit · kurz',False),(6,'Zu zweit · Kampagne',False)],2,247,44,height=38),backdrop='Start')
 register_menu('Held','Deine Spielfigur',[
     *[(i,name,95+145*(i-1),161,137,40,False) for i,name in enumerate(('Eule','Waschbär','Gans'),1)],
@@ -914,7 +914,8 @@ def parc_question():
     b.iff(gt('SkillRoute',0),[b.change('Schrittlimit',b.times(v('SkillRoute'),2))]),
     b.set('PX',1),b.set('PY',1),b.set('Schritte',0),b.set('Abbruch',0),b.set('AntwortOK',0),b.showvar('Schritte'),b.showvar('Schrittlimit'),
     *advance(),
-    b.set('Phase','Parcours'),b.until(done(),[
+    *nc.reset(globals()),b.showvar('GansMeldung'),b.set('Phase','Parcours'),b.until(done(),[
+        b.iff(eq('GansAnfrage',1),nc.run_plan(globals(),valid),[b.iff(eq('GansAnfrage',0),[
         b.set('NX',v('PX')),b.set('NY',v('PY')),
         b.iff(b.key('left arrow'),[b.change('NX',-1)]),b.iff(b.key('right arrow'),[b.change('NX',1)]),
         b.iff(b.key('up arrow'),[b.change('NY',-1)]),b.iff(b.key('down arrow'),[b.change('NY',1)]),
@@ -922,9 +923,9 @@ def parc_question():
             b.set('NX',b.plus(1,b.floor(b.div(b.plus(b.rep('sensing_mousex'),168),48)))),
             b.set('NY',b.plus(1,b.floor(b.div(b.minus(94,b.rep('sensing_mousey')),40))))]),
         b.iff(b.key('space'),[b.set('Abbruch',1)]),
-        b.iff(valid(),[b.set('PX',v('NX')),b.set('PY',v('NY')),b.change('Schritte',1),b.wait(.15)]),b.wait(.025)
+        b.iff(valid(),[b.set('PX',v('NX')),b.set('PY',v('NY')),b.change('Schritte',1),b.wait(.15)])])]),b.wait(.025)
     ]),b.iff(both(eq('PX',7),eq('PY',5)),[b.set('AntwortOK',1),b.change('LernRichtig',1),b.play('Fanfare')],[b.play('Versuch')]),
-    b.change('LernVersuche',1),b.set('Phase','Rückmeldung'),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.dynback(join('Reaktion 1-',v('AntwortOK'))),
+    b.change('LernVersuche',1),b.set('Phase','Rückmeldung'),b.showvar('Schritte',False),b.showvar('Schrittlimit',False),b.showvar('GansMeldung',False),b.dynback(join('Reaktion 1-',v('AntwortOK'))),
     b.iff(eq('AntwortOK',1),dialog_lines('Paket zugestellt!'),dialog_lines('Plane einen Umweg um die Mauern.')),*advance(),*hide_dialog(),b.set('Phase','Aufgabe')]
 def question():
     return [*hud('task'),b.set('TippStufe',0),b.set('TippDrei','Schreibe die Angaben und die gesuchte Größe getrennt auf.'),b.set('Aufgabe',join(v('EndeIndex'),'/',v('Anzahl'))),
@@ -1246,10 +1247,10 @@ for side,x,y,co,name in [(1,'BX','BY',hero_cost,'Held'),(2,'RX','RY',[enemy_cost
         q.iff(q.both(is_map(q),in_page(q,xx,yy)),[
             *draw_coord(q,xx,yy),q.iff(q.eq(q.var('Ansicht'),0),[q.new('looks_setsizeto',{'SIZE':38})],[q.new('looks_setsizeto',{'SIZE':58})]),
             q.iff(q.eq(q.var('Hotseat'),1),[q.iff(q.eq(q.var('Partei'),side),[q.dynco(q.join('',q.var('Gestalt')))],[q.dynco(q.join('',q.item('Andere Werte',hs.PERSONAL.index('Gestalt')+1)))])],([q.dynco(q.join('',q.var('Gestalt')))] if side==1 else [q.dynco(1)])),q.visible(True)
-        ],([q.iff(q.both(q.eq(q.var('PaketAktiv'),1),q.eq(q.var('Phase'),'Paketkarte')),[q.go(-167,96),q.new('looks_setsizeto',{'SIZE':85}),q.visible(True)],[q.visible(False)])] if side==1 else [q.visible(False)])),q.wait(.035)])])
+        ],([q.iff(q.both(q.eq(q.var('PaketAktiv'),1),q.eq(q.var('Phase'),'Paketkarte')),[q.go(-163,-78),q.new('looks_setsizeto',{'SIZE':85}),q.visible(True)],[q.visible(False)])] if side==1 else [q.visible(False)])),q.wait(.035)])])
+    nc.hero_script(q,lambda:q.either(q.eq(q.var('Phase'),'Karte'),q.eq(q.var('Phase'),'Paketkarte')),side)
     if side==1:
-        h=q.hat('event_whenkeypressed',[q.iff(q.eq(q.var('PaketAktiv'),1),[q.say('Ich bin bereit für die Paketgans!',2)])],850,40,{'KEY_OPTION':['f',None]})
-        q.mark(h,'Dein Held: Ändere das Kostüm und dieses echte Scratch-Skript. Drücke F zum Testen.')
+        q.hat('event_whenflagclicked',[q.waituntil(q.eq(q.var('PaketAktiv'),1)),q.dynco(q.join('',q.var('Gestalt')))],850,40)
     targets.append(sprite(name,q,co,layer=40+side))
 # Physical landmark for the exclusive word garden, close to the home castle.
 q=B()
@@ -1262,6 +1263,7 @@ q.hat('event_whenthisspriteclicked',[q.iff(q.both(q.eq(q.var('Phase'),'Karte'),q
 targets.append(sprite('Buchstabenhain',q,bee,layer=43))
 q=B()
 q.hat('event_whenflagclicked',[q.visible(False),q.forever([q.iff(q.eq(q.var('Phase'),'Parcours'),[q.go(q.plus(-144,q.times(48,q.minus(q.var('PX'),1))),q.minus(74,q.times(40,q.minus(q.var('PY'),1)))),q.new('looks_setsizeto',{'SIZE':72}),q.visible(True)],[q.visible(False)]),q.wait(.025)])])
+nc.route_script(q)
 targets.append(sprite('Paketgans',q,hero_art('Postgans','#d0a252',3),layer=44))
 # The map and touch garden project the same selected flower; no separate letter state.
 q=B()
@@ -1319,7 +1321,7 @@ targets.append(sprite('Weiter',q,[button,retry,start_button],layer=119))
 # Optional export, no further required acknowledgement at the end.
 q=B()
 code_art=asset('Profilcode',svg(164,39,rect(1,1,162,37,'#e5c27a',8,'#ac9453')+txt(82,25,'Profilcode',16,'#203744',700,'middle')),82,19.5)
-q.hat('event_whenflagclicked',[q.go(144,-149),q.forever([q.iff(q.both(q.eq(q.var('Phase'),'Ende'),q.eq(q.var('Hotseat'),0)),[q.visible(True)],[q.visible(False)]),q.wait(.025)])])
+q.hat('event_whenflagclicked',[q.go(144,-149),q.forever([q.iff(q.both(q.both(q.eq(q.var('Phase'),'Ende'),q.eq(q.var('Hotseat'),0)),q.eq(q.var('PaketAktiv'),0)),[q.visible(True)],[q.visible(False)]),q.wait(.025)])])
 q.hat('event_whenthisspriteclicked',[q.iff(q.eq(q.var('Phase'),'Ende'),[q.iff(q.eq(q.var('ProfilSichtbar'),0),[q.set('ProfilSichtbar',1),q.showvar('Profilcode')],[q.set('ProfilSichtbar',0),q.showvar('Profilcode',False)])])],400,40)
 targets.append(sprite('Profilcode anzeigen',q,code_art,layer=118))
 for side,label,x in [(1,'Blau',-114),(2,'Rot',114)]:
@@ -1385,6 +1387,7 @@ monitor.append(dict(id=lists['Gefunden'],mode='list',opcode='data_listcontents',
 monitor.append(dict(id=lists['Beute'],mode='list',opcode='data_listcontents',params={'LIST':'Beute'},spriteName=None,value=[],width=280,height=108,x=90,y=202,visible=False))
 monitor.extend(le.monitors(globals()))
 monitor.extend(pg.monitors(globals()))
+monitor.append(dict(id=vars['GansMeldung'],mode='large',opcode='data_variable',params={'VARIABLE':'GansMeldung'},spriteName=None,value='',width=0,height=0,x=18,y=320,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True))
 controller=sprite('Spielregie',b,asset('Regie',svg(1,1,''),0,0),SOUNDS,1)
 project=dict(targets=[stage,controller]+targets,monitors=monitor,extensions=[],meta=dict(semver='3.0.0',vm='0.2.0',agent='Geistreiche native Scratch generator'))
 # Validate every reference and asset, including exact incoming parent edges.

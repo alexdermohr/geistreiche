@@ -28,18 +28,21 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
  }
  console.log('PASS three staged hints and repeat without payment or task mutation');
 
+ async function pack(){
  for(const [r,counts] of [[1,[4,4,4,0]],[2,[4,4,4,0]],[3,[4,4,4,0]],[4,[4,4,4,0]]]){
    await wait(()=>phase()==='Muffinbank'&&num('MuffinRunde')===r&&num('AntwortOK')===0);
    assert(find('Zentrale Buchstabenblume').visible);
    for(let i=1;i<=4;i++)for(let n=0;n<counts[i-1];n++){const old=Number(get('MuffinKörbe')[i-1]);await action('Muffin Korb '+i,()=>Number(get('MuffinKörbe')[i-1])===old+1)}
    const attempts=num('LernVersuche');await click('Muffin Prüfen');await wait(()=>num('LernVersuche')===attempts+1);assert.equal(num('AntwortOK'),1);
  }
+  }
+ await pack();
  await wait(()=>phase()==='Paketkarte'&&num('PaketFertig')===1);
- assert.equal(scene(),'Paketkarte 1');assert.equal(num('LernRichtig'),4);
+ assert.equal(scene(),'Paketkarte 1');assert.equal(num('LernRichtig'),4);assert.equal(num('PaketVorrat'),3);
  await click('Paket Brücke');await wait(()=>phase()==='Paketroute'&&find('Paketgansprogramm').visible);
  assert(find('Zentrale Buchstabenblume').visible);
- await click('Paketgansprogramm');await wait(()=>phase()==='Paketkarte'&&num('PaketGeliefert')===1);
- assert.equal(scene(),'Paketkarte 2');assert.equal(num('PaketNebenort'),0);assert.equal(num('PaketWegschritte'),4);
+ await click('Paket Zurück');await wait(()=>phase()==='Paketkarte'&&num('PaketVorrat')===3);
+ assert.equal(num('PaketDorf'),0);assert.equal(num('PaketWeiler'),0);
  await click('Paket Weiler');await wait(()=>phase()==='Paketroute'&&find('Paketgansprogramm').visible);
  // Actual native custom-block mutation in the Scratch VM; not an editor UI test.
  const blocks=find('Paketgansprogramm').blocks._blocks;
@@ -50,7 +53,17 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
  times.fields.NUM.value=old;find('Paketgansprogramm').blocks.resetCache();
  await click('Paketgansprogramm');await wait(()=>num('PaketRouteStatus')===1||phase()==='Paketkarte');await wait(()=>phase()==='Paketkarte'&&num('PaketNebenort')===1);assert.equal(scene(),'Paketkarte 3');
  assert.equal(num('PaketWegschritte'),4);assert.equal(num('LernRichtig'),4);
- await click('Paket Ende');await wait(()=>phase()==='Ende');
- console.log('PASS vertical slice: permanent flower, four native learning rounds, two route outcomes, native block edit failure and repair, return and end');
+ assert.equal(num('PaketVorrat'),0);assert.equal(num('PaketDorf'),2);assert.equal(num('PaketWeiler'),1);
+ await wait(()=>!find('Paket Brücke').visible&&!find('Paket Weiler').visible);
+ // No second delivery from the same package stock. Prepare a fresh shipment.
+ await click('Paket Muffinbank');await pack();
+ await wait(()=>phase()==='Paketkarte'&&num('PaketVorrat')===3);
+ assert.equal(num('PaketDorf'),2);assert.equal(num('PaketWeiler'),1);
+ await click('Paket Brücke');await wait(()=>phase()==='Paketroute'&&find('Paketgansprogramm').visible);
+ await click('Paketgansprogramm');await wait(()=>phase()==='Paketkarte'&&num('PaketGeliefert')===1);
+ assert.equal(num('PaketVorrat'),0);assert.equal(num('PaketDorf'),5);assert.equal(num('PaketWeiler'),1);
+ assert.equal(scene(),'Paketkarte 4');assert.equal(num('LernRichtig'),8);
+ await click('Paket Ende');await wait(()=>phase()==='Paketende');
+ console.log('PASS actual limited stock, different distribution consequences, new shipment, restored world, native route edits, return and end');
  clearInterval(menu);clearInterval(adv);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

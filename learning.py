@@ -1,7 +1,7 @@
 """Native learning actions. The existing game controller owns every state mutation."""
 VARS = """Lernprofil Aufgabenstufe MuffinRunde MuffinAktion MuffinAbbruch MuffinAuftrag MuffinInfo MuffinMeldung MuffinGruppen MuffinJe MuffinKorbzahl MuffinGesamt MuffinTeiler MuffinSoll MuffinRestSoll MuffinIndex MuffinSumme MuffinFehler MuffinPassform MuffinVoll""".split()
 LISTS = ['MuffinKörbe', 'Lernprofilnamen']
-MONITORS = [('MuffinAuftrag',24,42), ('MuffinInfo',24,62), ('MuffinMeldung',24,312)]
+MONITORS = [('MuffinAuftrag',12,34), ('MuffinInfo',12,53), ('MuffinMeldung',12,72)]
 def initial_data():
     return {'MuffinKörbe':[], 'Lernprofilnamen':['Einsteiger','Klasse 4','Knobler']}
 
@@ -16,9 +16,8 @@ def tier(g):
 def art(g):
     asset,svg,rect,txt=[g[k] for k in ('asset','svg','rect','txt')]
     body=rect(0,0,480,360,'#213847')+rect(12,9,456,342,'#304d58',13,'#b99e64')
-    body+=txt(24,33,'MUFFINBANK · FESTVORBEREITUNG',18,'#f1d08a',700)
-    body+=txt(24,91,'Korb: +1 · Minus: zurück',12,'#fff2d6',600)
-    body+=txt(12,284,'Vorrat / Rest:',12,'#f1d08a',700)
+    body+=txt(14,25,'MUFFINBANK',19,'#f1d08a',700)
+    body+=txt(12,278,'Vorrat / Rest:',12,'#f1d08a',700)
     g['backs'].append(asset('Muffinbank',svg(480,360,body)))
     g['register_menu']('Lernprofil','Deine Lernaufgaben',g['menu_rows']([
         (1,'Einsteiger',False),(2,'Klasse 4',True),(3,'Knobler',False),(0,'Zurück',False)
@@ -29,7 +28,37 @@ def profile_menu(g):
     return [*menu('Lernprofil',join('Aktuell: ',item('Lernprofilnamen',v('Lernprofil')))),
         b.iff(gt('MenüWahl',0),[b.set('Lernprofil',v('MenüWahl'))])]
 
-def practice(g):
+def muffin_hint(g, level):
+    """Render a controller-authorized hint for the current actual task.
+
+    The caller owns honey, progression and whether a level is available.
+    No extra hint state or charging here. Basic error feedback remains free.
+    """
+    if level not in (1, 2, 3):
+        raise ValueError('hint level must be 1..3')
+    b, v, eq, join = [g[k] for k in ('b', 'v', 'eq', 'join')]
+    if level == 1:
+        ordinary = join('Vergleiche ', v('MuffinKorbzahl'), ' Körbe. Was ist gleich?')
+        packing = 'Wie viele Muffins passen in eine volle Box?'
+    elif level == 2:
+        ordinary = 'Gib jedem Korb einen Muffin. Wiederhole die Verteilrunde.'
+        packing = join('Fülle jede Box mit genau ', v('MuffinTeiler'), ' Muffins.')
+    else:
+        ordinary = join('Eine Verteilrunde braucht ', v('MuffinKorbzahl'), ' Muffins. Lege eine Runde.')
+        packing = join('Fülle eine Box mit ', v('MuffinTeiler'), '. Prüfe, ob genug für die nächste bleibt.')
+    return [b.iff(eq('MuffinRunde', 4), [b.set('MuffinMeldung', packing)],
+                  [b.set('MuffinMeldung', ordinary)])]
+
+def practice(g, first_round=1, last_round=4, return_to_bag=True):
+    """Run one or several native task families in the existing controller.
+
+    The default is the independent four-round practice. For a school mission
+    use first_round=last_round=1 (or another family) and return_to_bag=False.
+    AntwortOK, MuffinSumme and the actual quantity variables are retained for
+    the caller; no strategic award or extra turn is generated here.
+    """
+    if not 1 <= first_round <= last_round <= 4:
+        raise ValueError('invalid Muffinbank round range')
     b,v,eq,gt,lt,item,join,both,either,not_,hud,advance,hide_dialog,note=[g[k] for k in (
         'b','v','eq','gt','lt','item','join','both','either','not_','hud','advance','hide_dialog','note')]
     def count(i): return item('MuffinKörbe',i)
@@ -76,10 +105,10 @@ def practice(g):
     ]
     # Four editable round templates; school chooses its own story, material and numbers.
     return [*hud('start'),*hide_dialog(),b.showvar('Meldung',False),b.showvar('Ortsinfo',False),
-        b.set('MuffinAbbruch',0),b.set('MuffinRunde',1),b.set('MuffinGruppen',3),b.set('MuffinJe',4),
+        b.set('MuffinAbbruch',0),b.set('MuffinRunde',first_round),b.set('MuffinGruppen',3),b.set('MuffinJe',4),
         b.iff(eq('Lernprofil',1),[b.set('MuffinGruppen',2),b.set('MuffinJe',3)]),
         b.iff(eq('Lernprofil',3),[b.set('MuffinGruppen',4),b.set('MuffinJe',5)]),
-        b.until(either(gt('MuffinRunde',4),eq('MuffinAbbruch',1)),[
+        b.until(either(gt('MuffinRunde',last_round),eq('MuffinAbbruch',1)),[
             b.set('AntwortOK',0),b.set('MuffinAktion',0),b.set('MuffinMeldung',''),b.set('TippStufe',0),
             b.set('MuffinKorbzahl',v('MuffinGruppen')),b.set('MuffinTeiler',v('MuffinGruppen')),
             b.set('MuffinGesamt',b.times(v('MuffinGruppen'),v('MuffinJe'))),
@@ -106,36 +135,28 @@ def practice(g):
             b.set('MuffinRestSoll',b.mod(v('MuffinGesamt'),v('MuffinTeiler'))),
             b.clear('MuffinKörbe'),b.repeat(4,[b.add('MuffinKörbe',0)]),b.add('MuffinKörbe',v('MuffinGesamt')),
             b.back('Muffinbank'),b.set('Phase','Muffinbank'),
-            *[b.showvar(n) for n,_,_ in MONITORS],
+            b.showvar('MuffinAuftrag'),b.showvar('MuffinInfo'),b.showvar('MuffinMeldung',False),
             b.until(either(eq('AntwortOK',1),eq('MuffinAbbruch',1)),[
                 b.waituntil(not_(eq('MuffinAktion',0))),
                 *[b.iff(eq('MuffinAktion',i),[transfer(i,1)]) for i in range(1,5)],
                 *[b.iff(eq('MuffinAktion',i+4),[transfer(i,-1)]) for i in range(1,5)],
                 b.iff(eq('MuffinAktion',9),check),
                 b.iff(eq('MuffinAktion',10),[
-                    b.iff(eq('MuffinRunde',4),[b.set('MuffinMeldung','Fülle eine Box nach der anderen.')],
-                        [b.set('MuffinMeldung','Gib jedem Korb einen Muffin.')])
+                    b.set('MuffinMeldung',v('MuffinInfo'))
                 ]),
                 *[b.iff(eq('MuffinAktion',11+k),[
                     b.iff(both(eq('TippStufe',k-1),gt('Honig',0)),[b.change('Honig',-1),b.set('TippStufe',k)]),
                     b.iff(not_(lt('TippStufe',k)),[
-                        b.iff(eq('MuffinRunde',4),[b.set('MuffinMeldung',pack)],[
-                            b.iff(eq('MuffinRunde',3),[b.set('MuffinMeldung',rest)],[b.set('MuffinMeldung',share)])
-                        ])
+                        *muffin_hint(g,k)
                     ],[b.set('MuffinMeldung','Honig oder vorige Hilfe fehlt.')])
-                ]) for k,(share,rest,pack) in enumerate([
-                    ('Verteile reihum.','Verteile in ganzen Runden.','Fülle eine Box nach der anderen.'),
-                    ('Zähle die Muffins je Korb.','Stopp, wenn eine Runde nicht reicht.','Jede Box ist voll oder leer.'),
-                    ('Rechne Gesamtzahl : Korbzahl.','Der Rest ist kleiner als die Korbzahl.','Rest kleiner als die Packungsgröße.')
-                ],1)],
+                ]) for k in range(1,4)],
                 b.iff(eq('MuffinAktion',11),[b.set('MuffinAbbruch',1)]),
-                b.set('MuffinAktion',0)
+                b.iff(eq('MuffinMeldung',''),[b.showvar('MuffinMeldung',False)],[b.showvar('MuffinMeldung')]),b.set('MuffinAktion',0)
             ]),
             b.iff(eq('AntwortOK',1),[*advance(),b.change('MuffinRunde',1)])
         ]),
         b.set('Phase','Inventar'),b.clear('MuffinKörbe'),*[b.showvar(n,False) for n,_,_ in MONITORS],
-        b.iff(eq('MuffinAbbruch',0),note('Erkläre die Probe. Wo findest du so eine Aufgabe außerhalb der Muffinbank?')),
-        *hud('bag')]
+        *([b.iff(eq('MuffinAbbruch',0),note('Erkläre die Probe. Wo findest du so eine Aufgabe außerhalb der Muffinbank?')),*hud('bag')] if return_to_bag else [])]
 
 def sprites(g):
     B,asset,svg,rect,txt,circle,sprite=[g[k] for k in ('B','asset','svg','rect','txt','circle','sprite')]
@@ -170,22 +191,22 @@ def sprites(g):
         q.hat('event_whenthisspriteclicked',[q.iff(clickable(q,i),[q.set('MuffinAktion',i+4)])],400,40)
         result.append(sprite('Muffin zurück '+str(i),q,label('Zurück','−1',38,38),layer=230+i))
     q=B();reserve=[label('Vorrat '+str(n),str(n)+' Stück',105,28) for n in range(25)]
-    q.hat('event_whenflagclicked',[q.go(-177,-117),q.forever([
+    q.hat('event_whenflagclicked',[q.go(-177,-115),q.forever([
         q.iff(active(q),[q.dynco(q.join('Vorrat ',q.item('MuffinKörbe',5))),q.visible(True)],[q.visible(False)]),q.wait(.025)
     ])])
     result.append(sprite('Muffin Vorrat',q,reserve,layer=235))
     for n,title,x,w in [(9,'Prüfen',390,100),(10,'Tipp',65,100),(11,'Zurück',390,100)]:
-        q=B();q.hat('event_whenflagclicked',[q.go(x-240,-103 if n==9 else -151),q.forever([
+        q=B();q.hat('event_whenflagclicked',[q.go(x-240,-108 if n==9 else -153),q.forever([
             q.iff(q.both(active(q),q.eq(q.var('AntwortOK'),0)),[q.visible(True)],[q.visible(False)]),q.wait(.025)
         ])])
         q.hat('event_whenthisspriteclicked',[q.iff(clickable(q),[q.set('MuffinAktion',n)])],400,40)
-        result.append(sprite('Muffin '+title,q,label(title,title,w,38,n==9),layer=240+n))
+        result.append(sprite('Muffin '+title,q,label(title,'Auftrag' if n==10 else title,w,38,n==9),layer=240+n))
     for k in range(1,4):
-        q=B();q.hat('event_whenflagclicked',[q.go(106+42*(k-1),90),q.forever([
-            q.iff(q.both(active(q),q.eq(q.var('AntwortOK'),0)),[q.visible(True)],[q.visible(False)]),q.wait(.025)
+        q=B();q.hat('event_whenflagclicked',[q.go(-50+50*(k-1),-154),q.forever([
+            q.iff(q.both(active(q),q.eq(q.var('AntwortOK'),0)),[q.iff(q.lt(q.var('TippStufe'),k),[q.iff(q.both(q.eq(q.var('TippStufe'),k-1),q.gt(q.var('Honig'),0)),[q.costume('Kaufen')],[q.costume('Gesperrt')])],[q.costume('Offen')]),q.visible(True)],[q.visible(False)]),q.wait(.025)
         ])])
         q.hat('event_whenthisspriteclicked',[q.iff(clickable(q),[q.set('MuffinAktion',11+k)])],400,40)
-        result.append(sprite('Muffin Hilfe '+str(k),q,label('Hilfe','? '+str(k),38,34),layer=249))
+        result.append(sprite('Muffin Hilfe '+str(k),q,[label('Kaufen','? '+str(k),46,34,True),label('Gesperrt','· '+str(k),46,34),label('Offen','✓ '+str(k),46,34)],layer=249))
     return result
 
 def monitors(g):
