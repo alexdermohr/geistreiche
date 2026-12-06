@@ -1,0 +1,25 @@
+name: Isolated TurboWarp GUI proof
+on:
+  push:
+    branches: [test/gui-proof-20261206]
+permissions:
+  contents: read
+jobs:
+  gui-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/gui-env"
+          "$RUNNER_TEMP/gui-env/bin/pip" install playwright==1.65.3 Pillow==11.3.0
+          "$RUNNER_TEMP/gui-env/bin/python" -m playwright install chromium
+      - run: '"$RUNNER_TEMP/gui-env/bin/python" tools/gui_proof.py'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: geistreiche-gui-evidence
+          path: gui-evidence/
+          retention-days: 7
