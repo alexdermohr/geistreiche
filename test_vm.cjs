@@ -34,7 +34,7 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
    }catch(e){error=e}
  };
  rt.on('QUESTION',answer);
- const menuPoll=driveMenus(rt,v,kind=>{if(kind==='Start')return setup.shift();if(kind==='Briefing')return brief;throw Error('unexpected menu '+kind)},e=>{error=e});
+ const menuPoll=driveMenus(rt,v,kind=>{if(kind==='Start')return setup.shift();if(kind==='Briefing')return brief;if(kind==='SchutzgeistHonig')return 1;throw Error('unexpected menu '+kind)},e=>{error=e});
  vm.greenFlag();
  const clickPoll=setInterval(()=>{try{if(num('Weiter')===1&&find('Weiter').visible){if(phase()==='Rückmeldung')assert(stage.getCostumes()[stage.currentCostume].name.startsWith('FB ')||stage.getCostumes()[stage.currentCostume].name.startsWith('Reaktion '));click('Weiter');}if(phase()==='Auswahlfrage'&&num('KlickAntwort')===0&&find('Antwort 1').visible){questions++;const solution=Number(get('Lösung'));click('Antwort '+(wrong-->0?(solution===1?2:1):solution));}}catch(e){error=e}},20);
  await wait(()=>phase()==='Karte'&&find('HAIN').visible);
@@ -63,16 +63,16 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
  await typeWord('KARTE',true);await control('Prüfen',()=>get('Meldung')==='Schon gefunden.'&&get('Eingabe')==='');
  assert.equal(num('Honig'),1);
  for(const word of hive.slice(1)){
-     const old=num('Honig');await typeWord(word);await control('Prüfen',()=>num('Honig')===old+1&&get('Eingabe')==='');
+     const old=num('Honig');await typeWord(word);await control('Prüfen',()=>num('Honig')===Math.min(3,old+1)&&get('Eingabe')==='');
  }
  await typeWord('ER');await control('Prüfen',()=>String(get('Meldung')).includes('Mindestens'));
  await control('Leeren',()=>get('Eingabe')==='');
  await typeWord('KART');await control('Prüfen',()=>get('Meldung')==='E fehlt.');
  await control('Leeren',()=>get('Eingabe')==='');
  await typeWord('EEE');await control('Prüfen',()=>String(get('Meldung')).includes('Nicht in unserer Wortliste'));
- assert.equal(num('Honig'),9);assert.equal(JSON.stringify(get('Besitz')),ownBefore);assert.equal(num('BOrt'),4);
- click('Biene Zur Karte');await wait(()=>phase()==='Karte'&&num('Honig')===9);
- assert.equal(num('Ansicht'),1);assert.equal(num('Seite'),region);click('KARTE');await wait(()=>phase()==='Karte'&&num('Ansicht')===0);assert.equal(num('XP'),9);assert.equal(num('AnzahlWörter'),9);assert.equal(num('Runde'),1);assert.equal(num('Rot'),2);console.log('PASS touch letters, keyboard letters, delete, clear, duplicate, invalid words, no turn');
+ assert.equal(num('Honig'),3);assert.equal(JSON.stringify(get('Besitz')),ownBefore);assert.equal(num('BOrt'),4);
+ click('Biene Zur Karte');await wait(()=>phase()==='Karte'&&num('Honig')===3);
+ assert.equal(num('Ansicht'),1);assert.equal(num('Seite'),region);click('KARTE');await wait(()=>phase()==='Karte'&&num('Ansicht')===0);assert.equal(num('XP'),3);assert.equal(num('AnzahlWörter'),9);assert.equal(get('Gefunden').length,9);assert.equal(num('Runde'),1);assert.equal(num('Rot'),2);console.log('PASS touch letters, keyboard letters, delete, clear, duplicate, invalid words, bounded honey and XP, unlimited finds, no turn');
  await wait(()=>find('Fox Market').visible);
  click('Fox Market');await wait(()=>phase()==='Karte'&&String(get('DialogText')).includes('nicht erreichbar'));
  assert.equal(num('Runde'),1);
@@ -80,8 +80,16 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
  brief='2';click(get('Namen')[4]);await wait(()=>phase()==='Briefing');await wait(()=>phase()==='Karte');assert.equal(num('BOrt'),4);assert.equal(num('BX'),Number(get('X')[3]));assert.equal(num('Runde'),1);console.log('PASS cancel no turn and position reset');
  await wait(()=>find(get('Namen')[4]).visible);brief='1';wrong=1;click(get('Namen')[4]);
  await wait(()=>phase()==='Karte'&&num('Runde')===2,30000);
- assert.equal(Number(get('Besitz')[4]),1);assert.equal(Number(get('Schutz')[4]),1);assert.equal(num('Blau'),3);assert(num('Rot')<=2);assert.equal(num('Korrekturen'),1);assert.equal(num('XP'),39);
+ assert.equal(Number(get('Besitz')[4]),1);assert.equal(Number(get('Schutz')[4]),1);assert.equal(num('Blau'),3);assert(num('Rot')<=2);assert.equal(num('Korrekturen'),1);assert.equal(num('XP'),33);
  console.log('PASS capture + repair + exactly one enemy turn');
+ // Actual defensive purchase, followed by another visit. Previously unrewarded
+ // words remain unique finds; only new words can replenish the spent honey.
+ await wait(()=>find(get('Namen')[4]).visible);click(get('Namen')[4]);await wait(()=>phase()==='Karte'&&num('Honig')===0&&Number(get('Schutz')[4])===2);
+ assert.equal(num('HonigGenutzt'),1);assert.equal(num('Runde'),2);
+ await wait(()=>find('HAIN').visible);click('HAIN');await wait(()=>phase()==='Hain'&&num('HainAktion')===0);
+ await typeWord('TERRASSE');await control('Prüfen',()=>get('Meldung')==='Schon gefunden.'&&get('Eingabe')==='');assert.equal(num('Honig'),0);assert.equal(num('XP'),33);
+ await control('Nächste Blüte',()=>num('Blüte')===2);await typeWord('TROMPETEN');await control('Prüfen',()=>num('Honig')===1&&get('Eingabe')==='');assert.equal(num('XP'),34);assert.equal(num('AnzahlWörter'),10);
+ await control('Zur Karte',()=>phase()==='Karte');assert.equal(num('Runde'),2);assert.equal(num('HonigGenutzt'),1);console.log('PASS spend, replenish, no repeated reward or extra turn');
  for(let round=2;round<=4;round++){
     await wait(()=>phase()==='Karte'&&find('KARTE').visible);
     // Find a neutral/foreign reachable neighbor via own BFS.
@@ -92,6 +100,6 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
     await wait(()=>find(name).visible);click(name);
     await wait(()=>round===4?phase()==='Ende':phase()==='Karte'&&num('Runde')===round+1,35000);
  }
- assert.equal(num('Runde'),5);assert.equal(num('Blau'),6);assert(num('Rot')<6);assert.equal(num('Sieg'),1);assert(num('XP')>=99);console.log('PASS full four-round school mission',JSON.stringify({questions,blue:num('Blau'),red:num('Rot'),XP:num('XP'),honig:num('Honig'),round:num('Runde')}));
+ assert.equal(num('Runde'),5);assert.equal(num('Blau'),6);assert(num('Rot')<6);assert.equal(num('Sieg'),1);assert(num('XP')>=94);console.log('PASS full four-round school mission',JSON.stringify({questions,blue:num('Blau'),red:num('Rot'),XP:num('XP'),honig:num('Honig'),round:num('Runde')}));
  clearInterval(menuPoll);clearInterval(clickPoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

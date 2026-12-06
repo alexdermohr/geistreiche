@@ -60,3 +60,20 @@ Designtransfer: Into the Breach (sichtbare Gegnerabsichten, räumliche Entscheid
 ## Abnahmegrenzen
 
 Noch keine robuste Balance, keine Aussage über reale Kinderwartezeit, kein vollständiger Geistschmied- oder Solo-Simulationsvergleich, keine unabhängigen neuen Lernstufen, keine aktive Fertigkeitsverteilung, keine KI-Anbindung oder Modellinstallation. Die Ergebnisse begründen gezielte Regelversuche, aber keinen Nachweis einer verbesserten produktiven Spielversion.
+
+## Experiment: kleiner Honigvorrat
+
+Umgesetzt: maximal drei Honige als persönlicher Vorrat, ohne neue Zustandsvariable. Neue akzeptierte Wörter bleiben unabhängig vom Vorrat einmalige Funde; Honig und XP werden gemeinsam nur unterhalb der Vorratsgrenze vergeben. Nach einem Verbrauch können ausschließlich neue Funde den Vorrat wieder füllen. Keine Zeitgrenze, kein zusätzlicher Gegenzug, Kosten und Einmal-pro-Runde-Limit unverändert. Drei ist die größte vorhandene Einzelzahlung. Die Begrenzung ist eine bewusste Abweichung von der früheren Konzeptentscheidung gegen Kontolimits. Ein reines XP-Verbot wäre einfacher zu erklären, würde aber sämtliche Wort-XP auch bei strategisch sinnvollem Sammeln abschaffen; eine separate Belohnungsgrenze je Runde erfordert zusätzlichen Zustand.
+
+Vier identisch parametrierte native Vergleichsläufe (Seed, Startseite, Antwortwahrscheinlichkeit, Strategie):
+
+| Blau / Rot | Ergebnis alt / neu | Honig ausgegeben alt / neu | Befund |
+|---|---|---|---|
+| Eroberer / Allrounder, kurz | 2:2 / 2:2 | 0:8 / 0:8 | Gleiches Brückenpatt |
+| Eroberer / Festungsbauer, kurz | 2:2 / 2:2 | 0:3 / 0:3 | Gleiche einmalige Befestigung |
+| Buchstabenmagier / Gelehrter, lang | Burgsieg Blau Runde 16 / gleich | 32:0 / 32:0 | 48 Funde, XP Blau 468 → 453, Resthonig 16 → 1 |
+| Allrounder / Allrounder, lang, .6/.9 | 6:13 / 6:13 | 48:48 / 48:48 | Gleicher Spielverlauf, XP 328:468 |
+
+Job-IDs: d96e8a238b9d47deae1a8b69, eb7c3fa5f1c04913a53e202e, 622058f502bf489baaeb1b6e, d4a4648d6a6f41ada17d9c82. Vollständiges npm test: 2be1d14e172d400bb21403f7; zusätzlich erweiterte Refill-Regression einschließlich tatsächlicher defensiver Ausgabe: 41a4ad0d4e574683b9328d80. Alle abgeschlossen. Hauptspiel-SHA256 b358e4a2df7781c6715272e1ad980f01900731c099bffcecadd21bec3457a3a0.
+
+Die Testpolitiken sammeln weiterhin vorgegebene Wortzahlen; sie messen keine realen Wartezeitreduktionen. Die Variante reduziert den Anreiz zum übermäßigen Sammeln und erhält in diesen Läufen sämtliche tatsächlich getätigten Käufe. Der Effekt auf menschliche Motivation, Lernverhalten, Patt und fachliche Fairness ist nicht nachgewiesen. Die Änderung ist bewusst eng begrenzt; weitere Regelversuche getrennt prüfen.

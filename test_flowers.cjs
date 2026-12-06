@@ -50,9 +50,9 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  // Explicit late-game fixture: verify all remaining curated pangrams in actual VM.
  set('Runde',12);const pangrams=['Trompeten','Schneemann','schneiden','Blumenbeet','Apfelsaft','Gartentor','Regenbogens','Bilderserie','Wasserhahn','Piraten','Flasche'];
  const entries=[];for(const p of pangrams.slice(1))entries.push('+',p);entries.push('0');
- await hive(entries);assert.equal(num('Blüte'),12);assert.equal(num('XP'),12);assert.equal(num('Honig'),12);
+ await hive(entries);assert.equal(num('Blüte'),12);assert.equal(num('XP'),3);assert.equal(num('Honig'),3);assert.equal(num('AnzahlWörter'),12);
  assert.equal(new Set(get('Gefunden').map(w=>w.toLowerCase())).size,12);
- await hive(['+','Ente','0']);assert.equal(num('Blüte'),1);assert.equal(num('XP'),12);
- console.log('PASS twelve flowers, round unlock, independent player state, case-insensitive unique word rewards and all pangrams');
+ await hive(['+','Ente','0']);assert.equal(num('Blüte'),1);assert.equal(num('XP'),3);
+ console.log('PASS twelve flowers, round unlock, independent player state, case-insensitive unique word finds, bounded rewards and all pangrams');
  clearInterval(menuPoll);clearInterval(advancePoll);vm.stopAll();vm.quit();
 })().catch(e=>{console.error(e);process.exit(1)});

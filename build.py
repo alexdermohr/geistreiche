@@ -949,7 +949,7 @@ def flower_state():
         b.set('Blütenzeichen',item('Blüten',v('Blüte')))]
 def hive_scene():
     return [*flower_state(),b.iff(eq('Blüte',1),[b.back('Hain')],[b.dynback(join('Hain ',v('Blüte')))]),
-        b.set('Meldung',join('Blüte ',v('Blüte'),' / ',v('Blütenlimit')))]
+        b.set('Meldung',join('Blüte ',v('Blüte'),' / ',v('Blütenlimit'),' · Honig max. 3'))]
 def hive_loop():
     # Eingabe is the only word buffer; the two display lines are projections.
     def display_word():
@@ -966,10 +966,13 @@ def hive_loop():
                 b.iff(not_(b.has(v('Eingabe'),b.letter(1,v('Blütenzeichen')))),[b.set('Meldung',join(b.letter(1,v('Blütenzeichen')),' fehlt.'))],[
                     b.iff(b.contains('Gefunden',v('Eingabe')),[b.set('Meldung','Schon gefunden.'),b.set('Eingabe','')],[
                         b.iff(b.contains('Wortliste',v('Eingabe')),[b.set('Punkt',('rep',b.new('data_itemnumoflist',{'ITEM':v('Eingabe')},{'LIST':['Wortliste',lists['Wortliste']]}))),
-                            b.add('Gefunden',item('WortAnzeige',v('Punkt'))),b.set('Meldung',join(item('WortAnzeige',v('Punkt')),'! +1 Honig, +1 XP')),
-                            b.change('Honig',1),b.change('XP',1),b.change('AnzahlWörter',1),b.play('Honig'),
+                            b.add('Gefunden',item('WortAnzeige',v('Punkt'))),b.change('AnzahlWörter',1),
+                            b.set('Meldung',join(item('WortAnzeige',v('Punkt')),'!')),
+                            b.iff(lt('Honig',3),[b.change('Honig',1),b.change('XP',1),b.play('Honig'),
+                                b.set('Meldung',join(v('Meldung'),' +1 Honig, +1 XP'))],
+                                [b.set('Meldung',join(v('Meldung'),' Vorrat voll (3/3). Wort gefunden.'))]),
                             b.set('Pangramm',1),b.set('I',1),b.repeat(7,[b.iff(not_(b.has(v('Eingabe'),b.letter(v('I'),v('Blütenzeichen')))),[b.set('Pangramm',0)]),b.change('I',1)]),
-                            b.iff(eq('Pangramm',1),[b.set('Meldung',join('Alle sieben Buchstaben! ',item('WortAnzeige',v('Punkt')),'! +1 Honig, +1 XP')),b.play('Fanfare')]),*levels(),b.set('Eingabe','')],
+                            b.iff(eq('Pangramm',1),[b.set('Meldung',join('Alle sieben! ',v('Meldung'))),b.play('Fanfare')]),*levels(),b.set('Eingabe','')],
                             [b.set('Meldung','Nicht in unserer Wortliste – kann stimmen.')])
                     ])
                 ])

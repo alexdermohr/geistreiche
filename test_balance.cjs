@@ -75,7 +75,7 @@ async function play(a,b,seed,starter,long,pA,pB){
   async function word(w){
     for(const l of w){const old=String(get('Eingabe'));await click('Biene '+l);await wait(()=>get('Eingabe')===old+l&&num('HainAktion')===0)}
     const h=num('Honig');await click('Biene Prüfen');await wait(()=>get('Eingabe')===''&&num('HainAktion')===0);
-    assert.equal(num('Honig'),h+1);wordCount[num('Partei')]++;
+    assert.equal(num('Honig'),Math.min(3,h+1));wordCount[num('Partei')]++;
   }
   async function gather(n){
     if(!n)return;await click('HAIN');await wait(()=>phase()==='Hain'&&num('HainAktion')===0);
