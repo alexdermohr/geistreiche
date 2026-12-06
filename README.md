@@ -9,13 +9,13 @@ Den Prototyp in Scratch 3/TurboWarp öffnen und die grüne Flagge anklicken. Es 
 ## Entwicklung
 
 \`\`\`sh
-nix shell nixpkgs#espeak-ng --command python3 build_v2.py --require-voice
+python3 build_v2.py --require-voice
 npm ci --ignore-scripts --no-audit --no-fund
 npm run test:v2
 \`\`\`
 
-Der Generator produziert ein editierbares, vollständig natives SB3 mit eingebetteter Sprache. Die derzeitige Sprachsynthese dient allgemeinen Anweisungen und ersten Wortbeispielen; sie ist kein validierter Lautlehrgang. Die Spielgrafik, Leselernprogression, Balance, vollständige Schulmission und reale Kindererprobung werden weiterentwickelt.
+Der Generator produziert ein editierbares, vollständig natives SB3 mit eingebetteter Sprache. Die versionierte Sprachbank voice_de.zip erlaubt identische Builds ohne Sprachrenderer. Bei geänderten gesprochenen Texten explizit mit python3 build_v2.py --refresh-voice --voice-renderer /pfad/zu/espeak-ng erneuern. Die synthetische Sprache dient allgemeinen Anweisungen und ersten Wortbeispielen; sie ist kein validierter Lautlehrgang. Die Spielgrafik, Leselernprogression, Balance, vollständige Schulmission und reale Kindererprobung werden weiterentwickelt.
 
 ## Legacy
 
-Das alte Hauptspiel und seine Tests sind noch im Entwicklungsbaum, bis der neue Prototyp für den regulären Wechsel abgenommen ist. Sie sind nicht die Spielengine der neuen Version. Das veröffentlichte bisherige Main ist im Legacy-Branch vom 6. Dezember 2026 gesichert; historische Entwicklungsbranches und lokal gesicherte Arbeitsstände bleiben erhalten. Keine produktive Umschaltung auf den Preview-Stand.
+Das alte Hauptspiel und seine Tests sind noch im Entwicklungsbaum, bis der neue Prototyp für den regulären Wechsel abgenommen ist. Sie sind nicht die Spielengine der neuen Version. Das bisherige Main (72df7f59) ist durch die Legacy-Referenz vom 6. Dezember 2026 identifiziert; historische Entwicklungsbranches und lokal gesicherte Arbeitsstände bleiben erhalten. Keine produktive Umschaltung auf den Preview-Stand.

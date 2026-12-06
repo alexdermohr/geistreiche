@@ -10,11 +10,16 @@ import argparse
 
 ROOT = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
-parser.add_argument("--require-voice", action="store_true")
+parser.add_argument("--require-voice", action="store_true", help="Require a complete spoken audio bank")
+parser.add_argument("--refresh-voice", action="store_true", help="Regenerate checked-in speech bank using eSpeak")
+parser.add_argument("--voice-renderer", default=None, help="Explicit eSpeak executable for voice refresh")
+parser.add_argument("--no-voice", action="store_true", help="Diagnostic build only, not a playable release")
 args = parser.parse_args()
-voice_bin = shutil.which("espeak-ng") or shutil.which("espeak")
-if args.require_voice and not voice_bin:
-    raise SystemExit("Speech renderer unavailable: use espeak-ng in a build shell.")
+voice_bin = args.voice_renderer or shutil.which("espeak-ng") or shutil.which("espeak")
+if args.refresh_voice and not voice_bin:
+    raise SystemExit("Speech renderer unavailable: specify --voice-renderer.")
+if args.no_voice and (args.require_voice or args.refresh_voice):
+    raise SystemExit("Diagnostic --no-voice conflicts with voice requirements.")
 ASSETS = {}
 def asset(name,data,ext,**kw):
     h=hashlib.md5(data).hexdigest()
@@ -68,13 +73,17 @@ TASKS=[
  ("Wo sind sechs Sterne?",["stars:6","stars:5","stars:4"],1,"Hier sind sechs Sterne.","Zähle langsam.","Zeige auf sechs Sterne."),
  ("3 Liter + 500 Milliliter = ?",["350 ml","3500 ml","3005 ml"],2,"3 Liter = 3000 ml; + 500 = 3500 ml.","1 Liter = 1000 ml","Drei Liter plus fünfhundert Milliliter. Wie viele Milliliter sind das?"),
  ("Welches Zeichen ist ein Dreieck?",["shape:circle","shape:square","shape:triangle"],3,"Ein Dreieck hat drei Ecken.","Zähle die Ecken.","Zeige auf das Dreieck."),
- ("Höre: Maus.|Welcher Buchstabe passt?",["M","S","L"],1,"Maus beginnt mit M.","Höre: Maus.","Höre das Wort Maus. Welcher Buchstabe steht am Anfang?")
+ ("Höre: Maus.|Welcher Buchstabe passt?",["M","S","L"],1,"Maus beginnt mit M.","Höre: Maus.","Höre das Wort Maus. Welcher Buchstabe steht am Anfang?"),
+ ("Höre: Affe.|Welcher Buchstabe passt?",["L","A","M"],2,"Affe beginnt mit A.","Höre: Affe.","Höre das Wort Affe. Welcher Buchstabe steht am Anfang?"),
+ ("Höre: Lama.|Welcher Buchstabe passt?",["A","M","L"],3,"Lama beginnt mit L.","Höre: Lama.","Höre das Wort Lama. Welcher Buchstabe steht am Anfang?")
 ]
-assert len(TASKS)==N*2+1
+INTRO_START=N*2+1
+INTRO_END=len(TASKS)
+assert INTRO_END==INTRO_START+2
 WORDS=["KARTE","KARTEN","STERN","STERNE","ERNTE","TANTE","KANTE","KANTEN","RASTE","RASTEN","RATEN","RATTE","RATTEN","NASE","NASEN","RAKETE","RAKETEN","KASSE","KASSEN","TEE","TEES","SEE","SEEN","ARTEN","ERSTE","ASTERN","TASSE","TASSEN","TASTE","TASTEN","KETTE","KETTEN"]
 EARLY=["MAMA","OMA","LAMA","LIMO"]
 assert all(set(w)<=set("EKARTNS") and "E" in w and len(w)>=3 for w in WORDS)
-VARS={"Phase":"Start","Klick":0,"Aktion":0,"Spieler":1,"SetupSpieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Audio":"Start","Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","RueckAudio":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","LeserAktuell":1}
+VARS={"Phase":"Start","Klick":0,"Aktion":0,"AktionPhase":"Start","Spieler":1,"SetupSpieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Audio":"Start","Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","RueckAudio":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","LeserAktuell":1}
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Leser":[1,1],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
        "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[]}
@@ -170,7 +179,15 @@ def button(name,label,action,x,y,phases,w=116,h=40,cond=None):
     if cond:visible=b.both(visible,cond(b))
     b.recv("render",[b.iff(visible,[b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.eq(b.v("Klick"),0),[b.set("Klick",action)])],y=160)
-    c=costume(name,w,h,rect(1,1,w-2,h-2,PAPER,10,INK,2)+text(w/2,h/2+5,label,15,INK,700))
+    body=rect(1,1,w-2,h-2,PAPER,10,INK,2)
+    if name in ("Ja","Noch nicht"):
+        body+=circle(19,h/2,13,"#8cb57f" if name=="Ja" else "#e1b45c",INK)
+        body+=path("M12 20l5 5 9 -10","none",INK,3) if name=="Ja" else text(19,h/2+5,"?",17,INK,700)
+        body+=text((w+25)/2,h/2+5,label,13,INK,700)
+    elif name=="Hören":
+        body+=path("M9 12H15L21 6V26L15 20H9Z",INK)+path("M25 10Q33 16 25 22","none",INK,2)+text(51,h/2+5,label,13,INK,700)
+    else:body+=text(w/2,h/2+5,label,15,INK,700)
+    c=costume(name,w,h,body)
     return sprite(name,b,[c],x,y,layer=30)
 def building(kind,color):
     # Small original vector silhouettes; site marker and flag are separate from terrain.
@@ -194,10 +211,10 @@ def site_sprite(index,node):
     cs=[]
     for owner,color in enumerate((GOLD,BLUE,RED)):
         for reach in (0,1):
-            body=rect(1,1,78,64,"#f7e9bf",12,color,3 if reach else 1)
+            body=f'<ellipse cx="39" cy="33" rx="37" ry="29" fill="#78975e" fill-opacity=".72" stroke="{color}" stroke-width="{2.7 if reach else 1}"/>'
+            if reach:body+='<ellipse cx="39" cy="33" rx="33" ry="25" fill="none" stroke="#fff4b1" stroke-width="1.5" stroke-dasharray="4 3"/>'
             body+=f'<g transform="translate(7 2) scale(.93)">{building(kind,color)}</g>'
-            body+=rect(57,4,16,10,color,2,INK)+text(39,60,label,9,INK,700)
-            if reach:body+=circle(7,8,4,"#fff8df",color,1.5)
+            body+=path("M61 3V24","none",INK,1.8)+path("M61 4L76 9L61 14Z",color,INK,1)+rect(2,49,76,15,"#f5e6b9",5,INK,.7)+text(40,60,label,9,INK,700)
             cs.append(costume(f"{owner}_{reach}",80,66,body))
     b=Blocks()
     b.recv("render",[b.iff(phase(b,"Karte","Reise"),[
@@ -237,7 +254,7 @@ def petal(i,letter,early):
     b.recv("render",[b.iff(cond,[b.iff(b.eq(b.v("LeserAktuell"),1),[b.costume(letter)],[b.costume(early or "leer")]),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.set("Klick",50+i)],y=160)
     a=(i-1)*math.pi/3
-    x,y=(0,12) if i==0 else (math.sin(a)*76,12+math.cos(a)*76)
+    x,y=(0,0) if i==0 else (math.sin(a)*64,math.cos(a)*64)
     return sprite("Blütenblatt "+str(i),b,cs,x,y,layer=30+i)
 def option_art(value):
     if value.startswith("stars:") or value.startswith("muffins:"):
@@ -267,6 +284,12 @@ def panel(title,subtitle=""):
     return rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,51,title,24,INK,700)+lines(240,86,subtitle,16)
 def terrain():
     s=rect(0,0,480,360,"#bacd91")
+    s+='<defs><linearGradient id="meadow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dce4b4"/><stop offset="1" stop-color="#95b378"/></linearGradient></defs>'+rect(0,0,480,360,"url(#meadow)")
+    for i in range(90):
+        x=(i*67+23)%480;y=(i*43+27)%360
+        s+=path(f"M{x} {y}q3 -4 6 0M{x+3} {y}v-5","none","#91a96d",.6)
+    for x,y in [(96,41),(137,165),(167,208),(79,280),(343,166),(403,251),(326,275),(396,42)]:
+        s+=path(f"M{x-18} {y}q18 -8 36 0M{x-13} {y+5}q13 -6 26 0","none","#8ea66e",1.3)
     s+=path("M0 30Q95 0 146 55T300 45Q375 7 480 28V0H0Z","#799c71")
     s+=path("M0 260Q100 295 167 272T343 289Q415 243 480 276V360H0Z","#88a875")
     s+=path("M239 -8Q210 39 236 77T250 158Q268 202 242 245T233 368","none","#6399b3",31)
@@ -288,11 +311,11 @@ def terrain():
 BACKS=[
  backdrop("Start",panel("GEISTREICHE","Willkommen im Tal der Wissenskrone.|Kannst du schon lesen?")+f'<g transform="translate(198 103)">{flower_graphic()}</g>'),
  backdrop("Modus",panel("Wie möchtest du spielen?","Alle spielen auf derselben Weltkarte.")),
- backdrop("Lautstart",panel("Hören und entdecken","Höre das Wort Maus.|Welcher Buchstabe passt zum Anfang?")),
+ backdrop("Lautstart",panel("Hören und entdecken","Höre das Wort. Welcher Buchstabe passt?")),
  backdrop("Lautfeedback",panel("Maus beginnt mit M","Du kannst in Geistreiche weiterlernen.|Die Buchstabiene hilft dir dabei.")),
  backdrop("Karte",terrain()),
  backdrop("Uebergabe",panel("Spielerwechsel","Gib das Gerät an den anderen Spieler.")),
- backdrop("Blume",panel("Buchstabiene","Bilde ein Wort. Honig hilft bei Aufgaben.")),
+ backdrop("Blume",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,42,"Buchstabiene",24,INK,700)+circle(240,180,102,"#dbe5b5","#c0c78a",2)) ,
  backdrop("Ende",panel("Die Wissenskrone","Das Spiel ist beendet.")),
  backdrop("Brief",panel("Eine Lernstätte ruft","Starte die Herausforderung oder kehre zurück.")),
 ]
@@ -339,8 +362,19 @@ def map_screen():
             setv("Phase","Karte"),*show("Karte",b.join("Zug ",v("Spieler")))]
 def after_read():
     return [b.iff(eq("SetupSpieler",1),screen("Modus",audio="Modus"),map_screen())]
+def intro_task():
+    return [setv("Phase","Lautstart"),*show(b.join("Aufgabe ",v("Aufgabe")),b.join("Aufgabe ",v("Aufgabe")))]
+def intro_answer(choice):
+    return [setv("Richtig",0),b.iff(b.eq(choice,item("Loesung",v("Aufgabe"))),[setv("Richtig",1)]),
+        setv("Phase","Lautfeedback"),
+        b.iff(eq("Richtig",1),show(b.join("Richtig ",v("Aufgabe")),b.join("Richtig ",v("Aufgabe"))),
+            show(b.join("Falsch ",v("Aufgabe")),b.join("Falsch ",v("Aufgabe"))))]
+def intro_continue():
+    return [b.iff(eq("Richtig",1),[
+        b.iff(b.lt(v("Aufgabe"),INTRO_END),[b.change("Aufgabe",1),*intro_task()],after_read())],
+        intro_task())]
 def read_choice(yes):
-    return [b.replace("Leser",v("SetupSpieler"),1 if yes else 0),*(after_read() if yes else [setv("Aufgabe",N*2+1),*screen("Lautstart",audio="Aufgabe "+str(N*2+1))])]
+    return [b.replace("Leser",v("SetupSpieler"),1 if yes else 0),*(after_read() if yes else [setv("Aufgabe",INTRO_START),*intro_task()])]
 def begin_task():
     return [setv("Klick",0),b.clear("Route"),setv("Temp",v("Ziel")),
         b.until(b.eq(v("Temp"),v("Startort")),[b.add("Route",v("Temp")),setv("Temp",item("Eltern",v("Temp")))]),
@@ -387,18 +421,20 @@ def flower_check():
         b.iff(eq("Spieler",1),[
             b.iff(b.has("Funde1",v("Wort")),[setv("Wortmeldung","Schon gefunden")],[b.add("Funde1",v("Wort")),b.iff(b.lt(v("Honig"),3),[b.change("Honig",1)]),setv("Wortmeldung","Neues Wort")])],
             [b.iff(b.has("Funde2",v("Wort")),[setv("Wortmeldung","Schon gefunden")],[b.add("Funde2",v("Wort")),b.iff(b.lt(v("Honig"),3),[b.change("Honig",1)]),setv("Wortmeldung","Neues Wort")])]),
-        b.replace("Honige",v("Spieler"),v("Honig"))],[setv("Wortmeldung","Anderes Wort probieren")]),setv("Wort","")]
+        b.replace("Honige",v("Spieler"),v("Honig")),setv("Audio",b.join("Wort ",v("Wort"))),b.send("voice",False)],
+        [setv("Wortmeldung","Anderes Wort probieren"),setv("Audio","Wort erneut"),b.send("voice",False)]),setv("Wort","")]
 def close_flower():
     return [setv("Phase",v("RueckPhase")),setv("Audio",v("RueckAudio")),
             b.iff(eq("Phase","Karte"),show("Karte"),show(b.join("Aufgabe ",v("Aufgabe"))))]
 # Dispatch click exactly once; actions are globally disjoint except context-specific answers.
 actions=[]
-def when(c,seq):actions.append(b.iff(c,seq))
+def when(c,seq):actions.append(b.iff(b.both(b.eq(v("Phase"),v("AktionPhase")),c),seq))
 when(b.both(eq("Aktion",1),p("Start")),read_choice(True))
 when(b.both(eq("Aktion",2),p("Start")),read_choice(False))
 when(b.both(eq("Aktion",3),p("Modus")),[setv("Hotseat",0),*map_screen()])
 when(b.both(eq("Aktion",4),p("Modus")),[setv("Hotseat",1),setv("SetupSpieler",2),*screen("Start",audio="Start")])
-when(b.both(eq("Aktion",5),p("Lautfeedback")),after_read())
+when(b.both(eq("Aktion",5),p("Lautfeedback")),intro_continue())
+when(b.both(eq("Aktion",18),p("Lautstart","Lautfeedback")),after_read())
 when(b.both(eq("Aktion",6),p("Uebergabe")),map_screen())
 when(b.both(eq("Aktion",7),p("Feedback")),next_turn())
 when(b.both(eq("Aktion",8),b.both(p("Karte","Aufgabe"),ishuman(b))),open_flower())
@@ -416,11 +452,12 @@ when(b.both(eq("Aktion",17),p("Aufgabe")),[
         b.replace("Honige",v("Spieler"),b.minus(item("Honige",v("Spieler")),1)),setv("Honig",item("Honige",v("Spieler"))),setv("HinweisGenutzt",1),setv("Hinweis",item("Tipp",v("Aufgabe")))],
         [b.iff(eq("HinweisGenutzt",0),[setv("Hinweis","Honig in der Blume sammeln.")])])])
 for i in range(1,4):
-    when(b.both(eq("Aktion",20+i),p("Lautstart")),screen("Lautfeedback",audio="Lautfeedback"))
+    when(b.both(eq("Aktion",20+i),p("Lautstart")),intro_answer(i))
     when(b.both(eq("Aktion",20+i),b.both(p("Aufgabe"),ishuman(b))),[setv("Antwort",i),*answer()])
 for i,(l,early) in enumerate(zip("EKARTNS",["M","A","L","O","I",None,None])):
     when(b.both(eq("Aktion",50+i),p("Blume")),[
-        b.iff(b.lt(b.strlen(v("Wort")),15),[b.iff(eq("LeserAktuell",1),[setv("Wort",b.join(v("Wort"),l))],[setv("Wort",b.join(v("Wort"),early or ""))])])])
+        b.iff(b.lt(b.strlen(v("Wort")),15),[b.iff(eq("LeserAktuell",1),[setv("Wort",b.join(v("Wort"),l))],
+            [setv("Wort",b.join(v("Wort"),early or "")),*([setv("Audio","Buchstabe "+early),b.send("voice",False)] if early else [])])])])
 for i in range(1,N+1):
     when(b.both(eq("Aktion",100+i),b.both(p("Karte"),ishuman(b))),[
         b.iff(legal(lambda:i),[setv("Ziel",i),*screen("Brief",audio="Brief")])])
@@ -432,7 +469,7 @@ b.recv("render",[
 init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Leser","Honige","Eltern","Queue","Route","Funde1","Funde2") for x in [b.clear(name),*[b.add(name,z) for z in LISTS[name]]]],*screen("Start",audio="Start")]
 b.hat("event_whenflagclicked",[*init,b.forever([
     b.iff(b.both(p("Karte"),b.both(eq("Hotseat",0),eq("Spieler",2))),opponent(),[
-        b.waituntil(b.gt(v("Klick"),0)),setv("Aktion",v("Klick")),setv("Klick",0),*actions])])],x=30,y=300)
+        b.waituntil(b.gt(v("Klick"),0)),setv("Aktion",v("Klick")),setv("AktionPhase",v("Phase")),setv("Klick",0),*actions])])],x=30,y=300)
 # Spoken audio is built in advance and stored in SB3. It is not a phoneme-quality corpus.
 VOICE={"Start":"Willkommen in Geistreiche. Kannst du schon lesen? Tippe links, wenn ja. Tippe rechts, wenn noch nicht.",
        "Modus":"Spiele gegen Baron Brokkolbert: tippe links. Zu zweit am selben Gerät: tippe rechts.",
@@ -446,6 +483,11 @@ for i,t in enumerate(TASKS,1):
     VOICE["Aufgabe "+str(i)]=t[5]
     VOICE["Richtig "+str(i)]="Geschafft. "+t[3]
     VOICE["Falsch "+str(i)]="Noch nicht gelöst. "+t[3]
+VOICE.update({"Buchstabe M":"M wie Maus.", "Buchstabe A":"A wie Affe.", "Buchstabe L":"L wie Lama.",
+              "Buchstabe O":"O wie Oma.", "Buchstabe I":"I wie Igel.",
+              "Wort erneut":"Probiere ein anderes Wort."})
+for word in sorted(set(WORDS+EARLY)):
+    VOICE["Wort "+word]=word.lower().capitalize()
 def wav_asset(name,data):
     with wave.open(io.BytesIO(data),"rb") as w:rate=w.getframerate();n=w.getnframes()
     return asset(name,data,"wav",format="",rate=rate,sampleCount=n)
@@ -453,15 +495,39 @@ def synth(name,spoken):
     with tempfile.TemporaryDirectory() as d:
         f=Path(d)/"voice.wav"
         subprocess.run([voice_bin,"-v","de","-s","145","-w",str(f),spoken],check=True,stdout=subprocess.DEVNULL)
-        return wav_asset(name,f.read_bytes())
+        return f.read_bytes()
 def chime():
     buf=io.BytesIO();rate=22050;n=5000
     with wave.open(buf,"wb") as w:
         w.setparams((1,2,rate,n,"NONE","not compressed"))
         w.writeframes(b"".join(struct.pack("<h",int(4200*(1-i/n)*math.sin(2*math.pi*660*i/rate))) for i in range(n)))
     return wav_asset("Signal",buf.getvalue())
-voice_sounds=[synth(name,spoken) for name,spoken in VOICE.items()] if voice_bin else [chime()]
-vb=Blocks();vb.recv("voice",[vb.new("sound_stopallsounds"),vb.play(vb.v("Audio") if voice_bin else "Signal")])
+VOICE_BANK=ROOT/"voice_de.zip"
+voice_digest=hashlib.sha256(json.dumps(VOICE,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+def voice_zip_entry(z,name,data):
+    zi=zipfile.ZipInfo(name,(1980,1,1,0,0,0));zi.compress_type=zipfile.ZIP_DEFLATED;zi.external_attr=0o644<<16
+    z.writestr(zi,data,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
+def voice_key(name):
+    return hashlib.sha256(name.encode()).hexdigest()+".wav"
+if args.refresh_voice:
+    tmp=VOICE_BANK.with_suffix(".tmp")
+    with zipfile.ZipFile(tmp,"w") as z:
+        voice_zip_entry(z,"manifest.json",json.dumps({"schema":1,"prompt_sha256":voice_digest,"renderer":subprocess.check_output([voice_bin,"--version"],text=True).splitlines()[0],"prompts":VOICE},ensure_ascii=False,sort_keys=True).encode())
+        for name,spoken in sorted(VOICE.items()):
+            voice_zip_entry(z,voice_key(name),synth(name,spoken))
+    tmp.replace(VOICE_BANK)
+speech=not args.no_voice
+if speech:
+    if not VOICE_BANK.is_file():
+        raise SystemExit("Missing voice_de.zip; generate explicitly with --refresh-voice.")
+    with zipfile.ZipFile(VOICE_BANK) as z:
+        manifest=json.loads(z.read("manifest.json"))
+        assert manifest["prompt_sha256"]==voice_digest and manifest["prompts"]==VOICE, "Stale speech bank: refresh."
+        voice_sounds=[wav_asset(name,z.read(voice_key(name))) for name in VOICE]
+        assert all(a["sampleCount"]>1000 and a["rate"]>8000 for a in voice_sounds)
+else:
+    voice_sounds=[chime()]
+vb=Blocks();vb.recv("voice",[vb.new("sound_stopallsounds"),vb.play(vb.v("Audio") if speech else "Signal")])
 voice_sprite=sprite("Audio",vb,[costume("unsichtbar",1,1,"")],sounds=voice_sounds)
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments={},currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
@@ -470,7 +536,8 @@ targets=[stage,*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2)
 targets += [
  button("Ja","Ja",1,-82,-70,["Start"]),button("Noch nicht","Noch nicht",2,82,-70,["Start"]),
  button("Einzelspieler","Brokkolbert",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
- button("Laut weiter","Weiter",5,0,-94,["Lautfeedback"]),
+ button("Laut weiter","Weiter",5,-75,-105,["Lautfeedback"]),
+ button("Laut überspringen","Zur Karte",18,92,-105,["Lautstart","Lautfeedback"],130),
  button("Übergabe","Bereit",6,0,-85,["Uebergabe"]),
  button("Nächster Zug","Weiter",7,0,-104,["Feedback"],cond=ishuman),
  button("Blume öffnen","Blume",8,-161,-135,["Aufgabe"],88,36,ishuman),
@@ -487,7 +554,7 @@ targets += [answer_sprite(i) for i in range(1,4)]
 targets += [petal(i,l,e) for i,(l,e) in enumerate(zip("EKARTNS",["M","A","L","O","I",None,None]))]
 def monitor(n,x,y):
     return dict(id=VID[n],mode="default",opcode="data_variable",params={"VARIABLE":n},spriteName=None,value=VARS[n],width=0,height=0,x=x,y=y,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True)
-monitors=[monitor(n,x,y) for n,x,y in [("Runde",4,29),("Spieler",100,29),("Blau",330,29),("Rot",402,29),("Sieg",165,180),("Wort",145,250),("Wortmeldung",135,275),("Honig",5,100),("Hinweis",80,275),("Ziel",190,135)]]
+monitors=[monitor(n,x,y) for n,x,y in [("Runde",4,29),("Spieler",100,29),("Blau",330,29),("Rot",402,29),("Sieg",165,180),("Wort",130,50),("Wortmeldung",130,285),("Honig",20,74),("Hinweis",80,275),("Ziel",190,135)]]
 project=dict(targets=targets,monitors=monitors,extensions=[],meta={"semver":"3.0.0","vm":"0.2.0","agent":"Geistreiche 2.0 native generator"})
 # Validate all block references and assets before deterministic output.
 for t in targets:
@@ -503,4 +570,4 @@ with zipfile.ZipFile(outfile,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=
     for name,data in [("project.json",json.dumps(project,ensure_ascii=False,separators=(",",":")).encode()),*sorted(ASSETS.items())]:
         zi=zipfile.ZipInfo(name,(1980,1,1,0,0,0));zi.compress_type=zipfile.ZIP_DEFLATED;zi.external_attr=0o644<<16
         z.writestr(zi,data,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
-print(f"{outfile.name}: {len(targets)} targets, {sum(len(t['blocks']) for t in targets)} native blocks, {len(ASSETS)} assets, speech={bool(voice_bin)}, sha256={hashlib.sha256(outfile.read_bytes()).hexdigest()}")
+print(f"{outfile.name}: {len(targets)} targets, {sum(len(t['blocks']) for t in targets)} native blocks, {len(ASSETS)} assets, speech={speech}, sha256={hashlib.sha256(outfile.read_bytes()).hexdigest()}")

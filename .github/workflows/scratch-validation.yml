@@ -21,9 +21,15 @@ jobs:
         run: |
           python3 build.py
           git diff --exit-code -- Geistreiche.sb3 Geistreiche_Geistschmiede.sb3
+      - name: Rebuild Geistreiche 2 preview with embedded speech
+        run: |
+          python3 build_v2.py --require-voice
+          git diff --exit-code -- Geistreiche_2_preview.sb3
       - name: Install locked test dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Static and functional Scratch tests
         run: npm test
       - name: Hotseat campaigns, both starting sides
         run: npm run test:campaign:hotseat
+      - name: Geistreiche 2 native playthroughs
+        run: npm run test:v2

@@ -17,7 +17,15 @@ async function game(hotseat,reader){
   const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.025)},u);
   vm.setTurboMode(true);vm.start();vm.greenFlag();await phase('Start');
   await click(reader?'Ja':'Noch nicht');
-  if(!reader){await phase('Lautstart');await click('Antwort 1');await phase('Lautfeedback');await click('Laut weiter')}
+  if(!reader){
+    await phase('Lautstart');assert.equal(Number(get('Aufgabe')),21);
+    await click('Antwort 2');await phase('Lautfeedback');assert.equal(Number(get('Richtig')),0);
+    await click('Laut weiter');await phase('Lautstart');assert.equal(Number(get('Aufgabe')),21);
+    for(let i=1;i<=3;i++){
+      await click('Antwort '+i);await phase('Lautfeedback');assert.equal(Number(get('Richtig')),1);
+      await click('Laut weiter');if(i<3){await phase('Lautstart');assert.equal(Number(get('Aufgabe')),21+i)}
+    }
+  }
   await phase('Modus');await click(hotseat?'Zwei Spieler':'Einzelspieler');
   if(hotseat){await phase('Start');await click('Ja')}
   await phase('Karte');assert.equal(Number(get('Leser')[0]),reader?1:0);
