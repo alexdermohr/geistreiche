@@ -1,9 +1,9 @@
 // Real browser touch/audio acceptance for Geistreiche 2 preview.
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const output=process.env.GUI_EVIDENCE||path.join(__dirname,'..','gui-v2-evidence');
-const file=path.resolve(__dirname,'..','Geistreiche_2_preview.sb3');
-const uri='https://raw.githubusercontent.com/alexdermohr/geistreiche/local-test/Geistreiche_2_preview.sb3';
+const output=process.env.GUI_EVIDENCE||path.join(__dirname,'..','gui-evidence');
+const file=path.resolve(__dirname,'..','Geistreiche.sb3');
+const uri='https://raw.githubusercontent.com/alexdermohr/geistreiche/local-test/Geistreiche.sb3';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  fs.mkdirSync(output,{recursive:true});

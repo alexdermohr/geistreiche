@@ -1,6 +1,6 @@
-# Geistreiche 2.0 – spielbare Vorschau
+# Geistreiche 2.0 – Entwicklungsstand
 
-Der Generator build_v2.py ist eine unabhängige native Scratch-Implementierung, kein Umbau der Paketgans-Region. Geistreiche_2_preview.sb3 ist eine separat installierbare Vorschau; die bisherige Hauptversion bleibt erhalten.
+Geistreiche.sb3 ist das einzige Hauptspiel. build.py erzeugt die vollständig native Kartenstrategie. Historische Spielversionen sind ausschließlich über die Legacy-Referenzen im Repository verfügbar.
 
 ## Inhalt
 
@@ -14,8 +14,8 @@ Der Generator build_v2.py ist eine unabhängige native Scratch-Implementierung, 
 
 ## Prüfung und Entwicklung
 
-- python3 build_v2.py --require-voice (kein Renderer nötig, reproduzierbarer Build mit voice_de.zip).
-- npm ci --ignore-scripts --no-audit --no-fund; npm run test:v2.
+- python3 build.py --require-voice (kein Renderer nötig, reproduzierbarer Build mit voice_de.zip).
+- npm ci --ignore-scripts --no-audit --no-fund; npm test.
 - Native Scratch-VM: vollständige Hotseat-Partie inklusive Wegregeln, Abbruch, falsche Antwort, persönliche Ressourcen, realer Verteilung, korrigiertem nativem Gansenprogramm und Spielende; vollständige Solo-Partie mit Leselern-Einstieg und Brokkolbert. VM-Test ohne Rendering-/Audioengine.
-- Echte Touchprüfung mit tools/gui_v2.cjs im TurboWarp-Browser; PLAYWRIGHT_MODULE und CHROMIUM können auf vorhandene Installationen verweisen. Die Prüfung umfasst tatsächlich abgespielte Audiopuffer bei laufendem Audiokontext, Leselern-Einstieg, Wortbildung, Honig, Eroberung, Spielerwechsel, blockiertes Gansenprogramm, gültigen manuellen Weg, Muffinverteilung und Korrektur. Keine menschliche Hör-/Grafik-/Kindererprobung.
-- Die alte Spielengine bleibt bis zur vollständigen V2-Abnahme Referenz im Entwicklungszweig. Der historische Main-Stand ist im Legacy-Branch gesichert. Kein Produktionswechsel durch die Vorschau.
+- Echte Touchprüfung mit tools/gui_proof.cjs im TurboWarp-Browser; PLAYWRIGHT_MODULE und CHROMIUM können auf vorhandene Installationen verweisen. Die Prüfung umfasst tatsächlich abgespielte Audiopuffer bei laufendem Audiokontext, Leselern-Einstieg, Wortbildung, Honig, Eroberung, Spielerwechsel, blockiertes Gansenprogramm, gültigen manuellen Weg, Muffinverteilung und Korrektur. Keine menschliche Hör-/Grafik-/Kindererprobung.
+- Die neue Version ersetzt die alte Hauptversion. Alte Quelle und Artefakte befinden sich ausschließlich in den Legacy-Zweigen; keine parallele Engine, alte Geistschmiede oder Vorschauinstallation.

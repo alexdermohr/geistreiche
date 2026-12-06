@@ -53,3 +53,6 @@ Ursprünglicher Auftrag: Grundschule, mindestens vier Runden/Level, kurze Einfü
 Unverzichtbar: Karte, rundenbasierte Eroberung, zentrale Blume, gesprochenes Onboarding, Leselern-Einstieg, Brokkolbert, Hotseat, abwechslungsreiche Lernstätten, native Scratch-Programmierung, faire Regeln. Später: zusätzliche Welten, längere Leselerncurricula, Online-Multiplayer, ASR/LLM, komplexe Helden/Wirtschaft nur bei Mehrwert. Kartengröße, Honiglimit, Verteidigung, Siegschwellen vorläufig; anhand tatsächlicher Partien prüfen.
 ## 21. Gesamtauftrag
 Neuentwicklung produktiv abschließen. Nicht von einzelnen Lernaufgaben aus eine Welt bauen, sondern eine attraktive strategische Welt, in der Wissen wirksam ist. Entscheidungen autonom anhand Nettonutzen und Evidenz treffen, Altbestand nicht ungesichert verändern. 
+
+## Verbindliche Hauptspielentscheidung vom 6. Dezember 2026
+Die neue Kartenstrategie ersetzt das bisherige Hauptspiel sofort nach bestandenen technischen Prüfungen. Kein paralleles Preview-Produkt. Ein kanonischer Generator build.py, ein Artefakt Geistreiche.sb3, eine aktive CI und ein Startmenüeintrag. Die Weiterentwicklung erfolgt an dieser Hauptversion. Historische Quellstände und installierte Artefakte bleiben auf den verifizierten Legacy-Zweigen; alte Engines und alte Tests werden nicht im aktiven Baum weitergeführt.
