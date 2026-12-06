@@ -68,12 +68,22 @@ with zipfile.ZipFile(p) as z:
     assert all(data[n]==[0]*34 for n in ('Geist am Ort','Geistname am Ort','Geistform am Ort'))
     assert len(data['BildA'])==len(data['BildB'])==len(data['BildC'])==36
     procs=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_prototype']
-    assert len(set(procs))==len(procs)==24
+    assert len(set(procs))==len(procs)==25
     calls=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_call']
     assert set(calls)==set(procs)
     # Traverse the actual native solver's block graph, not its generator source.
     controller=next(t for t in targets if t['name']=='Spielregie')
     blocks=controller['blocks']
+    reset=next(b for b in blocks.values() if b['opcode']=='procedures_prototype' and b['mutation']['proccode']=='Setze eine neue Partie zurück')
+    assert reset['mutation']['warp']=='true'
+    pending=[blocks[reset['parent']]['next']]; seen=set()
+    while pending:
+        k=pending.pop()
+        if k is None or k in seen:continue
+        seen.add(k); block=blocks[k]
+        assert block['opcode'] not in ('control_forever','control_repeat_until','control_wait','control_wait_until','sensing_askandwait','procedures_call','event_broadcastandwait')
+        pending.append(block['next'])
+        pending.extend(i[1] for i in block['inputs'].values() if isinstance(i[1],str) and i[1] in blocks)
     proto=next(k for k,b in blocks.items() if b['opcode']=='procedures_prototype' and b['mutation']['proccode']=='Brokkolbert gibt eine Antwort')
     definition=blocks[blocks[proto]['parent']]
     pending=[definition['next']]
@@ -91,7 +101,7 @@ with zipfile.ZipFile(p) as z:
             if isinstance(inp[1],str) and inp[1] in blocks:pending.append(inp[1])
     assert len(seen)>100
     print('PASS native opponent solver has no answer-key or verdict access')
-    print('PASS assets, graph, words, question data, 72 visual scenes, 24 native routines')
+    print('PASS assets, graph, words, question data, 72 visual scenes, 25 native routines')
     print('blocks',sum(len(t['blocks']) for t in targets),'assets',len(z.namelist())-1,'words',len(ALL_WORDS),'castle distance',distances(33)[34])
     print('sha256',hashlib.sha256(p.read_bytes()).hexdigest())
 with zipfile.ZipFile(p.with_name('Geistreiche_Geistschmiede.sb3')) as z:
