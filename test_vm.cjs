@@ -4,7 +4,7 @@ const VMmod=require(process.env.SCRATCH_VM || 'scratch-vm');
 const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
 const VM=VMmod.default||VMmod,Storage=StorageMod.ScratchStorage||StorageMod.default||StorageMod;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function game(hotseat,reader,school=false){
+async function game(hotseat,school=false){
  const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
   await vm.loadProject(fs.readFileSync(__dirname+'/Geistreiche.sb3'));
@@ -18,6 +18,9 @@ async function game(hotseat,reader,school=false){
   }
   const stage=rt.getTargetForStage(),vars=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
   const get=n=>vars[n].value;
+  assert(!vars.Leser&&!vars.Audio);
+  for(const name of ['Audio','Ja','Noch nicht','Hören','Karte hören','Laut weiter'])assert(!rt.targets.some(t=>t.getName()===name));
+  assert(rt.targets.every(t=>!t.sprite.sounds.length));
   for(const color of ['Blau','Rot']){
     const lesson=rt.targets.find(x=>x.getName()==='GEISTSCHMIEDE '+color);
     const blocks=lesson.blocks._blocks;
@@ -28,20 +31,20 @@ async function game(hotseat,reader,school=false){
     assert(Object.values(blocks).filter(x=>x.topLevel&&x.opcode.startsWith('event_')).every(x=>x.x>=1600),'technical scripts separate');
   }
 
-  // Every site and both reading profiles have distinct, valid task IDs.
+  // Every site have distinct, valid task IDs.
   const pools=get('Aufgabenpool').map(Number), offsets=get('Aufgabenoffset').map(Number), counts=get('Aufgabenzahl').map(Number);
-  assert.equal(counts.length,60);assert.equal(offsets.length,60);
-  let readerTotal=0;
-  for(let slot=0;slot<60;slot++){
+  assert.equal(counts.length,30);assert.equal(offsets.length,30);
+  let taskTotal=0;
+  for(let slot=0;slot<30;slot++){
     const count=counts[slot], start=offsets[slot]-1, ids=pools.slice(start,start+count);
-    assert(count >= (slot%2===0?3:2),'Too few tasks at slot '+slot);
+    assert(count >= 3,'Too few tasks at slot '+slot);
     assert.equal(new Set(ids).size,count);
     assert(ids.every(id=>id>=1&&id<=get('Loesung').length));
     assert.equal(start,slot===0?0:offsets[slot-1]-1+counts[slot-1]);
-    if(slot%2===0)readerTotal+=count;
+    taskTotal+=count;
   }
-  assert.equal(pools.length,offsets[59]-1+counts[59]);
-  assert(readerTotal>=90);
+  assert.equal(pools.length,offsets[29]-1+counts[29]);
+  assert(taskTotal>=90);
   const wait=async(f,ms=12000)=>{let end=Date.now()+ms;while(Date.now()<end){if(f())return;await sleep(10)}throw Error('timeout '+get('Phase')+' actor='+get('Spieler')+' click='+get('Klick')+' action='+get('Aktion'))};
   const adjacent=(a,b)=>get('KanteA').some((x,i)=>(Number(x)===a&&Number(get('KanteB')[i])===b)||(Number(x)===b&&Number(get('KanteB')[i])===a));
   const assertMap=()=>{
@@ -66,22 +69,10 @@ async function game(hotseat,reader,school=false){
   const click=async n=>{let t=rt.targets.find(t=>t.getName()===n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
   const dest=i=>rt.targets.find(t=>t.getName().startsWith('Ort '+i+' ')).getName();
   const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.025)},u);
-  vm.setTurboMode(true);vm.start();vm.greenFlag();await phase('Start');
-  await click(reader?'Ja':'Noch nicht');
-  if(!reader){
-    await phase('Lautstart');assert.equal(Number(get('Aufgabe')),21);
-    await click('Antwort 2');await phase('Lautfeedback');assert.equal(Number(get('Richtig')),0);
-    await click('Laut weiter');await phase('Lautstart');assert.equal(Number(get('Aufgabe')),21);
-    const choices=[1,2,3,2,1,2];
-    for(let i=0;i<choices.length;i++){
-      await click('Antwort '+choices[i]);await phase('Lautfeedback');assert.equal(Number(get('Richtig')),1);
-      await click('Laut weiter');if(i+1<choices.length){await phase('Lautstart');assert.equal(Number(get('Aufgabe')),22+i)}
-    }
-  }
-  await phase('Modus');await click(school===true?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
+  vm.setTurboMode(true);vm.start();vm.greenFlag();await phase('Modus');await click(school===true?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
   if(school===true){await phase('Schulstart');await click('Schule beginnen')}
-  if(hotseat){await phase('Start');await click('Ja')}else{await phase('Gegnerwahl');await click('Gegner leicht')}
-  await phase('Karte');assert.equal(Number(get('Leser')[0]),reader?1:0);
+  if(!hotseat){await phase('Gegnerwahl');await click('Gegner leicht')}
+  await phase('Karte');
   assert.equal(Number(get('Spieler')),1);
   if(hotseat&&school==='guard'){
     const turn=async()=>{await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
@@ -215,7 +206,7 @@ async function game(hotseat,reader,school=false){
   }
   if(hotseat&&school==='logical'){
     // Set up the first logical rotation slot, then use only actual sprite clicks.
-    const expected=pools.slice(offsets[6]-1,offsets[6]-1+counts[6]);
+    const expected=pools.slice(offsets[3]-1,offsets[3]-1+counts[3]);
     const index=expected.findIndex(id=>Number(get('LogikAnzahl')[id-1])===4);
     assert(index>=0);get('Versuche')[3]=index;
     await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Logical');
@@ -241,8 +232,8 @@ async function game(hotseat,reader,school=false){
   }
   if(hotseat&&school==='humor'){
     const ids=[];
-    const libraryCount=counts[6];
-    const expected=pools.slice(offsets[6]-1,offsets[6]-1+libraryCount);
+    const libraryCount=counts[3];
+    const expected=pools.slice(offsets[3]-1,offsets[3]-1+libraryCount);
     for(let i=0;i<=libraryCount;i++){
       await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');
       await wait(()=>['Aufgabe','Logical'].includes(get('Phase')));
@@ -267,7 +258,7 @@ async function game(hotseat,reader,school=false){
       assert.equal(Number(get('Runde')),turn+1);
       const available=get('Eltern').map((x,i)=>Number(x)>0&&Number(get('Besitz')[i])!==1&&i>=2?i+1:0).filter(Boolean);
       assert(available.length>0);
-      const n=turn<2&&available.includes(4)?4:available[0];
+      const n=turn<2&&available.includes(4)?4:(available.find(n=>n!==3&&n!==8)||available[0]);
       await click(dest(n));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
       const id=Number(get('Aufgabe'));seen.push([n,id]);const correct=Number(get('Loesung')[id-1]);
       await click('Antwort '+(turn===0?correct%3+1:correct));await phase('Feedback');
@@ -281,15 +272,15 @@ async function game(hotseat,reader,school=false){
   }
   // Neutral, common central flower; opening never changes strategic turn.
   assert.equal(get('Phase'),'Karte');assert.equal(get('Besitz').length,30);
-  const indices=reader?[1,2,3,4,0]:[0,1,0,1]; // KARTE / MAMA
+  const indices=[1,2,3,4,0]; // KARTE
   for(const i of indices){let old=String(get('Wort'));await click('Blütenblatt '+i);await wait(()=>String(get('Wort')).length===old.length+1)}
   await click('Karte prüfen');await wait(()=>Number(get('Honig'))===1);
   await phase('Karte');assert.equal(Number(get('Spieler')),1);
   const owners=JSON.stringify(get('Besitz'));
   await click(dest(7));await sleep(150);assert.equal(get('Phase'),'Karte');assert.equal(JSON.stringify(get('Besitz')),owners);
   await click(dest(3));await phase('Brief');await click('Abbrechen');await phase('Karte');assert.equal(JSON.stringify(get('Besitz')),owners);
-  await click(dest(3));await phase('Brief');await click('Herausforderung beginnen');await phase(reader?'Muffins':'Aufgabe');
-  if(reader){
+  await click(dest(3));await phase('Brief');await click('Herausforderung beginnen');await phase('Muffins');
+  {
     await click('Muffin Tipp');await wait(()=>Number(get('Honige')[0])===0);
     await click('Korb plus 1');await wait(()=>Number(get('Koerbe')[0])===1);
     await click('Korb minus 1');await wait(()=>Number(get('Koerbe')[0])===0);
@@ -298,9 +289,6 @@ async function game(hotseat,reader,school=false){
     for(let i=1;i<=3;i++)for(let n=1;n<=4;n++){await click('Korb '+i);await wait(()=>Number(get('Koerbe')[i-1])===n)}
     assert.notEqual(get('Hinweis'),'Noch nicht gleichmäßig verteilt.');await click('Muffin Blume');await phase('Blume');await click('Zurück');await phase('Muffins');assert.deepEqual(get('Koerbe').map(Number),[4,4,4]);
     await click('Muffin prüfen');
-  } else {
-    await click('Tipp');await wait(()=>Number(get('Honige')[0])===0);
-    const correct=Number(get('Loesung')[Number(get('Aufgabe'))-1]);await click('Antwort '+correct);
   }
   await phase('Feedback');assert.equal(Number(get('Besitz')[2]),1);assert.equal(Number(get('Ort')[0]),3);
   await click('Nächster Zug');
@@ -362,8 +350,8 @@ async function game(hotseat,reader,school=false){
     }
     await phase('Ende');assert([1,2,3].includes(Number(get('Sieg'))));
   }
-  console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete',reader?'reader':'beginner');
+  console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={hotseat:()=>game(true,true),solo:()=>game(false,false),school:()=>game(false,false,true),guard:()=>game(true,true,'guard'),humor:()=>game(true,true,'humor'),step:()=>game(true,true,'step'),logical:()=>game(true,true,'logical')};
+const scenarios={hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

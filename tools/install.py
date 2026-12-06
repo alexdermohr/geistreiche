@@ -35,13 +35,13 @@ def main():
 Type=Application
 Name=Geistreiche – Bekämpft die Entgeisterung
 GenericName=Scratch-Strategiespiel
-Comment=Rundenbasierte Kartenstrategie mit Leselernen und Scratch-Programmierung
+Comment=Rundenbasierte Kartenstrategie mit Lernrätseln und Scratch-Programmierung
 Exec="{editor}" "{target}"
 TryExec={editor}
 Icon=applications-games
 Terminal=false
 Categories=Game;StrategyGame;
-Keywords=Geistreiche;Scratch;TurboWarp;Lernspiel;Lesen;
+Keywords=Geistreiche;Scratch;TurboWarp;Lernspiel;
 StartupNotify=true
 """
     atomic_write(target,src.read_bytes())

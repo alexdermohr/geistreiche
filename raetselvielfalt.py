@@ -1,6 +1,6 @@
 """Ortsgebundene Rätsel für Geistreiche 2.0, Klasse 4.
 
-Zwei zusätzliche, individuell verfasste Leser-Aufgaben pro Kartenort.
+Zwei zusätzliche, individuell verfasste Aufgaben pro Kartenort.
 Antworten und Gegnervorschläge bleiben explizit getrennt von der Laufzeitprüfung.
 """
 RIDDLES = [
@@ -68,10 +68,9 @@ RIDDLES = [
 
 def expand(tasks, pools, ai_variants, site_tasks, question, wrap):
     # Extra-site alternates previously borrowed from other places. Keep existing
-    # task IDs (including audio keys), but only local reader questions in pools.
-    # Beginner pools remain unchanged; their visual tasks support the same access path.
+    # task IDs, but only local questions in pools.
     for site in range(11, 31):
-        slot = 2 * (site - 1)
+        slot = site - 1
         borrowed = pools[slot][1]
         assert borrowed != site_tasks[slot]
         pools[slot].remove(borrowed)
@@ -85,10 +84,9 @@ def expand(tasks, pools, ai_variants, site_tasks, question, wrap):
         assert len(wrap(prompt).split("|")) <= 3
         assert len(wrap(feedback).split("|")) <= 3
         assert all(len(option) <= 18 for option in options)
-        tasks.append(question(wrap(prompt), options, correct, wrap(feedback), hint, prompt))
-        pools[2*(site-1)].append(len(tasks))
+        tasks.append(question(wrap(prompt), options, correct, wrap(feedback), hint))
+        pools[site-1].append(len(tasks))
         ai_variants[len(tasks)] = candidate
     assert len(seen) == 60
-    assert all(len(pools[2*i]) >= 3 for i in range(30))
-    assert all(len(pools[2*i+1]) >= 2 for i in range(30))
+    assert all(len(pools[i]) >= 3 for i in range(30))
     assert all(len(set(pool)) == len(pool) for pool in pools)
