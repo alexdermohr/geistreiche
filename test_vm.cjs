@@ -7,7 +7,7 @@ const VM=VMmod.default||VMmod, Storage=StorageMod.ScratchStorage||StorageMod.def
 const vm=new VM();vm.attachStorage(new Storage());
 const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
- await vm.loadProject(fs.readFileSync(path.join(__dirname,'Hirnreiche.sb3')));
+ await vm.loadProject(fs.readFileSync(path.join(__dirname,'Geistreiche.sb3')));
  const stage=rt.getTargetForStage(), v=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
  const get=n=>v[n].value,num=n=>Number(get(n)),phase=()=>get('Phase'),scene=()=>stage.getCostumes()[stage.currentCostume].name;
  const find=n=>rt.targets.find(t=>t.getName()===n);
@@ -25,7 +25,7 @@ const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
    try {
      let a='';
      if(setup.length)a=setup.shift();
-     else if(q.includes('Wächter')&&q.includes('1 Start'))a=brief;
+     else if(q.includes('Schutzgeist')&&q.includes('1 Start'))a=brief;
      else if(q.includes('Deine Zahl')||q.includes('Wähle 1, 2 oder 3.')||q.includes('Wort, Zahl oder Ziffernfolge')){questions++;a=wrong-->0?'999':String(get('Lösung'))}
      else if(q.includes('Bitte 1, 2 oder 3'))a=String(get('Lösung'));
      last.push([String(q),a]);if(last.length>10)last.shift();

@@ -4,7 +4,7 @@ parked in a single inactive slot. Physical positions and map ownership remain
 shared and never change perspective. No copy of the game rules.
 """
 from guardians import PERSONAL as GUARD_PERSONAL
-PERSONAL="""Held Klasse Gestalt XP Stufe Honig HonigGenutzt Skill SkillMathe SkillSprache SkillRoute KopfSlot HandSlot FußSlot Entdeckt AnzahlWörter LernRichtig LernVersuche Korrekturen BlockStufe BlockAbschluss BlockWächterbonus Blüte""".split()+GUARD_PERSONAL
+PERSONAL="""Held Klasse Gestalt XP Stufe Honig HonigGenutzt Skill SkillMathe SkillSprache SkillRoute KopfSlot HandSlot FußSlot Entdeckt AnzahlWörter LernRichtig LernVersuche Korrekturen BlockStufe BlockAbschluss BlockSchutzgeistbonus Blüte""".split()+GUARD_PERSONAL
 PRIVATE=['Ertrag','BeuteMarke','Gefunden','Beute','FrageZuletzt']
 VARS=['Hotseat','Partei','Startpartei','WechselIndex','WechselWert','AmZug']
 LISTS=['Andere Werte','Wechselliste']+['Andere '+n for n in PRIVATE]

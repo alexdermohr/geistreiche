@@ -9,7 +9,7 @@ COMMANDS={
 10:'Setze Zähler auf 0',11:'Ändere Zähler um 1',12:'Backe 4 Muffins',
 13:'Wechsle zu Lampe an',14:'Wechsle zu Lampe aus'}
 PALETTES={1:[1,2,3],2:[2,3,4,5],3:[6,7,8,12],4:[9,13,14],5:[10,11,6,7,8],6:[10,7,11,9,13,14]}
-TITLES=['Günther erwacht','Die Paketgans','Die Muffinfabrik','Das Glühbirnenlabor','Die Drachenzählerei','Wächterprüfung']
+TITLES=['Günther erwacht','Die Paketgans','Die Muffinfabrik','Das Glühbirnenlabor','Die Drachenzählerei','Schutzgeistprüfung']
 # (target x, target y, target count) for two teaching probes and two field transfers.
 GOALS={1:[(60,0,0),(-30,0,0),(90,0,0),(-60,0,0)],2:[(90,60,0),(-90,60,0),(60,60,0),(-60,30,0)],3:[(0,0,12),(0,0,16),(0,0,8),(0,0,28)],4:[(0,0,0),(0,0,1),(0,0,0),(0,0,1)],5:[(0,0,3),(0,0,4),(0,0,5),(0,0,7)],6:[(0,0,3)]}
 EXAMPLES=[
@@ -18,14 +18,14 @@ EXAMPLES=[
 (['Ein Wiederholungsblock führt seinen Inhalt mehrfach aus.','Wiederhole 2 mal: Backe 4 Muffins.','Backe ist hier ein vorbereiteter Spielbefehl.','Wie viele Muffins entstehen?'],'1 8, 2 6',1,'Richtig ist 1: 2 mal 4 = 8. Wiederholung spart Blöcke.'),
 (['Falls Schalter an: Lampe an. Sonst: Lampe aus.','Eine Bedingung ist entweder wahr oder falsch.','Die Werkbank nimmt zwei Folgeblöcke: dann, sonst.','Was passiert bei offenem Schalter?'],'1 Lampe an, 2 Lampe aus',2,'Richtig ist 2: Der sonst-Zweig läuft, wenn die Bedingung falsch ist.'),
 (['Eine Variable merkt sich eine Zahl.','Setze Zähler auf 0, dann ändere ihn um 1.','Wiederhole die Änderung dreimal insgesamt.','Wie lautet der Zähler danach?'],'1 0, 2 3',2,'Richtig ist 2: 0 + 1 + 1 + 1 = 3.')]
-VARS="""BlockStufe BlockLektion BlockProbe BlockAktion BlockKommando BlockIndex BlockPC BlockWieder BlockCode BlockX BlockY BlockZähler BlockGruß BlockLampe BlockSchalter BlockFehler BlockErfolg BlockTest BlockModus BlockSchritt BlockZielX BlockZielY BlockZielZahl BlockSchleife BlockText BlockStatus BlockDuell BlockFach BlockWächterbonus BlockLetzteProbe BlockAbschluss""".split()
+VARS="""BlockStufe BlockLektion BlockProbe BlockAktion BlockKommando BlockIndex BlockPC BlockWieder BlockCode BlockX BlockY BlockZähler BlockGruß BlockLampe BlockSchalter BlockFehler BlockErfolg BlockTest BlockModus BlockSchritt BlockZielX BlockZielY BlockZielZahl BlockSchleife BlockText BlockStatus BlockDuell BlockFach BlockSchutzgeistbonus BlockLetzteProbe BlockAbschluss""".split()
 LISTS=['Dein Programm']
 def art(g):
     rect,txt,svg,asset=g['rect'],g['txt'],g['svg'],g['asset']
     scenes=[]
     for n,title in enumerate(TITLES,1):
         if n<=5:scenes.append(g['panel'](f'Blockbeispiel {n}',title+' · Entdecken',EXAMPLES[n-1][0]))
-        else:scenes.append(g['panel']('Blockbeispiel 6','Deine Wächterprüfung',['Kombiniere Zähler, Wiederholung und Falls / sonst.','Beide Besucherarten werden getestet.','Der Lohn nutzt die vorhandene Wächterverstärkung.']))
+        else:scenes.append(g['panel']('Blockbeispiel 6','Deine Schutzgeistprüfung',['Kombiniere Zähler, Wiederholung und Falls / sonst.','Beide Besucherarten werden getestet.','Der Lohn nutzt die vorhandene Schutzgeistverstärkung.']))
         for probe in range(1,len(GOALS[n])+1):
             gx,gy,count=GOALS[n][probe-1]
             goals={
@@ -35,7 +35,7 @@ def art(g):
                 4:'Schalter an: Lampe an. Schalter aus: Lampe aus.' if count==0 else 'Warnlampe: Schalter aus = Lampe an. Und umgekehrt.',
                 5:f'Setze den Zähler auf 0. Zähle {count} Drachen.',6:'Zähle 3 Besucher. Bei Gegner (Schalter 1): Lampe an.'}
             hints={1:'Befehle laufen von oben nach unten. Flagge startet.',2:'x: rechts/links · y: oben/unten. Rote Felder meiden.',3:'Eine Wiederholung gilt für den nächsten Block.',4:'Nach Falls stehen genau zwei Aktionen: dann, sonst.',5:'Der Zähler startet bei 7. Erst zurücksetzen!',6:'Freund (0): Lampe aus. Nutze eine Wiederholung.'}
-            body=rect(0,0,480,360,'#213847')+txt(12,48,f'BLOCKMAGIE {n}/5 · {title}' if n<=5 else 'BLOCKMAGIE · WÄCHTERPRÜFUNG',19,'#f1d08a',700)
+            body=rect(0,0,480,360,'#213847')+txt(12,48,f'BLOCKMAGIE {n}/5 · {title}' if n<=5 else 'BLOCKMAGIE · SCHUTZGEISTPRÜFUNG',19,'#f1d08a',700)
             body+=txt(12,70,goals[n],13)+txt(12,87,hints[n],12,'#e8d39e')
             body+=rect(8,94,226,171,'#304d58',6,'#ac9564')+rect(242,94,230,171,'#304d58',6,'#ac9564')
             body+=txt(15,107,'Wenn die grüne Flagge angeklickt wird',10,'#f4cf67',700)
@@ -168,7 +168,7 @@ def install(g):
                     b.showvar('BlockStufe',False),b.dynback(join('Blockbeispiel ',v('BlockLektion'))),
                     *[b.iff(eq('BlockLektion',n),[*menu('Vorhersage '+str(n)),*note(explanation)]) for n,(_,question,answer,explanation) in enumerate(EXAMPLES,1)],
                     b.set('BlockProbe',1),b.call('Blockmagie: baue ein Programm'),
-                    b.iff(eq('BlockErfolg',1),[b.iff(eq('BlockLektion',6),[b.set('BlockAbschluss',1),*note('Wächterprüfung bestanden! Einmal pro Karte darfst du einen Wächter gratis verstärken.')],[b.set('BlockProbe',2),b.call('Blockmagie: baue ein Programm'),
+                    b.iff(eq('BlockErfolg',1),[b.iff(eq('BlockLektion',6),[b.set('BlockAbschluss',1),*note('Schutzgeistprüfung bestanden! Einmal pro Karte darfst du einen Schutzgeist gratis verstärken.')],[b.set('BlockProbe',2),b.call('Blockmagie: baue ein Programm'),
                         b.iff(both(eq('BlockErfolg',1),b.eq(v('BlockLektion'),b.plus(v('BlockStufe'),1))),[b.change('BlockStufe',1),*note('Neue Blockmagie gelernt!')])])])
                 ])
             ]),*hide()]
@@ -222,13 +222,13 @@ def workshop_project(g):
     import json,zipfile,hashlib
     B,sprite,asset,svg,rect,txt,hero_art=[g[k] for k in ('B','sprite','asset','svg','rect','txt','hero_art')]
     root=g['ROOT'];assets=g['assets'];global_vars=g['vars']
-    local_vars={n:'w'+str(i) for i,n in enumerate(['Muffins','Schalter','Drachen','Wächterpunkte','Regel','A klein','A groß','B klein','B groß','Zusatz','Wächtercode','Wächter A','Wächter B','Wächterlösung','Quizfach','Quiznummer']+[f'{typ} {i}' for i in range(1,5) for typ in ('Frage','Lösung')])}
+    local_vars={n:'w'+str(i) for i,n in enumerate(['Muffins','Schalter','Drachen','Geistpunkte','Regel','A klein','A groß','B klein','B groß','Zusatz','Geistcode','Geist A','Geist B','Geistlösung','Quizfach','Quiznummer']+[f'{typ} {i}' for i in range(1,5) for typ in ('Frage','Lösung')])}
     global_vars.update(local_vars)
     try:
         # Stage header and six clearly distinguished learning stations.
-        body=rect(0,0,480,360,'#213847')+txt(240,27,'HIRNREICHE · WÄCHTERWERKSTATT',20,'#f1d08a',700,'middle')
+        body=rect(0,0,480,360,'#213847')+txt(240,27,'GEISTREICHE · GEISTSCHMIEDE',20,'#f1d08a',700,'middle')
         body+=txt(240,44,'Grüne Flagge · Figur anklicken · im Code verändern',12,'#fff2d6',600,'middle')
-        rows=[('1 Günther','Ereignis + Reihenfolge'),('2 Paketgans','Bewegung'),('3 Muffins','Wiederholung'),('4 Lampe','Falls / sonst'),('5 Drachen','Variablen'),('6 Wächter','B: Rechnen · Q: Quiz')]
+        rows=[('1 Günther','Ereignis + Reihenfolge'),('2 Paketgans','Bewegung'),('3 Muffins','Wiederholung'),('4 Lampe','Falls / sonst'),('5 Drachen','Variablen'),('6 Schutzgeist','B: Rechnen · Q: Quiz')]
         for i,(title,desc) in enumerate(rows):
             x=8+(i%3)*157;y=55+(i//3)*145
             body+=rect(x,y,150,137,'#304d58',8,'#b99e64')+txt(x+75,y+20,title,15,'#f1d08a',700,'middle')+txt(x+75,y+36,desc,11,'#fff2d6',500,'middle')
@@ -242,7 +242,7 @@ def workshop_project(g):
         muffin=tile('Muffin','<path d="M16 33H50L45 56H21Z" fill="#d9a763" stroke="#a57d4f" stroke-width="2"/><path d="M13 34Q8 25 20 21Q19 8 33 12Q46 8 48 21Q60 25 53 34Z" fill="#d88e82" stroke="#a2695f" stroke-width="2"/><circle cx="33" cy="12" r="4" fill="#b85e69"/>')
         lamps=[tile(n,'<circle cx="33" cy="28" r="19" fill="'+col+'" stroke="#bca56f" stroke-width="2"/><path d="M26 46h14v10H26Z" fill="#9d9c8b"/><path d="M25 25l16 16m0-16L25 41" stroke="#fff1cd" stroke-width="2"/>') for n,col in [('aus','#778a8c'),('an','#f7d775')]]
         dragon=tile('Drache','<path d="M13 46Q13 17 36 14L47 4L48 23L58 29L48 34Q48 52 28 54L9 60L17 48Z" fill="#9bb97e" stroke="#668b63" stroke-width="2"/><path d="M24 33L8 16L13 43Z" fill="#c6a378" stroke="#977956"/><circle cx="40" cy="25" r="4" fill="#f3e5b7"/><circle cx="41" cy="25" r="1.5" fill="#425345"/>')
-        guardian=tile('Wächter','<path d="M12 35L33 8L54 35V55H12Z" fill="#b29aca" stroke="#8874a0" stroke-width="2"/><circle cx="24" cy="34" r="5" fill="#f2e7ca"/><circle cx="42" cy="34" r="5" fill="#f2e7ca"/><path d="M24 47q9 7 18 0" fill="none" stroke="#5b506b" stroke-width="3"/>')
+        guardian=tile('Schutzgeist','<path d="M12 35L33 8L54 35V55H12Z" fill="#b29aca" stroke="#8874a0" stroke-width="2"/><circle cx="24" cy="34" r="5" fill="#f2e7ca"/><circle cx="42" cy="34" r="5" fill="#f2e7ca"/><path d="M24 47q9 7 18 0" fill="none" stroke="#5b506b" stroke-width="3"/>')
         def target(name,q,costumes,x,y):
             t=sprite(name,q,costumes,layer=len(ts));t.update(x=x,y=y,visible=True,size=100);ts.append(t)
         def pos(q,x,y):return q.go(x,y)
@@ -266,8 +266,8 @@ def workshop_project(g):
         h=q.hat('event_whenthisspriteclicked',[q.change('Drachen',1),q.say(q.join('Drache Nummer ',q.var('Drachen')),1)],40,180)
         q.mark(h,'Lektion 5: Klicke dreimal. Setze mit der Flagge zurück. Lege eine eigene Variable an (z. B. Dracheneier), ändere sie pro Klick um 2 und erkläre die Startwerte.')
         target('5 Drachen',q,dragon,0,-97)
-        q=B();q.hat('event_whenflagclicked',[q.set('Wächterpunkte',0),q.set('Wächtercode',''),q.showvar('Wächtercode',False),q.say('')])
-        h=q.hat('event_whenthisspriteclicked',[q.say('Ich bewache die Marmeladenschlucht.',1),q.ask('Wie viel ist 6 mal 4?'),q.iff(q.eq(q.ans(),24),[q.change('Wächterpunkte',1),q.say('Richtig! Passiere die Schlucht!',2)],[q.say('6 Gruppen mit je 4 ergeben 24. Versuch es erneut!',3)])],40,180)
+        q=B();q.hat('event_whenflagclicked',[q.set('Geistpunkte',0),q.set('Geistcode',''),q.showvar('Geistcode',False),q.say('')])
+        h=q.hat('event_whenthisspriteclicked',[q.say('Ich bewache die Marmeladenschlucht.',1),q.ask('Wie viel ist 6 mal 4?'),q.iff(q.eq(q.ans(),24),[q.change('Geistpunkte',1),q.say('Richtig! Passiere die Schlucht!',2)],[q.say('6 Gruppen mit je 4 ergeben 24. Versuch es erneut!',3)])],40,180)
         q.mark(h,'Abschluss: Gestalte mich selbst. Erfinde ein eigenes Schulrätsel, ändere Frage, Antwort und Erklärung zusammen. Prüfe richtige UND falsche Antwort. Ergänze eine Animation oder ein Kostüm. Dein eigenes Spiel!')
         # A compact native, editable program generates the code and a sample task.
         # Only the supported rule and ranges are transferred, never executable code.
@@ -277,40 +277,40 @@ def workshop_project(g):
             return x
         h=q.hat('event_whenkeypressed',[
             q.set('Regel',3),q.set('A klein',3),q.set('A groß',7),q.set('B klein',2),q.set('B groß',9),q.set('Zusatz',2),
-            q.set('Wächtercode',cat('WG1',*[q.var(n) for n in ('Regel','A klein','A groß','B klein','B groß','Zusatz')])),q.showvar('Wächtercode'),
-            q.set('Wächter A',q.rand(q.var('A klein'),q.var('A groß'))),q.set('Wächter B',q.rand(q.var('B klein'),q.var('B groß'))),
+            q.set('Geistcode',cat('WG1',*[q.var(n) for n in ('Regel','A klein','A groß','B klein','B groß','Zusatz')])),q.showvar('Geistcode'),
+            q.set('Geist A',q.rand(q.var('A klein'),q.var('A groß'))),q.set('Geist B',q.rand(q.var('B klein'),q.var('B groß'))),
             q.iff(q.eq(q.var('Regel'),1),[
-                q.set('Wächterlösung',q.plus(q.var('Wächter A'),q.var('Wächter B'))),q.ask(cat(q.var('Wächter A'),' + ',q.var('Wächter B'),' = ?'))],
+                q.set('Geistlösung',q.plus(q.var('Geist A'),q.var('Geist B'))),q.ask(cat(q.var('Geist A'),' + ',q.var('Geist B'),' = ?'))],
                 [q.iff(q.eq(q.var('Regel'),2),[
-                    q.set('Wächterlösung',q.times(q.var('Wächter A'),q.var('Wächter B'))),q.ask(cat(q.var('Wächter A'),' × ',q.var('Wächter B'),' = ?'))],
-                    [q.set('Wächterlösung',q.plus(q.times(q.var('Wächter A'),q.var('Wächter B')),q.var('Zusatz'))),q.ask(cat(q.var('Wächter A'),' × ',q.var('Wächter B'),' + ',q.var('Zusatz'),' = ?'))])]),
-            q.iff(q.eq(q.ans(),q.var('Wächterlösung')),[q.say('Richtig! Bauplan ins Hauptspiel übertragen.',2)],[q.say(cat('Lösung: ',q.var('Wächterlösung'),'. Teste erneut.'),3)])
+                    q.set('Geistlösung',q.times(q.var('Geist A'),q.var('Geist B'))),q.ask(cat(q.var('Geist A'),' × ',q.var('Geist B'),' = ?'))],
+                    [q.set('Geistlösung',q.plus(q.times(q.var('Geist A'),q.var('Geist B')),q.var('Zusatz'))),q.ask(cat(q.var('Geist A'),' × ',q.var('Geist B'),' + ',q.var('Zusatz'),' = ?'))])]),
+            q.iff(q.eq(q.ans(),q.var('Geistlösung')),[q.say('Richtig! Bauplan ins Hauptspiel übertragen.',2)],[q.say(cat('Lösung: ',q.var('Geistlösung'),'. Teste erneut.'),3)])
         ],450,40,{'KEY_OPTION':['b',None]})
-        q.mark(h,'Wächtertransfer: B drücken. Ändere die sechs Setze-Blöcke: Regel 1 plus, 2 mal (Zusatz 0), 3 mal und danach plus (Zusatz 1–9). Zahlenbereiche 1–9, klein < groß. Teste mehrfach richtig und falsch. Notiere WG1-Code und importiere ihn über WACHE im Hauptspiel. Das Hauptspiel prüft Regel und Zahlenbereiche selbst.')
+        q.mark(h,'Schutzgeisttransfer: B drücken. Ändere die sechs Setze-Blöcke: Regel 1 plus, 2 mal (Zusatz 0), 3 mal und danach plus (Zusatz 1–9). Zahlenbereiche 1–9, klein < groß. Teste mehrfach richtig und falsch. Notiere WG1-Code und importiere ihn über GEIST im Hauptspiel. Das Hauptspiel prüft Regel und Zahlenbereiche selbst.')
         examples=[('Wie nennt man Tiere, die Pflanzen fressen? Gesucht: ein Wort mit -fresser.','Pflanzenfresser'),('Welches Nagetier ist für seine Dämme bekannt?','Biber'),('Welche Flüssigkeit nehmen Pflanzen mit den Wurzeln auf?','Wasser'),('Wie heißt ein junger Frosch vor der Umwandlung?','Kaulquappe')]
         # Native Scratch program: editing the Setze blocks changes actual exported questions.
         parts=['WQ1|',q.var('Quizfach')]
         for i in range(1,5):parts+=['|',q.var(f'Frage {i}'),'|',q.var(f'Lösung {i}')]
         h=q.hat('event_whenkeypressed',[
             q.set('Quizfach',9),*[block for i,(question,answer) in enumerate(examples,1) for block in (q.set(f'Frage {i}',question),q.set(f'Lösung {i}',answer))],
-            q.set('Wächtercode',cat(*parts)),q.showvar('Wächtercode'),q.set('Quiznummer',q.rand(1,4)),
+            q.set('Geistcode',cat(*parts)),q.showvar('Geistcode'),q.set('Quiznummer',q.rand(1,4)),
             *[q.iff(q.eq(q.var('Quiznummer'),i),[q.ask(q.var(f'Frage {i}')),q.iff(q.eq(q.ans(),q.var(f'Lösung {i}')),[q.say('Richtig!',2)],[q.say(cat('Lösung: ',q.var(f'Lösung {i}')),3)])]) for i in range(1,5)]
         ],900,40,{'KEY_OPTION':['q',None]})
-        q.mark(h,'Quizwächter: Q drücken. Ändere das Quizfach (6–15) und vier Frage-/Lösungs-Paare. Teste richtige und falsche Antworten. Keine | Zeichen. WQ1-Code über WACHE importieren. Eine Lehrkraft oder Mitspieler prüft die fachliche Richtigkeit. Nur Hotseat.')
-        target('6 Dein Wächter',q,guardian,157,-97)
+        q.mark(h,'Quizgeist: Q drücken. Ändere das Quizfach (6–15) und vier Frage-/Lösungs-Paare. Teste richtige und falsche Antworten. Keine | Zeichen. WQ1-Code über GEIST importieren. Eine Lehrkraft oder Mitspieler prüft die fachliche Richtigkeit. Nur Hotseat.')
+        target('6 Dein Schutzgeist',q,guardian,157,-97)
         monitors=[]
-        for n,x,y in [('Muffins',324,174),('Schalter',9,319),('Drachen',165,319),('Wächterpunkte',323,319)]:
+        for n,x,y in [('Muffins',324,174),('Schalter',9,319),('Drachen',165,319),('Geistpunkte',323,319)]:
             monitors.append(dict(id=local_vars[n],mode='default',opcode='data_variable',params={'VARIABLE':n},spriteName=None,value=0,width=0,height=0,x=x,y=y,visible=True,sliderMin=0,sliderMax=100,isDiscrete=True))
-        monitors.append(dict(id=local_vars['Wächtercode'],mode='default',opcode='data_variable',params={'VARIABLE':'Wächtercode'},spriteName=None,value='',width=0,height=0,x=15,y=48,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True))
-        project=dict(targets=ts,monitors=monitors,extensions=[],meta=dict(semver='3.0.0',vm='0.2.0',agent='Hirnreiche native Scratch workshop'))
+        monitors.append(dict(id=local_vars['Geistcode'],mode='default',opcode='data_variable',params={'VARIABLE':'Geistcode'},spriteName=None,value='',width=0,height=0,x=15,y=48,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True))
+        project=dict(targets=ts,monitors=monitors,extensions=[],meta=dict(semver='3.0.0',vm='0.2.0',agent='Geistreiche native Scratch workshop'))
         names={a['md5ext'] for t in ts for a in t['costumes']+t['sounds']}
-        out=root/'Hirnreiche_Waechterwerkstatt.sb3'
+        out=root/'Geistreiche_Geistschmiede.sb3'
         with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
             def put(name,data):
                 info=zipfile.ZipInfo(name,date_time=(2026,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED
                 z.writestr(info,data)
             put('project.json',json.dumps(project,ensure_ascii=False,separators=(',',':')))
             for name in sorted(names):put(name,assets[name])
-        print('Native Wächterwerkstatt',out.stat().st_size,'bytes',sum(len(t['blocks']) for t in ts),'blocks',hashlib.sha256(out.read_bytes()).hexdigest())
+        print('Native Geistschmiede',out.stat().st_size,'bytes',sum(len(t['blocks']) for t in ts),'blocks',hashlib.sha256(out.read_bytes()).hexdigest())
     finally:
         for n in local_vars:del global_vars[n]

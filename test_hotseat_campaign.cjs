@@ -8,7 +8,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function play(attacker){
  let menuPoll,advancePoll;const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
- await vm.loadProject(fs.readFileSync(path.join(__dirname,'Hirnreiche.sb3')));
+ await vm.loadProject(fs.readFileSync(path.join(__dirname,'Geistreiche.sb3')));
  const stage=rt.getTargetForStage(),v=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
  const get=n=>v[n].value,num=n=>Number(get(n)),phase=()=>get('Phase'),find=n=>rt.targets.find(t=>t.getName()===n);
  const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.002)},u);

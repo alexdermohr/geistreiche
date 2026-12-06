@@ -5,7 +5,7 @@ const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
 const VM=VMmod.default||VMmod, Storage=StorageMod.ScratchStorage||StorageMod.default||StorageMod;
 const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
- await vm.loadProject(fs.readFileSync(path.join(__dirname,'Hirnreiche.sb3')));
+ await vm.loadProject(fs.readFileSync(path.join(__dirname,'Geistreiche.sb3')));
  const stage=rt.getTargetForStage(),v=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
  const get=n=>v[n].value,num=n=>Number(get(n)),set=(n,x)=>{v[n].value=x},phase=()=>get('Phase');
  const find=n=>rt.targets.find(t=>t.getName()===n);

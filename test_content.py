@@ -3,7 +3,7 @@ import hashlib, json, zipfile, collections, xml.etree.ElementTree as ET
 from pathlib import Path
 from content import WORDS, WORD_DISPLAY, LETTERS
 from flowers import FLOWERS, ALL_WORDS, ALL_DISPLAY
-p=Path(__file__).with_name('Hirnreiche.sb3')
+p=Path(__file__).with_name('Geistreiche.sb3')
 with zipfile.ZipFile(p) as z:
     assert z.testzip() is None
     project=json.loads(z.read('project.json'))
@@ -65,7 +65,7 @@ with zipfile.ZipFile(p) as z:
     assert all(f'Blockbeispiel {n}' in costumes for n in range(1,7))
     assert {'Block 6-1','Blocktest 6-1'}<=costumes
     assert data['Dein Programm']==[]
-    assert all(data[n]==[0]*34 for n in ('Wache am Ort','Wachname am Ort','Wachform am Ort'))
+    assert all(data[n]==[0]*34 for n in ('Geist am Ort','Geistname am Ort','Geistform am Ort'))
     assert len(data['BildA'])==len(data['BildB'])==len(data['BildC'])==36
     procs=[b['mutation']['proccode'] for t in targets for b in t['blocks'].values() if b['opcode']=='procedures_prototype']
     assert len(set(procs))==len(procs)==24
@@ -85,7 +85,7 @@ with zipfile.ZipFile(p) as z:
         assert block['opcode'] not in ('procedures_call','sensing_answer','sensing_askandwait')
         for field in ('VARIABLE','LIST'):
             if field in block['fields']:
-                assert block['fields'][field][0] not in ('Lösung','FrageLösung','Akzeptiert','FrageAlternativen','Erklärung','AntwortOK','WacheAntwort'),block
+                assert block['fields'][field][0] not in ('Lösung','FrageLösung','Akzeptiert','FrageAlternativen','Erklärung','AntwortOK','GeistAntwort'),block
         pending.append(block['next'])
         for inp in block['inputs'].values():
             if isinstance(inp[1],str) and inp[1] in blocks:pending.append(inp[1])
@@ -94,7 +94,7 @@ with zipfile.ZipFile(p) as z:
     print('PASS assets, graph, words, question data, 72 visual scenes, 24 native routines')
     print('blocks',sum(len(t['blocks']) for t in targets),'assets',len(z.namelist())-1,'words',len(ALL_WORDS),'castle distance',distances(33)[34])
     print('sha256',hashlib.sha256(p.read_bytes()).hexdigest())
-with zipfile.ZipFile(p.with_name('Hirnreiche_Waechterwerkstatt.sb3')) as z:
+with zipfile.ZipFile(p.with_name('Geistreiche_Geistschmiede.sb3')) as z:
     assert z.testzip() is None
     w=json.loads(z.read('project.json'))
     assert w['extensions']==[] and len(w['targets'])==7
