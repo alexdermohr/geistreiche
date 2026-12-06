@@ -396,10 +396,10 @@ def spirit_workshop(side):
           {"BROADCAST_OPTION":["render",MID["render"]]},x=920,y=400)
     b.hat("event_whenbroadcastreceived",[b.iff(b.both(phase(b,"Schmiede"),active()),[
         b.repeat(3,[b.new("motion_changeyby",{"DY":8}),b.wait(.12),b.new("motion_changeyby",{"DY":-8}),b.wait(.12)]),
-        b.set("GeistErweckt",1),b.send("render")])],{"BROADCAST_OPTION":["geist_erwacht",MID["geist_erwacht"]]},x=920,y=650)
+        b.set("GeistErweckt",1),b.send("render")])],{"BROADCAST_OPTION":["geist_erwacht",MID["geist_erwacht"]]},x=1800,y=400)
     t=sprite("1 HALLO Blau" if side==1 else "2 HALLO Rot",b,[costume("Geist",56,56,spirit_art("#9ebdeb" if side==1 else "#e5aaab"))],0,-10,layer=31)
     t["size"]=155
-    t["comments"]["erste_aenderung"]={"blockId":greeting,"x":350,"y":70,"width":160,"height":65,"minimized":False,"text":"HIER ÄNDERN! Schreibe deinen eigenen Gruß."}
+    t["comments"]["erste_aenderung"]={"blockId":greeting,"x":420,"y":70,"width":160,"height":65,"minimized":False,"text":"HIER ÄNDERN! Schreibe deinen eigenen Gruß."}
     return t
 def spirit_experiment(dance=False):
     b=Blocks()
@@ -426,11 +426,11 @@ def spirit_quiz(side):
     solution=b.set("GeistTextloesung","Biber")
     make=b.procedure("Mein Rätsel",[question,solution],24,24)
     check=b.procedure("Meine Antwortprüfung",[
-        b.iff(b.eq(b.v("GeistAntwortZahl"),b.v("GeistTextloesung")),[b.set("GeistProgramOK",1)],[b.set("GeistProgramOK",0)])],24,280)
+        b.iff(b.eq(b.v("GeistAntwortZahl"),b.v("GeistTextloesung")),[b.set("GeistProgramOK",1)],[b.set("GeistProgramOK",0)])],24,420)
     b.hat("event_whenbroadcastreceived",[b.iff(b.both(phase(b,"SchmiedeText"),active()),[b.call("Mein Rätsel")])],
           {"BROADCAST_OPTION":["geist_textprogramm",MID["geist_textprogramm"]]},x=920,y=400)
     b.hat("event_whenbroadcastreceived",[b.iff(b.both(phase(b,"GeistTextProbe"),active()),[b.call("Meine Antwortprüfung")])],
-          {"BROADCAST_OPTION":["geist_textpruefen",MID["geist_textpruefen"]]},x=920,y=620)
+          {"BROADCAST_OPTION":["geist_textpruefen",MID["geist_textpruefen"]]},x=1800,y=400)
     t=sprite("7 FRAGE Blau" if side==1 else "8 FRAGE Rot",b,[costume("Fragegeist",56,56,spirit_art("#9ebdeb" if side==1 else "#e5aaab")+circle(45,12,10,GOLD,INK)+text(45,16,"?",14,INK,700))])
     t["comments"]["eigene_frage"]={"blockId":question,"x":420,"y":50,"width":190,"height":75,"minimized":False,"text":"Erfinde eine klare Frage. Schreibe darunter die richtige Antwort."}
     return t
@@ -445,7 +445,7 @@ def spirit_program(side):
     b.hat("event_whenbroadcastreceived",[b.iff(b.both(phase(b,"SchmiedeCode"),active()),[b.call("Meine Aufgabe")])],
           {"BROADCAST_OPTION":["geist_programm",MID["geist_programm"]]},x=1000,y=450)
     b.hat("event_whenbroadcastreceived",[b.iff(b.both(phase(b,"GeistProbe"),active()),[b.call("Meine Antwortprüfung")])],
-          {"BROADCAST_OPTION":["geist_pruefen",MID["geist_pruefen"]]},x=1000,y=650)
+          {"BROADCAST_OPTION":["geist_pruefen",MID["geist_pruefen"]]},x=1800,y=450)
     t=sprite("5 RÄTSEL Blau" if side==1 else "6 RÄTSEL Rot",b,[costume("Rätsel",56,56,spirit_art("#9ebdeb" if side==1 else "#e5aaab")+circle(45,12,10,GOLD,INK)+text(45,16,"?",14,INK,700))],layer=1)
     t["comments"]["geist_task"]={"blockId":make,"x":460,"y":40,"width":180,"height":85,"minimized":False,"text":"Ändere zuerst nur die 3 der ersten Zufallszahl in eine 4."}
     t["comments"]["geist_check"]={"blockId":check,"x":460,"y":610,"width":210,"height":80,"minimized":False,"text":"Später: Probiere richtige und falsche Antworten."}
@@ -960,7 +960,7 @@ b.recv("render",[
 init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Leser","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt") for x in [b.clear(name),*[b.add(name,z) for z in LISTS[name]]]],*screen("Start",audio="Start")]
 b.hat("event_whenflagclicked",[*init,b.forever([
     b.iff(b.both(p("Karte"),b.both(eq("Hotseat",0),eq("Spieler",2))),opponent(),[
-        b.waituntil(b.gt(v("Klick"),0)),setv("Aktion",v("Klick")),setv("AktionPhase",v("Phase")),setv("Klick",0),*actions])])],x=30,y=300)
+        b.waituntil(b.gt(v("Klick"),0)),setv("Aktion",v("Klick")),setv("AktionPhase",v("Phase")),setv("Klick",0),*actions])])],x=1800,y=40)
 # Spoken audio is built in advance and stored in SB3. It is not a phoneme-quality corpus.
 VOICE={"Start":"Willkommen in Geistreiche. Kannst du schon lesen? Tippe links, wenn ja. Tippe rechts, wenn noch nicht.",
        "Modus":"Spiele gegen Baron Brokkolbert: tippe links. Zu zweit am selben Gerät: tippe rechts. Für vier kurze Schulrunden tippe unten.",
