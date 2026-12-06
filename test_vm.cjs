@@ -131,6 +131,21 @@ async function game(hotseat,reader,school=false){
     await phase('Feedback');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),0);
     rt.removeListener('QUESTION',onQuestion);console.log('PASS authored native text guardian, typed answer and real conquest');return;
   }
+  if(hotseat&&school==='humor'){
+    const ids=[];
+    for(let i=0;i<5;i++){
+      await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+      const id=Number(get('Aufgabe'));ids.push(id);
+      await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');
+      assert.equal(Number(get('Richtig')),0);
+      await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+      await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+    }
+    assert.equal(new Set(ids.slice(0,4)).size,4);assert.equal(ids[4],ids[0]);
+    assert.deepEqual([get('Option1')[ids[2]-1],get('Option2')[ids[2]-1],get('Option3')[ids[2]-1]],['Hunt','Hund','Hond']);
+    assert.equal(Number(get('Versuche')[30+3]),0);
+    console.log('PASS four native reader variants with authored riddles and per-player cycle');return;
+  }
   if(school){
     assert.equal(Number(get('Rundenlimit')),4);assert.equal(Number(get('Schulmission')),1);
     // Deliberately fail the first task, then revisit the same site and check
@@ -231,4 +246,4 @@ async function game(hotseat,reader,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete',reader?'reader':'beginner');
  } finally {vm.stopAll();vm.quit()}
 }
-(async()=>{await game(true,true);await game(false,false);await game(false,false,true);await game(true,true,'guard')})().catch(e=>{console.error(e);process.exit(1)});
+(async()=>{await game(true,true);await game(false,false);await game(false,false,true);await game(true,true,'guard');await game(true,true,'humor')})().catch(e=>{console.error(e);process.exit(1)});
