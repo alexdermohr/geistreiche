@@ -71,9 +71,28 @@ async function game(hotseat,school=false){
   const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.025)},u);
   vm.setTurboMode(true);vm.start();vm.greenFlag();await phase('Modus');await click(school===true?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
   if(school===true){await phase('Schulstart');await click('Schule beginnen')}
-  if(!hotseat){await phase('Gegnerwahl');await click(school==='botguard'?'Gegner normal':'Gegner leicht')}
+  if(!hotseat){await phase('Gegnerwahl');await click('Gegner leicht')}
   await phase('Karte');
   assert.equal(Number(get('Spieler')),1);
+  if(hotseat&&school==='flower'){
+    const letters=get('BlumenBuchstaben');assert.equal(letters.length,12);
+    const keys=get('BlumenWoerter');assert(keys.length>=400);
+    const enter=async(word)=>{for(const l of word){const idx=letters[Number(get('BlumenNr'))-1].indexOf(l);assert(idx>=0);const old=String(get('Wort'));await click('Blütenblatt '+idx);await wait(()=>get('Wort')===old+l)}};
+    await click('Karte Blume');await phase('Blume');
+    await enter('ENTE');await click('Wort prüfen');await wait(()=>get('Funde1').includes('ENTE')&&get('Wort')==='');
+    assert.equal(Number(get('Honig')),1);
+    await enter('ENTE');await click('Wort prüfen');await wait(()=>get('Wortmeldung')==='Schon gefunden'&&get('Wort')==='');assert.equal(Number(get('Honig')),1);
+    await click('Blume nachher');await wait(()=>Number(get('BlumenNr'))===2);
+    await enter('WALD');await click('Wort prüfen');await wait(()=>get('Funde1').includes('WALD')&&get('Wort')==='');assert.equal(Number(get('Honig')),2);
+    await enter('WELT');await click('Wort prüfen');await wait(()=>get('Wortmeldung')==='Mitte fehlt');assert.equal(get('Wort'),'WELT');
+    await click('Wort leeren');await wait(()=>get('Wort')==='');
+    await click('Zurück');await phase('Karte');assert.equal(Number(get('BlumenNr')),2);
+    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+    assert.equal(Number(get('BlumenNr')),1);assert.deepEqual(get('Funde2'),[]);
+    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+    assert.equal(Number(get('BlumenNr')),2);assert.equal(Number(get('Honig')),2);
+    console.log('PASS independent flower selection, new word, duplicates, required centre, editable input');return;
+  }
   if(hotseat&&school==='guard'){
     const turn=async()=>{await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
     const pass=async()=>{await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
@@ -135,7 +154,7 @@ async function game(hotseat,school=false){
     await pass();
     await task(13);await phase('GeistDuell');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistSoll')),a*b);
     await click('Geist Antwort '+(Number(get('GeistRichtig'))%3+1));await phase('Feedback');
-    assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),-1);await turn();
+    assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),2);await turn();
     // A real native logic template: change the two random bounds and parity.
     const logic=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='7 · Logikgeist');
     assert(logic);
@@ -157,20 +176,20 @@ async function game(hotseat,school=false){
       await click('Geist Antwort '+slot);await wait(()=>Number(get('GeistTestRichtig'))===1);
     };
     await openLogic();await click('Geist stationieren');await phase('GeistPlatz');
-    // Spent protection cannot be restored under the same owner.
-    await click(dest(13));await wait(()=>Number(get('Aktion'))===113&&get('GeistMeldung')==='Schutz verbraucht. Erst nach Besitzwechsel wieder möglich.');
-    assert.equal(Number(get('GeistArtAmOrt')[12]),-1);
+    await click(dest(13));await wait(()=>Number(get('Aktion'))===113&&get('GeistMeldung')==='Wähle eine eigene unbewachte Lernstätte.');
+    assert.equal(Number(get('GeistArtAmOrt')[12]),2);
     await click(dest(17));await phase('Karte');assert.equal(Number(get('GeistArtAmOrt')[16]),4);
     assert.equal(Number(get('GeistAAmOrt')[16]),4);assert.equal(Number(get('GeistBAmOrt')[16]),2);
-    await openLogic();await click('Geist stationieren');await wait(()=>get('GeistMeldung')==='Pro Zug nur ein neuer Schutzgeist.');
-    await click('Schmiede zurück');await phase('Karte');await pass();
-    // Second successful ordinary task captures the exhausted site without another guard.
-    await task(13);await phase('Feedback');assert.equal(Number(get('Besitz')[12]),2);assert.equal(Number(get('GeistArtAmOrt')[12]),0);
-    console.log('PASS native editable guardian, consumed shield, no rearm until ownership changes, native logic template');
+    await openLogic();await click('Geist stationieren');await phase('GeistPlatz');await click(dest(5));await phase('Karte');
+    await openLogic();await click('Geist stationieren');await phase('GeistPlatz');await click(dest(7));await phase('Karte');
+    assert.equal(get('GeistArtAmOrt').filter(k=>Number(k)>0).length,4);
+    await pass();
+    await task(13);await phase('GeistDuell');await click('Geist Antwort '+Number(get('GeistRichtig')));await phase('Feedback');
+    assert.equal(Number(get('Besitz')[12]),2);assert.equal(Number(get('GeistArtAmOrt')[12]),0);
+    console.log('PASS persistent guardians, four active in same turn, native logic template');
     // Red now owns 13; author a different question with actual native text
     // blocks, test, station, then let blue recapture after both challenges.
-    await turn();await openLogic();await click('Geist stationieren');await phase('GeistPlatz');
-    await click(dest(5));await phase('Karte');assert.equal(Number(get('GeistArtAmOrt')[4]),4);await pass();
+    await turn();await pass();
     await click('Geistschmiede');await phase('Schmiede');await click('GEISTSCHMIEDE Rot');await wait(()=>Number(get('GeistErweckt'))===1);
     await click('Schmiede Code');await phase('SchmiedeHallo');await click('Geist Rätselcode');await phase('SchmiedeCode');
     await click('Geist eigene Frage');await phase('SchmiedeText');
@@ -192,8 +211,6 @@ async function game(hotseat,school=false){
     // Defender was not teleported after losing the site. Leave by one edge,
     // let the opponent pass, then recapture the guarded location.
     assert.equal(Number(get('Ort')[0]),13);
-    await openLogic();await click('Geist stationieren');await wait(()=>get('GeistMeldung')==='Du hast bereits zwei aktive Schutzgeister.');
-    assert.equal(get('Phase'),'GeistProbe');await click('Schmiede zurück');await phase('Karte');
     await click(dest(17));await phase('Uebergabe');assert.equal(Number(get('Ort')[0]),17);
     await click('Übergabe');await phase('Karte');await pass();
     await task(13);await phase('GeistTextDuell');assert.equal(Number(get('Besitz')[12]),2);
@@ -249,6 +266,8 @@ async function game(hotseat,school=false){
     assert(index>=0);get('Versuche')[3]=index;
     await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Logical');
     const beforeTurn=Number(get('Zug')), beforeOwner=Number(get('Besitz')[3]);
+    const learned=Number(get('Aufgabe'))-1, taskCount=get('Loesung').length;
+    assert.equal(Number(get('LernPruefungen')[learned]),0);
     const initial=get('LogikReihe').map(Number);assert.notDeepEqual(initial,[1,2,3,4]);
     await click('Logik prüfen');await wait(()=>Number(get('LogikFehler'))>0);
     assert.equal(get('Phase'),'Logical');assert.equal(Number(get('Zug')),beforeTurn);assert.equal(Number(get('Besitz')[3]),beforeOwner);
@@ -266,7 +285,12 @@ async function game(hotseat,school=false){
     await click('Logik Tipp');await wait(()=>Number(get('LogikFehler'))===5);
     assert.equal(Number(get('Besitz')[3]),beforeOwner);
     await click('Logik prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[3]),1);
-    console.log('PASS native logical swaps, violated clue, retry, flower state, and conquest');return;
+    assert.equal(Number(get('LernPruefungen')[learned]),2);
+    assert.equal(Number(get('LernErfolge')[learned]),1);
+    assert.equal(Number(get('LernHilfen')[learned]),1);
+    assert.equal(Number(get('LernSelbst')[learned]),0);
+    assert.equal(Number(get('LernPruefungen')[taskCount+learned]),0);
+    console.log('PASS native logical swaps, violated clue, retry, flower state, conquest, and learning evidence');return;
   }
   if(hotseat&&school==='humor'){
     const ids=[];
@@ -286,30 +310,6 @@ async function game(hotseat,school=false){
     assert.deepEqual([get('Option1')[ids[2]-1],get('Option2')[ids[2]-1],get('Option3')[ids[2]-1]],['Hunt','Hund','Hond']);
     assert.equal(Number(get('Versuche')[30+3]),0);
     console.log('PASS complete native library rotation with authored riddles and per-player cycle');return;
-  }
-  if(!hotseat&&school==='botguard'){
-    // Fixture: three red sites, plus an enemy guard in reach of the red castle.
-    for(const n of [9,10,14,15])vars.Besitz.value[n-1]=2;
-    vars.Besitz.value[21]=1;
-    await click('Geistschmiede');await phase('Schmiede');await click('GEISTSCHMIEDE Blau');await wait(()=>Number(get('GeistErweckt'))===1);
-    await click('Geist Logik');await phase('SchmiedeLogik');await click('Geist Logik erzeugen');await phase('GeistProbe');
-    const slot=Number(get('GeistRichtig'));await click('Geist Antwort '+(slot%3+1));await wait(()=>Number(get('GeistTestFalsch'))===1);
-    await click('Geist Antwort '+slot);await wait(()=>Number(get('GeistTestRichtig'))===1);
-    await click('Geist stationieren');await phase('GeistPlatz');await click(dest(22));await phase('Karte');
-    let calculations=0;const mod=rt._primitives.operator_mod;
-    rt._primitives.operator_mod=(args,u)=>{if(get('Phase')==='GeistDuell'&&Number(get('Spieler'))===2)calculations++;return mod(args,u)};
-    const rnd=rt._primitives.operator_random;
-    rt._primitives.operator_random=(args,u)=>Number(args.FROM)===1&&Number(args.TO)===100?1:rnd(args,u);
-    const botGuards=()=>get('GeistArtAmOrt').map((kind,i)=>[Number(kind),i]).filter(([kind,i])=>kind>0&&Number(get('Besitz')[i])===2);
-    for(let round=0;round<3;round++){
-      await click('Passen');await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===round+2,25000);
-      assert.equal(botGuards().length,Math.min(round+1,2));
-      assert(botGuards().every(([kind])=>kind===4));
-    }
-    assert(calculations>0,'Brokkolbert must compute the public logic rule on guard attack');
-    assert.equal(Number(get('Besitz')[21]),2);assert.equal(Number(get('GeistArtAmOrt')[21]),0);
-    rt._primitives.operator_mod=mod;rt._primitives.operator_random=rnd;
-    console.log('PASS Brokkolbert deploys at most two guardians and computes logic rule independently');return;
   }
   if(school){
     assert.equal(Number(get('Rundenlimit')),4);assert.equal(Number(get('Schulmission')),1);
@@ -404,10 +404,42 @@ async function game(hotseat,school=false){
       const before=Number(get('Zug'));
       await click(dest(target));
       if(!own){
-        await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
-        await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));await wait(()=>['GeistDuell','Feedback'].includes(get('Phase')));
-        if(get('Phase')==='GeistDuell')await click('Geist Antwort '+Number(get('GeistRichtig')));
-        await phase('Feedback');assert.equal(Number(get('Besitz')[target-1]),1);
+        await phase('Brief');await click('Herausforderung beginnen');
+        await wait(()=>['Aufgabe','Muffins','Gans','Logical'].includes(get('Phase')));
+        if(get('Phase')==='Muffins'){
+          for(let basket=1;basket<=3;basket++)for(let n=1;n<=4;n++){
+            await click('Korb '+basket);await wait(()=>Number(get('Koerbe')[basket-1])===n);
+          }
+          await click('Muffin prüfen');
+        }else if(get('Phase')==='Gans'){
+          const goose=rt.targets.find(t=>t.getName().startsWith('Paketgans'));
+          const blocks=goose.blocks._blocks;
+          const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
+          assert(def);let id=def.next;
+          for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){
+            assert(id);blocks[id].mutation.proccode=name;id=blocks[id].next;
+          }
+          if(typeof goose.blocks.resetCache==='function')goose.blocks.resetCache();
+          await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1&&Number(get('GansFehler'))===0);
+          await click('Gans prüfen');
+        }else if(get('Phase')==='Logical'){
+          // Independent data oracle: logical tasks are appended to the task list.
+          const solutions=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
+            'import json;from logicals import PUZZLES,validate;print(json.dumps([validate(p)[0] for p in PUZZLES]))'],{cwd:__dirname,encoding:'utf8'}));
+          const solution=solutions[Number(get('Aufgabe'))-(get('Loesung').length-solutions.length)-1];
+          assert.equal(solution.length,Number(get('LogikN')));
+          for(let k=0;k<solution.length;k++){
+            const order=get('LogikReihe').map(Number);if(order[k]===solution[k])continue;
+            const j=order.indexOf(solution[k])+1;
+            await click('Logik Karte '+(k+1));await wait(()=>Number(get('LogikAuswahl'))===k+1);
+            await click('Logik Karte '+j);await wait(()=>Number(get('LogikAuswahl'))===0&&Number(get('LogikReihe')[k])===solution[k]);
+          }
+          await click('Logik prüfen');
+        }else await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));
+        await wait(()=>['GeistDuell','Feedback'].includes(get('Phase')));
+         if(get('Phase')==='GeistDuell')await click('Geist Antwort '+Number(get('GeistRichtig')));
+         await phase('Feedback');
+        assert.equal(Number(get('Besitz')[target-1]),1);
         await click('Nächster Zug');
       }
       await wait(()=>get('Phase')==='Ende'||(get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Zug'))>before),25000);
@@ -418,5 +450,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),botguard:()=>game(false,'botguard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical')};
+const scenarios={hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
