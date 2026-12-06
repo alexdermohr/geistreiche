@@ -319,7 +319,7 @@ def phase(b,*names,internal=False):
 def ishuman(b):
     return b.either(b.eq(b.v("Hotseat"),1),b.eq(b.v("Spieler"),1))
 def entgeistert(b,index):
-    # No separate persistent curse flag: a non-castle site owned by Brokkolbert
+    # No separate persistent curse flag: a non-castle site owned by Antibald
     # is cursed in solo mode, never merely because a human plays red.
     return b.both(b.eq(b.v("Hotseat"),0),b.both(b.gt(index(),2),b.eq(b.item("Besitz",index()),2)))
 def button(name,label,action,x,y,phases,w=116,h=40,cond=None):
@@ -464,8 +464,8 @@ def hero(side):
     cs=[costume("Held",30,30,body)]
     if side==2:
         villain=circle(15,15,14,RED,"white",2)+path("M6 26L10 15H20L24 26Z","#713b65",INK)+circle(15,11,7,"#79aa60",INK)+circle(10,6,5,"#5a8b50",INK)+circle(19,5,5,"#6b9b52",INK)+circle(15,2,4,"#7ab360",INK)+circle(12,12,1.3,INK)+circle(18,12,1.3,INK)
-        cs.append(costume("Brokkolbert",30,30,villain))
-        b.recv("render",[b.iff(b.eq(b.v("Hotseat"),0),[b.costume("Brokkolbert")],[b.costume("Held")])],y=350)
+        cs.append(costume("Antibald",30,30,villain))
+        b.recv("render",[b.iff(b.eq(b.v("Hotseat"),0),[b.costume("Antibald")],[b.costume("Held")])],y=350)
     t=sprite("Held "+str(side),b,cs,layer=40+side);t["size"]=63
     return t
 def opponent_target():
@@ -657,9 +657,9 @@ def goose():
     b.procedure("Meine Gansenroute",[b.call(n) for n in ("nach Osten","nach Osten","nach Osten","nach Osten","nach Süden","nach Norden")],40,40)
     b.recv("gans_schritt",[b.iff(phase(b,"Gans"),[
         *[b.iff(b.eq(b.v("GansRichtung"),i),[b.call(name)]) for i,(name,dx,dy) in enumerate(dirs,1)]])],y=630)
-    b.procedure("Brokkolberts Gansenroute",[b.call(n) for n in ("nach Norden","nach Osten","nach Süden","nach Osten","nach Osten","nach Osten")],360,40)
+    b.procedure("Antibalds Gansenroute",[b.call(n) for n in ("nach Norden","nach Osten","nach Süden","nach Osten","nach Osten","nach Osten")],360,40)
     b.recv("gans_programm",[b.iff(phase(b,"Gans"),[
-        b.iff(entgeistert(b,lambda:b.v("Ziel")),[b.call("Brokkolberts Gansenroute")],[b.call("Meine Gansenroute")])])],y=790)
+        b.iff(entgeistert(b,lambda:b.v("Ziel")),[b.call("Antibalds Gansenroute")],[b.call("Meine Gansenroute")])])],y=790)
     body=circle(20,25,15,"#fdf7df",INK,1.5)+path("M12 28Q24 35 31 24","none","#c4c6b5",2)+path("M26 26Q25 13 30 10L32 16","#fdf7df",INK,2)+circle(31,9,7,"#fdf7df",INK)+circle(33,8,1.5,INK)+path("M37 9L46 13L37 15Z","#e5a84b",INK)
     s=sprite("Paketgans – programmiere mich",b,[costume("Gans",48,44,body)],layer=42)
     s["size"]=85
@@ -679,8 +679,8 @@ def terrain():
     s+=rect(0,0,480,25,"#294b40")+text(229,17,"GEISTREICHE",11,"#fbefc6",700)
     return s
 BACKS=[
- backdrop("Modus",panel("GEISTREICHE","Brokkolbert entgeistert das Tal der Wissenskrone.|Erobere Stätten, erschaffe Schutzgeister|und begeistere die Welt wieder.")),
- backdrop("Schulstart",panel("Vier Runden gegen Brokkolbert","Erobere möglichst viele Lernstätten.|Die Burgen bleiben geschützt.")+text(240,177,"4 Züge · 4 Gegenzüge",20,INK,700)+lines(240,207,"Löse Aufgaben und entdecke die Buchstabiene.|Am Ende zählt der Besitz.",14)) ,
+ backdrop("Modus",panel("Geistreiche – wider die Entgeisterung","Antibald der Drölfte hält sich für drölfmal wichtiger.|Erobere Stätten, erschaffe Schutzgeister|und begeistere die Welt wieder.")),
+ backdrop("Schulstart",panel("Vier Runden gegen Antibald","Erobere möglichst viele Lernstätten.|Die Burgen bleiben geschützt.")+text(240,177,"4 Züge · 4 Gegenzüge",20,INK,700)+lines(240,207,"Löse Aufgaben und entdecke die Buchstabiene.|Am Ende zählt der Besitz.",14)) ,
  backdrop("Karte",terrain()),
  backdrop("GeistPlatz",terrain()+rect(0,308,480,22,"#e8dcb0")+text(240,323,"Wähle eine freie eigene Stätte",13,INK,700)),
  backdrop("Uebergabe",panel("Spielerwechsel","Gib das Gerät an den anderen Spieler.")),
@@ -695,7 +695,7 @@ BACKS=[
      "".join(rect(51+x*58,114+y*45,57,44,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))+
      path("M170 200L184 168L204 165L224 200Z","#929487",INK,2)+text(196,195,"X",15,"white",700)+
      path("M300 198V163L330 173L300 184Z","#e6be58",INK,2)+text(312,195,"Ziel",13,INK,700)),
- backdrop("Gegnerwahl",panel("Brokkolberts Stärke","Wähle, wie schwierig der Gegner sein soll.")),
+ backdrop("Gegnerwahl",panel("Antibald der Drölfte","Drölf? Eine unbestimmt hohe Zahl – wie sein Ego.|Wähle, wie schwierig der Gegner sein soll.")),
  backdrop("Schmiede",panel("Geistschmiede","Tippe auf deinen Geist.|Was passiert?")+
     rect(53,232,374,34,"#e8d9af",8,INK)+text(240,253,"Antippen → Hallo sagen",16,INK,700)),
  backdrop("SchmiedeHallo",panel("1 · Begrüßen","Links im Code: 1 · Begrüßen.|Figur GEISTSCHMIEDE deiner Farbe wählen.")+
@@ -725,8 +725,8 @@ BACKS=[
  backdrop("GeistProbe",panel("6 · Antwort prüfen","Tippe auf eine passende Zahl.|Links: 6 · Antwort prüfen.")),
  backdrop("GeistProbeEinfach",panel("Dein erstes Geisterrätsel","Der Geist hat die falsche Antwort erkannt.|Findest du die richtige?")),
  backdrop("GeistDuell",panel("Ein Schutzgeist bewacht die Stätte!","Die erste Aufgabe ist gelöst.|Löse nun die zusätzliche Herausforderung.")),
- backdrop("UngeistRechnen",panel("Befreie deinen Rechengeist","Brokkolbert hat den Rechenoperator vertauscht.|Teste mit 2 und 3. Repariere den Operator.")),
- backdrop("UngeistLogik",panel("Befreie deinen Logikgeist","Brokkolbert hat UND durch ODER ersetzt.|Nur eine der drei Zahlen erfüllt beide Regeln.")),
+ backdrop("UngeistRechnen",panel("Befreie deinen Rechengeist","Antibald hat den Rechenoperator vertauscht.|Teste mit 2 und 3. Repariere den Operator.")),
+ backdrop("UngeistLogik",panel("Befreie deinen Logikgeist","Antibald hat UND durch ODER ersetzt.|Nur eine der drei Zahlen erfüllt beide Regeln.")),
  backdrop("UngeistErfolg",panel("Begeistert!","Die Stätte ist befreit.|Dein Schutzgeist ist wieder da.")+f'<g transform="translate(212 135)">{spirit_art("#9ed6c7")}</g>'),
  backdrop("UngeistAbbruch",panel("Noch entgeistert","Die Reparatur ist noch nicht gelungen.|Stätte und Ungeist bleiben unverändert.")+f'<g transform="translate(212 135)">{spirit_art("#87728f")}</g>'),
  backdrop("GeistErfolg",panel("Schutzgeist bezwungen!","Beide Aufgaben sind gelöst. Die Stätte gehört dir.")+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)),
@@ -1178,7 +1178,7 @@ stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.ite
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
 targets=[stage,spirit_workshop(1),spirit_workshop(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2),opponent_target(),flower_button(),map_honey(),*[spirit_marker(i,n) for i,n in enumerate(NODES,1) if i>2],*[spirit_choice(i) for i in range(1,4)]]
 targets += [
- button("Einzelspieler","Brokkolbert",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
+ button("Einzelspieler","Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
  button("Schule beginnen","Weiter",34,0,-105,["Schulstart"],140),
  button("Übergabe","Bereit",6,0,-85,["Uebergabe"]),
@@ -1256,7 +1256,7 @@ targets += [
 ]
 targets += [
  hud_display("Gegner-Zugmeldung","GegnerAnzeige",range(1,8),["Reise"],0,-164,420,28,
-    lambda n:("Brokkolbert ist am Zug","Brokkolbert zieht","Brokkolbert greift an",
+    lambda n:("Antibald ist am Zug","Antibald zieht","Antibald greift an",
               "Ort erobert","Angriff abgewehrt","Stätte erreicht","Kein Zug möglich")[n-1],
     when=lambda q:q.gt(q.v("GegnerAnzeige"),0)),
  hud_display("Rundenanzeige","Runde",range(1,17),["Karte","Reise"],-198,167,76,22,lambda n:"Runde "+str(n)),
@@ -1274,7 +1274,7 @@ targets += [
  hud_display("Gans-Hinweis","Hinweis",["","Honig in der Blume sammeln.",*[t[4] for t in TASKS]],["Gans"],-54,-99,300,28,when=lambda q:q.eq(q.v("GansMeldung"),"")),
  hud_display("Gans-Rückmeldung","GansMeldung",["","Die Gans ist noch nicht am Ziel.","Weg gesperrt!"],["Gans"],-54,-99,300,28),
  hud_display("Weltwandel","WeltWandel",["","Entgeistert","Begeistert"],["Feedback"],0,-72,340,25,
-    lambda x:("Brokkolbert entgeistert die Stätte." if x=="Entgeistert" else "Begeistert! Die Stätte lebt wieder." if x=="Begeistert" else "")),
+    lambda x:("Antibald entgeistert die Stätte." if x=="Entgeistert" else "Begeistert! Die Stätte lebt wieder." if x=="Begeistert" else "")),
  hud_display("Ungeist Rechenauftrag","GeistArt",[1,2],["Ungeist"],0,44,350,28,lambda n:"2 ? 3 soll "+("5" if n==1 else "6")+" ergeben.",when=lambda q:q.neg(q.eq(q.v("GeistArt"),LOGIC_KIND))),
  hud_display("Ungeist Logikauftrag","GeistFrage",list(LOGIC_PROMPTS),["Ungeist"],0,44,350,28,lambda x:x.replace(" UND "," ? "),when=lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)),
  *[hud_display("Ungeist Testzahl "+str(i),"GeistWahl"+str(i),range(1,84),["Ungeist"],-75+(i-1)*75,9,65,28,when=lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)) for i in (1,2,3)],

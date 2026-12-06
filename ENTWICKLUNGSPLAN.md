@@ -4,17 +4,17 @@ Die [Spielbeschreibung](README.md) beschreibt den implementierten Spielkern; [SP
 
 ## 1. Kernkonzept und verbindliche Entscheidungen
 
-Geistreiche ist eine native, programmierbare Fantasy-Lernstrategie für die Grundschule, zunächst Klasse 4. Wissen wirkt unmittelbar auf der Karte. Die zentrale Spielidee verbindet Einnehmen, Schutzgeister erschaffen, Brokkolberts Entgeisterung und Begeisterung durch fachliche Reparatur. Die Geistschmiede ist keine bloße Nebenquest: ihre Nutzung ist freiwillig, ihre Rolle für das Spielkonzept zentral.
+Geistreiche ist eine native, programmierbare Fantasy-Lernstrategie für die Grundschule, zunächst Klasse 4. Wissen wirkt unmittelbar auf der Karte. Die zentrale Spielidee verbindet Einnehmen, Schutzgeister erschaffen, Antibalds Entgeisterung und Begeisterung durch fachliche Reparatur. Die Geistschmiede ist keine bloße Nebenquest: ihre Nutzung ist freiwillig, ihre Rolle für das Spielkonzept zentral.
 
-Brokkolbert entgeistert durch erfolgreiche Einnahme; aus einer entgeisterten Stätte wird nach erfolgreicher Begeisterung wieder eine Stätte. Keine dritte dauerhafte Zustandsklasse. Besiegte Schutzgeister werden Ungeister, behalten ihre Parameter und werden durch Reparatur zurückgewonnen. Brokkolbert erschafft keine eigenen Geister. Pro eigener Lernstätte ein dauerhaft wirksamer geprüfter Schutzgeist, keine Reichs-/Zugbegrenzung und kein Verbrauch. Keine Burggeister. Misslungene Angriffe verändern Besitz und Geist nicht. Im menschlichen Hotseat bleibt die Regie symmetrisch; ein besiegter Geist verschwindet bei Besitzwechsel.
+Antibald entgeistert durch erfolgreiche Einnahme; aus einer entgeisterten Stätte wird nach erfolgreicher Begeisterung wieder eine Stätte. Keine dritte dauerhafte Zustandsklasse. Besiegte Schutzgeister werden Ungeister, behalten ihre Parameter und werden durch Reparatur zurückgewonnen. Antibald erschafft keine eigenen Geister. Pro eigener Lernstätte ein dauerhaft wirksamer geprüfter Schutzgeist, keine Reichs-/Zugbegrenzung und kein Verbrauch. Keine Burggeister. Misslungene Angriffe verändern Besitz und Geist nicht. Im menschlichen Hotseat bleibt die Regie symmetrisch; ein besiegter Geist verschwindet bei Besitzwechsel.
 
-Zwei Burgen, 28 Stätten, echte Alternativrouten und zentrale neutrale Buchstabiene. Eine Kante je Zug auch auf eigenem Gebiet, Passen erlaubt; 16 Runden oder Burgsieg, Schulmission vier Runden ohne Burgangriff. Solo und Hotseat mit derselben Regie. Kein Online-Multiplayer als Voraussetzung, keine Armeen/Rohstoffwirtschaft/XP ohne belegten Zusatznutzen. Brokkolberts Züge und Resultate sichtbar, seine internen Aufgaben verborgen. Gegnerstärke einstellbar. Keine automatische Entgeisterungsausbreitung.
+Zwei Burgen, 28 Stätten, echte Alternativrouten und zentrale neutrale Buchstabiene. Eine Kante je Zug auch auf eigenem Gebiet, Passen erlaubt; 16 Runden oder Burgsieg, Schulmission vier Runden ohne Burgangriff. Solo und Hotseat mit derselben Regie. Kein Online-Multiplayer als Voraussetzung, keine Armeen/Rohstoffwirtschaft/XP ohne belegten Zusatznutzen. Antibalds Züge und Resultate sichtbar, seine internen Aufgaben verborgen. Gegnerstärke einstellbar. Keine automatische Entgeisterungsausbreitung.
 
 ## 2. Lernziele und fachliche Qualität
 
 - Beobachten, Vorhersagen, Ausprobieren, Verändern, Testen und Debuggen mit echten Scratch-Ereignissen, Variablen, Schleifen, Operatoren und Bedingungen.
 - Deutsch, Mathematik, Sachunterricht, Orientierung und Logik als Handlungsmöglichkeiten. Altersgerechte, fachlich eindeutige Aufgaben mit informativen Rückmeldungen; Hilfe ohne Zwang zur Lösung, zunehmend eigenständige Anwendung und Transfer.
-- Humor entsteht durch Brokkolberts absurde Fehler und die Figuren, niemals durch Abwertung der Kinder.
+- Humor entsteht durch Antibalds absurde Fehler und die Figuren, niemals durch Abwertung der Kinder.
 - Buchstabiene: zwölf Blüten, persönliche Wortfunde, Pflichtmitte, maximal drei Honige nur für optionale Hilfen. Wortfamilien, Komposita, Wortbedeutungen und Schreibstrategien gezielt ergänzen.
 - Wissenskompass: bestehende Beobachtungsdaten nutzen; Kompetenzzuordnung, differenzierte Hilfen und Transferpartner erst kuratieren, dann optional adaptive Auswahl. Keine Noten oder Diagnostik.
 - Keine behauptete Lernwirkung allein aus automatisierten Tests. Reale Unterrichtserprobung und kurze Transferaufgabe.

@@ -16,7 +16,7 @@ Implementierte Grundlage: Beobachtungsdaten je Spieler und Aufgabe, unabhängig 
 - Bauflächen: Raster, Umfang vs. Fläche, verschiedene gültige Formen.
 - Waage: Gewichte kombinieren und Gleichheit herstellen.
 - Zeit: Uhrzeiten und Zeitspannen, keine Echtzeitstrafe.
-Je Mechanik datengetriebene Aufgabenvarianten, Vorwärts/Rückwärts, Fehlertypen, Hilfe, Abbruch, native Prüfung, Brokkolbert mit eigenem Verfahren.
+Je Mechanik datengetriebene Aufgabenvarianten, Vorwärts/Rückwärts, Fehlertypen, Hilfe, Abbruch, native Prüfung, Antibald mit eigenem Verfahren.
 
 ## 4. Eigenleben (Identitäten, Vorschläge)
 | Ort | Lernschwerpunkt / Figur |
@@ -25,7 +25,7 @@ Je Mechanik datengetriebene Aufgabenvarianten, Vorwärts/Rückwärts, Fehlertype
 | Bibliothek | Textbelege / Eule Klugschnabel |
 | Runenwerk | Muster und Technik / Professor Murks |
 | Wortdorf | Wortfamilien / Buchstabiene |
-| Sternenturm | Weltraum / Brokkolbert |
+| Sternenturm | Weltraum / Antibald |
 | Gansenpost | Algorithmen / Gans Günther |
 | Zaubergarten | Experimente / Wurzelbert |
 | Wasserwerk | Mengen / Kapitän Platsch |
@@ -33,7 +33,7 @@ Je Mechanik datengetriebene Aufgabenvarianten, Vorwärts/Rückwärts, Fehlertype
 | Zifferntor | Zahlen, Runden / Troll Torsten |
 | Nordwacht | Orientierung, Zeit / Troll Torsten |
 | Frostturm | Temperatur / Eisgeist |
-| Mondwarte | Mondphasen / Brokkolbert |
+| Mondwarte | Mondphasen / Antibald |
 | Glockenhof | Muster, Zeit / Gnom Bimmel |
 | Silbenhain | Silben, Wortbau / Buchstabiene |
 | Rechenfels | Sachrechnen / Zwerg Geizbert |

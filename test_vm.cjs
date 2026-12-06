@@ -172,7 +172,7 @@ async function game(hotseat,school=false){
     await click('Passen');await actorRound(2);
     assert.equal(Number(get('Besitz')[21]),1);assert.equal(Number(get('GeistArtAmOrt')[21]),4);assert.equal(guardCostume(22),'G4');
     failGuard=false;await click('Passen');await actorRound(3);
-    assert(calculations>0,'Brokkolbert computes the public rule');
+    assert(calculations>0,'Antibald computes the public rule');
     assert.equal(Number(get('Besitz')[21]),2);assert.equal(Number(get('GeistArtAmOrt')[21]),4);
     assert.equal(Number(get('GeistAAmOrt')[21]),a);assert.equal(Number(get('GeistBAmOrt')[21]),b);
     assert.equal(guardCostume(22),'Ungeist');assert(siteCostume(22).endsWith('E'));
@@ -204,7 +204,7 @@ async function game(hotseat,school=false){
       // Correct the actual corrupted procedure in the native editor model.
       const goose=rt.targets.find(t=>t.getName().startsWith('Paketgans'));
       const blocks=goose.blocks._blocks;
-      const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Brokkolberts Gansenroute');
+      const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Antibalds Gansenroute');
       assert(def);let id=def.next;
       for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){
         assert(id);blocks[id].mutation.proccode=name;id=blocks[id].next;

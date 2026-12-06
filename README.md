@@ -1,8 +1,8 @@
-# Geistreiche – Bekämpft die Entgeisterung
+# Geistreiche – wider die Entgeisterung
 
 **Eine programmierbare Fantasy-Lernspielwelt für die Grundschule (zunächst Klasse 4). Wissen macht die Welt lebendig.**
 
-Baron Brokkolbert will das Tal der Wissenskrone entgeistern. Er verdreht Regeln, bringt die Stätten durcheinander und verwandelt ihre Schutzgeister in Ungeister. Die Kinder erkunden die Welt, lösen Herausforderungen, erschaffen und programmieren eigene Schutzgeister und begeistern entgeisterte Stätten wieder. Die Karte ist das Spiel; Lernen, Programmieren, logisches Denken und Reparieren sind die Handlungsmöglichkeiten, keine Belohnungsquizze neben dem Spiel.
+Antibald der Drölfte (den Titel hat er sich selbst verliehen: Drölf ist eine unbestimmt hohe Zahl, ganz nach seinem Ego) will das Tal der Wissenskrone entgeistern. Er verdreht Regeln, bringt die Stätten durcheinander und verwandelt ihre Schutzgeister in Ungeister. Die Kinder erkunden die Welt, lösen Herausforderungen, erschaffen und programmieren eigene Schutzgeister und begeistern entgeisterte Stätten wieder. Die Karte ist das Spiel; Lernen, Programmieren, logisches Denken und Reparieren sind die Handlungsmöglichkeiten, keine Belohnungsquizze neben dem Spiel.
 
 [Spiel öffnen (SB3)](Geistreiche.sb3) · [Spielstand und Prüfnachweise](SPIELSTAND.md) · [Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Geistermechanik](SCHUTZGEISTER.md)
 
@@ -10,7 +10,7 @@ Baron Brokkolbert will das Tal der Wissenskrone entgeistern. Er verdreht Regeln,
 
 Zwei Burgen (Morgenfeder und Krawallkamm), 28 einnehmbare Lernstätten, 38 Wege und die neutrale Buchstabiene bilden eine gemeinsame Fantasykarte. Einnehmen, beschützen und begeistern sind die drei miteinander verbundenen strategischen Handlungen. Die Wissenskrone erhält, wer die gegnerische Burg einnimmt oder nach 16 Runden mehr Stätten besitzt. Die Schulmission endet nach vier Runden mit einem Gebietsvergleich; Burgangriffe sind dort gesperrt.
 
-Solo gegen Brokkolbert (drei Gegnerstärken), lokaler Hotseat für zwei Menschen oder Schulmission. Alle Modi verwenden dieselbe Karte und dieselbe native Regie. Im Hotseat spielen beide Seiten symmetrisch; die Entgeisterung gehört ausdrücklich zu Brokkolberts Rolle, nicht automatisch zur roten Spielerfarbe.
+Solo gegen Antibald (drei Gegnerstärken), lokaler Hotseat für zwei Menschen oder Schulmission. Alle Modi verwenden dieselbe Karte und dieselbe native Regie. Im Hotseat spielen beide Seiten symmetrisch; die Entgeisterung gehört ausdrücklich zu Antibalds Rolle, nicht automatisch zur roten Spielerfarbe.
 
 ## 2. Die Geister sind der Spielkern
 
@@ -22,15 +22,15 @@ Die Geistschmiede ist eine jederzeit auf der Karte erreichbare, neutrale Program
 
 Je eigener Lernstätte kann ein dauerhafter Schutzgeist stehen (keine Burgen). Es gibt kein Reichsmaximum, kein Zuglimit für die Stationierung, keine Lebensdauer und keinen Verbrauch bei Abwehr. Jeder Geist muss erzeugt und geprüft werden; seine stationierten Parameter bleiben erhalten, auch wenn die Vorlage später verändert wird.
 
-Ein Gegner muss erst die Stättenaufgabe und danach die zusätzliche Schutzgeistaufgabe lösen. Erst beide Erfolge führen zum Besitzwechsel. Bei einem Fehler bleiben Stätte und Geist unverändert. Im symmetrischen Hotseat verschwindet ein besiegter Geist beim Besitzwechsel; die besondere Rückverwandlung gehört zum Kampf gegen Brokkolbert.
+Ein Gegner muss erst die Stättenaufgabe und danach die zusätzliche Schutzgeistaufgabe lösen. Erst beide Erfolge führen zum Besitzwechsel. Bei einem Fehler bleiben Stätte und Geist unverändert. Im symmetrischen Hotseat verschwindet ein besiegter Geist beim Besitzwechsel; die besondere Rückverwandlung gehört zum Kampf gegen Antibald.
 
 ## 3. Entgeisterung und Begeisterung
 
 **Stätte → entgeisterte Stätte → Stätte.** Begeisterung ist der Vorgang, nicht eine dritte dauerhafte Zustandsklasse.
 
-Brokkolbert erschafft keine eigenen Geister. Er entgeistert eine Stätte durch ihre erfolgreiche Einnahme. Ihr Kartenbild verdunkelt sich, ihr fachliches Eigenleben gerät aus den Fugen. Hat sie einen Schutzgeist, verwandelt er ihn in einen Ungeist. Der ursprüngliche Geist bleibt mit seinen Parametern am Ort. Brokkolberts Bewegung, Angriff und Ergebnis sind auf der Karte sichtbar; seine interne Rätselbearbeitung bleibt verborgen.
+Antibald erschafft keine eigenen Geister. Er entgeistert eine Stätte durch ihre erfolgreiche Einnahme. Ihr Kartenbild verdunkelt sich, ihr fachliches Eigenleben gerät aus den Fugen. Hat sie einen Schutzgeist, verwandelt er ihn in einen Ungeist. Der ursprüngliche Geist bleibt mit seinen Parametern am Ort. Antibalds Bewegung, Angriff und Ergebnis sind auf der Karte sichtbar; seine interne Rätselbearbeitung bleibt verborgen.
 
-Bei der Rückeroberung behebt das Kind Brokkolberts Unsinn. Muffinbank, Gansenpost und Runenwerk besitzen dafür konkrete interaktive Aufgaben: ungerechte Muffinverteilung korrigieren, eine fehlerhafte native Gansenroute korrigieren oder den Weg selbst steuern, logische Zuordnungen wiederherstellen. An den anderen 25 Lernstätten gibt es jeweils eine eigens formulierte fachliche Reparaturaufgabe im bestehenden Aufgabenformat. Ist ein Ungeist vorhanden, kommt seine Reparatur hinzu: falsche Rechenoperatoren oder eine verdrehte logische Verknüpfung anhand tatsächlich ausgeführter Tests berichtigen. Erst die erfolgreiche Wiederherstellung begeistert die Stätte und gibt dem Kind den ursprünglichen Schutzgeist zurück.
+Bei der Rückeroberung behebt das Kind Antibalds Unsinn. Muffinbank, Gansenpost und Runenwerk besitzen dafür konkrete interaktive Aufgaben: ungerechte Muffinverteilung korrigieren, eine fehlerhafte native Gansenroute korrigieren oder den Weg selbst steuern, logische Zuordnungen wiederherstellen. An den anderen 25 Lernstätten gibt es jeweils eine eigens formulierte fachliche Reparaturaufgabe im bestehenden Aufgabenformat. Ist ein Ungeist vorhanden, kommt seine Reparatur hinzu: falsche Rechenoperatoren oder eine verdrehte logische Verknüpfung anhand tatsächlich ausgeführter Tests berichtigen. Erst die erfolgreiche Wiederherstellung begeistert die Stätte und gibt dem Kind den ursprünglichen Schutzgeist zurück.
 
 Die normale Aufgabenrotation bleibt von den Reparaturaufgaben getrennt. Es gibt keine automatische Ausbreitung der Entgeisterung, keine Mana- oder Rohstoffwirtschaft und keinen Sonderangriff, der Schutzgeister umgeht.
 
@@ -61,7 +61,7 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm test
 ```
 
-Der Python-Generator arbeitet ausschließlich zur Build-Zeit; alle Spielhandlungen laufen nativ in Scratch. Ein maßgebliches Weltmodell, eine gemeinsame Regie, ein reproduzierbares SB3. Linux: `python3 tools/install.py` (TurboWarp Desktop vorhanden), danach `~/.local/share/geistreiche/Geistreiche.sb3` und der Startmenüeintrag Geistreiche – Bekämpft die Entgeisterung.
+Der Python-Generator arbeitet ausschließlich zur Build-Zeit; alle Spielhandlungen laufen nativ in Scratch. Ein maßgebliches Weltmodell, eine gemeinsame Regie, ein reproduzierbares SB3. Linux: `python3 tools/install.py` (TurboWarp Desktop vorhanden), danach `~/.local/share/geistreiche/Geistreiche.sb3` und der Startmenüeintrag Geistreiche – wider die Entgeisterung.
 
 ## 7. Weiterentwicklung
 
