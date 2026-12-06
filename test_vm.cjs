@@ -27,11 +27,49 @@ async function game(hotseat,reader,school=false){
       await click('Laut weiter');if(i+1<choices.length){await phase('Lautstart');assert.equal(Number(get('Aufgabe')),22+i)}
     }
   }
-  await phase('Modus');await click(school?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
-  if(school){await phase('Schulstart');await click('Schule beginnen')}
+  await phase('Modus');await click(school===true?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
+  if(school===true){await phase('Schulstart');await click('Schule beginnen')}
   if(hotseat){await phase('Start');await click('Ja')}else{await phase('Gegnerwahl');await click('Gegner leicht')}
   await phase('Karte');assert.equal(Number(get('Leser')[0]),reader?1:0);
   assert.equal(Number(get('Spieler')),1);
+  if(hotseat&&school==='guard'){
+    const turn=async()=>{await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
+    const pass=async()=>{await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
+    const task=async(n)=>{await click(dest(n));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]))};
+    const capture=async(n)=>{await task(n);await phase('Feedback');assert.equal(Number(get('Besitz')[n-1]),Number(get('Spieler')));await turn()};
+    for(const n of [19,9,5,7,17,15,13,14])await capture(n);
+    const turnBefore=Number(get('Zug'));
+    await click('Geistschmiede');await phase('Schmiede');await click('Schutzgeist Blau');await wait(()=>Number(get('GeistErweckt'))===1);
+    await click('Schmiede weiter');await phase('SchmiedeCode');
+    const t=rt.targets.find(x=>x.getName()==='Schutzgeist Blau'),blocks=t.blocks._blocks;
+    const setArt=Object.values(blocks).find(x=>x.opcode==='data_setvariableto'&&x.fields.VARIABLE.value==='GeistArt');
+    assert(setArt,'Native editable task block missing');setArt.inputs.VALUE={name:'VALUE',block:null,shadow:null};
+    // A native variable-setting block is altered using Scratch VM's real
+    // shadow-number block API, not a separate content interpreter.
+    // The test changes the existing native numeric literal's field.
+    const artBlock=Object.values(blocks).find(x=>x.opcode==='math_number'&&x.parent===setArt.id);
+    // Scratch VM can normalize inline literals; restore a real math_number.
+    const id=artBlock?.id||'test-native-geist-art';
+    if(artBlock)artBlock.fields.NUM.value='2';
+    else blocks[id]={id,opcode:'math_number',inputs:{},fields:{NUM:{name:'NUM',value:'2'}},next:null,parent:setArt.id,shadow:true,topLevel:false};
+    setArt.inputs.VALUE={name:'VALUE',block:id,shadow:id};
+    if(typeof t.blocks.resetCache==='function')t.blocks.resetCache();
+    await click('Geist erzeugen');await phase('GeistProbe');assert.equal(Number(get('GeistArt')),2);
+    const a=Number(get('GeistA')),b=Number(get('GeistB'));assert.equal(Number(get('GeistSoll')),a*b);
+    const correct=Number(get('GeistRichtig'));await click('Geist Antwort '+(correct%3+1));await wait(()=>Number(get('GeistTestFalsch'))===1);
+    assert.equal(Number(get('GeistTestRichtig')),0);
+    await click('Geist Antwort '+correct);await wait(()=>Number(get('GeistTestRichtig'))===1);
+    await click('Geist stationieren');await phase('GeistPlatz');
+    await click(dest(14));await wait(()=>String(get('GeistMeldung')).includes('eigene'));assert.equal(Number(get('GeistArtAmOrt')[13]),0);
+    await click(dest(13));await phase('Karte');assert.equal(Number(get('Zug')),turnBefore);assert.equal(Number(get('GeistArtAmOrt')[12]),2);
+    await pass();
+    await task(13);await phase('GeistDuell');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistSoll')),a*b);
+    await click('Geist Antwort '+(Number(get('GeistRichtig'))%3+1));await phase('Feedback');
+    assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),2);await turn();await pass();
+    await task(13);await phase('GeistDuell');assert.equal(Number(get('Besitz')[12]),1);
+    await click('Geist Antwort '+Number(get('GeistRichtig')));await phase('Feedback');assert.equal(Number(get('Besitz')[12]),2);assert.equal(Number(get('GeistArtAmOrt')[12]),0);
+    console.log('PASS native editable guardian, both test cases, protected station, two-challenge capture');return;
+  }
   if(school){
     assert.equal(Number(get('Rundenlimit')),4);assert.equal(Number(get('Schulmission')),1);
     // Deliberately fail the first task, then revisit the same site and check
@@ -54,11 +92,11 @@ async function game(hotseat,reader,school=false){
     console.log('PASS school four expeditions, protected castles, per-player task variation');return;
   }
   // Neutral, common central flower; opening never changes strategic turn.
-  await click('Zentrale Buchstabiene');await phase('Blume');
+  assert.equal(get('Phase'),'Karte');assert.equal(get('Besitz').length,30);
   const indices=reader?[1,2,3,4,0]:[0,1,0,1]; // KARTE / MAMA
   for(const i of indices){let old=String(get('Wort'));await click('Blütenblatt '+i);await wait(()=>String(get('Wort')).length===old.length+1)}
-  await click('Wort prüfen');await wait(()=>Number(get('Honig'))===1);
-  await click('Zurück');await phase('Karte');assert.equal(Number(get('Spieler')),1);
+  await click('Karte prüfen');await wait(()=>Number(get('Honig'))===1);
+  await phase('Karte');assert.equal(Number(get('Spieler')),1);
   const owners=JSON.stringify(get('Besitz'));
   await click(dest(7));await sleep(150);assert.equal(get('Phase'),'Karte');assert.equal(JSON.stringify(get('Besitz')),owners);
   await click(dest(3));await phase('Brief');await click('Abbrechen');await phase('Karte');assert.equal(JSON.stringify(get('Besitz')),owners);
@@ -104,11 +142,11 @@ async function game(hotseat,reader,school=false){
    await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1);assert.equal(Number(get('GansFehler')),0);
    await click('Gans prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[7]),2);
    await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
-   for(let turns=0;turns<14;turns++){await click('Passen');await wait(()=>['Uebergabe','Ende'].includes(get('Phase')));if(get('Phase')==='Ende')break;await click('Übergabe');await phase('Karte')}
+   for(let turns=0;turns<32;turns++){await click('Passen');await wait(()=>['Uebergabe','Ende'].includes(get('Phase')));if(get('Phase')==='Ende')break;await click('Übergabe');await phase('Karte')}
    await phase('Ende');assert.equal(Number(get('Sieg')),2);
   } else {
     await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===2,25000);assert.equal(Number(get('Zug')),3);
-    for(let i=0;i<8&&get('Phase')!=='Ende';i++){
+    for(let i=0;i<16&&get('Phase')!=='Ende';i++){
       const legal=get('Eltern').map((parent,i)=>Number(parent)>0&&Number(get('Besitz')[i])!==1?i+1:0).filter(Boolean);
       assert(legal.length>0,'No legal target while game still active');
       const target=legal.includes(2)?2:legal.find(n=>Number(get('Besitz')[n-1])===0)||legal[0];
@@ -122,4 +160,4 @@ async function game(hotseat,reader,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete',reader?'reader':'beginner');
  } finally {vm.stopAll();vm.quit()}
 }
-(async()=>{await game(true,true);await game(false,false);await game(false,false,true)})().catch(e=>{console.error(e);process.exit(1)});
+(async()=>{await game(true,true);await game(false,false);await game(false,false,true);await game(true,true,'guard')})().catch(e=>{console.error(e);process.exit(1)});

@@ -41,13 +41,34 @@ def path(d,fill="none",stroke="none",sw=1):
     return f'<path d="{d}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round"/>'
 INK="#25423c"; PAPER="#f9edcb"; BLUE="#326caa"; RED="#ae5148"; GOLD="#deb65a"
 # Node identity and graph are single source of truth for drawing and Scratch data.
+# 28 conquerable locations on a continuous 30-node world. The river can
+# be crossed only at the two outer bridges; the central flower is neutral.
 NODES=[
-    ("Morgenfeder",-198,0,"castle"),("Krawallkamm",198,0,"castle"),
-    ("Muffinbank",-148,93,"muffin"),("Bibliothek",-148,-89,"book"),
-    ("Geistschmiede",-65,119,"gear"),("Wortdorf",-65,-119,"house"),
-    ("Sternenturm",65,119,"star"),("Gansenpost",65,-119,"post"),
-    ("Zaubergarten",148,93,"leaf"),("Wasserwerk",148,-89,"water")]
-EDGES=[(1,3),(1,4),(3,4),(3,5),(4,6),(5,6),(5,7),(6,8),(7,8),(7,9),(8,10),(9,10),(9,2),(10,2)]
+    ("Morgenfeder",-203,4,"castle"),("Krawallkamm",203,4,"castle"),
+    ("Muffinbank",-203,58,"muffin"),("Bibliothek",-203,-50,"book"),
+    ("Runenwerk",-135,58,"gear"),("Wortdorf",-135,-50,"house"),
+    ("Sternenturm",135,58,"star"),("Gansenpost",135,-50,"post"),
+    ("Zaubergarten",203,58,"leaf"),("Wasserwerk",203,-50,"water"),
+    ("Windmühle",-203,112,"gear"),("Zifferntor",-135,112,"castle"),
+    ("Nordwacht",-67,112,"castle"),("Frostturm",67,112,"star"),
+    ("Mondwarte",135,112,"star"),("Glockenhof",203,112,"house"),
+    ("Silbenhain",-67,58,"book"),("Rechenfels",67,58,"gear"),
+    ("Wortquell",-135,4,"book"),("Rätselhöhle",-67,4,"gear"),
+    ("Klangwald",67,4,"book"),("Sonnenhain",135,4,"leaf"),
+    ("Runenbrück",-67,-50,"book"),("Kartenwald",67,-50,"post"),
+    ("Märcheneck",-203,-104,"book"),("Buchentor",-135,-104,"house"),
+    ("Silbermine",-67,-104,"gear"),("Kristalltor",67,-104,"gear"),
+    ("Pilzgarten",135,-104,"leaf"),("Quellenhof",203,-104,"water")]
+EDGES=[]
+for i,(_,x,y,_) in enumerate(NODES,1):
+    for j,(_,xx,yy,_) in enumerate(NODES[:i-1],1):
+        horizontal=y==yy and (abs(x-xx)==68 or (x*xx<0 and abs(x)==abs(xx)==67 and y in (112,-104)))
+        vertical=x==xx and abs(y-yy)==54
+        if horizontal or vertical:EDGES.append((j,i))
+# Break up the rigid grid without removing any route through the world.
+for pair in [(11,12),(12,5),(19,20),(6,23),(14,18),(21,22),(8,29),(25,26)]:
+    EDGES.remove(tuple(sorted(pair)))
+assert len(NODES)==30 and len(EDGES)==38
 N=len(NODES)
 assert len({(x,y) for _,x,y,_ in NODES})==N
 def distances(start):
@@ -89,7 +110,7 @@ TASKS=[
  ("Höre die Silbe.|Welche Buchstaben passen?",["LA","AL","MA"],1,"L und A ergeben LA.","Höre noch einmal.","Höre: la. Welche beiden Buchstaben passen?"),
  ("LAMA|Welches Bild passt?",["pic:mouse","pic:llama","pic:fish"],2,"LAMA ist das Tier in der Mitte.","Verbinde LA und MA.","Lies das Wort oben. Verbinde die beiden Silben. Welches Bild passt?")
 ]
-INTRO_START=N*2+1
+INTRO_START=21
 INTRO_END=len(TASKS)
 assert INTRO_END==INTRO_START+5
 # One additional task per reading level at each ordinary question site.
@@ -115,25 +136,79 @@ VARIANTS=[
  (19,("2 Liter + 250 Milliliter = ?",["2250 ml","2500 ml","225 ml"],1,"2 Liter = 2000 ml; + 250 = 2250 ml.","1 Liter = 1000 ml","Zwei Liter plus zweihundertfünfzig Milliliter. Wie viele Milliliter sind das?"),"2250 ml"),
  (20,("Welches Zeichen ist ein Kreis?",["shape:triangle","shape:circle","shape:square"],2,"Ein Kreis hat keine Ecken.","Suche die runde Form.","Zeige auf den Kreis."),None)
 ]
-ALT_TASK=list(range(1,N*2+1))
+SITE_TASKS=list(range(1,21))
+ALT_TASK=list(SITE_TASKS)
 AI_VARIANTS={}
 for base,task,candidate in VARIANTS:
-    assert base<=N*2 and ALT_TASK[base-1]==base
+    assert base<=20 and ALT_TASK[base-1]==base
     TASKS.append(task);ALT_TASK[base-1]=len(TASKS)
     if candidate is not None:AI_VARIANTS[len(TASKS)]=candidate
+# Extra sites have authored age-appropriate questions. Each site has its own
+# pair of base tasks and a second pair from a similar location, not the same
+# task repeated on recapture. Content is separate from strategy and runtime.
+def math_task(a,op,c,order):
+    value=a+c if op=="+" else a*c if op=="×" else a-c
+    assert value>0
+    opts=[str(value-1),str(value+2)]
+    opts.insert(order-1,str(value))
+    spoken={"+":"plus","×":"mal","−":"minus"}[op]
+    return (f"{a} {op} {c} = ?",opts,order,f"{a} {op} {c} = {value}.","Rechne in kleinen Schritten.",f"Was ist {a} {spoken} {c}?"),value
+def count_task(n,order):
+    opts=[f"stars:{n-1}",f"stars:{n+1}"];opts.insert(order-1,f"stars:{n}")
+    return (f"Wo sind {n} Sterne?",opts,order,f"Hier sind {n} Sterne.","Zähle langsam.",f"Zeige auf {n} Sterne.")
+def initial_task(word,letter,order):
+    opts=[l for l in ("M","A","L","O","I") if l!=letter][:2]
+    opts.insert(order-1,letter)
+    return ("Höre das Wort.|Welcher Buchstabe passt?",opts,order,word+" beginnt mit "+letter+".","Höre den Anfang.",f"Höre: {word}. Welcher Buchstabe steht am Anfang?")
+def question(prompt,options,k,feedback,hint,spoken=None):
+    return (prompt,options,k,feedback,hint,spoken or prompt.replace("|"," "))
+# For independent opponent arithmetic, correct candidates are calculated by
+# the same public arithmetic rule, not read from the Loesung list.
+EXTRA_CONTENT=[
+ ("Mahlen und rechnen","Mengen und Malaufgaben.",*math_task(7,"×",6,2),count_task(4,3)),
+ ("Das Zahlentor öffnen","Plus und Mengen.",*math_task(37,"+",28,1),count_task(5,2)),
+ ("Den Wachplan lesen","Muster und Orientierung.",question("Was folgt?|2, 4, 6, 8, ...",["9","10","12"],2,"Die Folge wächst um 2.","Addiere immer 2."),"10",count_task(2,1)),
+ ("Eis erforschen","Wasser und Temperatur.",question("Was geschieht mit Eis|an einem warmen Ort?",["Es schmilzt","Es wird Holz","Es wird Salz"],1,"Eis schmilzt zu Wasser.","Eis ist gefrorenes Wasser."),"Es schmilzt",count_task(3,3)),
+ ("Den Mond beobachten","Sonne, Mond und Erde.",question("Was umkreist der Mond?",["Die Erde","Den Mars","Die Sonne direkt"],1,"Der Mond umkreist die Erde.","Denk an unseren Begleiter."),"Die Erde",count_task(6,1)),
+ ("Glocken zählen","Rechnen mit Gruppen.",*math_task(8,"×",5,3),count_task(5,1)),
+ ("Silben verbinden","Laute und Schrift.",question("Welche Silbe ergänzt LA zu LAMA?",["MO","MA","MI"],2,"LA und MA ergeben LAMA.","Lies beide Silben langsam."),"MA",initial_task("Igel","I",3)),
+ ("Rechensteine ordnen","Rechnen mit größeren Zahlen.",*math_task(63,"−",27,3),count_task(4,2)),
+ ("Wörter verändern","Anlaute und Wortbedeutung.",question("Aus Tanne wird Kanne.|Welcher Buchstabe ist neu?",["K","T","A"],1,"T wird durch K ersetzt.","Schau auf den Anfang."),"K",initial_task("Oma","O",2)),
+ ("Ein Muster entschlüsseln","Logik und Zahlenfolgen.",question("Was folgt?|3, 6, 9, 12, ...",["13","14","15"],3,"Die Folge wächst um 3.","Addiere immer 3."),"15",count_task(3,2)),
+ ("Wörter hören","Laute, Silben und Schrift.",question("Welches Wort hat zwei Silben?",["Baum","Lama","Elefant"],2,"La-ma hat zwei Silben.","Klatsche die Silben."),"Lama",initial_task("Maus","M",1)),
+ ("Pflanzen beobachten","Licht und Wachstum.",question("Welcher Pflanzenteil nimmt|meist Licht auf?",["Wurzel","Blatt","Samen"],2,"Blätter nutzen Licht.","Schau auf die grünen Teile."),"Blatt",count_task(5,3)),
+ ("Runen entziffern","Wörter und Buchstaben.",question("Welches Wort ist ein Tier?",["Tanne","Nase","Hase"],3,"Ein Hase ist ein Tier.","Lies alle Wörter."),"Hase",initial_task("Lama","L",3)),
+ ("Den Kartenweg finden","Orientierung und Richtungen.",question("Du blickst nach Norden.|Wo liegt Osten?",["Rechts","Links","Hinter dir"],1,"Osten liegt rechts von Norden.","Denke an eine Karte."),"Rechts",count_task(2,2)),
+ ("Ein Wort zum Bild finden","Lesen und Bedeutung.",question("Welches Wort bezeichnet|eine Person?",["Fisch","Oma","Mond"],2,"Oma bezeichnet eine Person.","Lies die Wörter."),"Oma",question("MAMA|Welches Bild passt?",["pic:mouse","pic:llama","pic:grandma"],3,"MAMA bezeichnet eine Mutter.","M und A verbinden.","Lies das Wort oben. Welche Person passt am besten?")),
+ ("Buchstaben entdecken","Anlaute und Rechtschreibung.",question("Welche Schreibweise stimmt?",["Blume","Blumme","Bluhme"],1,"Blume schreibt man mit einem m.","Das u klingt lang."),"Blume",initial_task("Affe","A",2)),
+ ("Silberstücke zählen","Plus und Malaufgaben.",*math_task(9,"×",7,1),count_task(6,2)),
+ ("Kristalle berechnen","Zahlen und Rechenwege.",*math_task(84,"−",39,2),count_task(4,1)),
+ ("Pilze erforschen","Lebewesen im Wald.",question("Pilze gehören zu ...",["den Tieren","den Pflanzen","einem eigenen Reich"],3,"Pilze bilden ein eigenes Reich.","Pilze sind keine Pflanzen."),"einem eigenen Reich",count_task(3,1)),
+ ("Quellen und Wasser","Wasserkreislauf.",question("Was entsteht beim Verdunsten|von Wasser?",["Wasserdampf","Sand","Salz"],1,"Wasser wird zu Wasserdampf.","Wärme hilft beim Verdunsten."),"Wasserdampf",count_task(5,2))]
+# MAMA must have an unambiguous corresponding picture, not an arbitrary adult.
+EXTRA_CONTENT[14]=(*EXTRA_CONTENT[14][:-1],question("OMA|Welches Bild passt?",["pic:mouse","pic:llama","pic:grandma"],3,"OMA ist die Großmutter.","O und MA verbinden.","Lies das Wort oben. Welches Bild passt?"))
+assert len(EXTRA_CONTENT)==N-10
+for title,desc,reader,candidate,beginner in EXTRA_CONTENT:
+    TASKS.append(reader);SITE_TASKS.append(len(TASKS));AI_VARIANTS[len(TASKS)]=candidate
+    TASKS.append(beginner);SITE_TASKS.append(len(TASKS))
+# Cross-use alternate challenges in matched curriculum pairs.
+PAIR_EXTRA=[5,7,9,10,19,0,8,1,6,2,12,18,10,2,15,14,17,16,11,4]
+for other in PAIR_EXTRA:
+    ALT_TASK.extend(SITE_TASKS[20+other*2:22+other*2])
+assert len(SITE_TASKS)==len(ALT_TASK)==2*N
 assert all(1<=t[2]<=len(t[1])==3 for t in TASKS)
 assert all(str(c) in t[1] for i,t in enumerate(TASKS,1) if (c:=AI_VARIANTS.get(i)) is not None)
 
 WORDS=["KARTE","KARTEN","STERN","STERNE","ERNTE","TANTE","KANTE","KANTEN","RASTE","RASTEN","RATEN","RATTE","RATTEN","NASE","NASEN","RAKETE","RAKETEN","KASSE","KASSEN","TEE","TEES","SEE","SEEN","ARTEN","ERSTE","ASTERN","TASSE","TASSEN","TASTE","TASTEN","KETTE","KETTEN"]
 EARLY=["MAMA","OMA","LAMA","LIMO"]
 assert all(set(w)<=set("EKARTNS") and "E" in w and len(w)>=3 for w in WORDS)
-VARS={"Phase":"Start","Klick":0,"Aktion":0,"AktionPhase":"Start","Spieler":1,"SetupSpieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Audio":"Start","Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","RueckAudio":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","LeserAktuell":1,"MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":8,"BasisAufgabe":0,"VersuchIndex":0,"Expeditionen":0}
+VARS={"Phase":"Start","Klick":0,"Aktion":0,"AktionPhase":"Start","Spieler":1,"SetupSpieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Audio":"Start","Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","RueckAudio":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","LeserAktuell":1,"MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":16,"BasisAufgabe":0,"VersuchIndex":0,"Expeditionen":0,"GeistErweckt":0,"GeistA":0,"GeistB":0,"GeistArt":0,"GeistErwartet":0,"GeistSoll":0,"GeistAntwortZahl":0,"GeistProgramOK":0,"GeistTestRichtig":0,"GeistTestFalsch":0,"GeistFrage":"","GeistMeldung":"","GeistWahl1":0,"GeistWahl2":0,"GeistWahl3":0,"GeistRichtig":0,"GeistLetzterZug":0}
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Leser":[1,1],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
-       "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Alternativaufgabe":ALT_TASK,"Versuche":[0]*(N*2)}
+       "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Basisaufgaben":SITE_TASKS,"Alternativaufgabe":ALT_TASK,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N}
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","voice","gans_schritt","gans_programm")}
+MID={n:"m_"+n for n in ("render","reise","voice","gans_schritt","gans_programm","geist_programm","geist_pruefen")}
 SERIAL=0
 class Blocks:
     def __init__(self):self.d={}
@@ -218,6 +293,7 @@ class Blocks:
         self.d[d].update(topLevel=True,x=x,y=y)
         first=self.seq(*items)
         if first:self.d[d]["next"]=first;self.d[first]["parent"]=d
+        return d
     def call(self,name):
         k=self.new("procedures_call")
         self.d[k]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":"[]","warp":"false"}
@@ -268,25 +344,63 @@ def site_sprite(index,node):
     cs=[]
     for owner,color in enumerate((GOLD,BLUE,RED)):
         for reach in (0,1):
-            body=f'<ellipse cx="39" cy="33" rx="37" ry="29" fill="#78975e" fill-opacity=".72" stroke="{color}" stroke-width="{2.7 if reach else 1}"/>'
-            if reach:body+='<ellipse cx="39" cy="33" rx="33" ry="25" fill="none" stroke="#fff4b1" stroke-width="1.5" stroke-dasharray="4 3"/>'
-            body+=f'<g transform="translate(7 2) scale(.93)">{building(kind,color)}</g>'
-            flag=("M61 4L76 9L61 14Z" if owner==0 else "M61 4H76V15H61Z" if owner==1 else "M61 4H77L71 10L77 16H61Z")
-            body+=path("M61 3V24","none",INK,1.8)+path(flag,color,INK,1)+rect(2,49,76,15,"#f5e6b9",5,INK,.7)+text(40,60,label,9,INK,700)
-            cs.append(costume(f"{owner}_{reach}",80,66,body))
+            body=f'<ellipse cx="28" cy="22" rx="26.5" ry="20.5" fill="#78975e" fill-opacity=".82" stroke="{color}" stroke-width="{2.3 if reach else 1}"/>'
+            if reach:body+='<ellipse cx="28" cy="22" rx="23" ry="17" fill="none" stroke="#fff4b1" stroke-width="1.7" stroke-dasharray="4 2"/>'
+            body+=f'<g transform="translate(6 0) scale(.66)">{building(kind,color)}</g>'
+            flag=("M43 3L55 7L43 12Z" if owner==0 else "M43 3H55V13H43Z" if owner==1 else "M43 3H55L50 8L55 13H43Z")
+            body+=path("M43 2V19","none",INK,1.4)+path(flag,color,INK,.8)+rect(0,33,56,12,"#f5e6b9",3,INK,.6)+text(28,42,label,min(9,94/len(label)),INK,700)
+            cs.append(costume(f"{owner}_{reach}",56,46,body))
     b=Blocks()
-    b.recv("render",[b.iff(phase(b,"Karte","Reise"),[
-        b.iff(b.both(b.both(b.gt(b.item("Eltern",index),0),b.neg(b.eq(b.item("Besitz",index),b.v("Spieler")))),b.either(b.eq(b.v("Schulmission"),0),b.gt(index,2))),
+    b.recv("render",[b.iff(phase(b,"Karte","Reise","GeistPlatz"),[
+        b.iff(b.either(
+            b.both(phase(b,"GeistPlatz"),b.both(b.gt(index,2),b.both(b.eq(b.item("Besitz",index),b.v("Spieler")),b.eq(b.item("GeistArtAmOrt",index),0)))),
+            b.both(phase(b,"Karte","Reise"),b.both(b.both(b.gt(b.item("Eltern",index),0),b.neg(b.eq(b.item("Besitz",index),b.v("Spieler")))),b.either(b.eq(b.v("Schulmission"),0),b.gt(index,2))))),
               [b.costume(b.join(b.item("Besitz",index),"_1"))],[b.costume(b.join(b.item("Besitz",index),"_0"))]),b.show()],[b.show(False)])])
-    b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"Karte"),ishuman(b)),[b.set("Klick",100+index)])],y=180)
-    return sprite("Ort "+str(index)+" "+label,b,cs,x,y,layer=10+index)
+    b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"Karte","GeistPlatz"),ishuman(b)),[b.set("Klick",100+index)])],y=180)
+    return sprite("Ort "+str(index)+" "+label,b,cs,x,y,layer=10)
+def spirit_art(color):
+    return path("M6 48V25Q6 4 28 4Q50 4 50 25V48L39 41L28 50L17 41Z",color,INK,2)+circle(20,24,3,INK)+circle(36,24,3,INK)+path("M22 33Q28 39 34 33","none",INK,2)
+def spirit_marker(index,node):
+    b=Blocks();_,x,y,_=node
+    b.recv("render",[b.iff(b.both(phase(b,"Karte","Reise","GeistPlatz"),b.gt(b.item("GeistArtAmOrt",index),0)),[b.show()],[b.show(False)])])
+    # Clicking the small shield still selects its underlying site.
+    b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"Karte","GeistPlatz"),ishuman(b)),[b.set("Klick",100+index)])],y=160)
+    t=sprite("Wache "+str(index),b,[costume("Schutzgeist",56,56,spirit_art("#dbc2ef"))],x-19,y+15,layer=44)
+    t["size"]=31;return t
+def spirit_workshop(side):
+    b=Blocks()
+    active=lambda:b.eq(b.v("Spieler"),side)
+    b.recv("render",[b.iff(b.both(phase(b,"Schmiede"),active()),[b.go(0,-10),b.show()],[b.say(""),b.show(False)])])
+    wake=b.procedure("Mein Geist erwacht",[
+        b.say("Hallo! Ich bin dein Schutzgeist."),
+        b.repeat(3,[b.new("motion_changeyby",{"DY":8}),b.wait(.12),b.new("motion_changeyby",{"DY":-8}),b.wait(.12)]),
+        b.set("GeistErweckt",1),b.send("render")],40,100)
+    make=b.procedure("Meine Aufgabe",[
+        b.set("GeistA",b.rand(2,5)),b.set("GeistB",b.rand(2,5)),b.set("GeistArt",1),
+        b.iff(b.eq(b.v("GeistArt"),1),[b.set("GeistErwartet",b.plus(b.v("GeistA"),b.v("GeistB")))],[b.set("GeistErwartet",b.times(b.v("GeistA"),b.v("GeistB")))])],40,450)
+    check=b.procedure("Meine Antwortprüfung",[
+        b.iff(b.eq(b.v("GeistAntwortZahl"),b.v("GeistErwartet")),[b.set("GeistProgramOK",1)],[b.set("GeistProgramOK",0)])],40,900)
+    b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"Schmiede"),active()),[b.call("Mein Geist erwacht")])],y=20,x=520)
+    b.recv("geist_programm",[b.iff(b.both(phase(b,"SchmiedeCode"),active()),[b.call("Meine Aufgabe")])],y=450)
+    b.recv("geist_pruefen",[b.iff(b.both(phase(b,"GeistProbe"),active()),[b.call("Meine Antwortprüfung")])],y=950)
+    t=sprite("Schutzgeist Blau" if side==1 else "Schutzgeist Rot",b,[costume("Geist",56,56,spirit_art("#9ebdeb" if side==1 else "#e5aaab"))],0,-10,layer=31)
+    t["size"]=155
+    for i,(block,body,y) in enumerate([(wake,"1. Ereignis und Reihenfolge: Ändere den Sage-Block. Probiere andere Wiederholungen und Bewegungen. Klicke deinen Geist auf der Bühne.",120),(make,"2. Variablen und Zufall: Ändere die Zufallsgrenzen (ganze Zahlen 1–9). GeistArt 1 bedeutet plus, 2 mal. Die beiden Rechenzweige berechnen die erwartete Antwort. Erzeuge in der Geistschmiede eine neue Aufgabe.",460),(check,"3. Bedingung: Wenn die Antwort stimmt, setze GeistProgramOK auf 1, sonst auf 0. Teste in der Werkstatt mindestens eine richtige und eine falsche Antwort. Die Spielregie prüft die fachliche Korrektheit unabhängig.",940)]):
+        t["comments"]["geist_comment_"+str(i)]={"blockId":block,"x":340,"y":y,"width":290,"height":120,"minimized":False,"text":body}
+    return t
+def spirit_choice(i):
+    b=Blocks()
+    # Numeric cards use costumes, not monitor inputs or a new interpreter.
+    b.recv("render",[b.iff(b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b)),[b.costume(b.join("Z",b.v("GeistWahl"+str(i)))),b.show()],[b.show(False)])])
+    b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b)),[b.set("Klick",85+i)])],y=180)
+    return sprite("Geist Antwort "+str(i),b,[costume("Z"+str(z),114,86,rect(1,1,112,84,PAPER,10,INK,2)+text(57,55,str(z),32,INK,700)) for z in range(1,84)],-136+(i-1)*136,-14,layer=36)
 def hero(side):
     b=Blocks()
     def loc(axis):return b.item(axis,b.item("Ort",side))
-    b.recv("render",[b.iff(phase(b,"Karte","Reise"),[b.go(b.plus(loc("X"),-21 if side==1 else 21),b.minus(loc("Y"),30)),b.show()],[b.show(False)])])
+    b.recv("render",[b.iff(phase(b,"Karte","Reise"),[b.go(b.plus(loc("X"),-19 if side==1 else 19),b.plus(loc("Y"),14)),b.show()],[b.show(False)])])
     b.recv("reise",[b.iff(b.eq(b.v("Spieler"),side),[
         b.set("RouteIndex",b.length("Route")),b.until(b.lt(b.v("RouteIndex"),1),[
-            b.glide(b.plus(b.item("X",b.item("Route",b.v("RouteIndex"))),-21 if side==1 else 21),b.minus(b.item("Y",b.item("Route",b.v("RouteIndex"))),30)),
+            b.glide(b.plus(b.item("X",b.item("Route",b.v("RouteIndex"))),-19 if side==1 else 19),b.plus(b.item("Y",b.item("Route",b.v("RouteIndex"))),14)),
             b.change("RouteIndex",-1)])])],y=180)
     color=BLUE if side==1 else RED
     body=circle(15,15,14,color,"white",2)+circle(15,9,5,"#f1d9ac",INK)+path("M6 24L9 16H21L24 24Z",PAPER,INK)+text(15,29,side,9,INK,700)
@@ -295,7 +409,8 @@ def hero(side):
         villain=circle(15,15,14,RED,"white",2)+path("M6 26L10 15H20L24 26Z","#713b65",INK)+circle(15,11,7,"#79aa60",INK)+circle(10,6,5,"#5a8b50",INK)+circle(19,5,5,"#6b9b52",INK)+circle(15,2,4,"#7ab360",INK)+circle(12,12,1.3,INK)+circle(18,12,1.3,INK)
         cs.append(costume("Brokkolbert",30,30,villain))
         b.recv("render",[b.iff(b.eq(b.v("Hotseat"),0),[b.costume("Brokkolbert")],[b.costume("Held")])],y=350)
-    return sprite("Held "+str(side),b,cs,layer=25+side)
+    t=sprite("Held "+str(side),b,cs,layer=40+side);t["size"]=63
+    return t
 def flower_graphic(w=86,h=86,letters=None):
     body=""
     for i in range(6):
@@ -306,19 +421,25 @@ def flower_graphic(w=86,h=86,letters=None):
     body+=circle(w/2-4,h/2-1,2.2,GOLD)+circle(w/2+4,h/2+3,2.2,GOLD)
     return body
 def flower_button():
-    b=Blocks();b.recv("render",[b.iff(phase(b,"Karte","Reise"),[b.show()],[b.show(False)])])
-    b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"Karte"),ishuman(b)),[b.set("Klick",8)])])
-    return sprite("Zentrale Buchstabiene",b,[costume("Blume",86,86,flower_graphic())],0,0,layer=24)
+    b=Blocks();b.recv("render",[b.iff(phase(b,"Karte","Reise","GeistPlatz"),[b.show()],[b.show(False)])])
+    # The neutral flower itself is decorative on the map. All seven petals are
+    # directly interactive above it; the task overlay remains optional.
+    return sprite("Zentrale Buchstabiene",b,[costume("Blume",80,80,flower_graphic(80,80))],0,0,layer=45)
 def petal(i,letter,early):
     b=Blocks();cs=[]
     for l in (letter,early or ""):cs.append(costume(l or "leer",56,56,circle(28,28,26,"#f5d477","#a67c33",2)+text(28,38,l,29,INK,700)))
-    cond=phase(b,"Blume")
+    cond=phase(b,"Blume","Karte","Reise","GeistPlatz")
     if early is None:cond=b.both(cond,b.eq(b.v("LeserAktuell"),1))
-    b.recv("render",[b.iff(cond,[b.iff(b.eq(b.v("LeserAktuell"),1),[b.costume(letter)],[b.costume(early or "leer")]),b.show()],[b.show(False)])])
-    b.hat("event_whenthisspriteclicked",[b.set("Klick",50+i)],y=160)
     a=(i-1)*math.pi/3
     x,y=(0,0) if i==0 else (math.sin(a)*64,math.cos(a)*64)
-    return sprite("Blütenblatt "+str(i),b,cs,x,y,layer=30+i)
+    b.recv("render",[b.iff(cond,[b.iff(b.eq(b.v("LeserAktuell"),1),[b.costume(letter)],[b.costume(early or "leer")]),
+        b.iff(phase(b,"Blume"),[b.go(x,y),b.new("looks_setsizeto",{"SIZE":100})],[b.go(x*.42,y*.42),b.new("looks_setsizeto",{"SIZE":48})]),b.show()],[b.show(False)])])
+    b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"Blume","Karte"),ishuman(b)),[b.set("Klick",50+i)])],y=160)
+    return sprite("Blütenblatt "+str(i),b,cs,x,y,layer=46+i)
+def map_honey():
+    b=Blocks()
+    b.recv("render",[b.iff(phase(b,"Karte"),[b.costume(b.join("H",b.v("Honig"))),b.show()],[b.show(False)])])
+    return sprite("Kartenhonig",b,[costume("H"+str(i),72,21,rect(1,1,70,19,PAPER,5,INK)+text(36,15,"Honig "+str(i),12,INK,700)) for i in range(4)],190,-132,layer=65)
 def option_art(value):
     if value.startswith("pic:"):
         kind=value[4:]
@@ -411,12 +532,14 @@ def terrain():
         s+=path(f"M{x-16} {y+15}L{x} {y-15}L{x+16} {y+15}Z","#8d927d",INK)+path(f"M{x-6} {y-3}L{x} {y-15}L{x+7} {y-2}Z","#f4efdc")
     for a,b in EDGES:
         _,x1,y1,_=NODES[a-1];_,x2,y2,_=NODES[b-1]
-        s+=path(f"M{x1+240} {180-y1}L{x2+240} {180-y2}","none","#a18d60",10)
-        s+=path(f"M{x1+240} {180-y1}L{x2+240} {180-y2}","none","#d9bf85",6)
-    for y in (61,299):
+        s+=path(f"M{x1+240} {180-y1}L{x2+240} {180-y2}","none","#a18d60",7)
+        s+=path(f"M{x1+240} {180-y1}L{x2+240} {180-y2}","none","#d9bf85",4)
+    for y in (68,284):
         s+=rect(218,y-8,43,16,"#a77c51",3,"#795a3d",2)
         for x in range(222,260,6):s+=path(f"M{x} {y-7}V{y+7}","none","#c9a477")
-    s+=circle(240,180,48,"#d1d9a1","#9eae77",2)
+    s+=circle(240,180,42,"#d1d9a1","#9eae77",2)
+    s+=rect(0,308,480,52,"#294b40")+rect(0,308,480,22,"#e8dcb0")
+    s+=text(7,323,"Wort:",11,INK,700,"start")
     s+=rect(0,0,480,25,"#294b40")+text(240,18,"GEISTREICHE  ·  Tal der Wissenskrone",13,"#fbefc6",700)
     return s
 BACKS=[
@@ -426,6 +549,7 @@ BACKS=[
  backdrop("Lautstart",panel("Hören und entdecken","Höre das Wort. Welcher Buchstabe passt?")),
  backdrop("Lautfeedback",panel("Maus beginnt mit M","Du kannst in Geistreiche weiterlernen.|Die Buchstabiene hilft dir dabei.")),
  backdrop("Karte",terrain()),
+ backdrop("GeistPlatz",terrain()+rect(0,308,480,22,"#e8dcb0")+text(240,323,"Wähle eine eigene unbewachte Lernstätte",14,INK,700)),
  backdrop("Uebergabe",panel("Spielerwechsel","Gib das Gerät an den anderen Spieler.")),
  backdrop("Blume",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,42,"Buchstabiene",24,INK,700)+circle(240,180,102,"#dbe5b5","#c0c78a",2)) ,
  backdrop("Ende",panel("Die Wissenskrone","Das Spiel ist beendet.")),
@@ -439,18 +563,27 @@ BACKS=[
      path("M170 191L184 151L204 148L224 191Z","#929487",INK,2)+text(196,187,"X",15,"white",700)+
      path("M300 190V147L330 157L300 169Z","#e6be58",INK,2)+text(312,184,"Ziel",13,INK,700)),
  backdrop("Gegnerwahl",panel("Brokkolberts Stärke","Wähle, wie schwierig der Gegner sein soll.")),
+ backdrop("Schmiede",panel("Geistschmiede · 1","Erwecke deinen Geist durch Antippen.|Im Scratch-Editor: ändere den Sage-Block.")+text(240,270,"Ereignis · Reihenfolge · Wiederholung",14,INK,700)),
+ backdrop("SchmiedeCode",panel("Geistschmiede · 2","Wähle im Editor deinen Schutzgeist.|Verändere Meine Aufgabe und erzeuge ein Rätsel.")+
+    rect(95,134,290,31,"#db8f34",6)+text(240,154,"setze GeistA auf Zufallszahl 2 bis 5",13,"white",700)+
+    rect(95,171,290,31,"#db8f34",6)+text(240,191,"setze GeistB auf Zufallszahl 2 bis 5",13,"white",700)+
+    rect(95,208,290,31,"#daae38",6)+text(240,228,"wenn GeistArt = 1: rechne plus",13,"white",700)),
+ backdrop("GeistProbe",panel("Geistschmiede · 3","Teste eine falsche und eine richtige Antwort.|Im Editor: Meine Antwortprüfung.")),
+ backdrop("GeistDuell",panel("Ein Schutzgeist bewacht die Stätte!","Die erste Aufgabe ist gelöst.|Löse nun die zusätzliche Herausforderung.")),
+ backdrop("GeistErfolg",panel("Schutzgeist bezwungen!","Beide Aufgaben sind gelöst. Die Stätte gehört dir.")+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)),
+ backdrop("GeistAbwehr",panel("Der Schutzgeist hält stand","Die Stätte bleibt beim bisherigen Besitzer.|Du kannst es später erneut versuchen.")+f'<g transform="translate(212 135)">{spirit_art("#dbc2ef")}</g>'),
 ]
 SITE_DESCRIPTIONS=[
  ("Die Burg der blauen Seite","Stelle dich einer Rechenaufgabe."),
  ("Die Burg der roten Seite","Stelle dich einer Rechenaufgabe."),
  ("Verteile gerecht","Hier geht es um Mengen und Rechnen."),
  ("Entdecke die Schrift","Hier geht es um Laute und Wörter."),
- ("Entschlüssele die Magie","Hier geht es um Muster und Rechnen."),
+ ("Entschlüssele die Runen","Hier geht es um Muster und Rechnen."),
  ("Verändere Wörter","Hier geht es um Buchstaben und Bedeutung."),
  ("Erforsche den Himmel","Hier geht es um die Natur und den Weltraum."),
  ("Hilf der Paketgans","Hier geht es um Wege und Programmieren."),
  ("Pflege den Zaubergarten","Hier geht es um Pflanzen und Natur."),
- ("Betritt das Wasserwerk","Hier geht es um Mengen und Formen.")]
+ ("Betritt das Wasserwerk","Hier geht es um Mengen und Formen.")]+[(title,desc) for title,desc,*_ in EXTRA_CONTENT]
 for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
     BACKS.append(backdrop("Brief "+str(i),panel(node[0],title+"|"+desc)+f'<g transform="translate(207 122)">{building(node[3],GOLD)}</g>'))
 for k,t in enumerate(TASKS,1):
@@ -525,27 +658,75 @@ def begin_task():
         b.until(b.eq(v("Temp"),v("Startort")),[b.add("Route",v("Temp")),setv("Temp",item("Eltern",v("Temp")))]),
         setv("Phase","Reise"),*show("Karte"),b.send("reise"),
         setv("BasisAufgabe",b.minus(b.times(v("Ziel"),2),item("Leser",v("Spieler")))),
-        setv("Aufgabe",v("BasisAufgabe")),
+        setv("Aufgabe",item("Basisaufgaben",v("BasisAufgabe"))),
         setv("VersuchIndex",b.plus(b.times(b.minus(v("Spieler"),1),N),v("Ziel"))),
         b.iff(b.eq(item("Versuche",v("VersuchIndex")),1),[setv("Aufgabe",item("Alternativaufgabe",v("BasisAufgabe"))),b.replace("Versuche",v("VersuchIndex"),0)],[b.replace("Versuche",v("VersuchIndex"),1)]),
         b.iff(eq("Spieler",1),[b.change("Expeditionen",1)]),
         setv("Hinweis",""),setv("HinweisGenutzt",0),*task_scene()]
-def answer(ok=None,action_name=None):
-    if ok is None:ok=b.eq(v("Antwort"),item("Loesung",v("Aufgabe")))
-    success=show(action_name+" Erfolg",action_name+" Erfolg") if action_name else show(b.join("Richtig ",v("Aufgabe")),b.join("Richtig ",v("Aufgabe")))
-    failure=show(action_name+" Abbruch","Abbruch") if action_name else show(b.join("Falsch ",v("Aufgabe")),b.join("Falsch ",v("Aufgabe")))
+def guardian_expected():
+    return [b.iff(eq("GeistArt",1),[setv("GeistSoll",b.plus(v("GeistA"),v("GeistB")))],[setv("GeistSoll",b.times(v("GeistA"),v("GeistB")))])]
+def guardian_valid():
+    def integer(n):
+        return b.both(b.both(b.gt(v(n),0),b.lt(v(n),10)),b.eq(v(n),b.rep("operator_round",NUM=v(n))))
+    return b.both(b.both(integer("GeistA"),integer("GeistB")),b.both(b.either(eq("GeistArt",1),eq("GeistArt",2)),eq("GeistErwartet",v("GeistSoll"))))
+def guardian_question():
+    # Fresh answer position; distinct, bounded distractors even at 1×1.
+    return [*guardian_expected(),setv("GeistFrage",b.join(b.join(b.join(v("GeistA")," + "),v("GeistB"))," = ?")),
+        b.iff(eq("GeistArt",2),[setv("GeistFrage",b.join(b.join(b.join(v("GeistA")," × "),v("GeistB"))," = ?"))]),
+        setv("GeistRichtig",b.rand(1,3)),
+        b.iff(eq("GeistRichtig",1),[setv("GeistWahl1",v("GeistSoll")),setv("GeistWahl2",b.plus(v("GeistSoll"),1)),setv("GeistWahl3",b.plus(v("GeistSoll"),2))],[
+          b.iff(eq("GeistRichtig",2),[setv("GeistWahl1",b.plus(v("GeistSoll"),1)),setv("GeistWahl2",v("GeistSoll")),setv("GeistWahl3",b.plus(v("GeistSoll"),2))],[
+          setv("GeistWahl1",b.plus(v("GeistSoll"),1)),setv("GeistWahl2",b.plus(v("GeistSoll"),2)),setv("GeistWahl3",v("GeistSoll"))])])]
+def guardian_ready():
+    return b.both(b.both(eq("GeistTestRichtig",1),eq("GeistTestFalsch",1)),guardian_valid())
+def forge_open():
+    return [setv("GeistErweckt",0),setv("GeistMeldung",""),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),*screen("Schmiede",audio="Schmiede")]
+def forge_generate():
+    return [setv("GeistA",0),setv("GeistB",0),setv("GeistArt",0),setv("GeistErwartet",0),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),
+        b.send("geist_programm"),*guardian_expected(),
+        b.iff(guardian_valid(),[*guardian_question(),setv("GeistMeldung","Teste beide Antwortfälle."),*screen("GeistProbe",audio="GeistProbe")],
+            [setv("GeistMeldung","Aufgabe ungültig. Prüfe Zahlen und Rechnung."),b.send("render")])]
+def forge_test(i):
+    return [setv("GeistAntwortZahl",v("GeistWahl"+str(i))),setv("GeistProgramOK",-1),b.send("geist_pruefen"),
+        b.iff(b.eq(v("GeistAntwortZahl"),v("GeistSoll")),
+            [b.iff(eq("GeistProgramOK",1),[setv("GeistTestRichtig",1),setv("GeistMeldung","Richtige Antwort erkannt.")],[setv("GeistTestRichtig",0),setv("GeistMeldung","Prüfprogramm erkennt die richtige Antwort nicht.")])],
+            [b.iff(eq("GeistProgramOK",0),[setv("GeistTestFalsch",1),setv("GeistMeldung","Falsche Antwort erkannt.")],[setv("GeistTestFalsch",0),setv("GeistMeldung","Prüfprogramm akzeptiert eine falsche Antwort.")])]),
+        b.iff(guardian_ready(),[setv("GeistMeldung","Beide Fälle geprüft. Jetzt stationieren!")]),b.send("render")]
+def place_ready():
+    return b.both(guardian_ready(),b.neg(eq("GeistLetzterZug",v("Zug"))))
+def place_guard(index):
+    return [b.iff(b.both(place_ready(),b.both(b.gt(index,2),b.both(b.eq(item("Besitz",index),v("Spieler")),b.eq(item("GeistArtAmOrt",index),0)))),
+        [b.replace("GeistArtAmOrt",index,v("GeistArt")),b.replace("GeistAAmOrt",index,v("GeistA")),b.replace("GeistBAmOrt",index,v("GeistB")),
+         setv("GeistLetzterZug",v("Zug")),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),*map_screen()],
+        [setv("GeistMeldung","Wähle eine eigene unbewachte Lernstätte."),setv("Audio","GeistPlatz"),b.send("voice",False),b.send("render")])]
+def guard_challenge():
+    return [setv("GeistArt",item("GeistArtAmOrt",v("Ziel"))),setv("GeistA",item("GeistAAmOrt",v("Ziel"))),setv("GeistB",item("GeistBAmOrt",v("Ziel"))),
+            *guardian_question(),*screen("GeistDuell",audio="GeistDuell")]
+def settle(ok,success,failure):
     return [setv("Richtig",0),setv("Andere",b.minus(3,v("Spieler"))),
         b.iff(ok,[
             setv("Richtig",1),b.replace("Besitz",v("Ziel"),v("Spieler")),b.replace("Ort",v("Spieler"),v("Ziel")),
+            *[b.replace(n,v("Ziel"),0) for n in ("GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt")],
             b.iff(b.eq(v("Ziel"),v("Andere")),[setv("Sieg",v("Spieler"))],[
                 b.iff(b.eq(item("Ort",v("Andere")),v("Ziel")),[b.replace("Ort",v("Andere"),v("Andere"))])])]),
         *scores(),setv("Phase","Feedback"),
         b.iff(eq("Richtig",1),success,failure)]
+def guard_answer(i):
+    return settle(eq("GeistRichtig",i),show("GeistErfolg","GeistErfolg"),show("GeistAbwehr","GeistAbwehr"))
+def answer(ok=None,action_name=None):
+    if ok is None:ok=b.eq(v("Antwort"),item("Loesung",v("Aufgabe")))
+    success=show(action_name+" Erfolg",action_name+" Erfolg") if action_name else show(b.join("Richtig ",v("Aufgabe")),b.join("Richtig ",v("Aufgabe")))
+    failure=show(action_name+" Abbruch","Abbruch") if action_name else show(b.join("Falsch ",v("Aufgabe")),b.join("Falsch ",v("Aufgabe")))
+    # Reporter objects must not be shared by multiple native block inputs.
+    return [b.iff(ok,[
+        b.iff(b.gt(item("GeistArtAmOrt",v("Ziel")),0),guard_challenge(),settle(b.eq(1,1),success,failure))],
+        settle(b.eq(1,0),show("GeistErfolg","GeistErfolg"),show(action_name+" Abbruch","Abbruch") if action_name else show(b.join("Falsch ",v("Aufgabe")),b.join("Falsch ",v("Aufgabe")))))]
+
 def end_game():
     return [b.iff(eq("Sieg",0),[b.iff(b.gt(v("Blau"),v("Rot")),[setv("Sieg",1)],[b.iff(b.gt(v("Rot"),v("Blau")),[setv("Sieg",2)],[setv("Sieg",3)])])]),*screen("Ende",scene=b.join("Ende ",v("Sieg")),audio=b.join("Ende ",v("Sieg")))]
 def next_turn():
     return [b.iff(b.either(b.gt(v("Sieg"),0),b.gt(v("Zug"),b.minus(b.times(v("Rundenlimit"),2),1))),end_game(),[
-        setv("Spieler",b.minus(3,v("Spieler"))),b.change("Zug",1),
+        setv("Spieler",b.minus(3,v("Spieler"))),b.change("Zug",1),setv("Wort",""),setv("Wortmeldung",""),
         b.iff(eq("Spieler",1),[b.change("Runde",1)]),
         b.iff(eq("Hotseat",1),screen("Uebergabe",audio="Uebergabe"),map_screen())])]
 def opponent():
@@ -555,6 +736,7 @@ def opponent():
             setv("Wert",b.minus(20,b.times(2,item("DistanzBlau",v("I"))))),
             b.iff(b.eq(item("Besitz",v("I")),0),[b.change("Wert",2)]),
             b.iff(b.eq(item("Besitz",v("I")),1),[b.change("Wert",3)]),
+            b.iff(b.gt(item("GeistArtAmOrt",v("I")),0),[b.change("Wert",-2)]),
             b.iff(b.eq(v("I"),v("GegnerLetztesZiel")),[b.change("Wert",-4)]),
             b.iff(b.eq(v("I"),1),[b.change("Wert",30)]),
             b.iff(b.gt(v("Wert"),v("BesterWert")),[setv("BesteWahl",v("I")),setv("BesterWert",v("Wert"))])]),
@@ -567,10 +749,15 @@ def opponent():
                     (1,b.plus(12,15)),(3,b.div(36,4)),(5,b.div(12,3)),(7,"Wasser"),(9,b.times(3,4)),
                     (11,"H"),(13,"Erde dreht sich"),(15,b.minus(3,2)),(17,"Licht + Wasser"),(19,b.join(b.plus(b.times(3,1000),500)," ml"))]+list(AI_VARIANTS.items())],
                 *[b.iff(b.eq(item("Option"+str(i),v("Aufgabe")),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)] ]),
-            *answer(),b.wait(.9),*next_turn()],next_turn())]
+            *answer(),b.iff(p("GeistDuell"),[
+                b.wait(.6),setv("Antwort",b.rand(1,3)),setv("GegnerKandidat",-1),
+                b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
+                    b.iff(eq("GeistArt",1),[setv("GegnerKandidat",b.plus(v("GeistA"),v("GeistB")))],[setv("GegnerKandidat",b.times(v("GeistA"),v("GeistB")))]),
+                    *[b.iff(b.eq(v("GeistWahl"+str(i)),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)]]),
+                *guard_answer(v("Antwort"))]),b.wait(.9),*next_turn()],next_turn())]
 def open_flower():
     return [setv("RueckPhase",v("Phase")),setv("RueckAudio",v("Audio")),setv("LeserAktuell",item("Leser",v("Spieler"))),
-            setv("Honig",item("Honige",v("Spieler"))),setv("Wort",""),setv("Wortmeldung",""),*screen("Blume",audio="Blume")]
+            setv("Honig",item("Honige",v("Spieler"))),*screen("Blume",audio="Blume")]
 def flower_check():
     valid=b.either(b.both(eq("LeserAktuell",1),b.has("Wortliste",v("Wort"))),b.both(eq("LeserAktuell",0),b.has("Anfangswoerter",v("Wort"))))
     return [b.iff(valid,[
@@ -578,7 +765,7 @@ def flower_check():
             b.iff(b.has("Funde1",v("Wort")),[setv("Wortmeldung","Schon gefunden")],[b.add("Funde1",v("Wort")),b.iff(b.lt(v("Honig"),3),[b.change("Honig",1)]),setv("Wortmeldung","Neues Wort")])],
             [b.iff(b.has("Funde2",v("Wort")),[setv("Wortmeldung","Schon gefunden")],[b.add("Funde2",v("Wort")),b.iff(b.lt(v("Honig"),3),[b.change("Honig",1)]),setv("Wortmeldung","Neues Wort")])]),
         b.replace("Honige",v("Spieler"),v("Honig")),setv("Audio",b.join("Wort ",v("Wort"))),b.send("voice",False)],
-        [setv("Wortmeldung","Anderes Wort probieren"),setv("Audio","Wort erneut"),b.send("voice",False)]),setv("Wort","")]
+        [setv("Wortmeldung","Anderes Wort probieren"),setv("Audio","Wort erneut"),b.send("voice",False)]),setv("Wort",""),b.send("render")]
 def close_flower():
     return [setv("Phase",v("RueckPhase")),setv("Audio",v("RueckAudio")),
             b.iff(p("Karte","Muffins","Gans"),show(v("Phase")),show(b.join("Aufgabe ",v("Aufgabe"))))]
@@ -599,9 +786,9 @@ when(b.both(eq("Aktion",6),p("Uebergabe")),map_screen())
 when(b.both(eq("Aktion",7),p("Feedback")),next_turn())
 when(b.both(eq("Aktion",8),b.both(p("Karte","Aufgabe","Muffins","Gans"),ishuman(b))),open_flower())
 when(b.both(eq("Aktion",9),p("Blume")),close_flower())
-when(b.both(eq("Aktion",10),p("Blume")),flower_check())
-when(b.both(eq("Aktion",11),p("Blume")),[setv("Wort","")])
-when(b.both(eq("Aktion",12),p("Blume")),[b.iff(b.gt(b.strlen(v("Wort")),0),[
+when(b.both(eq("Aktion",10),b.both(p("Blume","Karte"),ishuman(b))),flower_check())
+when(b.both(eq("Aktion",11),b.both(p("Blume","Karte"),ishuman(b))),[setv("Wort","")])
+when(b.both(eq("Aktion",12),b.both(p("Blume","Karte"),ishuman(b))),[b.iff(b.gt(b.strlen(v("Wort")),0),[
     setv("Temp",""),setv("I",1),b.repeat(b.minus(b.strlen(v("Wort")),1),[setv("Temp",b.join(v("Temp"),b.letter(v("I"),v("Wort")))),b.change("I",1)]),setv("Wort",v("Temp"))])])
 when(eq("Aktion",13),[b.send("voice",False)])
 when(b.both(eq("Aktion",14),p("Brief")),begin_task())
@@ -635,18 +822,30 @@ for i in range(1,4):
     when(b.both(eq("Aktion",20+i),p("Lautstart")),intro_answer(i))
     when(b.both(eq("Aktion",20+i),b.both(p("Aufgabe"),ishuman(b))),[setv("Antwort",i),*answer()])
 for i,(l,early) in enumerate(zip("EKARTNS",["M","A","L","O","I",None,None])):
-    when(b.both(eq("Aktion",50+i),p("Blume")),[
+    when(b.both(eq("Aktion",50+i),b.both(p("Blume","Karte"),ishuman(b))),[
         b.iff(b.lt(b.strlen(v("Wort")),15),[b.iff(eq("LeserAktuell",1),[setv("Wort",b.join(v("Wort"),l))],
             [setv("Wort",b.join(v("Wort"),early or "")),*([setv("Audio","Buchstabe "+early),b.send("voice",False)] if early else [])])])])
+when(b.both(eq("Aktion",79),b.both(p("Karte"),ishuman(b))),forge_open())
+when(b.both(eq("Aktion",80),p("Schmiede","SchmiedeCode","GeistProbe","GeistPlatz")),map_screen())
+when(b.both(eq("Aktion",81),p("Schmiede")),[b.iff(eq("GeistErweckt",1),screen("SchmiedeCode",audio="SchmiedeCode"))])
+when(b.both(eq("Aktion",82),p("SchmiedeCode")),forge_generate())
+when(b.both(eq("Aktion",83),p("GeistProbe")),screen("SchmiedeCode",audio="SchmiedeCode"))
+when(b.both(eq("Aktion",84),p("GeistProbe")),[
+    b.iff(place_ready(),[setv("GeistMeldung","Wähle eine eigene unbewachte Stätte."),*screen("GeistPlatz",audio="GeistPlatz")],
+        [setv("GeistMeldung","Pro Zug nur ein neuer Schutzgeist."),b.send("render")])])
+for i in range(1,4):
+    when(b.both(eq("Aktion",85+i),p("GeistProbe")),forge_test(i))
+    when(b.both(eq("Aktion",85+i),b.both(p("GeistDuell"),ishuman(b))),guard_answer(i))
 for i in range(1,N+1):
+    when(b.both(eq("Aktion",100+i),b.both(p("GeistPlatz"),ishuman(b))),place_guard(i))
     when(b.both(eq("Aktion",100+i),b.both(p("Karte"),ishuman(b))),[
         b.iff(legal(lambda:i),[setv("Ziel",i),*screen("Brief",scene="Brief "+str(i),audio="Brief "+str(i))])])
 # Render native monitors only when meaningful. No solution variable monitor.
 b.recv("render",[
     *[b.iff(p(*phases),[b.monitor(n,True)],[b.monitor(n,False)]) for n,phases in
-      [("Runde",["Karte","Reise","Uebergabe"]),("Spieler",["Karte","Reise","Uebergabe","Ende"]),("Blau",["Karte","Reise","Ende"]),("Rot",["Karte","Reise","Ende"]),("Sieg",["Ende"]),("Wort",["Blume"]),("Wortmeldung",["Blume"]),("Honig",["Blume","Aufgabe","Muffins","Gans"]),("Hinweis",["Aufgabe","Muffins","Gans"]),("MuffinVorrat",["Muffins"]),("GansMeldung",["Gans"])]]
+      [("Runde",["Karte","Reise","Uebergabe"]),("Spieler",["Karte","Reise","Uebergabe","Ende"]),("Blau",["Karte","Reise","Ende"]),("Rot",["Karte","Reise","Ende"]),("Sieg",["Ende"]),("Wort",["Blume","Karte"]),("Wortmeldung",["Blume","Karte"]),("Honig",["Blume","Aufgabe","Muffins","Gans"]),("Hinweis",["Aufgabe","Muffins","Gans"]),("MuffinVorrat",["Muffins"]),("GansMeldung",["Gans"]),("GeistFrage",["GeistProbe","GeistDuell"]),("GeistMeldung",["SchmiedeCode","GeistProbe"])]]
 ])
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Leser","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche") for x in [b.clear(name),*[b.add(name,z) for z in LISTS[name]]]],*screen("Start",audio="Start")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Leser","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt") for x in [b.clear(name),*[b.add(name,z) for z in LISTS[name]]]],*screen("Start",audio="Start")]
 b.hat("event_whenflagclicked",[*init,b.forever([
     b.iff(b.both(p("Karte"),b.both(eq("Hotseat",0),eq("Spieler",2))),opponent(),[
         b.waituntil(b.gt(v("Klick"),0)),setv("Aktion",v("Klick")),setv("AktionPhase",v("Phase")),setv("Klick",0),*actions])])],x=30,y=300)
@@ -654,8 +853,15 @@ b.hat("event_whenflagclicked",[*init,b.forever([
 VOICE={"Start":"Willkommen in Geistreiche. Kannst du schon lesen? Tippe links, wenn ja. Tippe rechts, wenn noch nicht.",
        "Modus":"Spiele gegen Baron Brokkolbert: tippe links. Zu zweit am selben Gerät: tippe rechts. Für vier kurze Schulrunden tippe unten.",
        "Schulstart":"Vier Runden gegen Brokkolbert. Erobere möglichst viele Lernstätten. Die Burgen bleiben geschützt. Am Ende zählt der Besitz.",
+       "Schmiede":"Willkommen in der Geistschmiede. Tippe auf deinen Geist. Ändere im Scratch-Editor den Sage-Block und beobachte, was passiert.",
+       "SchmiedeCode":"Wähle im Scratch-Editor die Figur deines Schutzgeistes. Verändere den Block Meine Aufgabe. Erzeuge dann ein Rätsel.",
+       "GeistProbe":"Teste mindestens eine falsche und eine richtige Antwort.",
+       "GeistPlatz":"Wähle eine eigene Lernstätte, die noch keinen Schutzgeist hat.",
+       "GeistDuell":"Die erste Aufgabe ist gelöst. Jetzt fordert dich der Schutzgeist heraus.",
+       "GeistErfolg":"Beide Aufgaben sind gelöst. Die Stätte gehört dir.",
+       "GeistAbwehr":"Der Schutzgeist hält stand. Die Stätte bleibt beim bisherigen Besitzer.",
        "Lautfeedback":"Maus beginnt mit M. Die Buchstabiene hilft dir beim Lesenlernen.",
-       "Zug 1":"Blau ist am Zug.","Zug 2":"Rot ist am Zug.",
+       "Zug 1":"Blau ist am Zug. Tippe auf die Buchstaben in der Mitte oder wähle eine erreichbare Stätte.","Zug 2":"Rot ist am Zug. Tippe auf die Buchstaben in der Mitte oder wähle eine erreichbare Stätte.",
        "Brief":"Eine Lernstätte. Möchtest du die Herausforderung beginnen?",
        "Uebergabe":"Der andere Spieler ist dran. Gib das Gerät weiter.",
        "Blume":"Buchstabiene. Tippe auf die Buchstaben. Bilde ein Wort und sammle Honig.",
@@ -677,6 +883,8 @@ for i,t in enumerate(TASKS,1):
 VOICE.update({"Buchstabe M":"M wie Maus.", "Buchstabe A":"A wie Affe.", "Buchstabe L":"L wie Lama.",
               "Buchstabe O":"O wie Oma.", "Buchstabe I":"I wie Igel.",
               "Wort erneut":"Probiere ein anderes Wort."})
+VOICE.update({"Geist plus":"plus","Geist mal":"mal","Geist gleich":"gleich wie viel"})
+for number in range(1,10):VOICE["Geistzahl "+str(number)]=str(number)
 for word in sorted(set(WORDS+EARLY)):
     VOICE["Wort "+word]=word.lower().capitalize()
 def wav_asset(name,data):
@@ -718,12 +926,18 @@ if speech:
         assert all(a["sampleCount"]>1000 and a["rate"]>8000 for a in voice_sounds)
 else:
     voice_sounds=[chime()]
-vb=Blocks();vb.recv("voice",[vb.new("sound_stopallsounds"),vb.play(vb.v("Audio") if speech else "Signal")])
+vb=Blocks()
+def voice_until(clip):return vb.new("sound_playuntildone",{"SOUND_MENU":vb.menu("sound_sounds_menu","SOUND_MENU",clip) if isinstance(clip,str) else clip})
+vb.recv("voice",[vb.new("sound_stopallsounds"),vb.iff(phase(vb,"GeistProbe","GeistDuell"),[
+    voice_until(vb.v("Audio")),voice_until(vb.join("Geistzahl ",vb.v("GeistA"))),
+    vb.iff(vb.eq(vb.v("GeistArt"),1),[voice_until("Geist plus")],[voice_until("Geist mal")]),
+    voice_until(vb.join("Geistzahl ",vb.v("GeistB"))),voice_until("Geist gleich")],
+    [vb.play(vb.v("Audio") if speech else "Signal")])] if speech else [vb.play("Signal")])
 voice_sprite=sprite("Audio",vb,[costume("unsichtbar",1,1,"")],sounds=voice_sounds)
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments={},currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2),flower_button(),voice_sprite]
+targets=[stage,*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2),flower_button(),voice_sprite,map_honey(),*[spirit_marker(i,n) for i,n in enumerate(NODES,1) if i>2],spirit_workshop(1),spirit_workshop(2),*[spirit_choice(i) for i in range(1,4)]]
 targets += [
  button("Ja","Ja",1,-82,-70,["Start"]),button("Noch nicht","Noch nicht",2,82,-70,["Start"]),
  button("Einzelspieler","Brokkolbert",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
@@ -734,14 +948,24 @@ targets += [
  button("Übergabe","Bereit",6,0,-85,["Uebergabe"]),
  button("Nächster Zug","Weiter",7,0,-104,["Feedback"],cond=ishuman),
  button("Blume öffnen","Blume",8,-161,-135,["Aufgabe"],88,36,ishuman),
- button("Zurück","Zurück",9,174,-134,["Blume"],92,36),
- button("Wort prüfen","Prüfen",10,-55,-134,["Blume"],90,36),
- button("Wort leeren","Neu",11,55,-134,["Blume"],86,36),
- button("Löschen","←",12,-165,-134,["Blume"],76,36),
- button("Hören","Hören",13,180,136,["Start","Modus","Lautstart","Lautfeedback","Aufgabe","Feedback","Blume","Uebergabe","Ende","Brief","Muffins","Gans","Gegnerwahl","Schulstart"],80,32),
+ button("Zurück","Zurück",9,174,-160,["Blume"],92,30),
+ button("Wort prüfen","Prüfen",10,-55,-160,["Blume"],90,30),
+ button("Wort leeren","Neu",11,55,-160,["Blume"],86,30),
+ button("Löschen","←",12,-165,-160,["Blume"],76,30),
+ button("Hören","Hören",13,180,136,["Start","Modus","Lautstart","Lautfeedback","Aufgabe","Feedback","Blume","Uebergabe","Ende","Brief","Muffins","Gans","Gegnerwahl","Schulstart","Schmiede","SchmiedeCode","GeistProbe","GeistDuell"],80,32),
  button("Herausforderung beginnen","Start",14,-76,-75,["Brief"]),button("Abbrechen","Zurück",15,76,-75,["Brief"]),
- button("Passen","Passen",16,185,-150,["Karte"],85,32,ishuman),
- button("Karte hören","Hören",13,0,-151,["Karte"],84,32,ishuman),
+ button("Passen","Passen",16,185,-164,["Karte"],85,28,ishuman),
+ button("Karte hören","Hören",13,0,143,["Karte"],72,24,ishuman),
+ button("Karte prüfen","Prüfen",10,-35,-164,["Karte"],76,28,ishuman),
+ button("Karte neu","Neu",11,43,-164,["Karte"],66,28,ishuman),
+ button("Karte löschen","←",12,-103,-164,["Karte"],48,28,ishuman),
+ button("Karte Blume","Blume",8,111,-164,["Karte"],67,28,ishuman),
+ button("Geistschmiede","Schmiede",79,-190,-164,["Karte"],88,28,ishuman),
+ button("Schmiede zurück","Zur Karte",80,-162,-164,["Schmiede","SchmiedeCode","GeistProbe","GeistPlatz"],120,30,ishuman),
+ button("Schmiede weiter","Weiter",81,145,-164,["Schmiede"],100,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
+ button("Geist erzeugen","Aufgabe erzeugen",82,112,-164,["SchmiedeCode"],190,30,ishuman),
+ button("Geist ändern","Neu erzeugen",83,-8,-164,["GeistProbe"],140,30,ishuman),
+ button("Geist stationieren","Stationieren",84,155,-164,["GeistProbe"],140,30,lambda q:q.both(q.eq(q.v("GeistTestRichtig"),1),q.eq(q.v("GeistTestFalsch"),1))),
  button("Tipp","Honig-Tipp",17,160,-135,["Aufgabe"],112,36,ishuman),
  button("Gegner leicht","Leicht",31,-140,-38,["Gegnerwahl"],110,44),
  button("Gegner normal","Normal",32,0,-38,["Gegnerwahl"],110,44),
@@ -765,7 +989,7 @@ targets += [answer_sprite(i) for i in range(1,4)]
 targets += [petal(i,l,e) for i,(l,e) in enumerate(zip("EKARTNS",["M","A","L","O","I",None,None]))]
 def monitor(n,x,y):
     return dict(id=VID[n],mode="default",opcode="data_variable",params={"VARIABLE":n},spriteName=None,value=VARS[n],width=0,height=0,x=x,y=y,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True)
-monitors=[monitor(n,x,y) for n,x,y in [("Runde",4,29),("Spieler",100,29),("Blau",330,29),("Rot",402,29),("Sieg",165,180),("Wort",130,50),("Wortmeldung",130,285),("Honig",20,74),("Hinweis",95,275),("Ziel",190,135),("MuffinVorrat",180,102),("GansMeldung",55,266)]]
+monitors=[monitor(n,x,y) for n,x,y in [("Runde",4,29),("Spieler",100,29),("Blau",330,29),("Rot",402,29),("Sieg",165,180),("Wort",42,308),("Wortmeldung",205,308),("Honig",20,74),("Hinweis",95,275),("Ziel",190,135),("MuffinVorrat",180,102),("GansMeldung",55,266),("GeistFrage",155,125),("GeistMeldung",30,280)]]
 project=dict(targets=targets,monitors=monitors,extensions=[],meta={"semver":"3.0.0","vm":"0.2.0","agent":"Geistreiche 2.0 native generator"})
 # Validate all block references and assets before deterministic output.
 for t in targets:
