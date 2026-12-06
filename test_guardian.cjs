@@ -44,7 +44,7 @@ const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime,sleep=ms=>
  set('BOrt',4);set('BX',Number(get('X')[3]));set('BY',Number(get('Y')[3]));set('ROrt',6);set('RX',Number(get('X')[5]));set('RY',Number(get('Y')[5]));set('Blau',30);set('Rot',2);set('Runde',5);
  set('Honig',3);set('XP',95);set('Stufe',1);set('Beute',['Brille der Großbuchstaben','Zählstab der Zahldrachen']);
  // First select an owned site and verify that defense no longer costs honey. No turn.
- click(get('Namen')[3]);await wait(()=>phase()==='Karte'&&num('Auswahl')===0);
+ click(get('Namen')[3]);await sleep(100);await wait(()=>phase()==='Karte'&&num('Auswahl')===0);
  assert.equal(Number(get('Schutz')[3]),1);assert.equal(num('Runde'),5);
  // Attack the reinforced enemy site. Briefing must not advance until answered.
  await wait(()=>find(get('Namen')[4]).visible);hold=true;click(get('Namen')[4]);await wait(()=>pending!==null);
