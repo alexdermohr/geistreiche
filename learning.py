@@ -1,7 +1,7 @@
 """Native learning actions. The existing game controller owns every state mutation."""
 VARS = """Lernprofil Aufgabenstufe MuffinRunde MuffinAktion MuffinAbbruch MuffinAuftrag MuffinInfo MuffinMeldung MuffinGruppen MuffinJe MuffinKorbzahl MuffinGesamt MuffinTeiler MuffinSoll MuffinRestSoll MuffinIndex MuffinSumme MuffinFehler MuffinPassform MuffinVoll""".split()
 LISTS = ['MuffinKörbe', 'Lernprofilnamen']
-MONITORS = [('MuffinAuftrag',24,44), ('MuffinInfo',24,70), ('MuffinMeldung',24,270)]
+MONITORS = [('MuffinAuftrag',24,42), ('MuffinInfo',24,62), ('MuffinMeldung',24,312)]
 def initial_data():
     return {'MuffinKörbe':[], 'Lernprofilnamen':['Einsteiger','Klasse 4','Knobler']}
 
@@ -17,8 +17,8 @@ def art(g):
     asset,svg,rect,txt=[g[k] for k in ('asset','svg','rect','txt')]
     body=rect(0,0,480,360,'#213847')+rect(12,9,456,342,'#304d58',13,'#b99e64')
     body+=txt(24,33,'MUFFINBANK · FESTVORBEREITUNG',18,'#f1d08a',700)
-    body+=txt(24,101,'Korb anklicken: +1 · Minus: zurück',13,'#fff2d6',600)
-    body+=txt(24,254,'Vorrat / Rest:',14,'#f1d08a',700)
+    body+=txt(24,91,'Korb: +1 · Minus: zurück',12,'#fff2d6',600)
+    body+=txt(12,284,'Vorrat / Rest:',12,'#f1d08a',700)
     g['backs'].append(asset('Muffinbank',svg(480,360,body)))
     g['register_menu']('Lernprofil','Deine Lernaufgaben',g['menu_rows']([
         (1,'Einsteiger',False),(2,'Klasse 4',True),(3,'Knobler',False),(0,'Zurück',False)
@@ -80,7 +80,7 @@ def practice(g):
         b.iff(eq('Lernprofil',1),[b.set('MuffinGruppen',2),b.set('MuffinJe',3)]),
         b.iff(eq('Lernprofil',3),[b.set('MuffinGruppen',4),b.set('MuffinJe',5)]),
         b.until(either(gt('MuffinRunde',4),eq('MuffinAbbruch',1)),[
-            b.set('AntwortOK',0),b.set('MuffinAktion',0),b.set('MuffinMeldung',''),
+            b.set('AntwortOK',0),b.set('MuffinAktion',0),b.set('MuffinMeldung',''),b.set('TippStufe',0),
             b.set('MuffinKorbzahl',v('MuffinGruppen')),b.set('MuffinTeiler',v('MuffinGruppen')),
             b.set('MuffinGesamt',b.times(v('MuffinGruppen'),v('MuffinJe'))),
             b.iff(eq('MuffinRunde',1),[
@@ -116,6 +116,18 @@ def practice(g):
                     b.iff(eq('MuffinRunde',4),[b.set('MuffinMeldung','Fülle eine Box nach der anderen.')],
                         [b.set('MuffinMeldung','Gib jedem Korb einen Muffin.')])
                 ]),
+                *[b.iff(eq('MuffinAktion',11+k),[
+                    b.iff(both(eq('TippStufe',k-1),gt('Honig',0)),[b.change('Honig',-1),b.set('TippStufe',k)]),
+                    b.iff(not_(lt('TippStufe',k)),[
+                        b.iff(eq('MuffinRunde',4),[b.set('MuffinMeldung',pack)],[
+                            b.iff(eq('MuffinRunde',3),[b.set('MuffinMeldung',rest)],[b.set('MuffinMeldung',share)])
+                        ])
+                    ],[b.set('MuffinMeldung','Honig oder vorige Hilfe fehlt.')])
+                ]) for k,(share,rest,pack) in enumerate([
+                    ('Verteile reihum.','Verteile in ganzen Runden.','Fülle eine Box nach der anderen.'),
+                    ('Zähle die Muffins je Korb.','Stopp, wenn eine Runde nicht reicht.','Jede Box ist voll oder leer.'),
+                    ('Rechne Gesamtzahl : Korbzahl.','Der Rest ist kleiner als die Korbzahl.','Rest kleiner als die Packungsgröße.')
+                ],1)],
                 b.iff(eq('MuffinAktion',11),[b.set('MuffinAbbruch',1)]),
                 b.set('MuffinAktion',0)
             ]),
@@ -146,28 +158,34 @@ def sprites(g):
             body+=rect(x-4,y+1,8,7,'#a8794a',2)+circle(x,y,5,'#edc589')
         body+=txt(51,85,str(n),20,'#fff2d6',700,'middle')
         baskets.append(asset('Korb '+str(n),svg(102,94,body),51,47))
-    for i,x in enumerate((75,185,295,405),1):
-        q=B();q.hat('event_whenflagclicked',[q.go(x-240,17),q.forever([
+    for i,(x,y) in enumerate(((47,141),(47,231),(370,141),(370,231)),1):
+        q=B();q.hat('event_whenflagclicked',[q.go(x-240,180-y),q.new('looks_setsizeto',{'SIZE':78}),q.forever([
             q.iff(active(q,i),[q.dynco(q.join('Korb ',q.item('MuffinKörbe',i))),q.visible(True)],[q.visible(False)]),q.wait(.025)
         ])])
         q.hat('event_whenthisspriteclicked',[q.iff(clickable(q,i),[q.set('MuffinAktion',i)])],400,40)
         result.append(sprite('Muffin Korb '+str(i),q,baskets,layer=220+i))
-        q=B();q.hat('event_whenflagclicked',[q.go(x-240,-47),q.forever([
+        q=B();q.hat('event_whenflagclicked',[q.go(x+60-240,180-y),q.forever([
             q.iff(q.both(active(q,i),q.eq(q.var('AntwortOK'),0)),[q.visible(True)],[q.visible(False)]),q.wait(.025)
         ])])
         q.hat('event_whenthisspriteclicked',[q.iff(clickable(q,i),[q.set('MuffinAktion',i+4)])],400,40)
-        result.append(sprite('Muffin zurück '+str(i),q,label('Zurück','−1',90,28),layer=230+i))
+        result.append(sprite('Muffin zurück '+str(i),q,label('Zurück','−1',38,38),layer=230+i))
     q=B();reserve=[label('Vorrat '+str(n),str(n)+' Stück',105,28) for n in range(25)]
-    q.hat('event_whenflagclicked',[q.go(-45,-72),q.forever([
+    q.hat('event_whenflagclicked',[q.go(-177,-117),q.forever([
         q.iff(active(q),[q.dynco(q.join('Vorrat ',q.item('MuffinKörbe',5))),q.visible(True)],[q.visible(False)]),q.wait(.025)
     ])])
     result.append(sprite('Muffin Vorrat',q,reserve,layer=235))
-    for n,title,x,w in [(9,'Prüfen',65,108),(10,'Tipp',185,100),(11,'Zurück',303,108)]:
-        q=B();q.hat('event_whenflagclicked',[q.go(x-240,-149),q.forever([
+    for n,title,x,w in [(9,'Prüfen',390,100),(10,'Tipp',65,100),(11,'Zurück',390,100)]:
+        q=B();q.hat('event_whenflagclicked',[q.go(x-240,-103 if n==9 else -151),q.forever([
             q.iff(q.both(active(q),q.eq(q.var('AntwortOK'),0)),[q.visible(True)],[q.visible(False)]),q.wait(.025)
         ])])
         q.hat('event_whenthisspriteclicked',[q.iff(clickable(q),[q.set('MuffinAktion',n)])],400,40)
         result.append(sprite('Muffin '+title,q,label(title,title,w,38,n==9),layer=240+n))
+    for k in range(1,4):
+        q=B();q.hat('event_whenflagclicked',[q.go(106+42*(k-1),90),q.forever([
+            q.iff(q.both(active(q),q.eq(q.var('AntwortOK'),0)),[q.visible(True)],[q.visible(False)]),q.wait(.025)
+        ])])
+        q.hat('event_whenthisspriteclicked',[q.iff(clickable(q),[q.set('MuffinAktion',11+k)])],400,40)
+        result.append(sprite('Muffin Hilfe '+str(k),q,label('Hilfe','? '+str(k),38,34),layer=249))
     return result
 
 def monitors(g):
