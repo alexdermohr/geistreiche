@@ -223,7 +223,7 @@ async function game(hotseat,reader,school=false){
     const initial=get('LogikReihe').map(Number);assert.notDeepEqual(initial,[1,2,3,4]);
     await click('Logik prüfen');await wait(()=>Number(get('LogikFehler'))>0);
     assert.equal(get('Phase'),'Logical');assert.equal(Number(get('Zug')),beforeTurn);assert.equal(Number(get('Besitz')[3]),beforeOwner);
-    await click('Logik Tipp');await wait(()=>Number(get('Klick'))===0);
+    await click('Logik Tipp');await wait(()=>Number(get('Aktion'))===206&&Number(get('Klick'))===0);
     assert.deepEqual(get('LogikReihe').map(Number),initial);
     await click('Logik Blume');await phase('Blume');await click('Zurück');await phase('Logical');
     assert.deepEqual(get('LogikReihe').map(Number),initial);
