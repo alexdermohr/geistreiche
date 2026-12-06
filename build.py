@@ -222,6 +222,8 @@ for site,prompt,options,correct,feedback in HUMOR_VARIANTS:
     AI_VARIANTS[len(TASKS)]=options[correct-1]
 from raetselvielfalt import expand as expand_site_riddles
 expand_site_riddles(TASKS, TASK_POOLS, AI_VARIANTS, SITE_TASKS, question, wrap_riddle)
+from logicals import append_tasks as append_logicals, native_condition
+LOGICALS=append_logicals(TASKS, TASK_POOLS, question)
 TASK_POOL=[];TASK_OFFSETS=[];TASK_COUNTS=[]
 for pool in TASK_POOLS:
     TASK_OFFSETS.append(len(TASK_POOL)+1)
@@ -240,6 +242,8 @@ VARS={"Phase":"Start","Klick":0,"Aktion":0,"AktionPhase":"Start","Spieler":1,"Se
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Leser":[1,1],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
        "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
+VARS.update({"LogikN":0,"LogikAuswahl":0,"LogikTausch":0,"LogikFehler":0,"LogikBotI":0,"LogikBotJ":0})
+LISTS.update({"LogikAnzahl":[len(LOGICALS[i][0]["labels"]) if i in LOGICALS else 0 for i in range(1,len(TASKS)+1)],"LogikReihe":[]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
 MID={n:"m_"+n for n in ("render","reise","voice","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen")}
@@ -568,6 +572,33 @@ def option_art(value):
         size=min(14, 176/max(len(p) for p in parts))
         return lines(56,44-9*(len(parts)-1),"|".join(parts),size,18)
     return text(56,47,value,25 if len(value)<6 else min(15,176/len(value)),INK,700)
+def logical_card(i):
+    q=Blocks();cs=[]
+    for task,(puzzle,_) in LOGICALS.items():
+        for j,label in enumerate(puzzle["labels"],1):
+            for selected in (0,1):
+                body=rect(2,2,96,60,"#ead18d" if selected else PAPER,9,"#a76c2b" if selected else INK,3 if selected else 1.5)
+                colors={"Grün":"#66a578","Rot":"#ce6662","Gelb":"#e7bb55","Blau":"#6c9ccc","Lila":"#a68ac8"}
+                if label in colors and puzzle["title"]=="Verrückte Häuserstraße":
+                    body+=path("M34 22L50 9L66 22Z",colors[label],INK,1.3)+rect(37,22,26,15,colors[label],1,INK,1.2)+rect(48,28,6,9,PAPER,1,INK,.7)
+                elif label in colors and puzzle["title"]=="Tränke gegen Schluckauf":
+                    body+=path("M45 10H55V20L65 32Q65 37 60 38H40Q35 37 35 32L45 20Z",colors[label],INK,1.4)+rect(44,8,12,5,"#b38b5d",1,INK,.8)
+                else:
+                    body+=circle(50,18,8,"#b1c69b" if not selected else GOLD,INK,.8)
+                    body+=path("M46 18l3 3 6 -6","none",INK,1.4)
+                body+=text(50,53,label,min(16,86/max(1,len(label)*.57)),INK,700)
+                cs.append(costume(f"L{task}-{j}-{selected}",100,64,body))
+    def card_name(selected):
+        return q.join("L",q.join(q.v("Aufgabe"),q.join("-",q.join(q.item("LogikReihe",i),"-"+str(selected)))))
+    def visible():
+        return q.both(phase(q,"Logical"),q.gt(q.v("LogikN"),i-1))
+    q.recv("render",[q.iff(visible(),[
+        q.go(q.minus((i-1)*110,q.times(q.minus(q.v("LogikN"),1),55)),-45),
+        q.iff(q.eq(q.v("LogikAuswahl"),i),[q.costume(card_name(1))],[q.costume(card_name(0))]),q.show()
+    ],[q.show(False)])])
+    q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(visible(),ishuman(q))),[q.set("Klick",200+i)])],y=160)
+    return sprite("Logik Karte "+str(i),q,cs,0,-45,layer=44)
+
 def answer_sprite(i):
     b=Blocks();cs=[]
     for k,t in enumerate(TASKS,1):
@@ -688,11 +719,26 @@ SITE_DESCRIPTIONS=[
  ("Betritt das Wasserwerk","Hier geht es um Mengen und Formen.")]+[(title,desc) for title,desc,*_ in EXTRA_CONTENT]
 for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
     BACKS.append(backdrop("Brief "+str(i),panel(node[0],title+"|"+desc)+f'<g transform="translate(207 122)">{building(node[3],GOLD)}</g>'))
+for task,(puzzle,_) in LOGICALS.items():
+    n=len(puzzle["labels"])
+    body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)
+    title="Logik: "+puzzle["title"]
+    body+=text(198,45,title,min(21,345/max(1,len(title)*.57)),INK,700)
+    for j,clue in enumerate(puzzle["clues"],1):
+        label=f"{j}. {clue[0]}"
+        body+=text(25,65+j*21,label,min(15,430/max(1,len(label)*.56)),INK,500,"start")
+    instruction="Von links nach rechts · Zwei Karten antippen" if puzzle["slots"][0].isdigit() else "Jede Figur hat eine Karte · Zwei Karten antippen"
+    body+=text(240,166,instruction,13,INK,700)
+    for j,label in enumerate(puzzle["slots"]):
+        x=240+(j-(n-1)/2)*110
+        body+=text(x,188,label,15,INK,700)
+    BACKS.append(backdrop("Logical "+str(task),body))
 for k,t in enumerate(TASKS,1):
+    if k in LOGICALS: continue
     BACKS.append(backdrop("Aufgabe "+str(k),panel("Die Herausforderung",t[0])))
     BACKS.append(backdrop("Richtig "+str(k),panel("Geschafft!",t[3])+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
     BACKS.append(backdrop("Falsch "+str(k),panel("Noch nicht gelöst",t[3])+circle(240,180,38,"#edcc76",INK,2)+text(240,193,"?",42,INK,700)))
-for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht.")]:
+for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht."),("Logical","Alle Hinweise passen. Gut kombiniert!")]:
     BACKS.append(backdrop(name+" Erfolg",panel("Geschafft!",desc)+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
     BACKS.append(backdrop(name+" Abbruch",panel("Später noch einmal","Die Stätte bleibt unverändert.|Du kannst in einem späteren Zug zurückkehren.")))
 # Native stage controller
@@ -751,10 +797,15 @@ def reset_muffins():
     return [setv("MuffinVorrat",12),*[b.replace("Koerbe",i,0) for i in range(1,4)]]
 def reset_goose():
     return [setv("GansX",0),setv("GansY",1),setv("GansSchritte",0),setv("GansFehler",0),setv("GansMeldung","")]
+def logical_reset():
+    return [setv("LogikN",item("LogikAnzahl",v("Aufgabe"))),setv("LogikAuswahl",0),setv("LogikFehler",0),b.clear("LogikReihe"),
+        *[b.iff(eq("Aufgabe",task),[b.add("LogikReihe",i) for i in start]) for task,(_,start) in LOGICALS.items()],
+        *screen("Logical",scene=b.join("Logical ",v("Aufgabe")),audio=b.join("Aufgabe ",v("Aufgabe")))]
 def task_scene():
-    return [b.iff(b.both(ishuman(b),eq("Aufgabe",5)),[*reset_muffins(),*screen("Muffins",audio="Muffins")],[
-        b.iff(b.both(ishuman(b),eq("Aufgabe",15)),[*reset_goose(),*screen("Gans",audio="Gans")],[
-            setv("Phase","Aufgabe"),*show(b.join("Aufgabe ",v("Aufgabe")),b.join("Aufgabe ",v("Aufgabe")))])])]
+    return [b.iff(b.gt(item("LogikAnzahl",v("Aufgabe")),0),logical_reset(),[
+        b.iff(b.both(ishuman(b),eq("Aufgabe",5)),[*reset_muffins(),*screen("Muffins",audio="Muffins")],[
+            b.iff(b.both(ishuman(b),eq("Aufgabe",15)),[*reset_goose(),*screen("Gans",audio="Gans")],[
+                setv("Phase","Aufgabe"),*show(b.join("Aufgabe ",v("Aufgabe")),b.join("Aufgabe ",v("Aufgabe")))])])])]
 def travel():
     # The route contains one and only one node. No implicit traversal of owned sites.
     return [setv("Klick",0),b.clear("Route"),b.add("Route",v("Ziel")),
@@ -867,6 +918,37 @@ def answer(ok=None,action_name=None):
         b.iff(b.gt(item("GeistArtAmOrt",v("Ziel")),0),guard_challenge(),settle(b.eq(1,1),success,failure))],
         settle(b.eq(1,0),show("GeistErfolg","GeistErfolg"),show(action_name+" Abbruch","Abbruch") if action_name else show(b.join("Falsch ",v("Aufgabe")),b.join("Falsch ",v("Aufgabe")))))]
 
+def logical_check():
+    b.logical_list_id=LID["LogikReihe"]
+    return [setv("LogikFehler",0),*[b.iff(eq("Aufgabe",task),[
+        b.iff(b.both(eq("LogikFehler",0),b.neg(native_condition(b,clue))),[setv("LogikFehler",j)])
+        for j,clue in enumerate(puzzle["clues"],1)]) for task,(puzzle,_) in LOGICALS.items()]]
+def logical_select(i):
+    return [b.iff(b.gt(v("LogikN"),i-1),[
+        b.iff(eq("LogikAuswahl",0),[setv("LogikAuswahl",i)],[
+            b.iff(b.neg(eq("LogikAuswahl",i)),[
+                setv("LogikTausch",item("LogikReihe",i)),
+                b.replace("LogikReihe",i,item("LogikReihe",v("LogikAuswahl"))),
+                b.replace("LogikReihe",v("LogikAuswahl"),v("LogikTausch"))]),
+            setv("LogikAuswahl",0),setv("LogikFehler",0)]),b.send("render")])]
+def logical_finish():
+    return [*logical_check(),b.iff(eq("LogikFehler",0),answer(eq("LogikFehler",0),"Logical"),[b.send("render")])]
+def logical_hint():
+    return [*logical_check(),b.iff(eq("LogikFehler",0),[setv("LogikFehler",5)]),b.send("render")]
+def logical_opponent():
+    # The same public rules are checked on independently shuffled candidates.
+    # No Loesung access or precomputed answer. Difficulty limits attempts.
+    return [*logical_check(),b.repeat(b.times(v("GegnerStufe"),4),[
+        b.iff(b.gt(v("LogikFehler"),0),[
+            setv("LogikBotI",v("LogikN")),
+            b.repeat(b.minus(v("LogikN"),1),[
+                setv("LogikBotJ",b.rand(1,v("LogikBotI"))),
+                setv("LogikTausch",item("LogikReihe",v("LogikBotI"))),
+                b.replace("LogikReihe",v("LogikBotI"),item("LogikReihe",v("LogikBotJ"))),
+                b.replace("LogikReihe",v("LogikBotJ"),v("LogikTausch")),
+                b.change("LogikBotI",-1)]),
+            *logical_check()])]),b.send("render"),*answer(eq("LogikFehler",0),"Logical")]
+
 def end_game():
     return [b.iff(eq("Sieg",0),[b.iff(b.gt(v("Blau"),v("Rot")),[setv("Sieg",1)],[b.iff(b.gt(v("Rot"),v("Blau")),[setv("Sieg",2)],[setv("Sieg",3)])])]),*screen("Ende",scene=b.join("Ende ",v("Sieg")),audio=b.join("Ende ",v("Sieg")))]
 def next_turn():
@@ -890,14 +972,14 @@ def opponent():
         b.iff(b.gt(v("BesteWahl"),0),[
             setv("Ziel",v("BesteWahl")),setv("GegnerLetztesZiel",v("BesteWahl")),
             b.iff(b.eq(item("Besitz",v("Ziel")),2),move_owned(),[
-            *begin_task(),b.wait(.6),setv("Antwort",b.rand(1,3)),
+            *begin_task(),b.wait(.6),b.iff(p("Logical"),logical_opponent(),[setv("Antwort",b.rand(1,3)),
             setv("GegnerKandidat",""),
             b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
                 *[b.iff(eq("Aufgabe",k),[setv("GegnerKandidat",val)]) for k,val in [
                     (1,b.plus(12,15)),(3,b.div(36,4)),(5,b.div(12,3)),(7,"Wasser"),(9,b.times(3,4)),
                     (11,"H"),(13,"Erde dreht sich"),(15,b.minus(3,2)),(17,"Licht + Wasser"),(19,b.join(b.plus(b.times(3,1000),500)," ml"))]+list(AI_VARIANTS.items())],
                 *[b.iff(b.eq(item("Option"+str(i),v("Aufgabe")),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)] ]),
-            *answer(),b.iff(p("GeistDuell"),[
+            *answer()]),b.iff(p("GeistDuell"),[
                 b.wait(.6),setv("Antwort",b.rand(1,3)),setv("GegnerKandidat",-1),
                 b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
                     b.iff(eq("GeistArt",1),[setv("GegnerKandidat",b.plus(v("GeistA"),v("GeistB")))],[setv("GegnerKandidat",b.times(v("GeistA"),v("GeistB")))]),
@@ -916,7 +998,7 @@ def flower_check():
         [setv("Wortmeldung","Anderes Wort probieren"),setv("Audio","Wort erneut"),b.send("voice",False)]),setv("Wort",""),b.send("render")]
 def close_flower():
     return [setv("Phase",v("RueckPhase")),setv("Audio",v("RueckAudio")),
-            b.iff(p("Karte","Muffins","Gans"),show(v("Phase")),show(b.join("Aufgabe ",v("Aufgabe"))))]
+            b.iff(p("Karte","Muffins","Gans"),show(v("Phase")),[b.iff(p("Logical"),show(b.join("Logical ",v("Aufgabe"))),show(b.join("Aufgabe ",v("Aufgabe"))))])]
 # Dispatch click exactly once; actions are globally disjoint except context-specific answers.
 actions=[]
 def when(c,seq):actions.append(b.iff(b.both(b.eq(v("Phase"),v("AktionPhase")),c),seq))
@@ -932,7 +1014,7 @@ when(b.both(eq("Aktion",5),p("Lautfeedback")),intro_continue())
 when(b.both(eq("Aktion",18),p("Lautstart","Lautfeedback")),after_read())
 when(b.both(eq("Aktion",6),p("Uebergabe")),map_screen())
 when(b.both(eq("Aktion",7),p("Feedback")),next_turn())
-when(b.both(eq("Aktion",8),b.both(p("Karte","Aufgabe","Muffins","Gans"),ishuman(b))),open_flower())
+when(b.both(eq("Aktion",8),b.both(p("Karte","Aufgabe","Muffins","Gans","Logical"),ishuman(b))),open_flower())
 when(b.both(eq("Aktion",9),p("Blume")),close_flower())
 when(b.both(eq("Aktion",10),b.both(p("Blume","Karte"),ishuman(b))),flower_check())
 when(b.both(eq("Aktion",11),b.both(p("Blume","Karte"),ishuman(b))),[setv("Wort","")])
@@ -967,6 +1049,11 @@ when(b.both(eq("Aktion",77),p("Gans")),[
     b.iff(goose_ok(),answer(goose_ok(),"Gans"),[
         setv("GansMeldung","Die Gans ist noch nicht am Ziel."),setv("Audio","Gans erneut"),b.send("voice",False)])])
 when(b.both(eq("Aktion",78),p("Muffins","Gans")),[b.iff(eq("Phase","Muffins"),answer(b.eq(1,0),"Muffins"),answer(b.eq(1,0),"Gans"))])
+for i in range(1,5):
+    when(b.both(eq("Aktion",200+i),b.both(p("Logical"),ishuman(b))),logical_select(i))
+when(b.both(eq("Aktion",205),b.both(p("Logical"),ishuman(b))),logical_finish())
+when(b.both(eq("Aktion",206),b.both(p("Logical"),ishuman(b))),logical_hint())
+when(b.both(eq("Aktion",207),b.both(p("Logical"),ishuman(b))),answer(b.eq(1,0),"Logical"))
 for i in range(1,4):
     when(b.both(eq("Aktion",20+i),p("Lautstart")),intro_answer(i))
     when(b.both(eq("Aktion",20+i),b.both(p("Aufgabe"),ishuman(b))),[setv("Antwort",i),*answer()])
@@ -1007,7 +1094,7 @@ for i in range(1,N+1):
         b.iff(legal(lambda:i),[setv("Ziel",i),b.iff(b.eq(item("Besitz",i),v("Spieler")),move_owned(),screen("Brief",scene="Brief "+str(i),audio="Brief "+str(i)))])])
 # Variables remain fully editable in Scratch, but developer monitors never cover the game.
 b.recv("render",[*[b.monitor(n,False) for n in ("Runde","Spieler","Blau","Rot","Sieg","Wort","Wortmeldung","Honig","Hinweis","Ziel","MuffinVorrat","GansMeldung","GeistFrage","GeistMeldung")]])
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Leser","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt") for x in [b.clear(name),*[b.add(name,z) for z in LISTS[name]]]],*screen("Start",audio="Start")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Leser","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe") for x in [b.clear(name),*[b.add(name,z) for z in LISTS[name]]]],*screen("Start",audio="Start")]
 b.hat("event_whenflagclicked",[*init,b.forever([
     b.iff(b.both(p("Karte"),b.both(eq("Hotseat",0),eq("Spieler",2))),opponent(),[
         b.waituntil(b.gt(v("Klick"),0)),setv("Aktion",v("Klick")),setv("AktionPhase",v("Phase")),setv("Klick",0),*actions,b.iff(p("Karte","Blume","Aufgabe","Muffins","Gans","SchmiedeCode","SchmiedeText","GeistProbe","GeistTextProbe"),[b.send("render")])])])],x=1800,y=40)
@@ -1048,8 +1135,10 @@ VOICE={"Start":"Willkommen in Geistreiche. Kannst du schon lesen? Tippe links, w
        "Ende 1":"Morgenfeder gewinnt die Wissenskrone.","Ende 2":"Krawallkamm gewinnt die Wissenskrone.","Ende 3":"Unentschieden. Beide Reiche teilen die Wissenskrone."}
 for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
     VOICE["Brief "+str(i)]=node[0]+". "+title+". "+desc+" Tippe auf Start, um die Herausforderung zu beginnen."
+VOICE["Logical Erfolg"]="Geschafft! Alle Hinweise passen. Gut kombiniert."
 for i,t in enumerate(TASKS,1):
     VOICE["Aufgabe "+str(i)]=t[5]
+    if i in LOGICALS: continue
     VOICE["Richtig "+str(i)]="Geschafft. "+t[3].replace("|"," ")
     VOICE["Falsch "+str(i)]="Noch nicht gelöst. "+t[3].replace("|"," ")
 VOICE.update({"Buchstabe M":"M wie Maus.", "Buchstabe A":"A wie Affe.", "Buchstabe L":"L wie Lama.",
@@ -1124,7 +1213,7 @@ targets += [
  button("Wort prüfen","Prüfen",10,-55,-160,["Blume"],90,30),
  button("Wort leeren","Neu",11,55,-160,["Blume"],86,30),
  button("Löschen","←",12,-165,-160,["Blume"],76,30),
- button("Hören","Hören",13,181,137,["Start","Modus","Lautstart","Lautfeedback","Aufgabe","Feedback","Blume","Uebergabe","Ende","Brief","Muffins","Gans","Gegnerwahl","Schulstart","Schmiede","SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeText","GeistTextProbe","GeistTextDuell","GeistProbe","GeistDuell"],80,32),
+ button("Hören","Hören",13,181,137,["Start","Modus","Lautstart","Lautfeedback","Aufgabe","Feedback","Blume","Uebergabe","Ende","Brief","Muffins","Gans","Gegnerwahl","Schulstart","Schmiede","SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeText","GeistTextProbe","GeistTextDuell","GeistProbe","GeistDuell","Logical"],80,32),
  button("Herausforderung beginnen","Start",14,-76,-75,["Brief"]),button("Abbrechen","Zurück",15,76,-75,["Brief"]),
  button("Passen","Passen",16,185,-164,["Karte"],85,28,ishuman),
  button("Karte hören","Ton",13,211,167,["Karte"],52,22,ishuman),
@@ -1172,6 +1261,15 @@ targets += [basket(i) for i in range(1,4)]+[goose()]
 targets += [button("Korb minus "+str(i),"−",63+i,-136+(i-1)*136-30,-81,["Muffins"],48,30) for i in range(1,4)]
 targets += [button("Korb plus "+str(i),"+",60+i,-136+(i-1)*136+30,-81,["Muffins"],48,30) for i in range(1,4)]
 targets += [answer_sprite(i) for i in range(1,4)]
+targets += [logical_card(i) for i in range(1,5)]
+targets += [
+    button("Logik prüfen","Prüfen",205,-153,-151,["Logical"],96,36,ishuman),
+    button("Logik Tipp","Tipp",206,-51,-151,["Logical"],96,36,ishuman),
+    button("Logik Blume","Blume",8,51,-151,["Logical"],96,36,ishuman),
+    button("Logik aufgeben","Aufgeben",207,153,-151,["Logical"],96,36,ishuman),
+    hud_display("Logik Rückmeldung","LogikFehler",range(6),["Logical"],0,-99,420,32,
+        lambda n:"" if n==0 else "Alle Hinweise passen. Prüfe jetzt!" if n==5 else "Schau dir Hinweis "+str(n)+" noch einmal an.")
+]
 targets += [
  hud_display("Rundenanzeige","Runde",range(1,17),["Karte","Reise"],-198,167,76,22,lambda n:"Runde "+str(n)),
  hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-106,167,96,22,lambda n:"Blau · 1 Schritt" if n==1 else "Rot · 1 Schritt"),

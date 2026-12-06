@@ -213,14 +213,42 @@ async function game(hotseat,reader,school=false){
     assert.equal(Number(get('Zug')),before+1);
     console.log('PASS exactly one neighboring edge per turn; owned moves, distant rejection, double-click, flower, cancellation and failure');return;
   }
+  if(hotseat&&school==='logical'){
+    // Set up the first logical rotation slot, then use only actual sprite clicks.
+    const expected=pools.slice(offsets[6]-1,offsets[6]-1+counts[6]);
+    const index=expected.findIndex(id=>Number(get('LogikAnzahl')[id-1])===4);
+    assert(index>=0);get('Versuche')[3]=index;
+    await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Logical');
+    const beforeTurn=Number(get('Zug')), beforeOwner=Number(get('Besitz')[3]);
+    const initial=get('LogikReihe').map(Number);assert.notDeepEqual(initial,[1,2,3,4]);
+    await click('Logik prüfen');await wait(()=>Number(get('LogikFehler'))>0);
+    assert.equal(get('Phase'),'Logical');assert.equal(Number(get('Zug')),beforeTurn);assert.equal(Number(get('Besitz')[3]),beforeOwner);
+    await click('Logik Tipp');await wait(()=>Number(get('Aktion'))===206&&Number(get('Klick'))===0);
+    assert.deepEqual(get('LogikReihe').map(Number),initial);
+    await click('Logik Blume');await phase('Blume');await click('Zurück');await phase('Logical');
+    assert.deepEqual(get('LogikReihe').map(Number),initial);
+    for(let i=1;i<=4;i++){
+      const order=get('LogikReihe').map(Number);
+      if(order[i-1]===i)continue;
+      const j=order.indexOf(i)+1;
+      await click('Logik Karte '+i);await wait(()=>Number(get('LogikAuswahl'))===i);
+      await click('Logik Karte '+j);await wait(()=>Number(get('LogikAuswahl'))===0&&Number(get('LogikReihe')[i-1])===i);
+    }
+    await click('Logik Tipp');await wait(()=>Number(get('LogikFehler'))===5);
+    assert.equal(Number(get('Besitz')[3]),beforeOwner);
+    await click('Logik prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[3]),1);
+    console.log('PASS native logical swaps, violated clue, retry, flower state, and conquest');return;
+  }
   if(hotseat&&school==='humor'){
     const ids=[];
     const libraryCount=counts[6];
     const expected=pools.slice(offsets[6]-1,offsets[6]-1+libraryCount);
     for(let i=0;i<=libraryCount;i++){
-      await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+      await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');
+      await wait(()=>['Aufgabe','Logical'].includes(get('Phase')));
       const id=Number(get('Aufgabe'));ids.push(id);
-      await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');
+      if(get('Phase')==='Logical')await click('Logik aufgeben');
+      else await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');
       assert.equal(Number(get('Richtig')),0);
       await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
       await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
@@ -337,5 +365,5 @@ async function game(hotseat,reader,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete',reader?'reader':'beginner');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={hotseat:()=>game(true,true),solo:()=>game(false,false),school:()=>game(false,false,true),guard:()=>game(true,true,'guard'),humor:()=>game(true,true,'humor'),step:()=>game(true,true,'step')};
+const scenarios={hotseat:()=>game(true,true),solo:()=>game(false,false),school:()=>game(false,false,true),guard:()=>game(true,true,'guard'),humor:()=>game(true,true,'humor'),step:()=>game(true,true,'step'),logical:()=>game(true,true,'logical')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
