@@ -7,6 +7,7 @@ Scratch project owns the map, game state, path search and all interactions.
 import hashlib, html, io, json, math, shutil, struct, subprocess, tempfile, wave, zipfile
 from pathlib import Path
 import argparse
+from world_map import landscape, landmark
 
 ROOT = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
@@ -44,30 +45,38 @@ INK="#25423c"; PAPER="#f9edcb"; BLUE="#326caa"; RED="#ae5148"; GOLD="#deb65a"
 # 28 conquerable locations on a continuous 30-node world. The river can
 # be crossed only at the two outer bridges; the central flower is neutral.
 NODES=[
-    ("Morgenfeder",-203,4,"castle"),("Krawallkamm",203,4,"castle"),
-    ("Muffinbank",-203,58,"muffin"),("Bibliothek",-203,-50,"book"),
-    ("Runenwerk",-135,58,"gear"),("Wortdorf",-135,-50,"house"),
-    ("Sternenturm",135,58,"star"),("Gansenpost",135,-50,"post"),
-    ("Zaubergarten",203,58,"leaf"),("Wasserwerk",203,-50,"water"),
-    ("Windmühle",-203,112,"gear"),("Zifferntor",-135,112,"castle"),
-    ("Nordwacht",-67,112,"castle"),("Frostturm",67,112,"star"),
-    ("Mondwarte",135,112,"star"),("Glockenhof",203,112,"house"),
-    ("Silbenhain",-67,58,"book"),("Rechenfels",67,58,"gear"),
-    ("Wortquell",-135,4,"book"),("Rätselhöhle",-67,4,"gear"),
-    ("Klangwald",67,4,"book"),("Sonnenhain",135,4,"leaf"),
-    ("Runenbrück",-67,-50,"book"),("Kartenwald",67,-50,"post"),
-    ("Märcheneck",-203,-104,"book"),("Buchentor",-135,-104,"house"),
-    ("Silbermine",-67,-104,"gear"),("Kristalltor",67,-104,"gear"),
-    ("Pilzgarten",135,-104,"leaf"),("Quellenhof",203,-104,"water")]
-EDGES=[]
-for i,(_,x,y,_) in enumerate(NODES,1):
-    for j,(_,xx,yy,_) in enumerate(NODES[:i-1],1):
-        horizontal=y==yy and (abs(x-xx)==68 or (x*xx<0 and abs(x)==abs(xx)==67 and y in (112,-104)))
-        vertical=x==xx and abs(y-yy)==54
-        if horizontal or vertical:EDGES.append((j,i))
-# Break up the rigid grid without removing any route through the world.
-for pair in [(11,12),(12,5),(19,20),(6,23),(14,18),(21,22),(8,29),(25,26)]:
-    EDGES.remove(tuple(sorted(pair)))
+    ('Morgenfeder', -206, 9, 'castle'),
+    ('Krawallkamm', 200, 6, 'castle'),
+    ('Muffinbank', -193, 68, 'muffin'),
+    ('Bibliothek', -199, -46, 'book'),
+    ('Runenwerk', -128, 60, 'gear'),
+    ('Wortdorf', -128, -52, 'house'),
+    ('Sternenturm', 129, 71, 'star'),
+    ('Gansenpost', 135, -45, 'post'),
+    ('Zaubergarten', 205, 60, 'leaf'),
+    ('Wasserwerk', 197, -50, 'water'),
+    ('Windmühle', -205, 125, 'gear'),
+    ('Zifferntor', -136, 113, 'castle'),
+    ('Nordwacht', -66, 127, 'castle'),
+    ('Frostturm', 66, 118, 'star'),
+    ('Mondwarte', 131, 131, 'star'),
+    ('Glockenhof', 198, 115, 'house'),
+    ('Silbenhain', -65, 69, 'book'),
+    ('Rechenfels', 67, 59, 'gear'),
+    ('Wortquell', -135, 4, 'book'),
+    ('Rätselhöhle', -74, 11, 'gear'),
+    ('Klangwald', 75, 5, 'book'),
+    ('Sonnenhain', 135, 12, 'leaf'),
+    ('Runenbrück', -64, -49, 'book'),
+    ('Kartenwald', 66, -53, 'post'),
+    ('Märcheneck', -208, -102, 'book'),
+    ('Buchentor', -135, -104, 'house'),
+    ('Silbermine', -69, -101, 'gear'),
+    ('Kristalltor', 66, -100, 'gear'),
+    ('Pilzgarten', 129, -103, 'leaf'),
+    ('Quellenhof', 205, -102, 'water'),
+]
+EDGES=[(1, 3), (1, 4), (3, 5), (4, 6), (2, 9), (7, 9), (2, 10), (8, 10), (3, 11), (12, 13), (13, 14), (7, 15), (14, 15), (9, 16), (15, 16), (5, 17), (13, 17), (7, 18), (1, 19), (5, 19), (6, 19), (17, 20), (18, 21), (2, 22), (7, 22), (8, 22), (20, 23), (8, 24), (21, 24), (4, 25), (6, 26), (23, 27), (26, 27), (24, 28), (27, 28), (28, 29), (10, 30), (29, 30)]
 assert len(NODES)==30 and len(EDGES)==38
 N=len(NODES)
 assert len({(x,y) for _,x,y,_ in NODES})==N
@@ -344,9 +353,9 @@ def site_sprite(index,node):
     cs=[]
     for owner,color in enumerate((GOLD,BLUE,RED)):
         for reach in (0,1):
-            body=f'<ellipse cx="28" cy="22" rx="26.5" ry="20.5" fill="#78975e" fill-opacity=".82" stroke="{color}" stroke-width="{2.3 if reach else 1}"/>'
-            if reach:body+='<ellipse cx="28" cy="22" rx="23" ry="17" fill="none" stroke="#fff4b1" stroke-width="1.7" stroke-dasharray="4 2"/>'
-            body+=f'<g transform="translate(6 0) scale(.66)">{building(kind,color)}</g>'
+            body=path("M2 28Q1 14 12 11Q18 3 35 6Q53 5 54 23L51 33H5Z","#a0b57c","none")
+            if reach:body+=path("M2 28Q1 14 12 11Q18 3 35 6Q53 5 54 23L51 33H5Z","none","#fff3ab",2.5)
+            body+=f'<g transform="translate(6 0) scale(.66)">{landmark(label,kind,color,building)}</g>'
             flag=("M43 3L55 7L43 12Z" if owner==0 else "M43 3H55V13H43Z" if owner==1 else "M43 3H55L50 8L55 13H43Z")
             body+=path("M43 2V19","none",INK,1.4)+path(flag,color,INK,.8)+rect(0,33,56,12,"#f5e6b9",3,INK,.6)+text(28,42,label,min(9,94/len(label)),INK,700)
             cs.append(costume(f"{owner}_{reach}",56,46,body))
@@ -560,29 +569,7 @@ def backdrop(name,body):
 def panel(title,subtitle=""):
     return rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,51,title,24,INK,700)+lines(240,86,subtitle,16)
 def terrain():
-    s=rect(0,0,480,360,"#bacd91")
-    s+='<defs><linearGradient id="meadow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dce4b4"/><stop offset="1" stop-color="#95b378"/></linearGradient></defs>'+rect(0,0,480,360,"url(#meadow)")
-    for i in range(90):
-        x=(i*67+23)%480;y=(i*43+27)%360
-        s+=path(f"M{x} {y}q3 -4 6 0M{x+3} {y}v-5","none","#91a96d",.6)
-    for x,y in [(96,41),(137,165),(167,208),(79,280),(343,166),(403,251),(326,275),(396,42)]:
-        s+=path(f"M{x-18} {y}q18 -8 36 0M{x-13} {y+5}q13 -6 26 0","none","#8ea66e",1.3)
-    s+=path("M0 30Q95 0 146 55T300 45Q375 7 480 28V0H0Z","#799c71")
-    s+=path("M0 260Q100 295 167 272T343 289Q415 243 480 276V360H0Z","#88a875")
-    s+=path("M239 -8Q210 39 236 77T250 158Q268 202 242 245T233 368","none","#6399b3",31)
-    s+=path("M239 -8Q210 39 236 77T250 158Q268 202 242 245T233 368","none","#9ccbdd",22)
-    for x,y in [(28,57),(51,48),(70,75),(104,147),(27,210),(82,262),(122,300),(374,42),(427,62),(454,114),(390,177),(444,242),(383,283),(326,310)]:
-        s+=rect(x-2,y+7,4,10,"#6b6749")+path(f"M{x-12} {y+10}L{x} {y-17}L{x+12} {y+10}Z","#517d5b","#456a50")
-    for x,y in [(163,25),(187,35),(294,28),(316,35),(170,323),(294,328)]:
-        s+=path(f"M{x-16} {y+15}L{x} {y-15}L{x+16} {y+15}Z","#8d927d",INK)+path(f"M{x-6} {y-3}L{x} {y-15}L{x+7} {y-2}Z","#f4efdc")
-    for a,b in EDGES:
-        _,x1,y1,_=NODES[a-1];_,x2,y2,_=NODES[b-1]
-        s+=path(f"M{x1+240} {180-y1}L{x2+240} {180-y2}","none","#a18d60",7)
-        s+=path(f"M{x1+240} {180-y1}L{x2+240} {180-y2}","none","#d9bf85",4)
-    for y in (68,284):
-        s+=rect(218,y-8,43,16,"#a77c51",3,"#795a3d",2)
-        for x in range(222,260,6):s+=path(f"M{x} {y-7}V{y+7}","none","#c9a477")
-    s+=circle(240,180,42,"#d1d9a1","#9eae77",2)
+    s=landscape(NODES,EDGES)
     s+=rect(0,308,480,52,"#294b40")+rect(0,308,480,22,"#e8dcb0")
     s+=text(7,323,"Wort:",11,INK,700,"start")
     s+=rect(0,0,480,25,"#294b40")+text(240,18,"GEISTREICHE  ·  Tal der Wissenskrone",13,"#fbefc6",700)
