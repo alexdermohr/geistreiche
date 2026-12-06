@@ -1,15 +1,21 @@
-# Geistreiche 2.0 – erster vertikaler Schnitt
+# Geistreiche 2.0 – spielbare Vorschau
 
-Der neue Generator build_v2.py ist eine unabhängige native Scratch-Implementierung. Das Artefakt Geistreiche_2_preview.sb3 ist ausdrücklich ein Entwicklungsprototyp; die alte Geistreiche.sb3 und der alte Generator bleiben bis zur neuen Abnahme unverändert. Legacy ist separat gesichert.
+Der Generator build_v2.py ist eine unabhängige native Scratch-Implementierung, kein Umbau der Paketgans-Region. Geistreiche_2_preview.sb3 ist eine separat installierbare Vorschau; die bisherige Hauptversion bleibt erhalten.
 
-- 2 Burgen, 8 Stätten, echte graphbasierte Erreichbarkeit mit Transit durch eigene Stätten; sichtbare Heldenreise und Zugwechsel.
-- Solo und Hotseat, je Spieler Lesewahl und Honig, Besitz, Fehlversuch ohne Besitzwechsel, Pass, Rundenlimit und Burgsieg.
-- Zentrale Buchstabiene, auch während einer Herausforderung erreichbar. Reader-Wörter oder erste einfache Wörter; Honig auf drei begrenzt, für einen optionalen Tipp.
-- Gesprochenes Onboarding, Aufgaben, Rückmeldung und Wortbeispiele aus versionierter Offline-Sprachbank. Drei Einstiegsaufgaben mit Fehlerkorrektur und überspringbarer Einführung. WAVs werden eingebettet; normale Builds erfordern die vollständige Bank, aber keinen Renderer. Signalton nur mit explizitem --no-voice zur Diagnose. Keine fachlich validierte Lautaufnahme, keine Mikrofonpflicht.
-- 8 fachlich unterschiedliche Beispielstätten mit je zwei Aufgabenvarianten; noch kein vollständiger Leselernlehrgang, keine adaptive Progression, keine native Kinderwerkstatt, kein nachgewiesener Lerntransfer. Aufgabe pro Ort ist im Prototyp begrenzt und muss für Wiederholung und Eroberungsbalance erweitert werden.
-- Regelgegner wählt legale Ziele anhand Besitz/Erreichbarkeit, Rechenantwort beim Muffinort unabhängig, sonst zunächst begrenzte Antwortwahl. Keine Lösungsschlüsselabfrage bei Auswahl; Bewertung gemeinsam.
-- Tests: python3 build_v2.py --require-voice; node test_v2.cjs mit Scratch-VM und Scratch-Storage. Browser-, Audio- und Kindererprobung gesondert.
+## Inhalt
 
-## Verifizierter Zwischenstand
+- Zwei Burgen, acht Lernstätten, gemeinsame Karte, echte graphbasierte Erreichbarkeit mit Transit durch eigene Stätten; sichtbare Heldenreise und Zugwechsel.
+- Solo und Hotseat, je Spieler Lesewahl und Honig, Besitz, Fehlversuch ohne Besitzwechsel, Pass, acht Runden oder Burgsieg; eindeutiger Endbildschirm. Brokkolbert mit eigener Figur, drei separat wählbaren Schwierigkeitsstufen, graphbasierter Zielwahl und eigener Antwortlogik (Rechenregeln/Wissensannahmen, kein Zugriff auf den Lösungsschlüssel zur Antwortwahl).
+- Zentrale Buchstabiene, auch während Lernhandlungen erreichbar; individuelle Wortfunde und maximal drei Honige für optionale Hilfen, kein Wort-XP. Sprachbeispiele beim Antippen im Anfängerpfad, Rücklesen gebildeter Wörter.
+- Gesprochenes Onboarding, Aufgaben, Rückmeldung und Wortbeispiele aus versionierter Offline-Sprachbank. Drei Einstiegsaufgaben mit Fehlerkorrektur und überspringbarer Einführung. WAVs im SB3, kein Sprachrenderer zur Laufzeit oder für normale Builds. Signalton nur mit explizitem --no-voice zur Diagnose. Keine fachlich validierte Lautaufnahme, keine Mikrofonpflicht.
+- Muffinbank: zwölf Muffins real auf drei Körbe verteilen, zurücknehmen, prüfen, korrigieren; Wortblume unterbricht, ohne die Verteilung zurückzusetzen.
+- Paketgansenpost: tatsächliche Hindernisse und Bewegung, direkt steuerbar; native Scratch-Prozedur Meine Gansenroute mit editierbaren Aufrufen nach Norden/Osten/Süden/Westen. Das Ausgangsprogramm scheitert am Felsen; ein geändertes gültiges Programm führt zur Eroberung. Kein künstlicher Interpreter. Die VM-Prüfung verändert echte native Prozeduraufrufe und führt das Programm erneut aus. Die GUI-Prüfung führt das blockierte Programm aus und navigiert anschließend manuell zum Ziel.
+- Sonstige Stätten: je zwei exemplarische Aufgabenvarianten. Noch kein vollständiger systematischer Leselernlehrgang, keine adaptive Progression, keine vollständige Schulmission oder differenzierte Schutzgeister/Heldenentwicklung. Weitere Aufgabenvarianten, Gestaltung und Balance sind erforderlich; tatsächlicher Lerntransfer wurde nicht gemessen.
 
-Die native Scratch-VM hat eine vollständige Hotseat-Partie (inkl. Gebietseroberung, ungültigem Ziel, Abbruch, Fehlschlag, persönlichem Honig und Rundenende) und einen Solo-Einstieg ohne Lesekenntnisse inklusive tatsächlichem Gegenzug bestanden. Offline-Sprachbank mit lokal vorhandenem eSpeak NG erzeugt; nachfolgender Build ohne Renderer ergab denselben SHA-256. Die erweiterte VM-Prüfung umfasst falsche und korrigierte Lautzuordnung. Echte Browserprüfung (tools/gui_v2.cjs): 13 Bildschirmaufnahmen, tatsächliche Touch-Eingaben, Lautaufgaben mit Korrektur, Hotseat, MAMA-Wortfund und Honig, Muffinaufgabe mit Tipp und Eroberung, Spielerwechsel; 23 gestartete Audiopuffer bei laufendem Audiokontext, keine Browserfehler. Keine menschliche Hör-, Grafik- oder Kindererprobung. Reproduzierbarkeit: Build zweimal ausführen, Hash vergleichen.
+## Prüfung und Entwicklung
+
+- python3 build_v2.py --require-voice (kein Renderer nötig, reproduzierbarer Build mit voice_de.zip).
+- npm ci --ignore-scripts --no-audit --no-fund; npm run test:v2.
+- Native Scratch-VM: vollständige Hotseat-Partie inklusive Wegregeln, Abbruch, falsche Antwort, persönliche Ressourcen, realer Verteilung, korrigiertem nativem Gansenprogramm und Spielende; vollständige Solo-Partie mit Leselern-Einstieg und Brokkolbert. VM-Test ohne Rendering-/Audioengine.
+- Echte Touchprüfung mit tools/gui_v2.cjs im TurboWarp-Browser; PLAYWRIGHT_MODULE und CHROMIUM können auf vorhandene Installationen verweisen. Die Prüfung umfasst tatsächlich abgespielte Audiopuffer bei laufendem Audiokontext, Leselern-Einstieg, Wortbildung, Honig, Eroberung, Spielerwechsel, blockiertes Gansenprogramm, gültigen manuellen Weg, Muffinverteilung und Korrektur. Keine menschliche Hör-/Grafik-/Kindererprobung.
+- Die alte Spielengine bleibt bis zur vollständigen V2-Abnahme Referenz im Entwicklungszweig. Der historische Main-Stand ist im Legacy-Branch gesichert. Kein Produktionswechsel durch die Vorschau.

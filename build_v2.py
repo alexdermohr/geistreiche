@@ -50,6 +50,15 @@ NODES=[
 EDGES=[(1,3),(1,4),(3,4),(3,5),(4,6),(5,6),(5,7),(6,8),(7,8),(7,9),(8,10),(9,10),(9,2),(10,2)]
 N=len(NODES)
 assert len({(x,y) for _,x,y,_ in NODES})==N
+def distances(start):
+    d={start:0};q=[start]
+    for a in q:
+        for i,j in EDGES:
+            target=j if i==a else i if j==a else 0
+            if target and target not in d:d[target]=d[a]+1;q.append(target)
+    assert len(d)==N,"Disconnected map"
+    return [d[i] for i in range(1,N+1)]
+TO_BLUE=distances(1)
 # Two variants per place: reader and non-reader; prototype not a validated curriculum.
 # prompt, three options, correct option (1-based), feedback, hint, spoken prompt
 TASKS=[
@@ -83,13 +92,13 @@ assert INTRO_END==INTRO_START+2
 WORDS=["KARTE","KARTEN","STERN","STERNE","ERNTE","TANTE","KANTE","KANTEN","RASTE","RASTEN","RATEN","RATTE","RATTEN","NASE","NASEN","RAKETE","RAKETEN","KASSE","KASSEN","TEE","TEES","SEE","SEEN","ARTEN","ERSTE","ASTERN","TASSE","TASSEN","TASTE","TASTEN","KETTE","KETTEN"]
 EARLY=["MAMA","OMA","LAMA","LIMO"]
 assert all(set(w)<=set("EKARTNS") and "E" in w and len(w)>=3 for w in WORDS)
-VARS={"Phase":"Start","Klick":0,"Aktion":0,"AktionPhase":"Start","Spieler":1,"SetupSpieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Audio":"Start","Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","RueckAudio":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","LeserAktuell":1}
+VARS={"Phase":"Start","Klick":0,"Aktion":0,"AktionPhase":"Start","Spieler":1,"SetupSpieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Audio":"Start","Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","RueckAudio":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","LeserAktuell":1,"MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0}
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Leser":[1,1],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
-       "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[]}
+       "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE}
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","voice")}
+MID={n:"m_"+n for n in ("render","reise","voice","gans_schritt","gans_programm")}
 SERIAL=0
 class Blocks:
     def __init__(self):self.d={}
@@ -165,6 +174,19 @@ class Blocks:
     def play(self,n):return self.new("sound_play",{"SOUND_MENU":self.menu("sound_sounds_menu","SOUND_MENU",n) if isinstance(n,str) else n})
     def monitor(self,n,on):return self.new("data_showvariable" if on else "data_hidevariable",fields={"VARIABLE":[n,VID[n]]})
     def say(self,s):return self.new("looks_say",{"MESSAGE":s})
+    def procedure(self,name,items,x=40,y=40):
+        d=self.new("procedures_definition")
+        proto=self.new("procedures_prototype",shadow=True)
+        self.d[proto]["parent"]=d
+        self.d[proto]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":"[]","argumentnames":"[]","argumentdefaults":"[]","warp":"false"}
+        self.d[d]["inputs"]={"custom_block":[1,proto]}
+        self.d[d].update(topLevel=True,x=x,y=y)
+        first=self.seq(*items)
+        if first:self.d[d]["next"]=first;self.d[first]["parent"]=d
+    def call(self,name):
+        k=self.new("procedures_call")
+        self.d[k]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":"[]","warp":"false"}
+        return k
 def sprite(name,blocks,cs,x=0,y=0,visible=False,sounds=None,layer=1):
     return dict(isStage=False,name=name,variables={},lists={},broadcasts={},blocks=blocks.d,comments={},currentCostume=0,costumes=cs,sounds=sounds or [],volume=100,layerOrder=layer,visible=visible,x=x,y=y,size=100,direction=90,draggable=False,rotationStyle="don't rotate")
 def phase(b,*names):
@@ -232,7 +254,12 @@ def hero(side):
             b.change("RouteIndex",-1)])])],y=180)
     color=BLUE if side==1 else RED
     body=circle(15,15,14,color,"white",2)+circle(15,9,5,"#f1d9ac",INK)+path("M6 24L9 16H21L24 24Z",PAPER,INK)+text(15,29,side,9,INK,700)
-    return sprite("Held "+str(side),b,[costume("Held",30,30,body)],layer=25+side)
+    cs=[costume("Held",30,30,body)]
+    if side==2:
+        villain=circle(15,15,14,RED,"white",2)+path("M6 26L10 15H20L24 26Z","#713b65",INK)+circle(15,11,7,"#79aa60",INK)+circle(10,6,5,"#5a8b50",INK)+circle(19,5,5,"#6b9b52",INK)+circle(15,2,4,"#7ab360",INK)+circle(12,12,1.3,INK)+circle(18,12,1.3,INK)
+        cs.append(costume("Brokkolbert",30,30,villain))
+        b.recv("render",[b.iff(b.eq(b.v("Hotseat"),0),[b.costume("Brokkolbert")],[b.costume("Held")])],y=350)
+    return sprite("Held "+str(side),b,cs,layer=25+side)
 def flower_graphic(w=86,h=86,letters=None):
     body=""
     for i in range(6):
@@ -278,6 +305,43 @@ def answer_sprite(i):
     b.recv("render",[b.iff(phase(b,"Aufgabe","Lautstart"),[b.costume(b.join("A",b.v("Aufgabe"))),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.either(phase(b,"Lautstart"),ishuman(b)),[b.set("Klick",20+i)])],y=160)
     return sprite("Antwort "+str(i),b,cs,-136+(i-1)*136,-14,layer=40)
+def basket(i):
+    b=Blocks()
+    cs=[]
+    for n in range(13):
+        body=rect(1,1,112,106,"#f4dfae",9,INK,2)+path("M12 43L22 90H92L102 43Z","#b98a53",INK,2)
+        for j in range(n):
+            x=25+(j%4)*20;y=64-(j//4)*14
+            body+=path(f"M{x-7} {y}l2 8h10l2 -8Z","#936536",INK,.8)+circle(x,y-2,7,"#edb974",INK,.8)
+        body+=text(57,18,str(n),17,INK,700)
+        cs.append(costume("K"+str(n),114,108,body))
+    b.recv("render",[b.iff(phase(b,"Muffins"),[b.costume(b.join("K",b.item("Koerbe",i))),b.show()],[b.show(False)])])
+    b.hat("event_whenthisspriteclicked",[b.iff(phase(b,"Muffins"),[b.set("Klick",60+i)])],y=160)
+    return sprite("Korb "+str(i),b,cs,-136+(i-1)*136,-6,layer=35)
+def goose():
+    b=Blocks()
+    def x():return b.plus(-160,b.times(b.v("GansX"),58))
+    def y():return b.minus(65,b.times(b.v("GansY"),54))
+    def move():return b.go(x(),y())
+    b.recv("render",[b.iff(phase(b,"Gans"),[move(),b.show()],[b.show(False)])])
+    dirs=[("nach Norden",0,-1),("nach Osten",1,0),("nach Süden",0,1),("nach Westen",-1,0)]
+    for i,(name,dx,dy) in enumerate(dirs):
+        def nx():return b.plus(b.v("GansX"),dx)
+        def ny():return b.plus(b.v("GansY"),dy)
+        bad=b.either(b.either(b.lt(nx(),0),b.gt(nx(),4)),b.either(b.lt(ny(),0),b.gt(ny(),2)))
+        bad=b.either(bad,b.both(b.eq(nx(),2),b.eq(ny(),1)))
+        b.procedure(name,[b.iff(b.eq(b.v("GansFehler"),0),[
+            b.iff(bad,[b.set("GansFehler",1),b.set("GansMeldung","Weg gesperrt!")],
+                  [b.change("GansX",dx),b.change("GansY",dy),b.change("GansSchritte",1),move(),b.wait(.15)])])],40+i*220,350)
+    # This is an actual editable Scratch procedure, not a bytecode interpreter.
+    # Initial demonstration has a blocked second step. Fix the six native calls
+    # to N,E,E,E,E,S (or use another valid route) in the Scratch editor.
+    b.procedure("Meine Gansenroute",[b.call(n) for n in ("nach Osten","nach Osten","nach Osten","nach Osten","nach Süden","nach Norden")],40,40)
+    b.recv("gans_schritt",[b.iff(phase(b,"Gans"),[
+        *[b.iff(b.eq(b.v("GansRichtung"),i),[b.call(name)]) for i,(name,dx,dy) in enumerate(dirs,1)]])],y=630)
+    b.recv("gans_programm",[b.iff(phase(b,"Gans"),[b.call("Meine Gansenroute")])],y=790)
+    body=circle(20,25,15,"#fdf7df",INK,1.5)+path("M12 28Q24 35 31 24","none","#c4c6b5",2)+path("M26 26Q25 13 30 10L32 16","#fdf7df",INK,2)+circle(31,9,7,"#fdf7df",INK)+circle(33,8,1.5,INK)+path("M37 9L46 13L37 15Z","#e5a84b",INK)
+    return sprite("Paketgans – programmiere mich",b,[costume("Gans",48,44,body)],layer=42)
 def backdrop(name,body):
     return costume(name,480,360,body)
 def panel(title,subtitle=""):
@@ -317,12 +381,24 @@ BACKS=[
  backdrop("Uebergabe",panel("Spielerwechsel","Gib das Gerät an den anderen Spieler.")),
  backdrop("Blume",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,42,"Buchstabiene",24,INK,700)+circle(240,180,102,"#dbe5b5","#c0c78a",2)) ,
  backdrop("Ende",panel("Die Wissenskrone","Das Spiel ist beendet.")),
+ backdrop("Ende 1",panel("Morgenfeder gewinnt!","Das blaue Reich erhält die Wissenskrone.")+circle(240,190,43,BLUE,INK,2)+path("M210 206L206 172L226 187L240 166L254 187L274 172L270 206Z",GOLD,INK,2)),
+ backdrop("Ende 2",panel("Krawallkamm gewinnt!","Das rote Reich erhält die Wissenskrone.")+circle(240,190,43,RED,INK,2)+path("M210 206L206 172L226 187L240 166L254 187L274 172L270 206Z",GOLD,INK,2)),
+ backdrop("Ende 3",panel("Unentschieden","Beide Reiche teilen sich die Wissenskrone.")+circle(218,190,36,BLUE,INK,2)+circle(262,190,36,RED,INK,2)+path("M218 206L214 172L230 187L240 166L250 187L266 172L262 206Z",GOLD,INK,2)),
  backdrop("Brief",panel("Eine Lernstätte ruft","Starte die Herausforderung oder kehre zurück.")),
+ backdrop("Muffins",panel("Muffinbank","Verteile 12 Muffins gerecht auf drei Körbe.|Tippe auf die Körbe. Mit minus nimmst du einen zurück.")),
+ backdrop("Gans",panel("Paketgansenpost","Bringe die Gans zum Ziel. Umgehe den Felsen.")+
+     "".join(rect(51+x*58,88+y*54,57,53,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))+
+     path("M170 191L184 151L204 148L224 191Z","#929487",INK,2)+text(196,187,"X",15,"white",700)+
+     path("M300 190V147L330 157L300 169Z","#e6be58",INK,2)+text(312,184,"Ziel",13,INK,700)),
+ backdrop("Gegnerwahl",panel("Brokkolberts Stärke","Wähle, wie schwierig der Gegner sein soll.")),
 ]
 for k,t in enumerate(TASKS,1):
     BACKS.append(backdrop("Aufgabe "+str(k),panel("Die Herausforderung",t[0])))
     BACKS.append(backdrop("Richtig "+str(k),panel("Geschafft!",t[3])+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
     BACKS.append(backdrop("Falsch "+str(k),panel("Noch nicht gelöst",t[3])+circle(240,180,38,"#edcc76",INK,2)+text(240,193,"?",42,INK,700)))
+for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht.")]:
+    BACKS.append(backdrop(name+" Erfolg",panel("Geschafft!",desc)+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
+    BACKS.append(backdrop(name+" Abbruch",panel("Später noch einmal","Die Stätte bleibt unverändert.|Du kannst in einem späteren Zug zurückkehren.")))
 # Native stage controller
 b=Blocks()
 def v(n):return b.v(n)
@@ -375,22 +451,33 @@ def intro_continue():
         intro_task())]
 def read_choice(yes):
     return [b.replace("Leser",v("SetupSpieler"),1 if yes else 0),*(after_read() if yes else [setv("Aufgabe",INTRO_START),*intro_task()])]
+def reset_muffins():
+    return [setv("MuffinVorrat",12),*[b.replace("Koerbe",i,0) for i in range(1,4)]]
+def reset_goose():
+    return [setv("GansX",0),setv("GansY",1),setv("GansSchritte",0),setv("GansFehler",0),setv("GansMeldung","")]
+def task_scene():
+    return [b.iff(b.both(ishuman(b),eq("Aufgabe",5)),[*reset_muffins(),*screen("Muffins",audio="Muffins")],[
+        b.iff(b.both(ishuman(b),eq("Aufgabe",15)),[*reset_goose(),*screen("Gans",audio="Gans")],[
+            setv("Phase","Aufgabe"),*show(b.join("Aufgabe ",v("Aufgabe")),b.join("Aufgabe ",v("Aufgabe")))])])]
 def begin_task():
     return [setv("Klick",0),b.clear("Route"),setv("Temp",v("Ziel")),
         b.until(b.eq(v("Temp"),v("Startort")),[b.add("Route",v("Temp")),setv("Temp",item("Eltern",v("Temp")))]),
         setv("Phase","Reise"),*show("Karte"),b.send("reise"),
         setv("Aufgabe",b.minus(b.times(v("Ziel"),2),item("Leser",v("Spieler")))),
-        setv("Hinweis",""),setv("HinweisGenutzt",0),setv("Phase","Aufgabe"),*show(b.join("Aufgabe ",v("Aufgabe")),b.join("Aufgabe ",v("Aufgabe")))]
-def answer():
+        setv("Hinweis",""),setv("HinweisGenutzt",0),*task_scene()]
+def answer(ok=None,action_name=None):
+    if ok is None:ok=b.eq(v("Antwort"),item("Loesung",v("Aufgabe")))
+    success=show(action_name+" Erfolg",action_name+" Erfolg") if action_name else show(b.join("Richtig ",v("Aufgabe")),b.join("Richtig ",v("Aufgabe")))
+    failure=show(action_name+" Abbruch","Abbruch") if action_name else show(b.join("Falsch ",v("Aufgabe")),b.join("Falsch ",v("Aufgabe")))
     return [setv("Richtig",0),setv("Andere",b.minus(3,v("Spieler"))),
-        b.iff(b.eq(v("Antwort"),item("Loesung",v("Aufgabe"))),[
+        b.iff(ok,[
             setv("Richtig",1),b.replace("Besitz",v("Ziel"),v("Spieler")),b.replace("Ort",v("Spieler"),v("Ziel")),
             b.iff(b.eq(v("Ziel"),v("Andere")),[setv("Sieg",v("Spieler"))],[
                 b.iff(b.eq(item("Ort",v("Andere")),v("Ziel")),[b.replace("Ort",v("Andere"),v("Andere"))])])]),
         *scores(),setv("Phase","Feedback"),
-        b.iff(eq("Richtig",1),show(b.join("Richtig ",v("Aufgabe")),b.join("Richtig ",v("Aufgabe"))),show(b.join("Falsch ",v("Aufgabe")),b.join("Falsch ",v("Aufgabe"))))]
+        b.iff(eq("Richtig",1),success,failure)]
 def end_game():
-    return [b.iff(eq("Sieg",0),[b.iff(b.gt(v("Blau"),v("Rot")),[setv("Sieg",1)],[b.iff(b.gt(v("Rot"),v("Blau")),[setv("Sieg",2)],[setv("Sieg",3)])])]),*screen("Ende",audio=b.join("Ende ",v("Sieg")))]
+    return [b.iff(eq("Sieg",0),[b.iff(b.gt(v("Blau"),v("Rot")),[setv("Sieg",1)],[b.iff(b.gt(v("Rot"),v("Blau")),[setv("Sieg",2)],[setv("Sieg",3)])])]),*screen("Ende",scene=b.join("Ende ",v("Sieg")),audio=b.join("Ende ",v("Sieg")))]
 def next_turn():
     return [b.iff(b.either(b.gt(v("Sieg"),0),b.gt(v("Zug"),15)),end_game(),[
         setv("Spieler",b.minus(3,v("Spieler"))),b.change("Zug",1),
@@ -400,17 +487,21 @@ def opponent():
     # Strategy uses graph/ownership only. It never consults Loesung while choosing an answer.
     return [b.wait(.55),setv("BesteWahl",0),setv("BesterWert",-1),setv("I",1),b.repeat(N,[
         b.iff(legal(lambda:v("I")),[
-            setv("Wert",1),b.iff(b.eq(item("Besitz",v("I")),1),[b.change("Wert",3)]),
-            b.iff(b.eq(v("I"),1),[b.change("Wert",9)]),
+            setv("Wert",b.minus(20,b.times(2,item("DistanzBlau",v("I"))))),
+            b.iff(b.eq(item("Besitz",v("I")),0),[b.change("Wert",2)]),
+            b.iff(b.eq(item("Besitz",v("I")),1),[b.change("Wert",3)]),
+            b.iff(b.eq(v("I"),v("GegnerLetztesZiel")),[b.change("Wert",-4)]),
+            b.iff(b.eq(v("I"),1),[b.change("Wert",30)]),
             b.iff(b.gt(v("Wert"),v("BesterWert")),[setv("BesteWahl",v("I")),setv("BesterWert",v("Wert"))])]),
         b.change("I",1)]),
         b.iff(b.gt(v("BesteWahl"),0),[
-            setv("Ziel",v("BesteWahl")),*begin_task(),b.wait(.6),setv("Antwort",b.rand(1,3)),
-            # Independent arithmetic and public option comparison at the muffinbank.
-            b.iff(eq("Ziel",3),[
-                b.iff(b.eq(item("Option1",v("Aufgabe")),b.div(12,3)),[setv("Antwort",1)]),
-                b.iff(b.eq(item("Option2",v("Aufgabe")),b.div(12,3)),[setv("Antwort",2)]),
-                b.iff(b.eq(item("Option3",v("Aufgabe")),b.div(12,3)),[setv("Antwort",3)])]),
+            setv("Ziel",v("BesteWahl")),setv("GegnerLetztesZiel",v("BesteWahl")),*begin_task(),b.wait(.6),setv("Antwort",b.rand(1,3)),
+            setv("GegnerKandidat",""),
+            b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
+                *[b.iff(eq("Aufgabe",k),[setv("GegnerKandidat",val)]) for k,val in [
+                    (1,b.plus(12,15)),(3,b.div(36,4)),(5,b.div(12,3)),(7,"Wasser"),(9,b.times(3,4)),
+                    (11,"H"),(13,"Erde dreht sich"),(15,b.minus(3,2)),(17,"Licht + Wasser"),(19,b.join(b.plus(b.times(3,1000),500)," ml"))]],
+                *[b.iff(b.eq(item("Option"+str(i),v("Aufgabe")),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)] ]),
             *answer(),b.wait(.9),*next_turn()],next_turn())]
 def open_flower():
     return [setv("RueckPhase",v("Phase")),setv("RueckAudio",v("Audio")),setv("LeserAktuell",item("Leser",v("Spieler"))),
@@ -425,19 +516,21 @@ def flower_check():
         [setv("Wortmeldung","Anderes Wort probieren"),setv("Audio","Wort erneut"),b.send("voice",False)]),setv("Wort","")]
 def close_flower():
     return [setv("Phase",v("RueckPhase")),setv("Audio",v("RueckAudio")),
-            b.iff(eq("Phase","Karte"),show("Karte"),show(b.join("Aufgabe ",v("Aufgabe"))))]
+            b.iff(p("Karte","Muffins","Gans"),show(v("Phase")),show(b.join("Aufgabe ",v("Aufgabe"))))]
 # Dispatch click exactly once; actions are globally disjoint except context-specific answers.
 actions=[]
 def when(c,seq):actions.append(b.iff(b.both(b.eq(v("Phase"),v("AktionPhase")),c),seq))
 when(b.both(eq("Aktion",1),p("Start")),read_choice(True))
 when(b.both(eq("Aktion",2),p("Start")),read_choice(False))
-when(b.both(eq("Aktion",3),p("Modus")),[setv("Hotseat",0),*map_screen()])
+when(b.both(eq("Aktion",3),p("Modus")),[setv("Hotseat",0),*screen("Gegnerwahl",audio="Gegnerwahl")])
+for level in range(1,4):
+    when(b.both(eq("Aktion",30+level),p("Gegnerwahl")),[setv("GegnerStufe",level),*map_screen()])
 when(b.both(eq("Aktion",4),p("Modus")),[setv("Hotseat",1),setv("SetupSpieler",2),*screen("Start",audio="Start")])
 when(b.both(eq("Aktion",5),p("Lautfeedback")),intro_continue())
 when(b.both(eq("Aktion",18),p("Lautstart","Lautfeedback")),after_read())
 when(b.both(eq("Aktion",6),p("Uebergabe")),map_screen())
 when(b.both(eq("Aktion",7),p("Feedback")),next_turn())
-when(b.both(eq("Aktion",8),b.both(p("Karte","Aufgabe"),ishuman(b))),open_flower())
+when(b.both(eq("Aktion",8),b.both(p("Karte","Aufgabe","Muffins","Gans"),ishuman(b))),open_flower())
 when(b.both(eq("Aktion",9),p("Blume")),close_flower())
 when(b.both(eq("Aktion",10),p("Blume")),flower_check())
 when(b.both(eq("Aktion",11),p("Blume")),[setv("Wort","")])
@@ -447,10 +540,30 @@ when(eq("Aktion",13),[b.send("voice",False)])
 when(b.both(eq("Aktion",14),p("Brief")),begin_task())
 when(b.both(eq("Aktion",15),p("Brief")),map_screen())
 when(b.both(eq("Aktion",16),p("Karte")),next_turn())
-when(b.both(eq("Aktion",17),p("Aufgabe")),[
+when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
     b.iff(b.both(eq("HinweisGenutzt",0),b.gt(item("Honige",v("Spieler")),0)),[
         b.replace("Honige",v("Spieler"),b.minus(item("Honige",v("Spieler")),1)),setv("Honig",item("Honige",v("Spieler"))),setv("HinweisGenutzt",1),setv("Hinweis",item("Tipp",v("Aufgabe")))],
         [b.iff(eq("HinweisGenutzt",0),[setv("Hinweis","Honig in der Blume sammeln.")])])])
+for i in range(1,4):
+    when(b.both(eq("Aktion",60+i),p("Muffins")),[
+        b.iff(b.gt(v("MuffinVorrat"),0),[b.change("MuffinVorrat",-1),b.replace("Koerbe",i,b.plus(item("Koerbe",i),1)),b.iff(eq("Hinweis","Noch nicht gleichmäßig verteilt."),[setv("Hinweis","")]),b.send("render")])])
+    when(b.both(eq("Aktion",63+i),p("Muffins")),[
+        b.iff(b.gt(item("Koerbe",i),0),[b.change("MuffinVorrat",1),b.replace("Koerbe",i,b.minus(item("Koerbe",i),1)),b.iff(eq("Hinweis","Noch nicht gleichmäßig verteilt."),[setv("Hinweis","")]),b.send("render")])])
+def muffins_ok():
+    return b.both(b.both(eq("MuffinVorrat",0),b.eq(item("Koerbe",1),item("Koerbe",2))),b.eq(item("Koerbe",2),item("Koerbe",3)))
+when(b.both(eq("Aktion",67),p("Muffins")),[
+    b.iff(muffins_ok(),answer(muffins_ok(),"Muffins"),[
+        setv("Hinweis","Noch nicht gleichmäßig verteilt."),setv("Audio","Muffins erneut"),b.send("voice",False)])])
+for i in range(1,5):
+    when(b.both(eq("Aktion",70+i),p("Gans")),[
+        setv("GansRichtung",i),setv("GansFehler",0),setv("GansMeldung",""),b.send("gans_schritt")])
+when(b.both(eq("Aktion",75),p("Gans")),[*reset_goose(),b.send("render")])
+when(b.both(eq("Aktion",76),p("Gans")),[*reset_goose(),b.send("render"),b.send("gans_programm")])
+def goose_ok():return b.both(b.both(eq("GansX",4),eq("GansY",1)),eq("GansFehler",0))
+when(b.both(eq("Aktion",77),p("Gans")),[
+    b.iff(goose_ok(),answer(goose_ok(),"Gans"),[
+        setv("GansMeldung","Die Gans ist noch nicht am Ziel."),setv("Audio","Gans erneut"),b.send("voice",False)])])
+when(b.both(eq("Aktion",78),p("Muffins","Gans")),[b.iff(eq("Phase","Muffins"),answer(b.eq(1,0),"Muffins"),answer(b.eq(1,0),"Gans"))])
 for i in range(1,4):
     when(b.both(eq("Aktion",20+i),p("Lautstart")),intro_answer(i))
     when(b.both(eq("Aktion",20+i),b.both(p("Aufgabe"),ishuman(b))),[setv("Antwort",i),*answer()])
@@ -464,9 +577,9 @@ for i in range(1,N+1):
 # Render native monitors only when meaningful. No solution variable monitor.
 b.recv("render",[
     *[b.iff(p(*phases),[b.monitor(n,True)],[b.monitor(n,False)]) for n,phases in
-      [("Runde",["Karte","Reise","Uebergabe"]),("Spieler",["Karte","Reise","Uebergabe","Ende"]),("Blau",["Karte","Reise","Ende"]),("Rot",["Karte","Reise","Ende"]),("Sieg",["Ende"]),("Wort",["Blume"]),("Wortmeldung",["Blume"]),("Honig",["Blume","Aufgabe"]),("Hinweis",["Aufgabe"]),("Ziel",["Brief"])]]
+      [("Runde",["Karte","Reise","Uebergabe"]),("Spieler",["Karte","Reise","Uebergabe","Ende"]),("Blau",["Karte","Reise","Ende"]),("Rot",["Karte","Reise","Ende"]),("Sieg",["Ende"]),("Wort",["Blume"]),("Wortmeldung",["Blume"]),("Honig",["Blume","Aufgabe","Muffins","Gans"]),("Hinweis",["Aufgabe","Muffins","Gans"]),("Ziel",["Brief"]),("MuffinVorrat",["Muffins"]),("GansMeldung",["Gans"])]]
 ])
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Leser","Honige","Eltern","Queue","Route","Funde1","Funde2") for x in [b.clear(name),*[b.add(name,z) for z in LISTS[name]]]],*screen("Start",audio="Start")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Leser","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe") for x in [b.clear(name),*[b.add(name,z) for z in LISTS[name]]]],*screen("Start",audio="Start")]
 b.hat("event_whenflagclicked",[*init,b.forever([
     b.iff(b.both(p("Karte"),b.both(eq("Hotseat",0),eq("Spieler",2))),opponent(),[
         b.waituntil(b.gt(v("Klick"),0)),setv("Aktion",v("Klick")),setv("AktionPhase",v("Phase")),setv("Klick",0),*actions])])],x=30,y=300)
@@ -478,6 +591,14 @@ VOICE={"Start":"Willkommen in Geistreiche. Kannst du schon lesen? Tippe links, w
        "Brief":"Eine Lernstätte. Möchtest du die Herausforderung beginnen?",
        "Uebergabe":"Der andere Spieler ist dran. Gib das Gerät weiter.",
        "Blume":"Buchstabiene. Tippe auf die Buchstaben. Bilde ein Wort und sammle Honig.",
+       "Gegnerwahl":"Wähle die Stärke von Brokkolbert. Links leicht, in der Mitte normal, rechts knifflig.",
+       "Muffins":"Verteile zwölf Muffins gerecht auf drei Körbe. Tippe auf einen Korb, um einen Muffin hineinzulegen. Mit minus nimmst du einen heraus.",
+       "Muffins erneut":"Schau, ob alle Körbe gleich voll sind und keine Muffins übrig sind.",
+       "Muffins Erfolg":"Geschafft. Alle drei Körbe sind gleich voll.",
+       "Gans":"Bringe die Gans zur Fahne. Umgehe den Felsen. Steuere mit den Pfeilen, oder teste das Programm der Gans.",
+       "Gans erneut":"Die Gans ist noch nicht am Ziel. Versuche einen anderen Weg.",
+       "Gans Erfolg":"Geschafft. Die Gans hat das Ziel erreicht.",
+       "Abbruch":"Die Stätte bleibt unverändert. Du kannst später noch einmal zurückkehren.",
        "Ende 1":"Morgenfeder gewinnt die Wissenskrone.","Ende 2":"Krawallkamm gewinnt die Wissenskrone.","Ende 3":"Unentschieden. Beide Reiche teilen die Wissenskrone."}
 for i,t in enumerate(TASKS,1):
     VOICE["Aufgabe "+str(i)]=t[5]
@@ -545,16 +666,34 @@ targets += [
  button("Wort prüfen","Prüfen",10,-55,-134,["Blume"],90,36),
  button("Wort leeren","Neu",11,55,-134,["Blume"],86,36),
  button("Löschen","←",12,-165,-134,["Blume"],76,36),
- button("Hören","Hören",13,180,136,["Start","Modus","Lautstart","Lautfeedback","Aufgabe","Feedback","Blume","Uebergabe","Ende","Brief"],80,32),
+ button("Hören","Hören",13,180,136,["Start","Modus","Lautstart","Lautfeedback","Aufgabe","Feedback","Blume","Uebergabe","Ende","Brief","Muffins","Gans","Gegnerwahl"],80,32),
  button("Herausforderung beginnen","Start",14,-76,-75,["Brief"]),button("Abbrechen","Zurück",15,76,-75,["Brief"]),
  button("Passen","Passen",16,185,-150,["Karte"],85,32,ishuman),
  button("Karte hören","Hören",13,0,-151,["Karte"],84,32,ishuman),
- button("Tipp","Honig-Tipp",17,160,-135,["Aufgabe"],112,36,ishuman)]
+ button("Tipp","Honig-Tipp",17,160,-135,["Aufgabe"],112,36,ishuman),
+ button("Gegner leicht","Leicht",31,-140,-38,["Gegnerwahl"],110,44),
+ button("Gegner normal","Normal",32,0,-38,["Gegnerwahl"],110,44),
+ button("Gegner schwer","Knifflig",33,140,-38,["Gegnerwahl"],110,44),
+ button("Muffin prüfen","Prüfen",67,0,-145,["Muffins"],96,32),
+ button("Muffin Blume","Blume",8,-174,-145,["Muffins"],85,32),
+ button("Muffin Tipp","Tipp",17,174,-145,["Muffins"],85,32),
+ button("Muffin aufgeben","Aufgeben",78,-174,136,["Muffins"],88,32),
+ button("Gans Norden","↑",71,-158,-135,["Gans"],50,38),
+ button("Gans Osten","→",72,-100,-135,["Gans"],50,38),
+ button("Gans Süden","↓",73,-42,-135,["Gans"],50,38),
+ button("Gans Westen","←",74,16,-135,["Gans"],50,38),
+ button("Gans Neustart","Neu",75,162,55,["Gans"],90,30),
+ button("Gans Programm","Programm",76,162,17,["Gans"],95,32),
+ button("Gans prüfen","Prüfen",77,162,-21,["Gans"],90,32),
+ button("Gans aufgeben","Aufgeben",78,162,-59,["Gans"],95,30),
+ button("Gans Blume","Blume",8,162,-135,["Gans"],96,32)]
+targets += [basket(i) for i in range(1,4)]+[goose()]
+targets += [button("Korb minus "+str(i),"−",63+i,-136+(i-1)*136,-83,["Muffins"],66,34) for i in range(1,4)]
 targets += [answer_sprite(i) for i in range(1,4)]
 targets += [petal(i,l,e) for i,(l,e) in enumerate(zip("EKARTNS",["M","A","L","O","I",None,None]))]
 def monitor(n,x,y):
     return dict(id=VID[n],mode="default",opcode="data_variable",params={"VARIABLE":n},spriteName=None,value=VARS[n],width=0,height=0,x=x,y=y,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True)
-monitors=[monitor(n,x,y) for n,x,y in [("Runde",4,29),("Spieler",100,29),("Blau",330,29),("Rot",402,29),("Sieg",165,180),("Wort",130,50),("Wortmeldung",130,285),("Honig",20,74),("Hinweis",80,275),("Ziel",190,135)]]
+monitors=[monitor(n,x,y) for n,x,y in [("Runde",4,29),("Spieler",100,29),("Blau",330,29),("Rot",402,29),("Sieg",165,180),("Wort",130,50),("Wortmeldung",130,285),("Honig",20,74),("Hinweis",95,275),("Ziel",190,135),("MuffinVorrat",180,102),("GansMeldung",55,266)]]
 project=dict(targets=targets,monitors=monitors,extensions=[],meta={"semver":"3.0.0","vm":"0.2.0","agent":"Geistreiche 2.0 native generator"})
 # Validate all block references and assets before deterministic output.
 for t in targets:

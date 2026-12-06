@@ -57,6 +57,23 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await tap(400,315);await waitText('Zähle die Muffins.');await snap('10-tipp');
   await tap(240,194);await snap('11-feedback');
   await tap(240,284);await snap('12-uebergabe');await tap(240,265);await waitText('Runde');await snap('13-rot');
+  // Reader 2 can reach Gansenpost through Wasserwerk. Test blocked native
+  // default route and manual valid path using actual touch input.
+  await tap(388,269);await tap(164,255,1700);await tap(240,194);await tap(240,284);await tap(240,265);await waitText('Runde');
+  await tap(425,330);await tap(240,265);await waitText('Runde');
+  await tap(305,299);await tap(164,255,1700);await snap('14-gans');
+  await tap(402,163,1600);await waitText('Weg gesperrt!');await snap('15-programm-blockiert');
+  await tap(402,125);
+  await tap(82,315);for(let i=0;i<4;i++)await tap(140,315);await tap(198,315);await snap('16-route');
+  await tap(402,201);await snap('17-gans-erfolg');
+  await tap(240,284);await tap(240,265);await waitText('Runde');
+  // New game with reader 1: actual distribution and correction at the muffinbank.
+  await flag.click();await sleep(1800);await tap(158,250);await tap(322,205);await tap(158,250);await waitText('Runde');
+  await tap(92,87);await tap(164,255,1700);await waitText('MuffinVorrat');await snap('18-muffinbank');
+  await tap(104,186);await tap(104,263);await tap(240,325);await waitText('Noch nicht gleichmäßig verteilt.');
+  for(let i=0;i<4;i++){for(const x of [104,240,376])await tap(x,186,250)}
+  assert(!(await page.locator('body').innerText()).includes('Noch nicht gleichmäßig verteilt.'),'stale correction');await snap('19-muffins-verteilt');await tap(240,325);await snap('20-muffin-erfolg');
+  await tap(240,284);await tap(240,265);await waitText('Runde');
   const speech=await page.evaluate(()=>window.__voiceProbe.filter(x=>x.duration>.4&&x.state==='running'));
   assert(speech.length>=5,'Expected multiple real speech-buffer starts: '+JSON.stringify(speech));
   console.log('PASS actual touch path and '+speech.length+' running audio buffer starts');

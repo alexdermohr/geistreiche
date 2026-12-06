@@ -27,7 +27,7 @@ async function game(hotseat,reader){
     }
   }
   await phase('Modus');await click(hotseat?'Zwei Spieler':'Einzelspieler');
-  if(hotseat){await phase('Start');await click('Ja')}
+  if(hotseat){await phase('Start');await click('Ja')}else{await phase('Gegnerwahl');await click('Gegner leicht')}
   await phase('Karte');assert.equal(Number(get('Leser')[0]),reader?1:0);
   assert.equal(Number(get('Spieler')),1);
   // Neutral, common central flower; opening never changes strategic turn.
@@ -39,10 +39,21 @@ async function game(hotseat,reader){
   const owners=JSON.stringify(get('Besitz'));
   await click(dest(7));await sleep(150);assert.equal(get('Phase'),'Karte');assert.equal(JSON.stringify(get('Besitz')),owners);
   await click(dest(3));await phase('Brief');await click('Abbrechen');await phase('Karte');assert.equal(JSON.stringify(get('Besitz')),owners);
-  await click(dest(3));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
-  await click('Tipp');await wait(()=>Number(get('Honige')[0])===0);
-  const correct=Number(get('Loesung')[Number(get('Aufgabe'))-1]);
-  await click('Antwort '+correct);await phase('Feedback');assert.equal(Number(get('Besitz')[2]),1);assert.equal(Number(get('Ort')[0]),3);
+  await click(dest(3));await phase('Brief');await click('Herausforderung beginnen');await phase(reader?'Muffins':'Aufgabe');
+  if(reader){
+    await click('Muffin Tipp');await wait(()=>Number(get('Honige')[0])===0);
+    await click('Korb 1');await wait(()=>Number(get('Koerbe')[0])===1);
+    await click('Korb minus 1');await wait(()=>Number(get('Koerbe')[0])===0);
+    await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Noch nicht gleichmäßig verteilt.');
+    assert.equal(get('Phase'),'Muffins');assert.equal(Number(get('Besitz')[2]),0);
+    for(let i=1;i<=3;i++)for(let n=1;n<=4;n++){await click('Korb '+i);await wait(()=>Number(get('Koerbe')[i-1])===n)}
+    assert.notEqual(get('Hinweis'),'Noch nicht gleichmäßig verteilt.');await click('Muffin Blume');await phase('Blume');await click('Zurück');await phase('Muffins');assert.deepEqual(get('Koerbe').map(Number),[4,4,4]);
+    await click('Muffin prüfen');
+  } else {
+    await click('Tipp');await wait(()=>Number(get('Honige')[0])===0);
+    const correct=Number(get('Loesung')[Number(get('Aufgabe'))-1]);await click('Antwort '+correct);
+  }
+  await phase('Feedback');assert.equal(Number(get('Besitz')[2]),1);assert.equal(Number(get('Ort')[0]),3);
   await click('Nächster Zug');
   if(hotseat){await phase('Uebergabe');assert.equal(Number(get('Spieler')),2);await click('Übergabe');await phase('Karte');
    assert.equal(Number(get('Honige')[1]),0);await click(dest(9));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
@@ -50,10 +61,42 @@ async function game(hotseat,reader){
    await click('Antwort '+wrong);await phase('Feedback');assert.equal(Number(get('Besitz')[8]),0);assert.equal(Number(get('Ort')[1]),2);
    await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
    assert.equal(Number(get('Spieler')),1);assert.equal(Number(get('Runde')),2);
+   // Player 1 passes; player 2 can take Wasserwerk then reach Gansenpost.
+   await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+   await click(dest(10));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+   await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));await phase('Feedback');await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+   await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+   await click(dest(8));await phase('Brief');await click('Herausforderung beginnen');await phase('Gans');
+   await click('Gans Programm');await wait(()=>Number(get('GansFehler'))===1);assert.equal(Number(get('GansX')),1);
+   await click('Gans prüfen');await wait(()=>String(get('GansMeldung')).includes('noch nicht'));assert.equal(Number(get('Besitz')[7]),0);
+   const target=rt.targets.find(t=>t.getName().startsWith('Paketgans'));
+   const blocks=target.blocks._blocks;
+   const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
+   assert(def,'Native editable Scratch procedure missing');
+   let id=def.next;
+   for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){
+      assert(id);blocks[id].mutation.proccode=name;id=blocks[id].next;
+   }
+   if(typeof target.blocks.resetCache==='function')target.blocks.resetCache();
+   await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1);assert.equal(Number(get('GansFehler')),0);
+   await click('Gans prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[7]),2);
+   await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
    for(let turns=0;turns<14;turns++){await click('Passen');await wait(()=>['Uebergabe','Ende'].includes(get('Phase')));if(get('Phase')==='Ende')break;await click('Übergabe');await phase('Karte')}
-   await phase('Ende');assert.equal(Number(get('Sieg')),1);
-  } else {await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===2,25000);assert.equal(Number(get('Zug')),3)}
-  console.log('PASS',hotseat?'Hotseat complete':'Solo opponent turn',reader?'reader':'beginner');
+   await phase('Ende');assert.equal(Number(get('Sieg')),2);
+  } else {
+    await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===2,25000);assert.equal(Number(get('Zug')),3);
+    for(let i=0;i<8&&get('Phase')!=='Ende';i++){
+      const legal=get('Eltern').map((parent,i)=>Number(parent)>0&&Number(get('Besitz')[i])!==1?i+1:0).filter(Boolean);
+      assert(legal.length>0,'No legal target while game still active');
+      const target=legal.includes(2)?2:legal.find(n=>Number(get('Besitz')[n-1])===0)||legal[0];
+      await click(dest(target));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+      await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));await phase('Feedback');
+      assert.equal(Number(get('Besitz')[target-1]),1);
+      await click('Nächster Zug');await wait(()=>get('Phase')==='Ende'||(get('Phase')==='Karte'&&Number(get('Spieler'))===1),25000);
+    }
+    await phase('Ende');assert([1,2,3].includes(Number(get('Sieg'))));
+  }
+  console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete',reader?'reader':'beginner');
  } finally {vm.stopAll();vm.quit()}
 }
 (async()=>{await game(true,true);await game(false,false)})().catch(e=>{console.error(e);process.exit(1)});
