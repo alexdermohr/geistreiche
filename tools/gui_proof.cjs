@@ -35,10 +35,39 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
    }
    throw Error('No stage canvas');
   };
+  // Observe the actual Scratch VM read-only; all game input is touch.
+  const state=()=>page.evaluate(()=>{
+    let vm=window.__geistreicheVM;
+    if(!vm){
+      for(const canvas of document.querySelectorAll('canvas')){
+        for(let el=canvas;el&&!vm;el=el.parentElement){
+          const key=Object.keys(el).find(k=>k.startsWith('__reactFiber')||k.startsWith('__reactInternalInstance'));
+          for(let f=el[key];f&&!vm;f=f.return){
+            for(const p of [f.memoizedProps,f.pendingProps,f.stateNode?.props,f.stateNode?.state]){
+              if(p?.vm?.runtime?.getTargetForStage){vm=p.vm;break;}
+            }
+          }
+        }
+      }
+      if(vm)window.__geistreicheVM=vm;
+    }
+    const stage=vm?.runtime?.getTargetForStage();
+    return stage?Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])):null;
+  });
   const waitText=async(s,ms=12000)=>{
-   const end=Date.now()+ms;
-   while(Date.now()<end){if((await page.locator('body').innerText()).includes(s))return;await sleep(100)}
-   throw Error('Text not visible: '+s+' '+(await page.locator('body').innerText()).slice(0,800));
+    const tests={
+      Runde:v=>v.Phase==='Karte', MAMA:v=>v.Wort==='MAMA',
+      'Neues Wort':v=>v.Wortmeldung==='Neues Wort',
+      MuffinVorrat:v=>v.Phase==='Muffins',
+      GeistFrage:v=>v.Phase==='GeistProbe'&&!!v.GeistFrage,
+      'Zähle die Muffins.':v=>v.Hinweis==='Zähle die Muffins.',
+      'Weg gesperrt!':v=>v.GansMeldung==='Weg gesperrt!',
+      'Noch nicht gleichmäßig verteilt.':v=>v.Hinweis==='Noch nicht gleichmäßig verteilt.'
+    };
+    const test=tests[s]||((v)=>v.GeistMeldung===s);
+    const end=Date.now()+ms;let v;
+    while(Date.now()<end){v=await state();if(v&&test(v)){await sleep(250);return}await sleep(100)}
+    throw Error('Expected GUI state '+s+' '+JSON.stringify(v));
   };
   const tap=async(x,y,delay=650)=>{let b=await box();await page.touchscreen.tap(b.x+b.width*x/480,b.y+b.height*y/360);await sleep(delay)};
   const tapSite=async(i)=>tap(...sitePoints[i]);
@@ -75,9 +104,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   // New game with reader 1: actual distribution and correction at the muffinbank.
   await flag.click();await sleep(1800);await tap(158,250);await tap(322,205);await tap(158,250);await waitText('Runde');
   await tapSite(3);await tap(164,255,1700);await waitText('MuffinVorrat');await snap('18-muffinbank');
-  await tap(104,186);await tap(104,263);await tap(240,325);await waitText('Noch nicht gleichmäßig verteilt.');
-  for(let i=0;i<4;i++){for(const x of [104,240,376])await tap(x,186,250)}
-  assert(!(await page.locator('body').innerText()).includes('Noch nicht gleichmäßig verteilt.'),'stale correction');await snap('19-muffins-verteilt');await tap(240,325);await snap('20-muffin-erfolg');
+  await tap(104,193);await tap(74,261);await tap(240,325);await waitText('Noch nicht gleichmäßig verteilt.');
+  for(let i=0;i<4;i++){for(const x of [104,240,376])await tap(x,193,250)}
+  assert((await state()).Hinweis!=='Noch nicht gleichmäßig verteilt.','stale correction');await snap('19-muffins-verteilt');await tap(240,325);await snap('20-muffin-erfolg');
   await tap(240,284);await tap(240,265);await waitText('Runde');
   await tap(425,344);await tap(240,265);await waitText('Runde');
   await tap(50,344);await snap('21-geistschmiede');
