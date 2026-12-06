@@ -10,7 +10,7 @@ PUZZLES = [
     {"site":5,"title":"Roboter in der Schlange","labels":["Pieps","Rost","Klick","Bumm"],"slots":["1","2","3","4"],"clues":[["Bumm steht ganz rechts.","at",4,4],["Pieps steht direkt links von Klick.","right",3,1],["Rost steht nicht ganz links.","not_at",2,1]]},
     {"site":5,"title":"Roboter mit Zubehör","labels":["Besen","Hupe","Löffel","Hut"],"slots":["Blech","Klick","Pieps","Rost"],"clues":[["Klick hat die Hupe.","at",2,2],["Rost hat keinen Besen.","not_at",1,4],["Blech hat keinen Hut.","not_at",4,1],["Rost hat keinen Hut.","not_at",4,4]]},
     {"site":6,"title":"Monster im Schlafanzug","labels":["Müffel","Zottel","Knorz"],"slots":["1","2","3"],"clues":[["Knorz schläft direkt nach Müffel ein.","right",3,1],["Zottel schläft nicht zuerst ein.","not_at",2,1]]},
-    {"site":6,"title":"Monster-Schlafkonzert","labels":["Schmatz","Pups","Brumm","Knurr"],"slots":["1","2","3","4"],"clues":[["Knurr schläft zuerst ein.","at",4,1],["Pups schläft direkt nach Brumm ein.","right",2,3],["Schmatz schläft nicht direkt nach Knurr ein.","not_next",1,4]]},
+    {"site":6,"title":"Monster-Schlafkonzert","labels":["Schmatz","Pups","Brumm","Knurr"],"slots":["1","2","3","4"],"clues":[["Knurr schläft zuerst ein.","at",4,1],["Pups schläft direkt nach Brumm ein.","right",2,3],["Schmatz schläft weder direkt vor noch nach Knurr ein.","not_next",1,4]]},
     {"site":20,"title":"Tränke gegen Schluckauf","labels":["Blau","Lila","Rot","Grün"],"slots":["1","2","3","4"],"clues":[["Grün steht ganz rechts.","at",4,4],["Rot steht unmittelbar rechts von Lila.","right",3,2],["Blau steht nicht ganz links.","not_at",1,1]]},
     {"site":20,"title":"Piraten und ihre Beute","labels":["Socke","Krone","Käse","Gold"],"slots":["Käpt'n","Mops","Kralle","Bart"],"clues":[["Bart hat das Gold.","at",4,4],["Kralle hat keine Socke.","not_at",1,3],["Mops hat die Krone.","at",2,2]]},
     {"site":24,"title":"Ufo-Parkplatz","labels":["Ufo","Rakete","Toaster"],"slots":["Zorg","Blim","Mup"],"clues":[["Zorg hat keinen fliegenden Toaster.","not_at",3,1],["Blim besitzt das Ufo.","at",1,2]]},
@@ -54,7 +54,9 @@ def append_tasks(tasks, pools, question):
         site = puzzle["site"]
         assert 3 <= site <= 30
         task_id = len(tasks)+1
-        spoken = puzzle["title"] + ". Tippe zwei Karten an, um sie zu tauschen. " + " ".join(c[0] for c in puzzle["clues"])
+        instruction = ("Ordne von links nach rechts. " if puzzle["slots"][0].isdigit() else
+                       "Jede Figur bekommt genau eine Karte. ")
+        spoken = puzzle["title"] + ". " + instruction + "Tippe zwei Karten an, um sie zu tauschen. " + " ".join(c[0] for c in puzzle["clues"])
         # Uniform task IDs and audio keys for the existing rotation. These
         # placeholder options are never presented; no answer key is used.
         tasks.append(question(puzzle["title"], ["A","B","C"], 1,

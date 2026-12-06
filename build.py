@@ -578,8 +578,15 @@ def logical_card(i):
         for j,label in enumerate(puzzle["labels"],1):
             for selected in (0,1):
                 body=rect(2,2,96,60,"#ead18d" if selected else PAPER,9,"#a76c2b" if selected else INK,3 if selected else 1.5)
-                body+=text(50,27,label,min(16, 86/max(1,len(label)*.57)),INK,700)
-                body+=text(50,46,"gewählt" if selected else "tauschen",11,INK)
+                colors={"Grün":"#66a578","Rot":"#ce6662","Gelb":"#e7bb55","Blau":"#6c9ccc","Lila":"#a68ac8"}
+                if label in colors and puzzle["title"]=="Verrückte Häuserstraße":
+                    body+=path("M34 22L50 9L66 22Z",colors[label],INK,1.3)+rect(37,22,26,15,colors[label],1,INK,1.2)+rect(48,28,6,9,PAPER,1,INK,.7)
+                elif label in colors and puzzle["title"]=="Tränke gegen Schluckauf":
+                    body+=path("M45 10H55V20L65 32Q65 37 60 38H40Q35 37 35 32L45 20Z",colors[label],INK,1.4)+rect(44,8,12,5,"#b38b5d",1,INK,.8)
+                else:
+                    body+=circle(50,18,8,"#b1c69b" if not selected else GOLD,INK,.8)
+                    body+=path("M46 18l3 3 6 -6","none",INK,1.4)
+                body+=text(50,53,label,min(16,86/max(1,len(label)*.57)),INK,700)
                 cs.append(costume(f"L{task}-{j}-{selected}",100,64,body))
     def card_name(selected):
         return q.join("L",q.join(q.v("Aufgabe"),q.join("-",q.join(q.item("LogikReihe",i),"-"+str(selected)))))
@@ -720,7 +727,8 @@ for task,(puzzle,_) in LOGICALS.items():
     for j,clue in enumerate(puzzle["clues"],1):
         label=f"{j}. {clue[0]}"
         body+=text(25,65+j*21,label,min(15,430/max(1,len(label)*.56)),INK,500,"start")
-    body+=text(240,166,"Zwei Karten antippen = tauschen",13,INK,700)
+    instruction="Von links nach rechts · Zwei Karten antippen" if puzzle["slots"][0].isdigit() else "Jede Figur hat eine Karte · Zwei Karten antippen"
+    body+=text(240,166,instruction,13,INK,700)
     for j,label in enumerate(puzzle["slots"]):
         x=240+(j-(n-1)/2)*110
         body+=text(x,188,label,15,INK,700)
