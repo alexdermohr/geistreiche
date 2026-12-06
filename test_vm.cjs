@@ -18,6 +18,20 @@ async function game(hotseat,reader,school=false){
   }
   const stage=rt.getTargetForStage(),vars=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
   const get=n=>vars[n].value;
+  // Every site and both reading profiles have distinct, valid task IDs.
+  const pools=get('Aufgabenpool').map(Number), offsets=get('Aufgabenoffset').map(Number), counts=get('Aufgabenzahl').map(Number);
+  assert.equal(counts.length,60);assert.equal(offsets.length,60);
+  let readerTotal=0;
+  for(let slot=0;slot<60;slot++){
+    const count=counts[slot], start=offsets[slot]-1, ids=pools.slice(start,start+count);
+    assert(count >= (slot%2===0?3:2),'Too few tasks at slot '+slot);
+    assert.equal(new Set(ids).size,count);
+    assert(ids.every(id=>id>=1&&id<=get('Loesung').length));
+    assert.equal(start,slot===0?0:offsets[slot-1]-1+counts[slot-1]);
+    if(slot%2===0)readerTotal+=count;
+  }
+  assert.equal(pools.length,offsets[59]-1+counts[59]);
+  assert(readerTotal>=90);
   const wait=async(f,ms=12000)=>{let end=Date.now()+ms;while(Date.now()<end){if(f())return;await sleep(10)}throw Error('timeout '+get('Phase')+' actor='+get('Spieler')+' click='+get('Klick')+' action='+get('Aktion'))};
   const phase=s=>wait(()=>get('Phase')===s);
   const click=async n=>{let t=rt.targets.find(t=>t.getName()===n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
@@ -133,7 +147,9 @@ async function game(hotseat,reader,school=false){
   }
   if(hotseat&&school==='humor'){
     const ids=[];
-    for(let i=0;i<5;i++){
+    const libraryCount=counts[6];
+    const expected=pools.slice(offsets[6]-1,offsets[6]-1+libraryCount);
+    for(let i=0;i<=libraryCount;i++){
       await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
       const id=Number(get('Aufgabe'));ids.push(id);
       await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');
@@ -141,10 +157,10 @@ async function game(hotseat,reader,school=false){
       await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
       await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
     }
-    assert.equal(new Set(ids.slice(0,4)).size,4);assert.equal(ids[4],ids[0]);
+    assert.deepEqual(ids,[...expected,expected[0]]);assert.equal(new Set(ids.slice(0,libraryCount)).size,libraryCount);
     assert.deepEqual([get('Option1')[ids[2]-1],get('Option2')[ids[2]-1],get('Option3')[ids[2]-1]],['Hunt','Hund','Hond']);
     assert.equal(Number(get('Versuche')[30+3]),0);
-    console.log('PASS four native reader variants with authored riddles and per-player cycle');return;
+    console.log('PASS complete native library rotation with authored riddles and per-player cycle');return;
   }
   if(school){
     assert.equal(Number(get('Rundenlimit')),4);assert.equal(Number(get('Schulmission')),1);

@@ -38,3 +38,7 @@ Das Projekt ist eine gewöhnliche Scratch-3-SB3 ohne Erweiterungen. Öffne den C
 Toms 22 humorvolle Quizfragen rotieren an passenden Lernorten nach den vorhandenen Leseraufgaben; Lösungen und fachliche Erklärungen bleiben erhalten. Die Muffinbank erhält das Gänsefest-Motiv. Die drei weiteren alten Muffinrunden (Gänsealarm, Muffin-Murks, Gänsepost) werden nicht als Altcontroller wieder eingeführt. Sie bleiben Ideen für spätere eigenständige Lernhandlungen.
 
 Die Rätselwerkstatt 2.0 überarbeitet zusätzlich 36 bestehende Leseraufgaben; die 22 Varianten aus 0.1 bleiben in der Aufgabenrotation erhalten.
+
+### Rätselvielfalt 3.0
+
+Zwei neue, ortsbezogene Leser-Rätsel für jeden der 30 Kartenorte (28 Lernstätten und zwei Burgen). Jede Leserrotation enthält mindestens drei verschiedene Herausforderungen, einschließlich der nativen Muffin- und Gansenaufgabe bei ihrem ersten Besuch; die Einsteigerrotation enthält mindestens zwei. Pro Spieler und Ort wird bis zum Ende der jeweiligen Aufgabenbank ohne Wiederholung rotiert. Ein Leser-Rätsel aus einer anderen Stätte wird nicht mehr als Ersatz für die eigene Aufgabenbank verwendet. Die neuen Aufgaben kombinieren Sachrechnen, Größen, Geometrie, Rechtschreibung, Textverständnis, Logik, Natur und Technik; mit kurzen Hilfen und Erklärungen. 
