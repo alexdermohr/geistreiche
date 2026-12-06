@@ -39,3 +39,9 @@ Die Rätselwerkstatt 2.0 überarbeitet zusätzlich 36 bestehende Leseraufgaben; 
 ### Rätselvielfalt 3.0
 
 Zwei neue, ortsbezogene Leser-Rätsel für jeden der 30 Kartenorte (28 Lernstätten und zwei Burgen). Jede Leserrotation enthält mindestens drei verschiedene Herausforderungen, einschließlich der nativen Muffin- und Gansenaufgabe bei ihrem ersten Besuch; die Einsteigerrotation enthält mindestens zwei. Pro Spieler und Ort wird bis zum Ende der jeweiligen Aufgabenbank ohne Wiederholung rotiert. Ein Leser-Rätsel aus einer anderen Stätte wird nicht mehr als Ersatz für die eigene Aufgabenbank verwendet. Die neuen Aufgaben kombinieren Sachrechnen, Größen, Geometrie, Rechtschreibung, Textverständnis, Logik, Natur und Technik; mit kurzen Hilfen und Erklärungen. 
+
+### Logicals 1.0
+
+Zwölf neue, eindeutig geprüfte Reihenfolge- und Zuordnungsrätsel in Bibliothek, Runenwerk, Wortdorf, Rätselhöhle, Kartenwald und Märcheneck, je zwei zusätzliche Varianten in der bestehenden Leserrotation. Zwei Karten antippen, um sie zu tauschen; die obere Zeile benennt die Position oder die Figur. Prüfen und Tipp markieren bei einem Fehler die erste verletzte Regel, ohne die Lösung zu verraten. Bei korrekter Zuordnung ermöglicht Prüfen die reguläre Eroberung einschließlich Schutzgeist. Die Blume kann ohne Verlust der Zuordnung geöffnet werden. Brokkolbert testet unabhängig gemischte Kandidaten anhand derselben Hinweise. Keine zweite Engine oder Auswahl vorgefertigter Reihenfolgen. 
+
+Daten- und Eindeutigkeitstests: `python3 -m unittest test_logicals`; nativer Test: `node test_vm.cjs logical`. Die 3–4 Karten sind der Einstieg; mehrdimensionale Einsteinraster und Ausschlussmarkierungen folgen später.
