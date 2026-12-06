@@ -92,11 +92,11 @@ def practice(g, first_round=1, last_round=4, return_to_bag=True):
         b.iff(both(eq('MuffinRunde',4),not_(eq('MuffinVoll',v('MuffinSoll')))),[b.set('MuffinPassform',0)]),
         b.change('LernVersuche',1),
         b.iff(eq('MuffinFehler',1),[b.set('MuffinMeldung','Prüfe die Gesamtmenge.')],[
-            b.iff(b.gt(remaining(),v('MuffinRestSoll')),[b.set('MuffinMeldung','Noch zu viel im Vorrat.')],[
-                b.iff(b.lt(remaining(),v('MuffinRestSoll')),[b.set('MuffinMeldung','Lege den Rest zurück.')],[
+            b.iff(b.gt(remaining(),v('MuffinRestSoll')),[b.set('MuffinMeldung','Noch zu viel im Vorrat. Gänse warten!')],[
+                b.iff(b.lt(remaining(),v('MuffinRestSoll')),[b.set('MuffinMeldung','Lege den Rest zurück. Nicht stopfen!')],[
                     b.iff(eq('MuffinPassform',0),[
                         b.iff(eq('MuffinRunde',4),[b.set('MuffinMeldung','Nur volle Packungen zählen.')],
-                            [b.set('MuffinMeldung','Vergleiche die Körbe.')])
+                            [b.set('MuffinMeldung','Vergleiche die Körbe. Gänse zählen nach!')])
                     ],[b.set('AntwortOK',1),b.change('LernRichtig',1),
                         b.set('MuffinMeldung',join(v('MuffinGesamt'),' = ',v('MuffinTeiler'),' × ',v('MuffinSoll'),' + ',v('MuffinRestSoll')))])
                 ])
@@ -113,22 +113,22 @@ def practice(g, first_round=1, last_round=4, return_to_bag=True):
             b.set('MuffinKorbzahl',v('MuffinGruppen')),b.set('MuffinTeiler',v('MuffinGruppen')),
             b.set('MuffinGesamt',b.times(v('MuffinGruppen'),v('MuffinJe'))),
             b.iff(eq('MuffinRunde',1),[
-                b.set('MuffinAuftrag',join('1/4: ',v('MuffinGruppen'),' Körbe mit je ',v('MuffinJe'),'.')),
-                b.set('MuffinInfo','Bilde gleich große Gruppen.')
+                b.set('MuffinAuftrag',join('1/4 Gänsefest: ',v('MuffinGruppen'),' Körbe mit je ',v('MuffinJe'),'.')),
+                b.set('MuffinInfo','Gänse zählen nach: alle Körbe gleich!')
             ]),
             b.iff(eq('MuffinRunde',2),[
-                b.set('MuffinAuftrag',join('2/4: Verteile ',v('MuffinGesamt'),' gerecht.')),
-                b.set('MuffinInfo',join('Auf ',v('MuffinGruppen'),' Körbe. Wie viele je Korb?'))
+                b.set('MuffinAuftrag',join('2/4 Gänsealarm: Verteile ',v('MuffinGesamt'),' fair.')),
+                b.set('MuffinInfo',join('Auf ',v('MuffinGruppen'),' Körbe. Keine Gans kriegt mehr!'))
             ]),
             b.iff(eq('MuffinRunde',3),[
                 b.change('MuffinGesamt',b.minus(v('MuffinGruppen'),1)),
-                b.set('MuffinAuftrag',join('3/4: Verteile ',v('MuffinGesamt'),' gerecht.')),
-                b.set('MuffinInfo','Ganze Muffins. Was bleibt übrig?')
+                b.set('MuffinAuftrag',join('3/4 Muffin-Murks: Verteile ',v('MuffinGesamt'),' fair.')),
+                b.set('MuffinInfo','Ganze Muffins! Was bleibt im Vorrat?')
             ]),
             b.iff(eq('MuffinRunde',4),[
                 b.set('MuffinKorbzahl',4),b.set('MuffinTeiler',v('MuffinJe')),
                 b.set('MuffinGesamt',b.plus(b.times(3,v('MuffinJe')),b.minus(v('MuffinGruppen'),1))),
-                b.set('MuffinAuftrag',join('4/4: Packe je ',v('MuffinTeiler'),' in eine Box.')),
+                b.set('MuffinAuftrag',join('4/4 Gänsepost: Packe je ',v('MuffinTeiler'),' pro Box.')),
                 b.set('MuffinInfo',join(v('MuffinGesamt'),' Muffins. Wie viele volle Boxen?'))
             ]),
             b.set('MuffinSoll',b.floor(b.div(v('MuffinGesamt'),v('MuffinTeiler')))),
