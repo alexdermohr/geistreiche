@@ -219,6 +219,8 @@ for site,prompt,options,correct,feedback in HUMOR_VARIANTS:
     TASKS.append(question(wrap_riddle(prompt),options,correct,wrap_riddle(feedback),"Überlege, welche Antwort zur Frage passt.",prompt))
     TASK_POOLS[2*(site-1)].append(len(TASKS))
     AI_VARIANTS[len(TASKS)]=options[correct-1]
+from raetselvielfalt import expand as expand_site_riddles
+expand_site_riddles(TASKS, TASK_POOLS, AI_VARIANTS, SITE_TASKS, question, wrap_riddle)
 TASK_POOL=[];TASK_OFFSETS=[];TASK_COUNTS=[]
 for pool in TASK_POOLS:
     TASK_OFFSETS.append(len(TASK_POOL)+1)
@@ -519,10 +521,11 @@ def option_art(value):
     if value.startswith("shape:"):
         s=value[6:]
         return circle(56,41,26,BLUE,INK,2) if s=="circle" else rect(30,15,52,52,BLUE,4,INK,2) if s=="square" else path("M56 12L84 68H28Z",BLUE,INK,2)
-    if len(value)>12 and " " in value:
-        parts=value.split(" ",1)
-        return lines(56,35,"|".join(parts),14,20)
-    return text(56,47,value,25 if len(value)<6 else 15,INK,700)
+    if len(value)>12:
+        parts=textwrap.wrap(value,width=12,break_long_words=False,break_on_hyphens=False)
+        size=min(14, 176/max(len(p) for p in parts))
+        return lines(56,44-9*(len(parts)-1),"|".join(parts),size,18)
+    return text(56,47,value,25 if len(value)<6 else min(15,176/len(value)),INK,700)
 def answer_sprite(i):
     b=Blocks();cs=[]
     for k,t in enumerate(TASKS,1):
