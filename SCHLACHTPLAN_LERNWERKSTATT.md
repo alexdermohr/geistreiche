@@ -1,5 +1,5 @@
 # Geistreiche – Schlachtplan Lernwerkstatt (Entwurf)
-Zielgruppe primär Klasse 4, ca. 9–11. Eine native Scratch-Engine. Alex verantwortet Audio/Sprachbank und laufende UI/Geistschmiede-Integration; keine konkurrierenden Audioänderungen. Jede Stufe endet mit spielbarer, getesteter Integration. Keine Lernwirkung aus automatisierten Tests ableiten.
+Zielgruppe primär Klasse 4, ca. 9–11. Eine native Scratch-Engine. Die integrierte Fassung verzichtet auf Sprachbank und Lesemodus; UI und Geistschmiede bleiben gemeinsame Integrationsbereiche. Jede Stufe endet mit spielbarer, getesteter Integration. Keine Lernwirkung aus automatisierten Tests ableiten.
 
 ## 1. Honigwabe
 In diesem PR: zwölf Blüten, persönliche Wortfunde, Pflichtmitte, Fehlerkorrektur, keine doppelte Belohnung. Wörterbank ist kuratiert und erweiterbar; gültige nicht enthaltene Wörter nicht als falsch bezeichnen. Wortfamilien, Wortverwandlungen (MAUS–HAUS–HAUT–LAUT), Komposita als nächste eigene Aufgabenmechaniken; nicht mit beliebigen Blütenwortmengen vermischen. Wortbedeutungen ergänzen, ausgewählte seltene Wörter erklären; echte Wortlisten-Erprobung.
