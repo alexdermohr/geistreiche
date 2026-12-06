@@ -32,3 +32,7 @@ Tippe den Geist an. Wähle Rätsel, finde die richtige Zahl und stationiere ihn.
 
 ### Scratch-Lernwerkstatt
 Das Projekt ist eine gewöhnliche Scratch-3-SB3 ohne Erweiterungen. Öffne den Code einer der ersten acht Figuren. HALLO: einen eigenen Gruß schreiben. BEWEGUNG: x um 40 → 80 ändern. TANZ: Wiederhole 3 → 5 ändern. RÄTSEL: eine Zahl oder Rechenregel ändern und beide Antwortfälle testen. FRAGE: im Hotseat zweier lesender Kinder eine eigene Frage und kurze eindeutige Lösung schreiben, in Scratch eingeben und als Schutzgeist einsetzen. Keine Pflicht, alle Übungen vor dem ersten Schutzgeist zu absolvieren. Textfragegeister sind nicht für den Einzelspielermodus vorgesehen.
+
+### Rätselwerkstatt 0.1
+
+Toms 22 humorvolle Quizfragen rotieren an passenden Lernorten nach den vorhandenen Leseraufgaben; Lösungen und fachliche Erklärungen bleiben erhalten. Die Muffinbank erhält das Gänsefest-Motiv. Die drei weiteren alten Muffinrunden (Gänsealarm, Muffin-Murks, Gänsepost) werden nicht als Altcontroller wieder eingeführt. Sie bleiben Ideen für spätere eigenständige Lernhandlungen.

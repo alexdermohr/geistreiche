@@ -205,6 +205,26 @@ PAIR_EXTRA=[5,7,9,10,19,0,8,1,6,2,12,18,10,2,15,14,17,16,11,4]
 for other in PAIR_EXTRA:
     ALT_TASK.extend(SITE_TASKS[20+other*2:22+other*2])
 assert len(SITE_TASKS)==len(ALT_TASK)==2*N
+# Preserve both existing variants, then rotate in the authored reader riddles.
+# One flat native list and per-slot offsets/counts, with no second game engine.
+from raetselwerkstatt import HUMOR_VARIANTS
+import textwrap
+def wrap_riddle(text):
+    return "|".join(textwrap.wrap(text, width=40, break_long_words=False, break_on_hyphens=False))
+TASK_POOLS=[[a,c] if a!=c else [a] for a,c in zip(SITE_TASKS,ALT_TASK)]
+for site,prompt,options,correct,feedback in HUMOR_VARIANTS:
+    assert 3<=site<=N and site not in (3,8)
+    TASKS.append(question(wrap_riddle(prompt),options,correct,wrap_riddle(feedback),"Überlege, welche Antwort zur Frage passt.",prompt))
+    TASK_POOLS[2*(site-1)].append(len(TASKS))
+    AI_VARIANTS[len(TASKS)]=options[correct-1]
+TASK_POOL=[];TASK_OFFSETS=[];TASK_COUNTS=[]
+for pool in TASK_POOLS:
+    TASK_OFFSETS.append(len(TASK_POOL)+1)
+    TASK_COUNTS.append(len(pool))
+    TASK_POOL.extend(pool)
+assert len(TASK_OFFSETS)==len(TASK_COUNTS)==2*N
+assert all(1<=n<=len(TASKS) for n in TASK_POOL)
+
 assert all(1<=t[2]<=len(t[1])==3 for t in TASKS)
 assert all(str(c) in t[1] for i,t in enumerate(TASKS,1) if (c:=AI_VARIANTS.get(i)) is not None)
 
@@ -214,7 +234,7 @@ assert all(set(w)<=set("EKARTNS") and "E" in w and len(w)>=3 for w in WORDS)
 VARS={"Phase":"Start","Klick":0,"Aktion":0,"AktionPhase":"Start","Spieler":1,"SetupSpieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Audio":"Start","Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","RueckAudio":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","LeserAktuell":1,"MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":16,"BasisAufgabe":0,"VersuchIndex":0,"Expeditionen":0,"GeistErweckt":0,"GeistA":0,"GeistB":0,"GeistArt":0,"GeistErwartet":0,"GeistSoll":0,"GeistAntwortZahl":0,"GeistProgramOK":0,"GeistTestRichtig":0,"GeistTestFalsch":0,"GeistFrage":"","GeistMeldung":"","GeistWahl1":0,"GeistWahl2":0,"GeistWahl3":0,"GeistRichtig":0,"GeistLetzterZug":0,"GeistTextfrage":"","GeistTextloesung":"","GeistUebung":0}
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Leser":[1,1],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
-       "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Basisaufgaben":SITE_TASKS,"Alternativaufgabe":ALT_TASK,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
+       "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Anfangswoerter":sorted(set(EARLY)),"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
 MID={n:"m_"+n for n in ("render","reise","voice","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_erwacht","geist_textprogramm","geist_textpruefen")}
@@ -597,7 +617,7 @@ BACKS=[
  backdrop("Ende 2",panel("Krawallkamm gewinnt!","Das rote Reich erhält die Wissenskrone.")+circle(240,190,43,RED,INK,2)+path("M210 206L206 172L226 187L240 166L254 187L274 172L270 206Z",GOLD,INK,2)),
  backdrop("Ende 3",panel("Unentschieden","Beide Reiche teilen sich die Wissenskrone.")+circle(218,190,36,BLUE,INK,2)+circle(262,190,36,RED,INK,2)+path("M218 206L214 172L230 187L240 166L250 187L266 172L262 206Z",GOLD,INK,2)),
  backdrop("Brief",panel("Eine Lernstätte ruft","Starte die Herausforderung oder kehre zurück.")),
- backdrop("Muffins",panel("Muffinbank","Verteile 12 Muffins gerecht auf drei Körbe.|Tippe auf die Körbe. Mit minus nimmst du einen zurück.")),
+ backdrop("Muffins",panel("Muffinbank · Gänsefest","12 Muffins für drei hungrige Gänse.|Verteile gerecht. Mit minus nimmst du einen zurück.")),
  backdrop("Gans",panel("Paketgansenpost","Bringe die Gans zum Ziel. Umgehe den Felsen.")+
      "".join(rect(51+x*58,88+y*54,57,53,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))+
      path("M170 191L184 151L204 148L224 191Z","#929487",INK,2)+text(196,187,"X",15,"white",700)+
@@ -716,9 +736,9 @@ def begin_task():
         b.until(b.eq(v("Temp"),v("Startort")),[b.add("Route",v("Temp")),setv("Temp",item("Eltern",v("Temp")))]),
         setv("Phase","Reise"),*show("Karte"),b.send("reise"),
         setv("BasisAufgabe",b.minus(b.times(v("Ziel"),2),item("Leser",v("Spieler")))),
-        setv("Aufgabe",item("Basisaufgaben",v("BasisAufgabe"))),
         setv("VersuchIndex",b.plus(b.times(b.minus(v("Spieler"),1),N),v("Ziel"))),
-        b.iff(b.eq(item("Versuche",v("VersuchIndex")),1),[setv("Aufgabe",item("Alternativaufgabe",v("BasisAufgabe"))),b.replace("Versuche",v("VersuchIndex"),0)],[b.replace("Versuche",v("VersuchIndex"),1)]),
+        setv("Aufgabe",item("Aufgabenpool",b.plus(item("Aufgabenoffset",v("BasisAufgabe")),item("Versuche",v("VersuchIndex"))))),
+        b.replace("Versuche",v("VersuchIndex"),b.rep("operator_mod",NUM1=b.plus(item("Versuche",v("VersuchIndex")),1),NUM2=item("Aufgabenzahl",v("BasisAufgabe")))),
         b.iff(eq("Spieler",1),[b.change("Expeditionen",1)]),
         setv("Hinweis",""),setv("HinweisGenutzt",0),*task_scene()]
 def guardian_expected():
@@ -988,8 +1008,8 @@ VOICE={"Start":"Willkommen in Geistreiche. Kannst du schon lesen? Tippe links, w
        "Uebergabe":"Der andere Spieler ist dran. Gib das Gerät weiter.",
        "Blume":"Buchstabiene. Tippe auf die Buchstaben. Bilde ein Wort und sammle Honig.",
        "Gegnerwahl":"Wähle die Stärke von Brokkolbert. Links leicht, in der Mitte normal, rechts knifflig.",
-       "Muffins":"Verteile zwölf Muffins gerecht auf drei Körbe. Tippe auf einen Korb, um einen Muffin hineinzulegen. Mit minus nimmst du einen heraus.",
-       "Muffins erneut":"Schau, ob alle Körbe gleich voll sind und keine Muffins übrig sind.",
+       "Muffins":"Gänsefest! Zwölf Muffins für drei hungrige Gänse. Verteile gerecht auf drei Körbe. Tippe auf einen Korb, um einen Muffin hineinzulegen. Mit minus nimmst du einen heraus.",
+       "Muffins erneut":"Gänse zählen nach! Schau, ob alle Körbe gleich voll sind und keine Muffins übrig sind.",
        "Muffins Erfolg":"Geschafft. Alle drei Körbe sind gleich voll.",
        "Gans":"Bringe die Gans zur Fahne. Umgehe den Felsen. Steuere mit den Pfeilen, oder teste das Programm der Gans.",
        "Gans erneut":"Die Gans ist noch nicht am Ziel. Versuche einen anderen Weg.",
@@ -1000,8 +1020,8 @@ for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
     VOICE["Brief "+str(i)]=node[0]+". "+title+". "+desc+" Tippe auf Start, um die Herausforderung zu beginnen."
 for i,t in enumerate(TASKS,1):
     VOICE["Aufgabe "+str(i)]=t[5]
-    VOICE["Richtig "+str(i)]="Geschafft. "+t[3]
-    VOICE["Falsch "+str(i)]="Noch nicht gelöst. "+t[3]
+    VOICE["Richtig "+str(i)]="Geschafft. "+t[3].replace("|"," ")
+    VOICE["Falsch "+str(i)]="Noch nicht gelöst. "+t[3].replace("|"," ")
 VOICE.update({"Buchstabe M":"M wie Maus.", "Buchstabe A":"A wie Affe.", "Buchstabe L":"L wie Lama.",
               "Buchstabe O":"O wie Oma.", "Buchstabe I":"I wie Igel.",
               "Wort erneut":"Probiere ein anderes Wort."})
