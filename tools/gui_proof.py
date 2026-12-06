@@ -49,25 +49,29 @@ with sync_playwright() as pw:
         img.thumbnail((600,450))
         img.save(OUT/(name+".jpg"),quality=68,optimize=True)
         print(name, "stage", b, "text:", stage_text()[:1500].replace("\n"," | "), flush=True)
-    def color(expected, timeout=8000):
+    def color(expected, timeout=8000, x=9.6, y=36):
         end=time.monotonic()+timeout/1000
         e=tuple(bytes.fromhex(expected))
         while time.monotonic()<end:
             im=Image.open(io.BytesIO(page.screenshot(clip=box()))).convert("RGB")
-            p=im.getpixel((int(im.width*.02),int(im.height*.10)))
+            p=im.getpixel((int(im.width*x/480),int(im.height*y/360)))
             if max(abs(x-y) for x,y in zip(p,e))<18:return
             page.wait_for_timeout(300)
         raise AssertionError(f"expected background {e}, observed {p}")
     try:
         page.goto(URL, wait_until="domcontentloaded",timeout=60000)
         box()
+        full=page.locator('img[alt="Enter full screen mode"]').first
+        if full.count() and full.is_visible():
+            full.click()
+            page.wait_for_timeout(500)
         flag=page.locator('img[class*="green-flag_green-flag"], img[title="Go"]').first
         flag.wait_for(state="visible",timeout=60000)
         flag.click()
-        page.wait_for_timeout(1700)
+        color("e5c27a",timeout=30000,x=35,y=240)
         snap("01-start")
         tap(131,247)
-        wait_text("Buchstabiene")
+        wait_text("Buchstabiene", timeout=25000)
         snap("02-intro")
         tap(384,329)
         wait_text("Runde")
