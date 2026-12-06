@@ -66,3 +66,6 @@ Der Einstieg erfolgt nach dem Prinzip Beobachten – Ausprobieren – Verändern
 
 ## Geistschmiede: native Scratch-Präsentation
 Das Hauptspiel und sämtliche Lernfiguren bleiben native Scratch 3; keine TurboWarp-Erweiterung. Erste Figuren: HALLO Blau/Rot, BEWEGUNG, TANZ, RÄTSEL Blau/Rot, FRAGE Blau/Rot. Beobachten, Vorhersagen, eine Änderung vornehmen, testen. Bewegungs- und Schleifenübungen sind freiwillig; der einfache Schutzgeist bleibt direkt erreichbar. Rechengeist ist in allen Modi einsetzbar. Ein eigener Textfragegeist mit editierbaren Frage-/Antwortblöcken und nativer Scratch-Eingabe ist nur im Hotseat zweier lesender Kinder einsetzbar; fachlich faire, eindeutige Antworten müssen die Kinder/Lehrkraft vereinbaren. Keine simulierte KI-Antwort auf beliebige Fragen. Die stationierte Frage bleibt unverändert, auch wenn die Vorlage später umprogrammiert wird. Alle Geister nutzen die gemeinsame Eroberungsregie.
+
+## Gemeinsamer nummerierter Geistschmiede-Codebereich
+Je Spieler eine Lernfigur mit sechs nummerierten nativen Skripten in zwei linken Spalten. Technische Ereignisregie steht rechts. Die Bühne verwendet dieselben Nummern. Beide Vorlagen bleiben getrennt editierbar; kein programmgesteuerter Editorwechsel.

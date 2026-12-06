@@ -27,3 +27,6 @@ Geistreiche.sb3 ist das einzige Hauptspiel. build.py erzeugt die vollständig na
 - Native Geistschmiede mit exponierten Begrüßungs-, Bewegungs-, Schleifen-, Rechen- und Fragefiguren; eigene Textfragegeister ausschließlich im lesenden Hotseat, native Scratch-Eingabe, gemeinsame Eroberungsregie. Keine TurboWarp-spezifischen Blöcke.
 
 - Offizieller Scratch-Webeditor: lokaler SB3-Import, Auswahl der ersten Lernfigur, sichtbarer Begrüßungsblock, tatsächliche Textänderung erfolgreich geprüft. Native VM: Bewegung 40→80, Schleife 3→5, eigener Textfragegeist mit veränderter Frage und Lösung, Testantwort, Stationierung und Eroberung bestanden.
+
+## Gemeinsamer nummerierter Geistschmiede-Codebereich
+Je Spieler eine Lernfigur mit sechs nummerierten nativen Skripten in zwei linken Spalten. Technische Ereignisregie steht rechts. Die Bühne verwendet dieselben Nummern. Beide Vorlagen bleiben getrennt editierbar; kein programmgesteuerter Editorwechsel.

@@ -8,7 +8,7 @@ Geistreiche.sb3 in Scratch 3 öffnen (Datei → Von deinem Computer laden) und d
 
 ## Geistschmiede und Schutzgeister
 
-Die Geistschmiede ist eine freiwillige Nebenquest über den Kartenknopf Schmiede. Der direkte Einsteigerweg: Geist antippen, kleines Rätsel lösen, an einer eigenen Stätte einsetzen. Der Lernweg führt in den normalen Scratch-Editor: HALLO (Begrüßung), BEWEGUNG (Schrittzahl), TANZ (Wiederholung), RÄTSEL (Rechenprogramm), FRAGE (eigene Frage und Lösung). Die relevanten Skripte stehen in den ersten acht Figuren. Jede Programmänderung kann unmittelbar getestet werden. Die Werkstatt prüft richtige und falsche Antworten; der gültige Aufgabenstand wird an einer eigenen unbewachten Stätte stationiert (höchstens eine Stationierung pro Zug). Besitzwechsel erst nach normaler Aufgabe und Schutzgeistaufgabe. Der Rechengeist ist in allen Modi verfügbar. Textfragegeister sind auf Hotseat mit zwei lesenden Kindern begrenzt; faire, eindeutige Fragen und akzeptierte Schreibweisen sind zu vereinbaren. Brokkolbert stationiert noch keine eigenen Geister. Keine TurboWarp-Erweiterung, kein zweiter Editor.
+Die Geistschmiede ist eine freiwillige Nebenquest. Der direkte Einsteigerweg: Geist antippen, kleines Rätsel lösen, an einer eigenen Stätte einsetzen. Für den Lernweg im normalen Scratch-Editor nur einmal die Figur GEISTSCHMIEDE Blau bzw. Rot wählen. Links stehen sechs nummerierte native Skripte: 1 Begrüßen, 2 Bewegen, 3 Tanzen, 4 Rechnen, 5 Eigene Frage, 6 Antwort prüfen. Die Bühne verwendet dieselben Nummern; technische Ereignisskripte stehen rechts abseits. Beide Spieler können ihre Vorlagen getrennt bearbeiten. Der Rechengeist ist in allen Modi verfügbar. Textfragegeister sind auf zwei lesende Kinder im Hotseat begrenzt. Stationierung höchstens einmal pro Zug an einer eigenen unbewachten Stätte; Eroberung erst nach normaler Aufgabe und Schutzgeistaufgabe.
 
 ## Entwicklung
 
@@ -27,11 +27,8 @@ Für den lokalen optionalen Desktop-Start: python3 tools/install.py (mit vorhand
 
 Die alte Spielengine und alle alten Tests sind aus dem aktiven Quellbaum entfernt. Historischer Quellstand: [legacy/geistreiche-20261206](https://github.com/alexdermohr/geistreiche/tree/legacy/geistreiche-20261206). Bytegenaue frühere Installationsartefakte: [legacy/installed-20261206](https://github.com/alexdermohr/geistreiche/tree/legacy/installed-20261206). Die neue Version ist das einzige Hauptspiel. Weitere Entwicklungsarbeiten folgen dem Masterplan.
 
-### Erster Einstieg in die Geistschmiede
-Tippe den Geist an. Wähle Rätsel, finde die richtige Zahl und stationiere ihn. Der Geist führt den falschen Testfall selbst vor. Code ändern ist freiwillig: Öffne im echten Scratch-Editor die Figur deines Schutzgeistes und ändere zunächst nur den lila Sage-Block oben in der HALLO-Figur. Teste deinen Geist erneut. Als nächsten Schritt kannst du in Meine Aufgabe die obere Grenze der ersten Zufallszahl (3 zu 4) ändern. Anschließend ausprobieren und beide Antworten testen. Die fertigen Aufgaben bleiben an ihren Stätten erhalten.
-
-### Scratch-Lernwerkstatt
-Das Projekt ist eine gewöhnliche Scratch-3-SB3 ohne Erweiterungen. Öffne den Code einer der ersten acht Figuren. HALLO: einen eigenen Gruß schreiben. BEWEGUNG: x um 40 → 80 ändern. TANZ: Wiederhole 3 → 5 ändern. RÄTSEL: eine Zahl oder Rechenregel ändern und beide Antwortfälle testen. FRAGE: im Hotseat zweier lesender Kinder eine eigene Frage und kurze eindeutige Lösung schreiben, in Scratch eingeben und als Schutzgeist einsetzen. Keine Pflicht, alle Übungen vor dem ersten Schutzgeist zu absolvieren. Textfragegeister sind nicht für den Einzelspielermodus vorgesehen.
+### Geistschmiede: die sechs Übungen
+Im Scratch-Editor links Code öffnen und eine der beiden ersten Figuren GEISTSCHMIEDE Blau oder Rot wählen. Nummer 1: Gruß verändern. Nummer 2: 40 → 80. Nummer 3: Wiederhole 3 → 5. Nummer 4: Zufallsgrenzen ändern und testen. Nummer 5: eine eigene Frage und Lösung im Hotseat erfinden. Nummer 6: die native Wenn-dann-sonst-Antwortprüfung untersuchen. Nicht alle Übungen sind vor dem ersten Schutzgeist erforderlich. Auf kleineren Bildschirmen mit der normalen Scratch-Minus-Schaltfläche herauszoomen. Keine Editorerweiterung.
 
 ### Rätselwerkstatt 0.1
 
