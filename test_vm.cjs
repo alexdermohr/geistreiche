@@ -239,6 +239,8 @@ async function game(hotseat,reader,school=false){
     assert(index>=0);get('Versuche')[3]=index;
     await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Logical');
     const beforeTurn=Number(get('Zug')), beforeOwner=Number(get('Besitz')[3]);
+    const learned=Number(get('Aufgabe'))-1, taskCount=get('Loesung').length;
+    assert.equal(Number(get('LernPruefungen')[learned]),0);
     const initial=get('LogikReihe').map(Number);assert.notDeepEqual(initial,[1,2,3,4]);
     await click('Logik prüfen');await wait(()=>Number(get('LogikFehler'))>0);
     assert.equal(get('Phase'),'Logical');assert.equal(Number(get('Zug')),beforeTurn);assert.equal(Number(get('Besitz')[3]),beforeOwner);
@@ -256,7 +258,12 @@ async function game(hotseat,reader,school=false){
     await click('Logik Tipp');await wait(()=>Number(get('LogikFehler'))===5);
     assert.equal(Number(get('Besitz')[3]),beforeOwner);
     await click('Logik prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[3]),1);
-    console.log('PASS native logical swaps, violated clue, retry, flower state, and conquest');return;
+    assert.equal(Number(get('LernPruefungen')[learned]),2);
+    assert.equal(Number(get('LernErfolge')[learned]),1);
+    assert.equal(Number(get('LernHilfen')[learned]),1);
+    assert.equal(Number(get('LernSelbst')[learned]),0);
+    assert.equal(Number(get('LernPruefungen')[taskCount+learned]),0);
+    console.log('PASS native logical swaps, violated clue, retry, flower state, conquest, and learning evidence');return;
   }
   if(hotseat&&school==='humor'){
     const ids=[];
