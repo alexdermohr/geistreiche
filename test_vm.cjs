@@ -348,11 +348,11 @@ async function game(hotseat,school=false){
     console.log('PASS 6000 charged bow routes, no increased worst-case coverage, situational alternative');
     // Verify the live native selection for each of the hard-role choices.
     const rnd=rt._primitives.operator_random;let pick=1;
-    rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&Number(a.TO)===3&&Number(get('DuellAktiv'))===1?pick:rnd(a,u);
+    rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&[3,4].includes(Number(a.TO))&&Number(get('DuellAktiv'))===1?pick:rnd(a,u);
     vars.GegnerStufe.value=3;
     for(let i=1;i<=3;i++){
       pick=i;vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
-      // This case checks the ordinary bank; red cannot buy magic here.
+      // Select ordinary bank entries 1–3 even when red learns free magic on its own turn.
       vars.Ausgeruestet.value[1]=0;
       vars.GegnerLetztesZiel.value=0;await refresh();
       await click(dest(5));await phase('DuellPlan');assert.deepEqual(get('DuellPlanRot').map(Number),bank[[0,4,5][i-1]]);
@@ -1291,10 +1291,11 @@ async function game(hotseat,school=false){
       await click('Nächster Zug');await handoff();
     };
     await capture(19);await pass();await capture(5);await pass();
-    // A formerly legal multi-edge transit through our own territory is now impossible.
+    // Two owned free edges are legal; a two-edge path through neutral territory is not.
     assert.equal(Number(get('Ort')[0]),5);
     const turn=Number(get('Zug'));
-    await click(dest(1));await sleep(180);assert.equal(get('Phase'),'Karte');assert.equal(Number(get('Ort')[0]),5);
+    assert.equal(Number(get('Eltern')[0]),19);assert.equal(Number(get('Eltern')[10]),0);
+    await click(dest(11));await sleep(180);assert.equal(get('Phase'),'Karte');assert.equal(Number(get('Ort')[0]),5);
     assert.equal(Number(get('Zug')),turn);
     // Word/flower interaction never grants a second movement or uses a turn.
     await click('Karte Blume');await phase('Blume');await click('Zurück');await phase('Karte');assert.equal(Number(get('Zug')),turn);
@@ -1310,7 +1311,7 @@ async function game(hotseat,school=false){
     await click('Antwort '+(Number(get('Loesung')[Number(get('Aufgabe'))-1])%3+1));await phase('Feedback');
     assert.equal(Number(get('Ort')[0]),1);await click('Nächster Zug');await handoff();
     assert.equal(Number(get('Zug')),before+1);
-    console.log('PASS exactly one neighboring edge per turn; owned moves, distant rejection, double-click, flower, cancellation and failure');return;
+    console.log('PASS one destination per turn; legal owned transit, distant rejection, double-click, flower, cancellation and failure');return;
   }
   if(hotseat&&school==='logical'){
     // Set up the first logical rotation slot, then use only actual sprite clicks.
