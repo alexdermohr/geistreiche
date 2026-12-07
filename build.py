@@ -220,7 +220,7 @@ LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
 MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm")}
 SERIAL=0
 class Blocks:
-    def __init__(self):self.d={};self.comments={}
+    def __init__(self):self.d={};self.comments={};self.parameters={}
     def new(self,op,inputs=None,fields=None,shadow=False):
         global SERIAL
         SERIAL+=1; k="b"+str(SERIAL)
@@ -295,19 +295,31 @@ class Blocks:
     def glide(self,x,y):return self.new("motion_glidesecstoxy",{"SECS":.18,"X":x,"Y":y})
     def monitor(self,n,on):return self.new("data_showvariable" if on else "data_hidevariable",fields={"VARIABLE":[n,VID[n]]})
     def say(self,s):return self.new("looks_say",{"MESSAGE":s})
-    def procedure(self,name,items,x=40,y=40):
+    def arg(self,name,boolean=False):
+        k=self.new("argument_reporter_boolean" if boolean else "argument_reporter_string_number",fields={"VALUE":[name,None]})
+        return ("bool" if boolean else "rep",k)
+    def procedure(self,name,items,x=40,y=40,params=()):
         d=self.new("procedures_definition")
         proto=self.new("procedures_prototype",shadow=True)
         self.d[proto]["parent"]=d
-        self.d[proto]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":"[]","argumentnames":"[]","argumentdefaults":"[]","warp":"false"}
+        ids=[proto+"_arg"+str(i) for i in range(len(params))]
+        assert name.count("%s")+name.count("%b")==len(params)
+        self.parameters[name]=ids
+        for aid,(label,boolean) in zip(ids,params):
+            arg=self.new("argument_reporter_boolean" if boolean else "argument_reporter_string_number",fields={"VALUE":[label,None]},shadow=True)
+            self.d[arg]["parent"]=proto
+            self.d[proto]["inputs"][aid]=[1,arg]
+        self.d[proto]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":json.dumps(ids),"argumentnames":json.dumps([label for label,_ in params],ensure_ascii=False),"argumentdefaults":json.dumps([False if boolean else "" for _,boolean in params]),"warp":"false"}
         self.d[d]["inputs"]={"custom_block":[1,proto]}
         self.d[d].update(topLevel=True,x=x,y=y)
         first=self.seq(*items)
         if first:self.d[d]["next"]=first;self.d[first]["parent"]=d
         return d
-    def call(self,name):
-        k=self.new("procedures_call")
-        self.d[k]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":"[]","warp":"false"}
+    def call(self,name,*values):
+        ids=self.parameters.get(name,[])
+        assert len(ids)==len(values),(name,values)
+        k=self.new("procedures_call",dict(zip(ids,values)))
+        self.d[k]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":json.dumps(ids),"warp":"false"}
         return k
 def sprite(name,blocks,cs,x=0,y=0,visible=False,sounds=None,layer=1):
     return dict(isStage=False,name=name,variables={},lists={},broadcasts={},blocks=blocks.d,comments=blocks.comments,currentCostume=0,costumes=cs,sounds=sounds or [],volume=100,layerOrder=layer,visible=visible,x=x,y=y,size=100,direction=90,draggable=False,rotationStyle="don't rotate")
@@ -831,13 +843,18 @@ def setv(n,a):return b.set(n,a)
 def item(n,i):return b.item(n,i)
 def p(*names):return phase(b,*names,internal=True)
 def eq(n,a):return b.eq(v(n),a)
-def show(scene):
-    # The internal Phase still drives the native task and guardian checks.
-    # Only public map/outcome scenes may reach the backdrop during a bot turn.
-    return [b.iff(b.either(eq("GegnerAnzeige",0),p("Karte","Reise","Ende")),
-                  [b.back(scene),b.send("render")])]
+# Parameters are real native Scratch custom-block inputs, not shared temporary variables.
+SHOW="Szene zeigen %s"
+SCREEN="Phase öffnen %s mit Szene %s"
+native_routines.append(b.procedure(SHOW,[
+    b.iff(b.either(eq("GegnerAnzeige",0),p("Karte","Reise","Ende")),
+          [b.back(b.arg("Szene")),b.send("render")])],24,24,params=(("Szene",False),)))
+def show(scene):return [b.call(SHOW,scene)]
+native_routines.append(b.procedure(SCREEN,[
+    setv("Klick",0),setv("Phase",b.arg("Phase")),*show(b.arg("Szene"))],
+    24,24,params=(("Phase",False),("Szene",False))))
 def screen(phase_name,scene=None):
-    return [setv("Klick",0),setv("Phase",phase_name),*show(scene or phase_name)]
+    return [b.call(SCREEN,phase_name,scene if scene is not None else phase_name)]
 @native_routine("Besitz zählen")
 def scores():
     return [setv("Blau",0),setv("Rot",0),setv("I",3),b.repeat(N-2,[
@@ -1022,9 +1039,10 @@ def guard_challenge():
                 setv("GeistTextfrage",item("GeistFrageAmOrt",v("Ziel"))),setv("GeistTextloesung",item("GeistLoesungAmOrt",v("Ziel"))),
                 *screen("GeistTextDuell")],
                 [b.iff(entgeistert(b,lambda:v("Ziel")),repair_begin(),[*guardian_question(),*screen("GeistDuell")])])]
-def settle(ok,success,failure):
+SETTLE="Ergebnis %b Erfolgsszene %s Fehlerszene %s"
+def settle_body():
     return [setv("Richtig",0),setv("Andere",b.minus(3,v("Spieler"))),
-        b.iff(ok,[
+        b.iff(b.arg("Erfolg",True),[
             setv("Richtig",1),
             b.iff(b.both(eq("Hotseat",0),b.gt(v("Ziel"),2)),[
                 b.iff(eq("Spieler",2),[setv("WeltWandel","Entgeistert")],
@@ -1035,9 +1053,11 @@ def settle(ok,success,failure):
             # until its next ordinary one-edge move (or the castle victory).
             b.iff(b.eq(v("Ziel"),v("Andere")),[setv("Sieg",v("Spieler"))])]),
         *scores(),setv("Phase","Feedback"),
-        b.iff(eq("Richtig",1),success,failure)]
+        b.iff(eq("Richtig",1),show(b.arg("Erfolgsszene")),show(b.arg("Fehlerszene")))]
+native_routines.append(b.procedure(SETTLE,settle_body(),24,24,params=(("Erfolg",True),("Erfolgsszene",False),("Fehlerszene",False))))
+def settle(ok,success,failure):return [b.call(SETTLE,ok,success,failure)]
 def guard_answer(i):
-    return settle(eq("GeistRichtig",i),show("GeistErfolg"),show("GeistAbwehr"))
+    return settle(eq("GeistRichtig",i),"GeistErfolg","GeistAbwehr")
 def learning_index():
     return b.plus(b.times(b.minus(v("Spieler"),1),len(TASKS)),v("Aufgabe"))
 def learning_inc(name):
@@ -1048,15 +1068,20 @@ def learning_check(success):
         *([learning_inc("LernErfolge"),b.iff(b.both(eq("LernFehlerAktuell",0),eq("LernHilfeAktuell",0)),[learning_inc("LernSelbst")])] if success else [setv("LernFehlerAktuell",1)])])]
 def learning_hint():
     return [b.iff(b.both(ishuman(b),eq("LernHilfeAktuell",0)),[setv("LernHilfeAktuell",1),learning_inc("LernHilfen")])]
+ANSWER="Aufgabe auswerten %b Erfolg %s Fehler %s Versuch zählen %b"
+def answer_body():
+    return [b.iff(b.arg("Richtig",True),[
+        *learning_check(True),
+        b.iff(b.gt(item("GeistArtAmOrt",v("Ziel")),0),guard_challenge(),
+              settle(b.eq(1,1),b.arg("Erfolg"),b.arg("Fehler")))],
+        [b.iff(b.arg("Versuch zählen",True),learning_check(False)),
+         *settle(b.eq(1,0),"GeistErfolg",b.arg("Fehler"))])]
+native_routines.append(b.procedure(ANSWER,answer_body(),24,24,params=(("Richtig",True),("Erfolg",False),("Fehler",False),("Versuch zählen",True))))
 def answer(ok=None,action_name=None,record=True):
     if ok is None:ok=b.eq(v("Antwort"),item("Loesung",v("Aufgabe")))
-    success=show(action_name+" Erfolg") if action_name else show(b.join("Richtig ",v("Aufgabe")))
-    failure=show(action_name+" Abbruch") if action_name else show(b.join("Falsch ",v("Aufgabe")))
-    # Reporter objects must not be shared by multiple native block inputs.
-    return [b.iff(ok,[
-        *learning_check(True),
-        b.iff(b.gt(item("GeistArtAmOrt",v("Ziel")),0),guard_challenge(),settle(b.eq(1,1),success,failure))],
-        [*(learning_check(False) if record else []),*settle(b.eq(1,0),show("GeistErfolg"),show(action_name+" Abbruch") if action_name else show(b.join("Falsch ",v("Aufgabe"))))])]
+    success=action_name+" Erfolg" if action_name else b.join("Richtig ",v("Aufgabe"))
+    failure=action_name+" Abbruch" if action_name else b.join("Falsch ",v("Aufgabe"))
+    return [b.call(ANSWER,ok,success,failure,b.eq(1,1 if record else 0))]
 
 @native_routine("Logical prüfen")
 def logical_check():
@@ -1242,8 +1267,8 @@ when(b.both(eq("Aktion",97),p("GeistTextProbe")),quiz_probe())
 when(b.both(eq("Aktion",98),p("GeistTextDuell")),[
     b.new("sensing_askandwait",{"QUESTION":v("GeistTextfrage")}),
     setv("GeistAntwortZahl",b.rep("sensing_answer")),
-    *settle(b.eq(v("GeistAntwortZahl"),v("GeistTextloesung")),show("GeistErfolg"),show("GeistAbwehr"))])
-when(b.both(eq("Aktion",99),p("GeistTextDuell")),settle(b.eq(1,0),show("GeistErfolg"),show("GeistAbwehr")))
+    *settle(b.eq(v("GeistAntwortZahl"),v("GeistTextloesung")),"GeistErfolg","GeistAbwehr")])
+when(b.both(eq("Aktion",99),p("GeistTextDuell")),settle(b.eq(1,0),"GeistErfolg","GeistAbwehr"))
 when(b.both(eq("Aktion",82),p("SchmiedeCode")),forge_generate())
 when(b.both(eq("Aktion",83),p("GeistProbe")),[b.iff(eq("GeistArt",LOGIC_KIND),screen("SchmiedeLogik"),screen("SchmiedeCode"))])
 when(b.both(eq("Aktion",131),p("Schmiede")),[b.iff(eq("GeistErweckt",1),screen("SchmiedeLogik"))])
@@ -1251,8 +1276,8 @@ when(b.both(eq("Aktion",132),p("SchmiedeLogik")),forge_generate(logic=True))
 group("09 Ungeist reparieren")
 for i in (1,2):
     when(b.both(eq("Aktion",132+i),b.both(p("Ungeist"),ishuman(b))),[setv("UngeistWahl",i),*repair_run(),b.send("render")])
-when(b.both(eq("Aktion",135),b.both(p("Ungeist"),ishuman(b))),settle(eq("UngeistOK",1),show("UngeistErfolg"),show("UngeistAbbruch")))
-when(b.both(eq("Aktion",136),b.both(p("Ungeist"),ishuman(b))),settle(b.eq(1,0),show("UngeistErfolg"),show("UngeistAbbruch")))
+when(b.both(eq("Aktion",135),b.both(p("Ungeist"),ishuman(b))),settle(eq("UngeistOK",1),"UngeistErfolg","UngeistAbbruch"))
+when(b.both(eq("Aktion",136),b.both(p("Ungeist"),ishuman(b))),settle(b.eq(1,0),"UngeistErfolg","UngeistAbbruch"))
 group("10 Schutzgeist prüfen und einsetzen")
 when(b.both(eq("Aktion",84),p("GeistProbe","GeistTextProbe")),[
     *find_guard_place(),b.iff(guardian_ready(),[
@@ -1307,7 +1332,8 @@ def stack_extent(blocks, root):
         if n["next"]:
             nw,nh=measure(n["next"]); w=max(w,nw); sub_height+=nh
         return w,h+sub_height
-    return measure(root)
+    w,h=measure(root)
+    return int(w*1.10+160),int(h*1.8+100)
 def stage_layout():
     # Keep the actual flag script at the origin. Pack all other scripts into
     # a bounded number of columns based on conservative recursive extents.
@@ -1315,20 +1341,25 @@ def stage_layout():
     render=next(k for k,n in b.d.items() if n["opcode"]=="event_whenbroadcastreceived" and n["topLevel"])
     roots=[flag,render,*stage_sections,*native_routines]
     ext={k:stack_extent(b.d,k) for k in roots}
-    columns=[[],[],[],[]]
-    heights=[24]*4
+    # Keep the main entry and dispatcher in the first column. Use separate
+    # width classes so a very wide technical script cannot push every other
+    # routine far to the right. Native custom-block labels are the headings.
+    columns=[[],[],[],[],[],[]]
+    heights=[24]*len(columns)
+    widths=[0]*len(columns)
     for i,k in enumerate(roots):
-        c=0 if i==0 else min(range(4),key=lambda j:heights[j])
-        w,h=ext[k]; columns[c].append((k,heights[c],w,h))
-        heights[c]+=max(h,110)+70
+        w,h=ext[k]
+        if i==0:c=0
+        elif w>3000:c=min((4,5),key=lambda j:heights[j])
+        else:c=min(range(4),key=lambda j:heights[j])
+        columns[c].append((k,heights[c],w,h))
+        heights[c]+=max(h,110)+80
+        widths[c]=max(widths[c],w)
     x=24
-    for column in columns:
+    for c,column in enumerate(columns):
         for k,y,w,h in column:
             b.d[k].update(x=x,y=y)
-            if k!=render and k!=flag:
-                label=b.d[b.d[k]["inputs"]["custom_block"][1]]["mutation"]["proccode"]
-                b.note(k,label+" – native Spielregie.",x+w+24,y,230,65)
-        x+=max((w+320 for _,_,w,_ in column),default=500)
+        if column:x+=widths[c]+100
 stage_layout()
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments=b.comments,currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
@@ -1454,10 +1485,10 @@ def monitor(n,x,y):
     return dict(id=VID[n],mode="default",opcode="data_variable",params={"VARIABLE":n},spriteName=None,value=VARS[n],width=0,height=0,x=x,y=y,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True)
 monitors=[monitor(n,x,y) for n,x,y in [("Runde",4,29),("Spieler",100,29),("Blau",330,29),("Rot",402,29),("Sieg",165,180),("Wort",42,308),("Wortmeldung",205,308),("Honig",20,74),("Hinweis",95,275),("Ziel",190,135),("MuffinVorrat",180,102),("GansMeldung",55,266),("GeistFrage",155,125),("GeistMeldung",30,280)]]
 # Compact and consistently ordered workspaces for the remaining figures.
-# The numbered lesson figures and stage have their own deliberately arranged
-# layouts; the Gansenpost is also learning code and starts with its two routes.
+# Lesson figures keep their teaching stack first, with the answer checker
+# immediately below. The stage uses its separately packed layout.
 def arrange_other_targets():
-    for t in targets[1+2*len(LESSONS):]:
+    for t in targets[1:]:
         blocks=t["blocks"]
         roots=[k for k,n in blocks.items() if isinstance(n,dict) and n["topLevel"]]
         if not roots: continue
@@ -1475,9 +1506,13 @@ def arrange_other_targets():
             w,h=stack_extent(blocks,k)
             if t["name"]=="Paketgans – programmiere mich" and i<2:
                 cid="c_"+k
-                t["comments"][cid]=dict(blockId=k,x=310,y=y,width=210,height=80,minimized=False,
+                t["comments"][cid]=dict(blockId=k,x=24+w+24,y=y,width=210,height=80,minimized=False,
                     text="Ändere die Wegbefehle und teste auf der Bühne." if i==0 else "Antibalds kaputte Route reparieren.")
                 blocks[k]["comment"]=cid
+            if cid:=blocks[k].get("comment"):
+                # The note stays attached to its native script and cannot
+                # cover its own stack. Children can open it via its icon.
+                t["comments"][cid].update(x=24+w+24,y=y)
             y+=max(h,110)+40
 arrange_other_targets()
 project=dict(targets=targets,monitors=monitors,extensions=[],meta={"semver":"3.0.0","vm":"0.2.0","agent":"Geistreiche 2.0 native generator"})

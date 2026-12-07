@@ -20,11 +20,47 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   await page.getByRole('button',{name:'File menu'}).click();
   const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Load from your computer',{exact:true}).click()]);
   await chooser.setFiles(file);
-  const tile=name=>page.getByText(name,{exact:true}).first();
+  const tile=name=>page.locator('[class*="sprite-selector-item_sprite-name"]').and(page.getByText(name,{exact:true})).first();
   await tile('01 Hallo Blau').waitFor({state:'attached',timeout:120000});
   const names=await page.evaluate(()=>[...document.querySelectorAll('[class*="sprite-selector-item_sprite-name"]')].map(e=>e.textContent));
   console.log('SPRITE ORDER',JSON.stringify(names.slice(0,13)));
   assert.deepEqual(names.slice(0,12),['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)));
+  const audited=[];
+  const auditTarget=async target=>{
+    const roots=Object.entries(target.blocks).filter(([,b])=>b.topLevel).map(([id,b])=>({
+      id,name:b.opcode==='procedures_definition'?target.blocks[b.inputs.custom_block[1]].mutation.proccode:b.opcode
+    }));
+    if(!roots.length)return;
+    await page.locator('.blocklyBlockCanvas [data-id="'+roots[0].id+'"]').first().waitFor({state:'attached',timeout:30000});
+    const result=await page.evaluate(roots=>{
+      const canvas=document.querySelector('.blocklyBlockCanvas');
+      const boxes=roots.map(r=>{
+        const el=canvas.querySelector('[data-id="'+r.id+'"]');
+        if(!el)return {...r,missing:true};
+        const b=el.getBoundingClientRect();
+        return {...r,x:b.x,y:b.y,w:b.width,h:b.height};
+      });
+      const missing=boxes.filter(b=>b.missing||!b.w||!b.h).map(b=>b.name);
+      const overlaps=[];
+      for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
+        const a=boxes[i],b=boxes[j];
+        const w=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+        const h=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+        if(w>3&&h>3)overlaps.push({a:a.name,b:b.name,w:Math.round(w),h:Math.round(h)});
+      }
+      return {roots:boxes.length,missing,overlaps,extent:{
+        width:Math.max(...boxes.map(b=>b.x+b.w))-Math.min(...boxes.map(b=>b.x)),
+        height:Math.max(...boxes.map(b=>b.y+b.h))-Math.min(...boxes.map(b=>b.y))
+      }};
+    },roots);
+    console.log('STACK GEOMETRY',target.name,JSON.stringify(result));
+    assert.deepEqual(result.missing,[],target.name+' missing native scripts');
+    assert.deepEqual(result.overlaps,[],target.name+' overlapping native scripts');
+    audited.push(target.name);
+  };
+  await page.locator('[class*="stage-selector_stage-selector"]').first().click();
+  await auditTarget(project.targets[0]);
+  await page.screenshot({path:path.join(output,'stage-code.png')});
   const selected=[];
   for(const name of names.slice(0,12)){
     const target=project.targets.find(t=>t.name===name);
@@ -37,9 +73,17 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     const viewport=await page.locator('.blocklySvg').first().boundingBox();
     console.log('EDITOR',name,JSON.stringify({elapsedMs:Date.now()-start,bounds,viewport}));
     assert(bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2,'Main stack not in visible workspace: '+name);
+    await auditTarget(target);
     selected.push(name);
     if(name.endsWith('Blau'))await page.screenshot({path:path.join(output,name.replaceAll(' ','-')+'.png')});
   }
+  const others=process.argv.includes('--all-targets')?names.slice(12):names.slice(12,14);
+  for(const name of others){
+    const target=project.targets.find(t=>t.name===name);
+    await tile(name).click({timeout:30000});
+    await auditTarget(target);
+  }
+  console.log('STACK AUDIT COUNT',audited.length);
   await tile('01 Hallo Blau').click();
   const greeting=project.targets.find(t=>t.name==='01 Hallo Blau');
   const sayId=Object.entries(greeting.blocks).find(([,b])=>b.opcode==='looks_say'&&b.parent&&greeting.blocks[b.parent].opcode==='procedures_definition')[0];
@@ -67,6 +111,6 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   });
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});
-  console.log('PASS official Scratch import, 12 editable sprites, native text literal edited in GUI');
+  console.log('PASS official Scratch import, 12 editable sprites, no overlapping native script stacks in '+audited.length+' targets, native text literal edited in GUI');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
