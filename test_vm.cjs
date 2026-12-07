@@ -7,10 +7,10 @@ const probe=process.argv.includes('strategy-probe')?{
 }:null;
 if(probe){
   assert.deepEqual(process.argv.slice(2),['strategy-probe'],'Run strategy-probe on its own');
-  assert(['rush','expand','intercept','adaptive'].includes(probe.policy));
+  assert(['rush','expand','intercept','adaptive','defend','counter'].includes(probe.policy));
   assert([16,24,32].includes(probe.limit));
   assert(['none','boots','shield','staff','mixed'].includes(probe.gear));
-  assert(['none','home'].includes(probe.guard));
+  assert(['none','home','home-all','front'].includes(probe.guard));
   assert(Number.isInteger(probe.seed)&&probe.seed>=0&&probe.seed<=0xffffffff);
   let seed=probe.seed;Math.random=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
 }
@@ -41,7 +41,48 @@ function publicDuelPlan(get){
   }
   return best;
 }
+// Development-only policies. Compare the public threat distance with the
+// actual return route, including the native two-owned-edge travel rule.
+// No advice or computed distance is exposed to the human player.
+function defensiveTarget(get,legal,policy,trace){
+  const [origin,enemy]=get('Ort').map(Number),owners=get('Besitz').map(Number);
+  const dist=(a,b)=>Number(get('Kartendistanzen')[(a-1)*30+b-1]);
+  const neighbors=n=>Array.from({length:30},(_,i)=>i+1).filter(k=>dist(n,k)===1);
+  const equipped=get('Ausgeruestet').map(Number),wallet=get('Funken').map(Number),trained=get('Wegekunde').map(Number);
+  const boots=side=>equipped[side-1]===1&&wallet[side-1]>=1&&trained[side-1]===1;
+  // Conservative enemy lower bound, even if future captures enable more shortcuts.
+  const enemyEdges=dist(enemy,1),enemyTurns=boots(2)&&enemyEdges>1?1+Math.ceil((enemyEdges-1)/2):enemyEdges;
+  const returnTurns=n=>{
+    const mine=owners.slice();mine[n-1]=1;
+    const visited=new Set([n]),queue=[[n,0]];
+    for(let i=0;i<queue.length;i++){
+      const [u,d]=queue[i];if(u===1)return d;
+      const direct=neighbors(u),reachable=[...direct];
+      if(boots(1))for(const m of direct)if(mine[m-1]===1&&m!==enemy)
+        for(const v of neighbors(m))if(mine[v-1]===1&&v!==enemy)reachable.push(v);
+      for(const v of reachable)if(!visited.has(v)){visited.add(v);queue.push([v,d+1])}
+    }
+    return Infinity;
+  };
+  if(policy==='counter'&&legal.includes(enemy))return enemy;
+  const candidates=[...legal,0]; // 0 is an actual Pass action, never a fake move.
+  const value=n=>{
+    const end=n||origin,back=returnTurns(end),risk=Math.max(0,back-Math.max(0,enemyTurns-1));
+    const capture=n&&owners[n-1]!==1?1:0;
+    const urgent=enemyTurns<=3||returnTurns(origin)>=enemyTurns-1;
+    const repetition=trace.slice(-3).filter(t=>t.target===n).length;
+    if(urgent){
+      // At home, hold the castle if its capture is imminent. Counter policy
+      // can instead engage an opponent directly above.
+      if(enemyTurns<=2&&end===1)return 1000+(n?0:1);
+      return -100*risk-12*back+6*capture-2*dist(end,enemy)-repetition;
+    }
+    return -100*risk+16*capture-3*dist(end,enemy)-2*back-(n?0:4)-repetition;
+  };
+  return candidates.sort((a,b)=>value(b)-value(a)||a-b)[0];
+}
 function strategyTarget(get,legal,policy,trace){
+  if(['defend','counter'].includes(policy))return defensiveTarget(get,legal,policy,trace);
   if(legal.includes(2))return 2;
   const owner=n=>Number(get('Besitz')[n-1]),dist=(a,b)=>Number(get('Kartendistanzen')[(a-1)*30+b-1]),enemy=Number(get('Ort')[1]);
   const neutrals=Array.from({length:28},(_,j)=>j+3).filter(n=>owner(n)===0);
@@ -199,7 +240,7 @@ async function game(hotseat,school=false){
     }else if(get('Phase')==='GeistDuell')await click('Geist Antwort '+Number(get('GeistRichtig')));
     await phase('Feedback');
   };
-  const begin=async(n)=>{await click(dest(n));await wait(()=>['Brief','DuellPlan'].includes(get('Phase')));if(get('Phase')==='DuellPlan'){assert(!hotseat);await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);await click('Duell weiter')}else await click('Herausforderung beginnen')};
+  const begin=async(n)=>{await click(dest(n));await wait(()=>['Brief','DuellPlan'].includes(get('Phase')));if(get('Phase')==='DuellPlan'){assert(!hotseat);await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);await click('Duell weiter')}else await click('Herausforderung beginnen')};
   const refresh=async()=>{await click('Geistschmiede');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte')};
   const actorRound=async(round)=>{await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===round);assertMap()};
   const siteCostume=n=>rt.targets.find(t=>t.getName()===dest(n)).getCostumes()[rt.targets.find(t=>t.getName()===dest(n)).currentCostume].name;
@@ -225,12 +266,16 @@ async function game(hotseat,school=false){
     await planDuel([5]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),side);
     await click('Duell weiter');
   };
+  const duelOutcomes=[];
+  const recordProbeDuel=()=>{
+    if(probe)duelOutcomes.push({round:Number(get('Runde')),attacker:Number(get('DuellAngreifer')),winner:Number(get('DuellSieger')),target:Number(get('Ziel')),gear:get('Ausgeruestet').map(Number),cast:get('DuellMagieGenutzt').map(Number),points:[Number(get('DuellBlauPunkte')),Number(get('DuellRotPunkte'))]});
+  };
   const waitWithDuels=async(predicate)=>{
     while(!predicate()){
       await wait(()=>predicate()||get('Phase')==='DuellPlan',25000);
       if(predicate())return;
       assert(!hotseat&&Number(get('DuellPlaner'))===1);
-      await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
+      await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');recordProbeDuel();await click('Duell weiter');
     }
   };
   if(school==='public-gear'){
@@ -306,7 +351,7 @@ async function game(hotseat,school=false){
       await wait(()=>get('Phase')==='DuellPlan'&&Number(get('Spieler'))===2||get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Zug'))>before,25000);
       if(get('Phase')==='DuellPlan'){
         assert.equal(Number(get('DuellAngreifer')),2);assert.deepEqual(get('DuellPlanRot').map(Number),bank[[0,6,7][i-1]]);
-        await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
+        await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
       }
       await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1,25000);
     }
@@ -439,7 +484,7 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('DuellSieger')),1);assert.deepEqual(get('DuellRunen').map(Number),[2,0,1]);
     await click('Duell weiter');await actorRound(2);assert.deepEqual(get('Ort').map(Number),[3,5]);
     await click(dest(5));await phase('DuellPlan');assert.equal(Number(get('DuellAngreifer')),1);
-    await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);
+    await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);
     await click('Duell weiter');await solveScene();await solveSpirit();
     assert.equal(Number(get('Besitz')[4]),1);assert.equal(Number(get('Ort')[1]),2);
     console.log('PASS Solo duel: Antibald attacks human, independent locked bot plan, defender tie, human counterattack and capture');return;
@@ -1267,9 +1312,9 @@ async function game(hotseat,school=false){
       preparations.push({round:Number(get('Runde')),choice,bought:!has,learned:!learned});
     };
     const prepareProbeGuard=async()=>{
-      if(!probe||probe.guard!=='home'||placedHomeGuard)return;
+      if(!probe||probe.guard==='none'||(probe.guard==='home'&&placedHomeGuard))return;
       const enemy=Number(get('Ort')[1]);
-      const near=Array.from({length:28},(_,j)=>j+3).filter(n=>Number(get('Besitz')[n-1])===1&&Number(get('GeistArtAmOrt')[n-1])===0&&adjacent(1,n));
+      const near=Array.from({length:28},(_,j)=>j+3).filter(n=>Number(get('Besitz')[n-1])===1&&Number(get('GeistArtAmOrt')[n-1])===0&&(probe.guard==='front'?Number(get('Kartendistanzen')[(enemy-1)*30+n-1])<=3:adjacent(1,n)));
       if(!near.length)return;
       const dist=n=>Number(get('Kartendistanzen')[(enemy-1)*30+n-1]);
       const site=near.sort((a,b)=>dist(a)-dist(b)||a-b)[0],turn=Number(get('Zug')),wallet=Number(get('Funken')[0]);
@@ -1286,15 +1331,21 @@ async function game(hotseat,school=false){
       const legal=get('Eltern').map((parent,i)=>Number(parent)>0?i+1:0).filter(Boolean);
       assert(legal.length>0,'No legal target while game still active');
       const target=probe?strategyTarget(get,legal,probe.policy,trace):legal.includes(2)?2:legal.find(n=>Number(get('Besitz')[n-1])===0)||legal.find(n=>Number(get('Besitz')[n-1])===2)||legal[0];
-      if(probe)trace.push({round:Number(get('Runde')),blue:Number(get('Blau')),red:Number(get('Rot')),target,owner:Number(get('Besitz')[target-1]),encounter:Number(get('Ort')[1])===target,wallet:get('Funken').map(Number),gear:get('Ausgeruestet').map(Number),positions:get('Ort').map(Number)});
+      if(probe)trace.push({round:Number(get('Runde')),blue:Number(get('Blau')),red:Number(get('Rot')),target,owner:target?Number(get('Besitz')[target-1]):null,encounter:Number(get('Ort')[1])===target,wallet:get('Funken').map(Number),gear:get('Ausgeruestet').map(Number),positions:get('Ort').map(Number)});
+      if(target===0){
+        const before=Number(get('Zug'));await click('Passen');
+        await waitWithDuels(()=>get('Phase')==='Ende'||(get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Zug'))>before));
+        if(get('Phase')==='Karte')assertMap();
+        continue;
+      }
       const own=Number(get('Besitz')[target-1])===1;
       const before=Number(get('Zug'));
       const encounter=!Number(get('Schulmission'))&&Number(get('Ort')[1])===target;
       await click(dest(target));
       let won=true;
       if(encounter){
-        await phase('DuellPlan');await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');
-        won=Number(get('DuellSieger'))===1;await click('Duell weiter');
+        await phase('DuellPlan');await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');
+        won=Number(get('DuellSieger'))===1;recordProbeDuel();await click('Duell weiter');
       }
       if(!own&&won){
         if(!encounter){await phase('Brief');await click('Herausforderung beginnen')}
@@ -1305,7 +1356,7 @@ async function game(hotseat,school=false){
       if(get('Phase')==='Karte')assertMap();
     }
     await phase('Ende');assert([1,2,3].includes(Number(get('Sieg'))));
-    if(probe)console.log('BALANCE_RESULT '+JSON.stringify({...probe,gearPolicy:probe.gear,guardPolicy:probe.guard,winner:Number(get('Sieg')),round:Number(get('Runde')),blue:Number(get('Blau')),red:Number(get('Rot')),wallet:get('Funken').map(Number),positions:get('Ort').map(Number),owners:get('Besitz').map(Number),gear:get('Ausgeruestet').map(Number),ownedBoots:get('Stiefel').map(Number),ownedShield:get('Schild').map(Number),ownedStaff:get('Stab').map(Number),guards:get('GeistArtAmOrt').map(Number),preparations,trace}));
+    if(probe)console.log('BALANCE_RESULT '+JSON.stringify({...probe,gearPolicy:probe.gear,guardPolicy:probe.guard,winner:Number(get('Sieg')),round:Number(get('Runde')),blue:Number(get('Blau')),red:Number(get('Rot')),wallet:get('Funken').map(Number),positions:get('Ort').map(Number),owners:get('Besitz').map(Number),gear:get('Ausgeruestet').map(Number),ownedBoots:get('Stiefel').map(Number),ownedShield:get('Schild').map(Number),ownedStaff:get('Stab').map(Number),guards:get('GeistArtAmOrt').map(Number),preparations,duelOutcomes,trace}));
   }
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
