@@ -107,6 +107,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   }else await flag.click();
   await sleep(2500);await snap('01-start');
   if(process.argv.includes('--entgeisterung')){
+    const pattern=process.argv.includes('--mustergeist');
     const until=async(test)=>{for(let i=0;i<150;i++){const v=await state();if(v&&test(v))return v;await sleep(100)}throw Error('state timeout '+JSON.stringify(Object.fromEntries(Object.entries(await state()||{}).filter(([k,v])=>!Array.isArray(v)))))};
     const target=async(name)=>{
       for(let i=0;i<100;i++){
@@ -121,28 +122,28 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     };
     await tap(158,205);await until(v=>v.Phase==='Gegnerwahl');await target('Gegner leicht');await until(v=>v.Phase==='Karte');
     // Set only the starting scenario; all subsequent interactions are actual touch.
-    await page.evaluate(()=>{
+    await page.evaluate(pattern=>{
       const stage=window.__geistreicheVM.runtime.getTargetForStage();
       const v=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
       v.Besitz.value[2]=1;v.Besitz.value[6]=1;v.Besitz.value[21]=2;v.Ort.value[0]=7;
-      v.GeistArtAmOrt.value[21]=4;v.GeistAAmOrt.value[21]=4;v.GeistBAmOrt.value[21]=2;
-    });
+      v.GeistArtAmOrt.value[21]=pattern?5:4;v.GeistAAmOrt.value[21]=4;v.GeistBAmOrt.value[21]=2;
+    },pattern);
     await target('Geistschmiede');await until(v=>v.Phase==='Schmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
     await snap('E01-entgeisterte-karte');
-    await target('Geistschmiede');await target('GEISTSCHMIEDE Blau');await until(v=>Number(v.GeistErweckt)===1);
-    await geometry('Schmiede',[]);await target('Geist Logik');await until(v=>v.Phase==='SchmiedeLogik');await snap('E02-logikwerkstatt');await geometry('SchmiedeLogik',[]);
-    await target('Geist Logik erzeugen');const probe=await until(v=>v.Phase==='GeistProbe');
+    await target('Geistschmiede');await target('01 Hallo Blau');await until(v=>Number(v.GeistErweckt)===1);
+    await geometry('Schmiede',[]);await target(pattern?'Geist Muster':'Geist Logik');await until(v=>v.Phase===(pattern?'SchmiedeMuster':'SchmiedeLogik'));await snap('E02-werkstatt');await geometry(pattern?'SchmiedeMuster':'SchmiedeLogik',[]);
+    await target(pattern?'Geist Muster erzeugen':'Geist Logik erzeugen');const probe=await until(v=>v.Phase==='GeistProbe');
     const correct=Number(probe.GeistRichtig);
     await target('Geist Antwort '+(correct%3+1));await until(v=>Number(v.GeistTestFalsch)===1);
     await target('Geist Antwort '+correct);await until(v=>Number(v.GeistTestRichtig)===1);await snap('E03-logikgeist');await geometry('GeistProbe',[]);
     await target('Geist stationieren');await until(v=>v.Phase==='GeistPlatz');await tapSite(3);await until(v=>v.Phase==='Karte');
     await tapSite(22);await until(v=>v.Phase==='Brief');await snap('E04-entgeisterte-staette');
     await target('Herausforderung beginnen');const task=await until(v=>v.Phase==='Aufgabe');await target('Antwort '+Number(task.Loesung[Number(task.Aufgabe)-1]));
-    await until(v=>v.Phase==='Ungeist'&&Number(v.UngeistIst)===3);await snap('E05-ungeist-oder');await geometry('Ungeist ODER',[]);
-    await target('Ungeist UND');await until(v=>Number(v.UngeistIst)===1&&Number(v.UngeistOK)===1);await snap('E06-ungeist-und');await geometry('Ungeist UND',[]);
+    await until(v=>v.Phase==='Ungeist'&&Number(v.UngeistIst)===(pattern?-2:3));await snap('E05-ungeist-fehler');await geometry('Ungeist fehlerhaft',[]);
+    await target(pattern?'Ungeist Plus':'Ungeist UND');await until(v=>Number(v.UngeistIst)===(pattern?10:1)&&Number(v.UngeistOK)===1);await snap('E06-ungeist-reparatur');await geometry('Ungeist korrigiert',[]);
     await target('Ungeist prüfen');await until(v=>v.Phase==='Feedback'&&v.WeltWandel==='Begeistert');await snap('E07-begeistert');await geometry('Begeistert',[]);
-    const final=await state();assert.equal(Number(final.Besitz[21]),1);assert.equal(Number(final.GeistArtAmOrt[21]),4);assert.equal(Number(final.GeistAAmOrt[21]),4);
-    console.log('PASS actual touch: forge, cursed site, native operator repair, restoration');
+    const final=await state();assert.equal(Number(final.Besitz[21]),1);assert.equal(Number(final.GeistArtAmOrt[21]),pattern?5:4);assert.equal(Number(final.GeistAAmOrt[21]),4);
+    console.log('PASS actual touch: '+(pattern?'pattern':'logic')+' forge, cursed site, native operator repair, restoration');
     assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));return;
   }
 
@@ -176,11 +177,11 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await tap(240,284);await tap(240,265);await waitText('Runde');
   await tap(425,344);await tap(240,265);await waitText('Runde');
   await tap(50,344);await snap('21-geistschmiede');
-  await tap(240,190,1300);await tap(239,330);await snap('21a-erster-code');await geometry("SchmiedeHallo",[]);await tap(232,330);await tap(390,330);await waitText('GeistFrage');await snap('22-einfaches-geisterraetsel');
+  await tap(240,190,1300);await tap(239,330);await snap('21a-erster-code');await geometry("SchmiedeHallo",[]);await tap(102,192);await tap(78,330);await tap(390,330);await waitText('GeistFrage');await snap('22-einfaches-geisterraetsel');
   await waitText('Jetzt finde die richtige Zahl.');await snap('23-geistprobe');
   for(const x of [104,240,376])await tap(x,194);
   await waitText('Geschafft! Setze deinen Geist ein.');await snap('24-geist-getestet');await geometry("GeistProbe",[]);
-  await tap(78,330);await waitText('Runde');
+  await tap(78,330);await tap(78,330);await waitText('Runde');
   await tap(50,344);await tap(240,190,1300);await snap('24a-geistwahl');await geometry("Schmiede",[]);
   await tap(240,292);assert.equal((await state()).Phase,'SchmiedeLogik');await snap('24b-logikwerkstatt');await geometry("SchmiedeLogik",[]);
   await tap(378,330);await waitText('GeistFrage');await snap('24c-logikprobe');await geometry("GeistProbe",[]);
