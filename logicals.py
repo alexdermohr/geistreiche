@@ -47,9 +47,9 @@ def validate(puzzle):
         start = tuple(range(1, n+1))
     return solutions[0], start
 
-def append_tasks(tasks, pools, question):
+def append_tasks(tasks, pools, question, puzzles=PUZZLES):
     logicals = {}
-    for puzzle in PUZZLES:
+    for puzzle in puzzles:
         _, start = validate(puzzle)
         site = puzzle["site"]
         assert 3 <= site <= 30

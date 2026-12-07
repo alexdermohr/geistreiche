@@ -98,7 +98,7 @@ async function game(hotseat,school=false){
       await click('Gans prüfen');
     }else if(get('Phase')==='Logical'){
       const solutions=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
-        'import json;from logicals import PUZZLES,validate;print(json.dumps([validate(p)[0] for p in PUZZLES]))'],{cwd:__dirname,encoding:'utf8'}));
+        'import json;from logicals import PUZZLES,validate;from korrumpierung import REPAIR_LOGICALS;print(json.dumps([validate(p)[0] for p in PUZZLES+REPAIR_LOGICALS]))'],{cwd:__dirname,encoding:'utf8'}));
       const solution=solutions[Number(get('Aufgabe'))-(get('Loesung').length-solutions.length)-1];
       assert.equal(solution.length,Number(get('LogikN')));
       for(let k=0;k<solution.length;k++){
@@ -215,10 +215,46 @@ async function game(hotseat,school=false){
     assert.equal(costume(blue),'Mein Drachenmantel');
     console.log('PASS Heldenwerkstatt '+(hotseat?'Hotseat':'Solo')+': native code edit, custom costume, independent characters, map return, save/reload and reset');return;
   }
+  if(!hotseat&&school==='repair-v2'){
+    const n=27, origin=26;
+    vars.Ort.value[0]=origin;vars.Besitz.value[origin-1]=1;vars.Besitz.value[n-1]=2;
+    const ids=get('ReparaturPool').slice((n-3)*3,(n-2)*3).map(Number);
+    vars.ReparaturAufgabe.value[n-1]=ids[1];vars.ReparaturNaechste.value[n-1]=2;
+    const old=Number(get('Versuche')[n-1]);
+    await refresh();await begin(n);await phase('Logical');assert.equal(Number(get('Aufgabe')),ids[1]);
+    const initial=get('LogikReihe').map(Number);
+    await click('Logik prüfen');await wait(()=>Number(get('LogikFehler'))>0);
+    assert.equal(Number(get('Besitz')[n-1]),2);assert.equal(Number(get('ReparaturAufgabe')[n-1]),ids[1]);
+    await click('Logik Tipp');await wait(()=>Number(get('Aktion'))===206&&Number(get('Klick'))===0);
+    assert.deepEqual(get('LogikReihe').map(Number),initial);
+    await solveScene();await phase('Feedback');assert.equal(get('WeltWandel'),'Begeistert');
+    assert.equal(Number(get('Besitz')[n-1]),1);assert.equal(Number(get('Versuche')[n-1]),old);
+    assert.equal(Number(get('ReparaturNaechste')[n-1]),2);
+    // Next occupied variant fixture exercises the distinct free-tip UI.
+    const round=Number(get('Runde'))+1;await click('Nächster Zug');await actorRound(round);
+    vars.Ort.value[0]=origin;vars.Besitz.value[origin-1]=1;vars.Besitz.value[n-1]=2;
+    vars.ReparaturAufgabe.value[n-1]=ids[2];vars.ReparaturNaechste.value[n-1]=0;
+    await refresh();await begin(n);await phase('Aufgabe');assert.equal(Number(get('Aufgabe')),ids[2]);
+    const honey=Number(get('Honig'));
+    await click('Reparatur Tipp');await wait(()=>get('Hinweis')!=='');
+    assert.equal(Number(get('Honig')),honey);
+    await solveScene();await phase('Feedback');assert.equal(Number(get('Besitz')[n-1]),1);
+    vm.greenFlag();await phase('Modus');assert(get('ReparaturNaechste').every(x=>Number(x)===0));
+    console.log('PASS new card and quiz restoration, free hint, independent rotation and reset');return;
+  }
   if(!hotseat&&school==='repair-catalog'){
     const repairs=get('ReparaturAufgabe').map(Number);
     assert.deepEqual(repairs.slice(0,2),[0,0]);assert.equal(repairs.length,30);
     assert.equal(new Set(repairs.slice(2)).size,28);
+    const repairPool=get('ReparaturPool').map(Number);
+    assert.equal(repairPool.length,84);assert.equal(new Set(repairPool).size,84);
+    for(let n=3;n<=30;n++){
+      const ids=repairPool.slice((n-3)*3,(n-2)*3);
+      assert.equal(ids[0],repairs[n-1]);
+      assert.equal(get('LernArt')[ids[1]-1],'logical');
+      assert.equal(get('LernArt')[ids[2]-1],'quiz');
+      assert(!pools.includes(ids[1])&&!pools.includes(ids[2]));
+    }
     assert.equal(get('LernArt')[repairs[2]-1],'muffins');
     assert.equal(get('LernArt')[repairs[7]-1],'gansenroute');
     assert.equal(get('LernArt')[repairs[4]-1],'logical');
@@ -230,6 +266,7 @@ async function game(hotseat,school=false){
       vars.Rundenlimit.value=60;vars.Runde.value=1;vars.Ort.value=[origin,2];
       vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[origin-1]=1;vars.Besitz.value[n-1]=2;
       if(origin===2)vars.Besitz.value[1]=2; // origin can be a castle without changing it
+      vars.ReparaturAufgabe.value[n-1]=repairs[n-1];
       await refresh();assert(siteCostume(n).endsWith('E'));
       const before=Number(get('Versuche')[n-1]);
       await begin(n);await phase('Aufgabe');
@@ -293,12 +330,17 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('Besitz')[21]),2);assert.equal(Number(get('GeistArtAmOrt')[21]),kind);
     assert.equal(Number(get('GeistAAmOrt')[21]),a);assert.equal(Number(get('GeistBAmOrt')[21]),b);
     assert.equal(guardCostume(22),'Ungeist');assert(siteCostume(22).endsWith('E'));
+    const firstRepair=Number(get('ReparaturAufgabe')[21]);
+    assert.equal(firstRepair,Number(get('ReparaturPool')[57]));
+    assert.equal(Number(get('ReparaturNaechste')[21]),1);
     await begin(22);await solveScene();await phase('Ungeist');
     assert.equal(Number(get('UngeistWahl')),2);assert.equal(Number(get('UngeistIst')),pattern?a-3*b:3);assert.equal(Number(get('UngeistOK')),0);
     await click('Ungeist prüfen');await phase('Feedback');
     assert.equal(Number(get('Richtig')),0);assert.equal(Number(get('Besitz')[21]),2);assert.equal(Number(get('GeistArtAmOrt')[21]),kind);
     failAll=true;await click('Nächster Zug');await actorRound(4);
-    await begin(22);await solveScene();await phase('Ungeist');
+    await begin(22);assert.equal(Number(get('Aufgabe')),firstRepair);
+    assert.equal(Number(get('ReparaturNaechste')[21]),1);
+    await solveScene();await phase('Ungeist');
     await click(pattern?'Ungeist Plus':'Ungeist UND');await wait(()=>Number(get('UngeistIst'))===(pattern?a+3*b:1)&&Number(get('UngeistOK'))===1);
     await click('Ungeist prüfen');await phase('Feedback');
     assert.equal(get('WeltWandel'),'Begeistert');assert.equal(Number(get('Besitz')[21]),1);
@@ -398,7 +440,7 @@ async function game(hotseat,school=false){
     };
     const oldWait=rt._primitives.control_wait;
     const logicalSolutions=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
-      'import json;from logicals import PUZZLES,validate;print(json.dumps([validate(p)[0] for p in PUZZLES]))'],{cwd:__dirname,encoding:'utf8'}));
+      'import json;from logicals import PUZZLES,validate;from korrumpierung import REPAIR_LOGICALS;print(json.dumps([validate(p)[0] for p in PUZZLES+REPAIR_LOGICALS]))'],{cwd:__dirname,encoding:'utf8'}));
     rt._primitives.control_wait=(a,u)=>{
       if(active()){
         phases.push(get('Phase'));
@@ -820,5 +862,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

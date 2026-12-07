@@ -187,10 +187,22 @@ for site,(name,*_) in enumerate(NODES,1):
     REPAIR_DAMAGE[name]=damage
     assert len(set(task[1]))==3 and 1<=task[2]<=3
     TASKS.append(task);REPAIR_TASKS[site]=len(TASKS)
+from korrumpierung import REPAIR_LOGICALS, add_quizzes, pack_pools
+REPAIR_QUIZ_IDS=add_quizzes(TASKS,question)
 from logicals import append_tasks as append_logicals, native_condition
 LOGICALS=append_logicals(TASKS, TASK_POOLS, question)
 REPAIR_TASKS.update({3:3,8:8,5:next(t for t in TASK_POOLS[4] if t in LOGICALS)})
 assert set(REPAIR_TASKS)==set(range(3,N+1))
+# Keep all Logical task IDs contiguous at the end of TASKS for the test harness.
+REPAIR_CARD_POOLS=[[] for _ in NODES]
+REPAIR_CARD_TASKS=append_logicals(TASKS,REPAIR_CARD_POOLS,question,puzzles=REPAIR_LOGICALS)
+LOGICALS.update(REPAIR_CARD_TASKS)
+REPAIR_POOLS=pack_pools(REPAIR_TASKS,REPAIR_QUIZ_IDS,{p["site"]:k for k,(p,_) in REPAIR_CARD_TASKS.items()},N)
+REPAIR_ALL={k for pool in REPAIR_POOLS for k in pool}
+REPAIR_BRIEFS={k:(site, REPAIR_DAMAGE[NODES[site-1][0]] if k==REPAIR_TASKS[site] else
+                  "Antibald hat die Zuordnung verdreht. "+LOGICALS[k][0]["title"] if k in REPAIR_CARD_TASKS else
+                  "Antibald hat eine Regel verfälscht. Finde den Fehler.")
+               for site,pool in enumerate(REPAIR_POOLS,1) for k in pool}
 TASK_POOL=[];TASK_OFFSETS=[];TASK_COUNTS=[]
 for pool in TASK_POOLS:
     TASK_OFFSETS.append(len(TASK_POOL)+1)
@@ -216,6 +228,8 @@ LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerte
     "LernPruefungen":[0]*(2*len(TASKS)), "LernErfolge":[0]*(2*len(TASKS)),
     "LernSelbst":[0]*(2*len(TASKS)), "LernHilfen":[0]*(2*len(TASKS)),
     "ReparaturAufgabe":[REPAIR_TASKS.get(i,0) for i in range(1,N+1)],
+    "ReparaturPool":[k for pool in REPAIR_POOLS for k in pool],
+    "ReparaturNaechste":[0]*N,
     "LernArt":["logical" if i in LOGICALS else "muffins" if i==3 else "gansenroute" if i==8 else "quiz" for i in range(1,len(TASKS)+1)]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
@@ -904,18 +918,19 @@ SITE_DESCRIPTIONS=[
  ("Betritt das Wasserwerk","Hier geht es um Mengen und Formen.")]+[(title,desc) for title,desc,*_ in EXTRA_CONTENT]
 for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
     BACKS.append(backdrop("Brief "+str(i),panel(node[0],title+"|"+desc)+f'<g transform="translate(207 122)">{building(node[3],GOLD)}</g>'))
-    if i>2:
-        damage=REPAIR_DAMAGE[node[0]]
-        BACKS.append(backdrop("Brief E "+str(i),panel("Entgeistert: "+node[0],damage)+f'<g transform="translate(207 122)">{building(node[3],"#87728f")}</g>'))
+
+for task,(site,damage) in REPAIR_BRIEFS.items():
+    node=NODES[site-1]
+    BACKS.append(backdrop("Brief R "+str(task),panel("Entgeistert: "+node[0],damage)+f'<g transform="translate(207 122)">{building(node[3],"#87728f")}</g>'))
 for task,(puzzle,_) in LOGICALS.items():
     n=len(puzzle["labels"])
     body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)
-    title="Logik: "+puzzle["title"]
+    title=("Reparatur: " if task in REPAIR_CARD_TASKS else "Logik: ")+puzzle["title"]
     body+=text(198,45,title,min(21,345/max(1,len(title)*.57)),INK,700)
     for j,clue in enumerate(puzzle["clues"],1):
         label=f"{j}. {clue[0]}"
         body+=text(25,65+j*21,label,min(15,430/max(1,len(label)*.56)),INK,500,"start")
-    instruction="Von links nach rechts · Zwei Karten antippen" if puzzle["slots"][0].isdigit() else "Jede Figur hat eine Karte · Zwei Karten antippen"
+    instruction="Von links nach rechts · Zwei Karten antippen" if puzzle["slots"][0].isdigit() else "Je Feld eine Karte · Zwei Karten antippen"
     body+=text(240,166,instruction,13,INK,700)
     for j,label in enumerate(puzzle["slots"]):
         x=240+(j-(n-1)/2)*110
@@ -923,7 +938,7 @@ for task,(puzzle,_) in LOGICALS.items():
     BACKS.append(backdrop("Logical "+str(task),body))
 for k,t in enumerate(TASKS,1):
     if k in LOGICALS: continue
-    BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_TASKS.values() and k not in (3,8) else "Die Herausforderung",t[0])))
+    BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_ALL and k not in (3,8) else "Die Herausforderung",t[0])))
     BACKS.append(backdrop("Richtig "+str(k),panel("Geschafft!",t[3])+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
     BACKS.append(backdrop("Falsch "+str(k),panel("Noch nicht gelöst",t[3])+circle(240,180,38,"#edcc76",INK,2)+text(240,193,"?",42,INK,700)))
 for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht."),("Logical","Alle Hinweise passen. Gut kombiniert!")]:
@@ -1183,7 +1198,12 @@ def settle_body():
         b.iff(b.arg("Erfolg",True),[
             setv("Richtig",1),
             b.iff(b.both(eq("Hotseat",0),b.gt(v("Ziel"),2)),[
-                b.iff(eq("Spieler",2),[setv("WeltWandel","Entgeistert")],
+                b.iff(eq("Spieler",2),[
+                    # Select once, on successful capture (never on retry).
+                    b.replace("ReparaturAufgabe",v("Ziel"),
+                        item("ReparaturPool",b.plus(b.plus(b.times(b.minus(v("Ziel"),3),3),1),item("ReparaturNaechste",v("Ziel"))))),
+                    b.replace("ReparaturNaechste",v("Ziel"),b.rep("operator_mod",NUM1=b.plus(item("ReparaturNaechste",v("Ziel")),1),NUM2=3)),
+                    setv("WeltWandel","Entgeistert")],
                     [b.iff(entgeistert(b,lambda:v("Ziel")),[setv("WeltWandel","Begeistert")],clear_guard())])],
                 clear_guard()),
             b.replace("Besitz",v("Ziel"),v("Spieler")),b.replace("Ort",v("Spieler"),v("Ziel")),
@@ -1352,9 +1372,12 @@ when(b.both(eq("Aktion",14),p("Brief")),[
 when(b.both(eq("Aktion",15),p("Brief")),map_screen())
 when(b.both(eq("Aktion",16),p("Karte")),next_turn())
 when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
-    b.iff(b.both(eq("HinweisGenutzt",0),b.gt(item("Honige",v("Spieler")),0)),[
+
+    b.iff(entgeistert(b,lambda:v("Ziel")),[
+        setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],
+        [b.iff(b.both(eq("HinweisGenutzt",0),b.gt(item("Honige",v("Spieler")),0)),[
         b.replace("Honige",v("Spieler"),b.minus(item("Honige",v("Spieler")),1)),setv("Honig",item("Honige",v("Spieler"))),setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],
-        [b.iff(eq("HinweisGenutzt",0),[setv("Hinweis","Honig in der Blume sammeln.")])])])
+        [b.iff(eq("HinweisGenutzt",0),[setv("Hinweis","Honig in der Blume sammeln.")])])])])
 group("04 Muffinbank")
 for i in range(1,4):
     when(b.both(eq("Aktion",60+i),p("Muffins")),[
@@ -1437,7 +1460,7 @@ def clicked_site():return b.minus(v("Aktion"),100)
 def site_click():return b.both(b.gt(v("Aktion"),100),b.lt(v("Aktion"),101+N))
 when(b.both(site_click(),b.both(p("GeistPlatz"),ishuman(b))),place_guard(clicked_site))
 when(b.both(site_click(),b.both(p("Karte"),ishuman(b))),[
-    b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),[b.iff(entgeistert(b,clicked_site),screen("Brief",scene=b.join("Brief E ",v("Ziel"))),screen("Brief",scene=b.join("Brief ",v("Ziel"))))])])])
+    b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),[b.iff(entgeistert(b,clicked_site),screen("Brief",scene=b.join("Brief R ",item("ReparaturAufgabe",v("Ziel")))),screen("Brief",scene=b.join("Brief ",v("Ziel"))))])])])
 action_groups[-1][1].extend(actions); actions.clear()
 # Variables remain fully editable in Scratch, but developer monitors never cover the game.
 b.recv("render",[*[b.monitor(n,False) for n in ("Runde","Spieler","Blau","Rot","Sieg","Wort","Wortmeldung","Honig","Hinweis","Ziel","MuffinVorrat","GansMeldung","GeistFrage","GeistMeldung")]])
@@ -1446,7 +1469,7 @@ def reset_list(name):
     if values and all(value==values[0] for value in values):
         return [b.clear(name),b.repeat(len(values),[b.add(name,values[0])])]
     return [b.clear(name),*[b.add(name,value) for value in values]]
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen") for x in reset_list(name)],*screen("Modus")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste") for x in reset_list(name)],*screen("Modus")]
 stage_sections=[]
 stage_sections.append(b.procedure("Spiel vorbereiten",init,24,24))
 stage_sections.append(b.procedure("Antibald spielt",opponent(),24,24))
@@ -1566,13 +1589,15 @@ targets += [
  button("Geist erzeugen","Ausprobieren",82,146,-150,["SchmiedeCode"],150,30,ishuman),
  button("Geist ändern","Code ändern",83,-8,-150,["GeistProbe"],140,30,ishuman),
  button("Geist stationieren","Stationieren",84,155,-150,["GeistProbe","GeistTextProbe"],140,30,lambda q:q.both(q.eq(q.v("GeistTestRichtig"),1),q.eq(q.v("GeistTestFalsch"),1))),
- button("Tipp","Honig-Tipp",17,160,-135,["Aufgabe"],112,36,ishuman),
+ button("Tipp","Honig-Tipp",17,160,-135,["Aufgabe"],112,36,lambda q:q.both(ishuman(q),q.neg(entgeistert(q,lambda:q.v("Ziel"))))),
+ button("Reparatur Tipp","Tipp (gratis)",17,160,-135,["Aufgabe"],112,36,lambda q:q.both(ishuman(q),entgeistert(q,lambda:q.v("Ziel")))),
  button("Gegner leicht","Leicht",31,-140,-38,["Gegnerwahl"],110,44),
  button("Gegner normal","Normal",32,0,-38,["Gegnerwahl"],110,44),
  button("Gegner schwer","Knifflig",33,140,-38,["Gegnerwahl"],110,44),
  button("Muffin prüfen","Prüfen",67,0,-146,["Muffins"],116,34),
  button("Muffin Blume","Blume",8,-161,-146,["Muffins"],88,34),
- button("Muffin Tipp","Honig-Tipp",17,163,-146,["Muffins"],111,34),
+ button("Muffin Tipp","Honig-Tipp",17,163,-146,["Muffins"],111,34,lambda q:q.neg(entgeistert(q,lambda:q.v("Ziel")))),
+ button("Muffin Reparatur Tipp","Tipp (gratis)",17,163,-146,["Muffins"],111,34,lambda q:entgeistert(q,lambda:q.v("Ziel"))),
  button("Muffin aufgeben","Aufgeben",78,-181,137,["Muffins"],84,32),
  button("Gans Norden","↑",71,-158,-135,["Gans"],50,38),
  button("Gans Osten","→",72,-100,-135,["Gans"],50,38),
@@ -1583,7 +1608,8 @@ targets += [
  button("Gans prüfen","Prüfen",77,162,-21,["Gans"],90,32),
  button("Gans aufgeben","Aufgeben",78,-181,137,["Gans"],84,32),
  button("Gans Blume","Blume",8,162,-135,["Gans"],96,32),
- button("Gans Tipp","Honig-Tipp",17,162,-98,["Gans"],96,30)]
+ button("Gans Tipp","Honig-Tipp",17,162,-98,["Gans"],96,30,lambda q:q.neg(entgeistert(q,lambda:q.v("Ziel")))),
+ button("Gans Reparatur Tipp","Tipp (gratis)",17,162,-98,["Gans"],96,30,lambda q:entgeistert(q,lambda:q.v("Ziel")))]
 targets += [basket(i) for i in range(1,4)]
 targets += [button("Korb minus "+str(i),"−",63+i,-136+(i-1)*136-30,-59,["Muffins"],48,30) for i in range(1,4)]
 targets += [button("Korb plus "+str(i),"+",60+i,-136+(i-1)*136+30,-59,["Muffins"],48,30) for i in range(1,4)]
