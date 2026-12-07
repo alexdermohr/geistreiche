@@ -34,7 +34,7 @@ REPAIR_LOGICALS = [
     {"site":30,"title":"Der Wasserkreislauf rückwärts","labels":["Verdunsten","Abkühlen","Regen"],"slots":["1","2","3"],"clues":[["Wasser verdunstet zuerst.","at",1,1],["Abkühlen folgt direkt auf Verdunsten.","right",2,1]]},
 ]
 REPAIR_QUIZZES = [
-    [3,"Antibald hat 11 Muffins in eine Box gequetscht.|Packe drei Boxen mit je 3 Muffins. Rest in den Vorrat.",["3","2","4"],1,"11 = 3 × 3 + 2. Drei volle Boxen, zwei Muffins übrig.","Je drei Muffins in jede Box. Zwei bleiben übrig."],
+    [3,"Antibald hat 11 Muffins in eine Box gequetscht.|Packe drei Boxen mit je 3 Muffins. Rest in den Vorrat.",["3","2","4"],1,"11 = 3 × 3 + 2. Drei volle Boxen, zwei Muffins übrig.","Fülle jede Box mit drei Muffins. Zähle den Rest."],
     [4,"Antibald schreibt: Heute hustet der troll.|Welches Wort muss großgeschrieben werden?",["der","troll","hustet"],2,"Troll ist ein Nomen: der Troll.","Welches Wort bezeichnet ein Wesen?"],
     [5,"Die Runenmaschine soll immer verdoppeln.|Sie zeigt 3, 6, 12, 25, 48.|Welche Zahl ersetzt die falsche Rune?",["24","26","30"],1,"12 × 2 = 24; 24 × 2 = 48.","Vergleiche die Nachbarzahlen."],
     [6,"Auf Antibalds Schild steht „Hunte“.|Gesucht ist die Mehrzahl von Hund.|Wie reparierst du das Schild?",["Hunten","Hünde","Hunde"],3,"Hund – Hunde. Das d bleibt hörbar.","Verlängere Hund mit e."],

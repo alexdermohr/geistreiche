@@ -1,5 +1,7 @@
 import unittest
 from logicals import PUZZLES, validate, holds
+# Include the repair catalog in the existing CI test command.
+from test_korrumpierung import KorrumpierungTest
 
 class LogicalTest(unittest.TestCase):
     def test_all_unique(self):

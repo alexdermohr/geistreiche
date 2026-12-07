@@ -853,7 +853,7 @@ BACKS=[
  backdrop("Ende 3",panel("Unentschieden","Beide Reiche teilen sich die Wissenskrone.")+circle(218,190,36,BLUE,INK,2)+circle(262,190,36,RED,INK,2)+path("M218 206L214 172L230 187L240 166L250 187L266 172L262 206Z",GOLD,INK,2)),
  backdrop("Brief",panel("Eine Lernstätte ruft","Starte die Herausforderung oder kehre zurück.")),
  backdrop("Muffins",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Muffinbank · Gänsefest",20,INK,700)+text(240,70,"Verteile 12 Muffins gerecht auf drei Körbe.",15,INK)+text(240,88,"Tippe auf einen Korb oder benutze + und −.",15,INK)),
- backdrop("Muffins Rest",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Antibalds Paket-Murks",20,INK,700)+text(240,70,"Packe 11 Muffins in drei Boxen mit je 3 Stück.",15,INK)+text(240,88,"Übrige Muffins bleiben im Vorrat. Nutze + und −.",14,INK)),
+ backdrop("Muffins Rest",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Antibalds Paket-Murks",20,INK,700)+text(240,70,"Packe 11 Muffins: je 3 in jeden Korb.",15,INK)+text(240,88,"Übrige Muffins bleiben im Vorrat. Nutze + und −.",14,INK)),
  backdrop("Gans",panel("Paketgansenpost","Bringe die Gans zum Ziel. Umgehe den Felsen.")+
      "".join(rect(51+x*58,114+y*45,57,44,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))+
      path("M170 200L184 168L204 165L224 200Z","#929487",INK,2)+text(196,195,"X",15,"white",700)+
@@ -1387,9 +1387,9 @@ when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
 group("04 Muffinbank")
 for i in range(1,4):
     when(b.both(eq("Aktion",60+i),p("Muffins")),[
-        b.iff(b.gt(v("MuffinVorrat"),0),[b.change("MuffinVorrat",-1),b.replace("Koerbe",i,b.plus(item("Koerbe",i),1)),b.iff(eq("Hinweis","Noch nicht gleichmäßig verteilt."),[setv("Hinweis","")]),b.send("render")])])
+        b.iff(b.gt(v("MuffinVorrat"),0),[b.change("MuffinVorrat",-1),b.replace("Koerbe",i,b.plus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Noch nicht gleichmäßig verteilt."),eq("Hinweis","Je 3 in jede Box. Prüfe auch den Rest.")),[setv("Hinweis","")]),b.send("render")])])
     when(b.both(eq("Aktion",63+i),p("Muffins")),[
-        b.iff(b.gt(item("Koerbe",i),0),[b.change("MuffinVorrat",1),b.replace("Koerbe",i,b.minus(item("Koerbe",i),1)),b.iff(eq("Hinweis","Noch nicht gleichmäßig verteilt."),[setv("Hinweis","")]),b.send("render")])])
+        b.iff(b.gt(item("Koerbe",i),0),[b.change("MuffinVorrat",1),b.replace("Koerbe",i,b.minus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Noch nicht gleichmäßig verteilt."),eq("Hinweis","Je 3 in jede Box. Prüfe auch den Rest.")),[setv("Hinweis","")]),b.send("render")])])
 def muffins_ok():
     return b.both(b.eq(v("MuffinVorrat"),v("MuffinRest")),b.both(b.eq(item("Koerbe",1),v("MuffinSoll")),b.both(b.eq(item("Koerbe",2),v("MuffinSoll")),b.eq(item("Koerbe",3),v("MuffinSoll")))))
 when(b.both(eq("Aktion",67),p("Muffins")),[
