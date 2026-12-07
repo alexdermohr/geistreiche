@@ -21,16 +21,22 @@ async function game(hotseat,school=false){
   assert(!vars.Leser&&!vars.Audio);
   for(const name of ['Audio','Ja','Noch nicht','Hören','Karte hören','Laut weiter'])assert(!rt.targets.some(t=>t.getName()===name));
   assert(rt.targets.every(t=>!t.sprite.sounds.length));
+  const lessons=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Logik'];
+  const expected=['1 · Begrüßen','2 · Bewegen','3 · Tanzen','4 · Rechnen','5 · Eigene Frage','6 · Logikgeist'];
   for(const color of ['Blau','Rot']){
-    const lesson=rt.targets.find(x=>x.getName()==='GEISTSCHMIEDE '+color);
-    const blocks=lesson.blocks._blocks;
-    const defs=Object.values(blocks).filter(x=>x.opcode==='procedures_definition');
-    const names=defs.map(d=>blocks[d.inputs.custom_block.block].mutation.proccode);
-    assert.deepEqual(names,['1 · Begrüßen','2 · Bewegen','3 · Tanzen','4 · Rechnen','5 · Eigene Frage','6 · Antwort prüfen','7 · Logikgeist']);
-    assert(defs.every(x=>x.x<900&&x.y<600),'all lesson stacks in the left-hand workspace');
-    assert(Object.values(blocks).filter(x=>x.topLevel&&x.opcode.startsWith('event_')).every(x=>x.x>=1600),'technical scripts separate');
+    for(const [i,name] of lessons.entries()){
+      const target=rt.targets.find(x=>x.getName()===name+' '+color);
+      assert(target,'Missing '+name+' '+color);
+      const blocks=target.blocks._blocks;
+      const defs=Object.values(blocks).filter(x=>x.opcode==='procedures_definition');
+      const names=defs.map(d=>blocks[d.inputs.custom_block.block].mutation.proccode);
+      assert.deepEqual(names,i<3?[expected[i]]:[expected[i],'Antwort prüfen']);
+      assert.equal(defs[0].x,24);assert.equal(defs[0].y,24);
+      assert(Object.keys(target.comments||{}).length>0,'Missing native lesson comment');
+    }
   }
-
+  assert.deepEqual(rt.targets.filter(t=>lessons.some(n=>t.getName().startsWith(n+' '))).map(t=>t.getName()),['Blau','Rot'].flatMap(c=>lessons.map(n=>n+' '+c)));
+  assert(Object.values(stage.blocks._blocks).filter(x=>x.opcode==='procedures_definition').length>=10);
   // Every site have distinct, valid task IDs.
   const pools=get('Aufgabenpool').map(Number), offsets=get('Aufgabenoffset').map(Number), counts=get('Aufgabenzahl').map(Number);
   assert.equal(counts.length,30);assert.equal(offsets.length,30);
@@ -151,7 +157,7 @@ async function game(hotseat,school=false){
     // scenario's starting positions/ownership and chance outcomes are fixtures.
     for(const n of [9,10])vars.Besitz.value[n-1]=2;
     vars.Besitz.value[6]=1;vars.Besitz.value[21]=1;vars.Ort.value[0]=7;await refresh();
-    await click('Geistschmiede');await phase('Schmiede');await click('GEISTSCHMIEDE Blau');await wait(()=>Number(get('GeistErweckt'))===1);
+    await click('Geistschmiede');await phase('Schmiede');await click('01 Hallo Blau');await wait(()=>Number(get('GeistErweckt'))===1);
     await click('Geist Logik');await phase('SchmiedeLogik');await click('Geist Logik erzeugen');await phase('GeistProbe');
     const slot=Number(get('GeistRichtig'));await click('Geist Antwort '+(slot%3+1));await wait(()=>Number(get('GeistTestFalsch'))===1);
     await click('Geist Antwort '+slot);await wait(()=>Number(get('GeistTestRichtig'))===1);
@@ -371,9 +377,9 @@ async function game(hotseat,school=false){
     const capture=async(n)=>{await task(n);await phase('Feedback');assert.equal(Number(get('Besitz')[n-1]),Number(get('Spieler')));await turn()};
     for(const n of [19,9,5,7,17,15,13,14])await capture(n);
     const turnBefore=Number(get('Zug'));
-    await click('Geistschmiede');await phase('Schmiede');await click('GEISTSCHMIEDE Blau');await wait(()=>Number(get('GeistErweckt'))===1);
+    await click('Geistschmiede');await phase('Schmiede');await click('01 Hallo Blau');await wait(()=>Number(get('GeistErweckt'))===1);
     await click('Schmiede Code');await phase('SchmiedeHallo');
-    const greeting=rt.targets.find(x=>x.getName()==='GEISTSCHMIEDE Blau');
+    const greeting=rt.targets.find(x=>x.getName()==='01 Hallo Blau');
     const gblocks=greeting.blocks._blocks;
     const event=Object.values(gblocks).find(x=>x.opcode==='procedures_definition'&&x.x===24&&x.y===24);
     assert(event&&event.x===24&&event.y===24);
@@ -384,24 +390,24 @@ async function game(hotseat,school=false){
     const originalSay=rt._primitives.looks_say;
     rt._primitives.looks_say=(args,util)=>{if(args.MESSAGE==='Moin, ich bin Fips!')heard=true;return originalSay(args,util)};
     await click('Geist Begrüßung testen');await phase('Schmiede');
-    await click('GEISTSCHMIEDE Blau');await wait(()=>heard);rt._primitives.looks_say=originalSay;
+    await click('01 Hallo Blau');await wait(()=>heard);rt._primitives.looks_say=originalSay;
     await click('Schmiede Code');await phase('SchmiedeHallo');
     await click('Geist Bewegung');await phase('SchmiedeBewegung');
-    const move=rt.targets.find(x=>x.getName()==='GEISTSCHMIEDE Blau');
-    await click('GEISTSCHMIEDE Blau');await wait(()=>Number(get('GeistUebung'))===1);assert.equal(move.x,-45);
+    const move=rt.targets.find(x=>x.getName()==='02 Bewegung Blau');
+    await click('02 Bewegung Blau');await wait(()=>Number(get('GeistUebung'))===1);assert.equal(move.x,-45);assert.equal(Number(get('GeistUebungOK')),0);
     const mb=Object.values(move.blocks._blocks).find(x=>x.opcode==='motion_changexby');
     move.blocks._blocks[mb.inputs.DX.block].fields.NUM.value='80';move.blocks.resetCache();
-    await click('GEISTSCHMIEDE Blau');await wait(()=>move.x===-5);
+    await click('02 Bewegung Blau');await wait(()=>move.x===-5&&Number(get('GeistUebungOK'))===1);
     await click('Geist Tanz');await phase('SchmiedeTanz');
-    const dancer=rt.targets.find(x=>x.getName()==='GEISTSCHMIEDE Blau');
+    const dancer=rt.targets.find(x=>x.getName()==='03 Tanz Blau');
     const loop=Object.values(dancer.blocks._blocks).find(x=>x.opcode==='control_repeat');
     dancer.blocks._blocks[loop.inputs.TIMES.block].fields.NUM.value='5';dancer.blocks.resetCache();
     let hops=0;const oldMove=rt._primitives.motion_changeyby;
     rt._primitives.motion_changeyby=(args,u)=>{if(u.target===dancer&&Number(args.DY)>0)hops++;return oldMove(args,u)};
-    await click('GEISTSCHMIEDE Blau');await wait(()=>Number(get('GeistUebung'))===1);
+    await click('03 Tanz Blau');await wait(()=>Number(get('GeistUebung'))===1);assert.equal(Number(get('GeistUebungOK')),1);
     rt._primitives.motion_changeyby=oldMove;assert.equal(hops,5);
     await click('Geist Rechnen');await phase('SchmiedeCode');
-    const t=rt.targets.find(x=>x.getName()==='GEISTSCHMIEDE Blau'),blocks=t.blocks._blocks;
+    const t=rt.targets.find(x=>x.getName()==='04 Rechnen Blau'),blocks=t.blocks._blocks;
     const setArt=Object.values(blocks).find(x=>x.opcode==='data_setvariableto'&&x.fields.VARIABLE.value==='GeistArt');
     assert(setArt,'Native editable task block missing');setArt.inputs.VALUE={name:'VALUE',block:null,shadow:null};
     // A native variable-setting block is altered using Scratch VM's real
@@ -427,16 +433,17 @@ async function game(hotseat,school=false){
     await click('Geist Antwort '+(Number(get('GeistRichtig'))%3+1));await phase('Feedback');
     assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),2);await turn();
     // A real native logic template: change the two random bounds and parity.
-    const logic=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='7 · Logikgeist');
+    const logicTarget=rt.targets.find(x=>x.getName()==='06 Logik Blau'),logicBlocks=logicTarget.blocks._blocks;
+    const logic=Object.values(logicBlocks).find(x=>x.opcode==='procedures_definition'&&logicBlocks[x.inputs.custom_block.block].mutation.proccode==='6 · Logikgeist');
     assert(logic);
-    for(const [id,value] of [[logic.next,4],[blocks[logic.next].next,2]]){
-      const random=blocks[blocks[id].inputs.VALUE.block];
+    for(const [id,value] of [[logic.next,4],[logicBlocks[logic.next].next,2]]){
+      const random=logicBlocks[logicBlocks[id].inputs.VALUE.block];
       assert.equal(random.opcode,'operator_random');
-      for(const key of ['FROM','TO'])blocks[random.inputs[key].block].fields.NUM.value=String(value);
+      for(const key of ['FROM','TO'])logicBlocks[random.inputs[key].block].fields.NUM.value=String(value);
     }
-    t.blocks.resetCache();
+    logicTarget.blocks.resetCache();
     const openLogic=async()=>{
-      await click('Geistschmiede');await phase('Schmiede');await click('GEISTSCHMIEDE Blau');await wait(()=>Number(get('GeistErweckt'))===1);
+      await click('Geistschmiede');await phase('Schmiede');await click('01 Hallo Blau');await wait(()=>Number(get('GeistErweckt'))===1);
       await click('Geist Logik');await phase('SchmiedeLogik');await click('Geist Logik erzeugen');await phase('GeistProbe');
       assert.equal(Number(get('GeistArt')),4);assert.equal(Number(get('GeistA')),4);assert.equal(Number(get('GeistB')),2);
       assert.equal(get('GeistFrage'),'Größer als 8 UND ungerade');
@@ -461,10 +468,10 @@ async function game(hotseat,school=false){
     // Red now owns 13; author a different question with actual native text
     // blocks, test, station, then let blue recapture after both challenges.
     await turn();await pass();
-    await click('Geistschmiede');await phase('Schmiede');await click('GEISTSCHMIEDE Rot');await wait(()=>Number(get('GeistErweckt'))===1);
+    await click('Geistschmiede');await phase('Schmiede');await click('01 Hallo Rot');await wait(()=>Number(get('GeistErweckt'))===1);
     await click('Schmiede Code');await phase('SchmiedeHallo');await click('Geist Rätselcode');await phase('SchmiedeCode');
     await click('Geist eigene Frage');await phase('SchmiedeText');
-    const qt=rt.targets.find(x=>x.getName()==='GEISTSCHMIEDE Rot'),qb=qt.blocks._blocks;
+    const qt=rt.targets.find(x=>x.getName()==='05 Frage Rot'),qb=qt.blocks._blocks;
     for(const [name,value] of [['GeistTextfrage','Welche Farbe hat Schnee?'],['GeistTextloesung','Weiß']]){
       const set=Object.values(qb).find(x=>x.opcode==='data_setvariableto'&&x.fields.VARIABLE.value===name);
       qb[set.inputs.VALUE.block].fields.TEXT.value=value;
@@ -633,7 +640,7 @@ async function game(hotseat,school=false){
    assert.equal(Number(get('Spieler')),1);assert.equal(Number(get('Runde')),2);
    // Beginner workshop: no editor, no mandatory manual wrong answer.
    const before=Number(get('Zug'));
-   await click('Geistschmiede');await phase('Schmiede');await click('GEISTSCHMIEDE Blau');await wait(()=>Number(get('GeistErweckt'))===1);
+   await click('Geistschmiede');await phase('Schmiede');await click('01 Hallo Blau');await wait(()=>Number(get('GeistErweckt'))===1);
    await click('Schmiede weiter');await phase('GeistProbe');await wait(()=>Number(get('GeistTestFalsch'))===1);
    assert.equal(Number(get('GeistTestRichtig')),0);
    assert.equal(Number(get('GeistArt')),1);assert(Number(get('GeistSoll'))<=6);

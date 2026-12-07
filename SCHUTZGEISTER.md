@@ -21,3 +21,6 @@ Die Muffinbank startet mit allen zwölf Muffins in einem Korb. Die Gansenpost be
 ## Abnahme und weiterer Ausbau
 
 Native VM-Szenarien prüfen unbegrenzte Stationierung, erfolglose und erfolgreiche Angriffe, unveränderliche Geistparameter, Reparatur und Rückkehr. Kindererprobung, tatsächliche strategische Balance und weitere interaktive Reparaturhandlungen bleiben Entwicklungsaufgaben. Tanz- und Runengeister erst nach ihrem zusätzlichen Spielnutzen; Pfadgeist überschneidet sich mit der Gansenpost, Debugging ist bereits durch Ungeister integriert.
+## Programmierwerkstatt und Code-Navigation
+
+Sechs Lernfiguren je Farbe: 01 Hallo, 02 Bewegung, 03 Tanz, 04 Rechnen, 05 Frage, 06 Logik. Hauptprogramm oben links; eigene Antwortprüfungen in Rechen-, Frage- und Logikfigur. Die Bühne nennt die aktuelle Figur, die Kinder wählen sie selbst im Scratch-Editor. Die Bewegungsübung prüft die tatsächliche Endposition, die Tanzübung fünf gezählte Schleifendurchläufe und die Rückkehr zur Ausgangshöhe. Die ersten drei Übungen sind noch keine stationierbaren Geisttypen. Die geprüften Parameter der drei stationierbaren Typen bleiben unabhängig von den Vorlagen erhalten. Verbindliche Regeln: [AGENTS.md](AGENTS.md).

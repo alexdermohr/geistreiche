@@ -41,12 +41,18 @@ def logic_workshop(b):
         b.set("GeistB", b.rand(1, 2)),
         b.set("GeistArt", LOGIC_KIND),
         b.set("GeistErwartet", 0),
-        b.set("GeistAntwortZahl", b.minus(b.times(b.v("GeistA"), 2), 1)),
+        # Short intermediate values make the complete AND condition readable
+        # on a small Scratch workspace without changing the native rule.
+        b.set("Grenze", b.times(b.v("GeistA"), 2)),
+        b.set("Parität", b.minus(b.v("GeistB"), 1)),
+        b.set("Zahl", b.minus(b.v("Grenze"), 1)),
         b.repeat(4, [
-            b.iff(logic_rule(b, lambda: b.v("GeistAntwortZahl")), [
-                b.set("GeistErwartet", b.v("GeistAntwortZahl")),
+            b.set("Rest", b.rep("operator_mod", NUM1=b.v("Zahl"), NUM2=2)),
+            b.iff(b.both(b.gt(b.v("Zahl"), b.v("Grenze")),
+                         b.eq(b.v("Rest"), b.v("Parität"))), [
+                b.set("GeistErwartet", b.v("Zahl")),
             ]),
-            b.change("GeistAntwortZahl", 1),
+            b.change("Zahl", 1),
         ]),
     ]
 
