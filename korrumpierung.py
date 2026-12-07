@@ -34,8 +34,8 @@ REPAIR_LOGICALS = [
     {"site":30,"title":"Der Wasserkreislauf rückwärts","labels":["Verdunsten","Abkühlen","Regen"],"slots":["1","2","3"],"clues":[["Wasser verdunstet zuerst.","at",1,1],["Abkühlen folgt direkt auf Verdunsten.","right",2,1]]},
 ]
 REPAIR_QUIZZES = [
-    [3,"Antibald packt 26 Muffins in Sechserboxen.|Er behauptet: 5 volle Boxen!|Wie viele sind wirklich voll?",["3","4","5"],2,"4 × 6 = 24. Zwei Muffins bleiben übrig.","Zähle nur vollständige Sechsergruppen."],
-    [4,"Antibald erfindet ein Wörtergesetz:|Nomen schreibt man klein.|Welches Wort muss groß sein: der troll hustet?",["der","troll","hustet"],2,"Troll ist ein Nomen: der Troll.","Welches Wort bezeichnet ein Wesen?"],
+    [3,"Antibald hat 11 Muffins in eine Box gequetscht.|Packe drei Boxen mit je 3 Muffins. Rest in den Vorrat.",["3","2","4"],1,"11 = 3 × 3 + 2. Drei volle Boxen, zwei Muffins übrig.","Je drei Muffins in jede Box. Zwei bleiben übrig."],
+    [4,"Antibald schreibt: Heute hustet der troll.|Welches Wort muss großgeschrieben werden?",["der","troll","hustet"],2,"Troll ist ein Nomen: der Troll.","Welches Wort bezeichnet ein Wesen?"],
     [5,"Die Runenmaschine soll immer verdoppeln.|Sie zeigt 3, 6, 12, 25, 48.|Welche Zahl ersetzt die falsche Rune?",["24","26","30"],1,"12 × 2 = 24; 24 × 2 = 48.","Vergleiche die Nachbarzahlen."],
     [6,"Auf Antibalds Schild steht „Hunte“.|Gesucht ist die Mehrzahl von Hund.|Wie reparierst du das Schild?",["Hunten","Hünde","Hunde"],3,"Hund – Hunde. Das d bleibt hörbar.","Verlängere Hund mit e."],
     [7,"Antibald erklärt: Die Erde umrundet sich|einmal im Jahr. Was umrundet sie dabei?",["Den Mond","Die Sonne","Den Nordpol"],2,"Die Erde umrundet die Sonne in etwa einem Jahr.","Was steht im Zentrum unseres Sonnensystems?"],

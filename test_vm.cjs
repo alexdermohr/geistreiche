@@ -84,10 +84,11 @@ async function game(hotseat,school=false){
   const solveScene=async()=>{
     await wait(()=>['Aufgabe','Muffins','Gans','Logical'].includes(get('Phase')));
     if(get('Phase')==='Muffins'){
-      for(let basket=1;basket<=3;basket++)while(Number(get('Koerbe')[basket-1])>4){
+      const target=Number(get('MuffinSoll'));
+      for(let basket=1;basket<=3;basket++)while(Number(get('Koerbe')[basket-1])>target){
         const old=Number(get('Koerbe')[basket-1]);await click('Korb minus '+basket);await wait(()=>Number(get('Koerbe')[basket-1])===old-1);
       }
-      for(let basket=1;basket<=3;basket++)while(Number(get('Koerbe')[basket-1])<4){
+      for(let basket=1;basket<=3;basket++)while(Number(get('Koerbe')[basket-1])<target){
         const old=Number(get('Koerbe')[basket-1]);await click('Korb '+basket);await wait(()=>Number(get('Koerbe')[basket-1])===old+1);
       }
       await click('Muffin prüfen');
@@ -239,7 +240,17 @@ async function game(hotseat,school=false){
     await click('Reparatur Tipp');await wait(()=>get('Hinweis')!=='');
     assert.equal(Number(get('Honig')),honey);
     await solveScene();await phase('Feedback');assert.equal(Number(get('Besitz')[n-1]),1);
-    vm.greenFlag();await phase('Modus');assert(get('ReparaturNaechste').every(x=>Number(x)===0));
+    const nextRound=Number(get('Runde'))+1;await click('Nächster Zug');await actorRound(nextRound);
+    vars.Ort.value[0]=1;vars.Besitz.value[0]=1;vars.Besitz.value[2]=2;
+    vars.ReparaturAufgabe.value[2]=Number(get('ReparaturPool')[2]);
+    await refresh();await begin(3);await phase('Muffins');
+    assert.deepEqual(get('Koerbe').map(Number),[11,0,0]);
+    await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Je 3 in jede Box. Prüfe auch den Rest.');
+    await click('Muffin Blume');await phase('Blume');await click('Zurück');await phase('Muffins');
+    assert.deepEqual(get('Koerbe').map(Number),[11,0,0]);
+    await solveScene();await phase('Feedback');assert.deepEqual(get('Koerbe').map(Number),[3,3,3]);
+    assert.equal(Number(get('MuffinVorrat')),2);assert.equal(Number(get('Besitz')[2]),1);
+    vm.greenFlag();await phase('Modus');await wait(()=>get('ReparaturNaechste').length===30&&get('ReparaturNaechste').every(x=>Number(x)===0));
     console.log('PASS new card and quiz restoration, free hint, independent rotation and reset');return;
   }
   if(!hotseat&&school==='repair-catalog'){
@@ -252,7 +263,7 @@ async function game(hotseat,school=false){
       const ids=repairPool.slice((n-3)*3,(n-2)*3);
       assert.equal(ids[0],repairs[n-1]);
       assert.equal(get('LernArt')[ids[1]-1],'logical');
-      assert.equal(get('LernArt')[ids[2]-1],'quiz');
+      assert.equal(get('LernArt')[ids[2]-1],n===3?'muffins':'quiz');
       assert(!pools.includes(ids[1])&&!pools.includes(ids[2]));
     }
     assert.equal(get('LernArt')[repairs[2]-1],'muffins');
@@ -338,7 +349,7 @@ async function game(hotseat,school=false){
     await click('Ungeist prüfen');await phase('Feedback');
     assert.equal(Number(get('Richtig')),0);assert.equal(Number(get('Besitz')[21]),2);assert.equal(Number(get('GeistArtAmOrt')[21]),kind);
     failAll=true;await click('Nächster Zug');await actorRound(4);
-    await begin(22);assert.equal(Number(get('Aufgabe')),firstRepair);
+    await begin(22);await phase('Aufgabe');assert.equal(Number(get('Aufgabe')),firstRepair);
     assert.equal(Number(get('ReparaturNaechste')[21]),1);
     await solveScene();await phase('Ungeist');
     await click(pattern?'Ungeist Plus':'Ungeist UND');await wait(()=>Number(get('UngeistIst'))===(pattern?a+3*b:1)&&Number(get('UngeistOK'))===1);
@@ -346,6 +357,17 @@ async function game(hotseat,school=false){
     assert.equal(get('WeltWandel'),'Begeistert');assert.equal(Number(get('Besitz')[21]),1);
     assert.equal(Number(get('GeistArtAmOrt')[21]),kind);assert.equal(Number(get('GeistAAmOrt')[21]),a);assert.equal(Number(get('GeistBAmOrt')[21]),b);
     await click('Nächster Zug');await actorRound(5);assert(!siteCostume(22).endsWith('E'));assert.equal(guardCostume(22),costume);
+    if(!pattern){
+      vars.Ort.value=[7,2];vars.Besitz.value=[1,2,...Array(28).fill(0)];
+      for(const n of [9,10])vars.Besitz.value[n-1]=2;
+      vars.Besitz.value[6]=1;vars.Besitz.value[21]=1;vars.GegnerLetztesZiel.value=0;
+      failAll=false;failGuard=false;await refresh();await click('Passen');await actorRound(6);
+      assert.equal(Number(get('Besitz')[21]),2);assert.equal(Number(get('ReparaturAufgabe')[21]),Number(get('ReparaturPool')[58]));
+      assert.equal(Number(get('ReparaturNaechste')[21]),2);
+      await begin(22);await phase('Logical');await solveScene();await phase('Ungeist');
+      await click('Ungeist UND');await wait(()=>Number(get('UngeistOK'))===1);await click('Ungeist prüfen');await phase('Feedback');
+      assert.equal(Number(get('Besitz')[21]),1);
+    }
     rt._primitives.operator_random=rnd;rt._primitives[primitive]=mod;
     if(pattern){
       vm.greenFlag();await phase('Modus');await wait(()=>guards().length===28);
