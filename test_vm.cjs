@@ -1,9 +1,66 @@
 // Real native Scratch VM smoke tests, not just JSON validation.
 const fs=require('fs'),assert=require('assert/strict');
+// Optional reproducible strategy experiment; not part of the ordinary CI suite.
+const probe=process.argv.includes('strategy-probe')?{
+  policy:process.env.BALANCE_POLICY||'adaptive',limit:Number(process.env.BALANCE_LIMIT||16),seed:Number(process.env.BALANCE_SEED||431)
+}:null;
+if(probe){
+  assert.deepEqual(process.argv.slice(2),['strategy-probe'],'Run strategy-probe on its own');
+  assert(['rush','expand','intercept','adaptive'].includes(probe.policy));
+  assert([16,24,32].includes(probe.limit));
+  assert(Number.isInteger(probe.seed)&&probe.seed>=0&&probe.seed<=0xffffffff);
+  let seed=probe.seed;Math.random=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
+}
 const VMmod=require(process.env.SCRATCH_VM || 'scratch-vm');
 const StorageMod=require(process.env.SCRATCH_STORAGE || 'scratch-storage');
 const VM=VMmod.default||VMmod,Storage=StorageMod.ScratchStorage||StorageMod.default||StorageMod;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ordinaryPlans=()=>Array.from({length:5**5},(_,i)=>Array.from({length:5},(_,j)=>1+Math.floor(i/5**j)%5));
+const arenaMove=(p,d,shield=false)=>{const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0],[0,0]][d-1],x=(p-1)%5+dx,y=Math.floor((p-1)/5)+dy,q=5*y+x+1;return x>=0&&x<5&&y>=0&&y<3&&(shield||![2,14].includes(q))?q:p};
+const arenaMovePlan=(p,d)=>{const staff=d>9,u=arenaMove(p,d>5?d-(staff?9:5):d,d>5&&!staff);return staff?[p,u]:[u,0]};
+const arenaScore=(a,b)=>{let x=6,y=10,s=0,t=0;const runes=new Set([3,8,13]);for(let i=0;i<5;i++){const [u,z]=arenaMovePlan(x,a[i]),[v,w]=arenaMovePlan(y,b[i]);if(u!==v&&!(u===y&&v===x)){x=u;y=v}if(runes.delete(x))s++;if(runes.delete(y))t++;if(z!==w){if(runes.delete(z))s++;if(runes.delete(w))t++}}return s-t};
+// Synthetic analytical opponent of the bot. This uses the documented route
+// distribution, never the already locked hidden DuellPlanRot.
+function publicDuelPlan(get){
+  const role=Number(get('DuellAngreifer')),gear=Number(get('Ausgeruestet')[1]);
+  const bank=get('DuellBotPläne').map(Number),magic=get('DuellMagiePläne').map(Number);
+  const routes=(role===1?[0,4,5]:[0,6,7]).map(i=>bank.slice(i*5,i*5+5));
+  const usable=(gear===2||gear===3)&&Number(get(gear===2?'Schutzmagie':'Runenmagie')[1])===1&&Number(get('Funken')[1])>=1;
+  if(usable){const i=(gear-2)*2+role-1;routes.push(magic.slice(i*5,i*5+5))}
+  let best=null,value=-Infinity;
+  for(const plan of ordinaryPlans()){
+    const scores=routes.map(r=>arenaScore(plan,r));
+    const v=100*scores.filter(x=>x>=(role===1?1:0)).length+scores.reduce((a,b)=>a+b,0);
+    if(v>value){best=plan;value=v}
+  }
+  return best;
+}
+function strategyTarget(get,legal,policy,trace){
+  if(legal.includes(2))return 2;
+  const owner=n=>Number(get('Besitz')[n-1]),dist=(a,b)=>Number(get('Kartendistanzen')[(a-1)*30+b-1]),enemy=Number(get('Ort')[1]);
+  const neutrals=Array.from({length:28},(_,j)=>j+3).filter(n=>owner(n)===0);
+  const frontier=n=>neutrals.filter(k=>dist(n,k)===1).length;
+  const nearest=n=>neutrals.length?Math.min(...neutrals.map(k=>dist(n,k))):dist(n,2);
+  // Dijkstra over public graph, purely a test policy; occupied enemy site
+  // is expensive but not forbidden. Defense takes priority near own castle.
+  const approach=n=>{
+    const d=Array(31).fill(Infinity),done=new Set();d[n]=0;
+    for(let i=0;i<30;i++){
+      const u=Array.from({length:30},(_,j)=>j+1).filter(j=>!done.has(j)).sort((a,b)=>d[a]-d[b])[0];
+      if(u===2)return d[u];done.add(u);
+      for(let v=1;v<=30;v++)if(dist(u,v)===1)d[v]=Math.min(d[v],d[u]+1+(v===enemy?8:0));
+    }
+    return d[2];
+  };
+  const value=n=>{
+    if(policy==='rush')return -10*dist(n,2)+(owner(n)!==1?1:0);
+    if(policy==='expand')return (owner(n)===0?100:owner(n)===2?10:0)-5*nearest(n)+frontier(n)-(enemy===n?20:0);
+    if(policy==='intercept')return -10*dist(n,enemy)+(owner(n)!==1?1:0);
+    if(dist(enemy,1)<=3)return -10*dist(n,enemy)+(owner(n)===1?2:0);
+    return -10*approach(n)-(enemy===n?80:0)+(owner(n)!==1?2:0)-trace.slice(-3).filter(t=>t.target===n).length;
+  };
+  return legal.slice().sort((a,b)=>value(b)-value(a)||a-b)[0];
+}
 async function game(hotseat,school=false){
  const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
@@ -88,8 +145,9 @@ async function game(hotseat,school=false){
   const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.025)},u);
   vm.setTurboMode(true);vm.start();vm.greenFlag();await phase('Modus');await click(school===true?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
   if(school===true){await phase('Schulstart');await click('Schule beginnen')}
-  if(!hotseat){await phase('Gegnerwahl');await click('Gegner leicht')}
+  if(!hotseat){await phase('Gegnerwahl');await click(probe?'Gegner schwer':'Gegner leicht')}
   await phase('Karte');
+  if(probe)vars.Rundenlimit.value=probe.limit;
   assert.equal(Number(get('Spieler')),1);
   // Solve the current native scene with its public inputs (test oracle only).
   const solveScene=async()=>{
@@ -132,7 +190,7 @@ async function game(hotseat,school=false){
     }else if(get('Phase')==='GeistDuell')await click('Geist Antwort '+Number(get('GeistRichtig')));
     await phase('Feedback');
   };
-  const begin=async(n)=>{await click(dest(n));await wait(()=>['Brief','DuellPlan'].includes(get('Phase')));if(get('Phase')==='DuellPlan'){assert(!hotseat);await planDuel([2,2,3,1,1]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);await click('Duell weiter')}else await click('Herausforderung beginnen')};
+  const begin=async(n)=>{await click(dest(n));await wait(()=>['Brief','DuellPlan'].includes(get('Phase')));if(get('Phase')==='DuellPlan'){assert(!hotseat);await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);await click('Duell weiter')}else await click('Herausforderung beginnen')};
   const refresh=async()=>{await click('Geistschmiede');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte')};
   const actorRound=async(round)=>{await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===round);assertMap()};
   const siteCostume=n=>rt.targets.find(t=>t.getName()===dest(n)).getCostumes()[rt.targets.find(t=>t.getName()===dest(n)).currentCostume].name;
@@ -158,17 +216,15 @@ async function game(hotseat,school=false){
       await wait(()=>predicate()||get('Phase')==='DuellPlan',25000);
       if(predicate())return;
       assert(!hotseat&&Number(get('DuellPlaner'))===1);
-      await planDuel([2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
+      await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
     }
   };
   if(school==='duel-balance'){
     // Independent exhaustive test oracle over native arena plan data.
-    const all=Array.from({length:5**5},(_,i)=>Array.from({length:5},(_,j)=>1+Math.floor(i/5**j)%5));
+    const all=ordinaryPlans();
     const flat=get('DuellBotPläne').map(Number),bank=Array.from({length:flat.length/5},(_,i)=>flat.slice(i*5,i*5+5));
     assert.equal(bank.length,8);
-    const move=(p,d,shield=false)=>{const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0],[0,0]][d-1],x=(p-1)%5+dx,y=Math.floor((p-1)/5)+dy,q=5*y+x+1;return x>=0&&x<5&&y>=0&&y<3&&(shield||![2,14].includes(q))?q:p};
-    const movePlan=(p,d)=>{const staff=d>9,u=move(p,d>5?d-(staff?9:5):d,d>5&&!staff);return staff?[p,u]:[u,0]};
-    const score=(a,b)=>{let x=6,y=10,s=0,t=0;const runes=new Set([3,8,13]);for(let i=0;i<5;i++){const [u,z]=movePlan(x,a[i]),[v,w]=movePlan(y,b[i]);if(u!==v&&!(u===y&&v===x)){x=u;y=v}if(runes.delete(x))s++;if(runes.delete(y))t++;if(z!==w){if(runes.delete(z))s++;if(runes.delete(w))t++}}return s-t};
+    const score=arenaScore;
     const max=(plans,indices,attacker)=>Math.max(...plans.map(a=>indices.filter(i=>score(a,bank[i])>=(attacker===1?1:0)).length));
     for(const offset of [0,5,9]){
       const plans=offset?[...all,...all.flatMap(a=>a.flatMap((d,i)=>d<5?[[...a.slice(0,i),d+offset,...a.slice(i+1)]]:[]))]:all;
@@ -199,7 +255,7 @@ async function game(hotseat,school=false){
       await wait(()=>get('Phase')==='DuellPlan'&&Number(get('Spieler'))===2||get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Zug'))>before,25000);
       if(get('Phase')==='DuellPlan'){
         assert.equal(Number(get('DuellAngreifer')),2);assert.deepEqual(get('DuellPlanRot').map(Number),bank[[0,6,7][i-1]]);
-        await planDuel([2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
+        await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
       }
       await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1,25000);
     }
@@ -332,7 +388,7 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('DuellSieger')),1);assert.deepEqual(get('DuellRunen').map(Number),[2,0,1]);
     await click('Duell weiter');await actorRound(2);assert.deepEqual(get('Ort').map(Number),[3,5]);
     await click(dest(5));await phase('DuellPlan');assert.equal(Number(get('DuellAngreifer')),1);
-    await planDuel([2,2,3,1,1]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);
+    await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);
     await click('Duell weiter');await solveScene();await solveSpirit();
     assert.equal(Number(get('Besitz')[4]),1);assert.equal(Number(get('Ort')[1]),2);
     console.log('PASS Solo duel: Antibald attacks human, independent locked bot plan, defender tie, human counterattack and capture');return;
@@ -1115,17 +1171,19 @@ async function game(hotseat,school=false){
    await phase('Ende');assert.equal(Number(get('Sieg')),2);
   } else {
     await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===2);assert.equal(Number(get('Zug')),3);
-    for(let i=0;i<16&&get('Phase')!=='Ende';i++){
+    const trace=[];
+    for(let i=0;i<(probe?probe.limit+1:16)&&get('Phase')!=='Ende';i++){
       const legal=get('Eltern').map((parent,i)=>Number(parent)>0?i+1:0).filter(Boolean);
       assert(legal.length>0,'No legal target while game still active');
-      const target=legal.includes(2)?2:legal.find(n=>Number(get('Besitz')[n-1])===0)||legal.find(n=>Number(get('Besitz')[n-1])===2)||legal[0];
+      const target=probe?strategyTarget(get,legal,probe.policy,trace):legal.includes(2)?2:legal.find(n=>Number(get('Besitz')[n-1])===0)||legal.find(n=>Number(get('Besitz')[n-1])===2)||legal[0];
+      if(probe)trace.push({round:Number(get('Runde')),blue:Number(get('Blau')),red:Number(get('Rot')),target,owner:Number(get('Besitz')[target-1]),encounter:Number(get('Ort')[1])===target,wallet:get('Funken').map(Number),gear:get('Ausgeruestet').map(Number),positions:get('Ort').map(Number)});
       const own=Number(get('Besitz')[target-1])===1;
       const before=Number(get('Zug'));
       const encounter=!Number(get('Schulmission'))&&Number(get('Ort')[1])===target;
       await click(dest(target));
       let won=true;
       if(encounter){
-        await phase('DuellPlan');await planDuel([2,2,3,1,1]);await phase('DuellErgebnis');
+        await phase('DuellPlan');await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');
         won=Number(get('DuellSieger'))===1;await click('Duell weiter');
       }
       if(!own&&won){
@@ -1137,9 +1195,10 @@ async function game(hotseat,school=false){
       if(get('Phase')==='Karte')assertMap();
     }
     await phase('Ende');assert([1,2,3].includes(Number(get('Sieg'))));
+    if(probe)console.log('BALANCE_RESULT '+JSON.stringify({...probe,winner:Number(get('Sieg')),round:Number(get('Runde')),blue:Number(get('Blau')),red:Number(get('Rot')),wallet:get('Funken').map(Number),positions:get('Ort').map(Number),owners:get('Besitz').map(Number),gear:get('Ausgeruestet').map(Number),ownedBoots:get('Stiefel').map(Number),ownedShield:get('Schild').map(Number),ownedStaff:get('Stab').map(Number),trace}));
   }
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={magic:()=>game(true,'magic'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
-(async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
+const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),magic:()=>game(true,'magic'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+(async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
