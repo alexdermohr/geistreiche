@@ -249,7 +249,7 @@ DUEL_STEPS=5
 # Easy: accessible original four routes. Normal: all eight routes.
 # Hard: uniform role-specific counterplay bank; no human plan is inspected.
 DUEL_BOT_PLANS=((1,4,4,3,3),(4,4,1,3,3),(4,3,4,1,1),(1,4,4,3,5),
-                (4,4,4,2,1),(4,4,4,4,4),(4,4,3,4,1),(4,4,4,3,4))
+                (4,4,3,4,4),(4,4,4,4,4),(4,4,3,4,1),(4,4,4,3,4))
 # One extra route per equipped spell and role (defender, attacker).
 # Keep all three existing hard-role routes: no fixed universal counter.
 DUEL_MAGIC_BOT_PLANS=((4,8,4,1,1),(3,9,4,1,1),

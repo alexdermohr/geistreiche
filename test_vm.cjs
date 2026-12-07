@@ -325,8 +325,8 @@ async function game(hotseat,school=false){
     for(const offset of [0,5,9]){
       const plans=offset?magicPlans(all,offset):all;
       assert.equal(plans.length,offset?15625:3125);
-      assert.equal(max(plans,[0,1,2,3,4,5,6,7],1),5);assert.equal(max(plans,[0,1,2,3,4,5,6,7],2),7);
-      assert.equal(max(plans,[0,4,5],1),1);assert.equal(max(plans,[0,6,7],2),2);
+      assert.equal(max(plans,[0,1,2,3,4,5,6,7],1),offset===9?6:5);assert.equal(max(plans,[0,1,2,3,4,5,6,7],2),7);
+      assert.equal(max(plans,[0,4,5],1),offset===9?2:1);assert.equal(max(plans,[0,6,7],2),2);
       const magic=get('DuellMagiePläne').map(Number);
       assert.equal(magic.length,20);
       for(const [role,normal] of [[1,[0,4,5]],[2,[0,6,7]]])for(const kind of [0,1]){
@@ -334,7 +334,7 @@ async function game(hotseat,school=false){
         assert.equal(extra.filter(d=>d>5).length,1);
         assert.equal(score([5,5,5,5,5],extra)<0,true,'Spell route collects a rune unopposed');
         const routes=[...normal.map(i=>bank[i]),extra];
-        assert.equal(Math.max(...plans.map(a=>routes.filter(r=>score(a,r)>=(role===1?1:0)).length)),role===1?2:3);
+        assert.equal(Math.max(...plans.map(a=>routes.filter(r=>score(a,r)>=(role===1?1:0)).length)),role===1?(offset===9?3:2):3);
       }
     }
     // Verify the live native selection for each of the hard-role choices.
@@ -347,7 +347,13 @@ async function game(hotseat,school=false){
       vars.Funken.value[1]=0;vars.Ausgeruestet.value[1]=0;
       vars.GegnerLetztesZiel.value=0;await refresh();
       await click(dest(5));await phase('DuellPlan');assert.deepEqual(get('DuellPlanRot').map(Number),bank[[0,4,5][i-1]]);
-      const before=Number(get('Zug'));await planDuel([5]);await phase('DuellErgebnis');await click('Duell weiter');
+      const before=Number(get('Zug'));await planDuel(i===2?[2,2,1,3,2]:[5]);await phase('DuellErgebnis');
+      if(i===2){
+        assert.deepEqual(get('DuellPlanRot').map(Number),[4,4,3,4,4]);
+        assert.equal(Number(get('DuellBlauPunkte')),1);assert.equal(Number(get('DuellRotPunkte')),1);
+        assert.equal(Number(get('DuellSieger')),2,'Ordinary route ties, defender holds');
+      }
+      await click('Duell weiter');
       await wait(()=>get('Phase')==='DuellPlan'&&Number(get('Spieler'))===2||get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Zug'))>before,25000);
       if(get('Phase')==='DuellPlan'){
         assert.equal(Number(get('DuellAngreifer')),2);assert.deepEqual(get('DuellPlanRot').map(Number),bank[[0,6,7][i-1]]);
@@ -363,6 +369,35 @@ async function game(hotseat,school=false){
       const field=Object.values(blocks[n.inputs[input].block].fields)[0];assert.equal(Number(field.value),oldValue);
       field.value=String(newValue);t.blocks.resetCache();
     };
+  if(school==='staff-benefit'){
+    // Same native encounter and opponent route as the ordinary tie in duel-balance.
+    // Purchase and actually edit/verify the learner's own Scratch loop.
+    const rnd=rt._primitives.operator_random;
+    rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&Number(a.TO)===3&&Number(get('DuellAktiv'))===1?2:rnd(a,u);
+    vars.GegnerStufe.value=3;vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
+    vars.Funken.value=[7,0];await refresh();
+    await click('08 Held Blau');await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
+    await click('Ausrüstung Magie');await phase('AusruestungMagie');
+    await click('Stab kaufen');await wait(()=>Number(get('Stab')[0])===1);
+    assert.equal(Number(get('Funken')[0]),2);
+    await click('Stab lernen');await phase('ZauberSchule');await click('Zauber prüfen');await wait(()=>get('ZauberMeldung').startsWith('Prüfe'));
+    assert.equal(Number(get('Runenmagie')[0]),0);
+    editNumber('10 Stab Blau','control_repeat','TIMES',2,3);
+    await click('Zauber prüfen');await wait(()=>get('ZauberMeldung').startsWith('Gelernt'));
+    assert.equal(Number(get('Runenmagie')[0]),1);
+    await click('Zauber zurück');await phase('AusruestungMagie');await click('Magie zurück');await phase('Ausruestung');
+    await click('Ausrüstung zurück');await phase('Heldenwerkstatt');await click('Heldenwerkstatt zurück');await phase('Karte');
+    await click(dest(5));await phase('DuellPlan');
+    assert.deepEqual(get('DuellPlanRot').map(Number),[4,4,3,4,4]);
+    await planDuel([2,2,11,3,2]);await phase('DuellErgebnis');
+    assert.equal(Number(get('DuellBlauPunkte')),2);assert.equal(Number(get('DuellRotPunkte')),0);
+    assert.equal(Number(get('DuellSieger')),1);
+    assert.deepEqual(get('DuellMagieGenutzt').map(Number),[1,0]);
+    assert.equal(Number(get('Funken')[0]),1);assert.equal(Number(get('Besitz')[4]),2,'The duel does not capture the site');
+    await click('Duell weiter');await solveScene();await solveSpirit();
+    assert.equal(Number(get('Besitz')[4]),1);
+    console.log('PASS native staff benefit: actual purchase and loop edit enable paid remote rune, ordinary tie becomes victory, capture still needs learning');return;
+  }
   if(school==='magic'){
     const active=()=>Number(get('Spieler'));
     const equipment=async()=>{await click('08 Held '+(active()===1?'Blau':'Rot'));await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');await click('Ausrüstung Magie');await phase('AusruestungMagie')};
@@ -1361,5 +1396,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
