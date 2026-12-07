@@ -219,7 +219,7 @@ LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerte
     "LernArt":["logical" if i in LOGICALS else "muffins" if i==3 else "gansenroute" if i==8 else "quiz" for i in range(1,len(TASKS)+1)]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm")}
+MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","held_test","held_stop")}
 SERIAL=0
 class Blocks:
     def __init__(self):self.d={};self.comments={};self.parameters={}
@@ -549,23 +549,71 @@ def spirit_choice(i):
     b.recv("render",[b.iff(b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b)),[b.costume(b.join("Z",b.v("GeistWahl"+str(i)))),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b)),[b.set("Klick",85+i)])],y=180)
     return sprite("Geist Antwort "+str(i),b,[costume("Z"+str(z),114,86,rect(1,1,112,84,PAPER,10,INK,2)+text(57,55,str(z),32,INK,700)) for z in range(1,84)],-136+(i-1)*136,-14,layer=36)
-def hero(side):
+def hero(side, bot=False):
+    """The editable human target itself appears on the map and in the workshop."""
     b=Blocks()
+    color=BLUE if side==1 else RED
+    def role():
+        return b.eq(b.v("Hotseat"),0 if bot else 1) if side==2 else b.eq(1,1)
+    def active():
+        return b.both(role(),b.eq(b.v("Spieler"),side))
     def loc(axis):return b.item(axis,b.item("Ort",side))
-    b.recv("render",[b.iff(phase(b,"Karte","Reise"),[b.go(b.plus(loc("X"),-19 if side==1 else 19),b.plus(loc("Y"),14)),b.show()],[b.show(False)])])
-    b.recv("reise",[b.iff(b.eq(b.v("Spieler"),side),[
+    def size(n):return b.new("looks_setsizeto",{"SIZE":n})
+    def map_view():
+        return [size(31),b.go(b.plus(loc("X"),-19 if side==1 else 19),b.plus(loc("Y"),14)),b.show()]
+    if bot:
+        villain=circle(15,15,14,RED,"white",2)+path("M6 26L10 15H20L24 26Z","#713b65",INK)+circle(15,11,7,"#79aa60",INK)+circle(10,6,5,"#5a8b50",INK)+circle(19,5,5,"#6b9b52",INK)+circle(15,2,4,"#7ab360",INK)+circle(12,12,1.3,INK)+circle(18,12,1.3,INK)
+        cs=[costume("Antibald",64,64,f'<g transform="scale(2.1)">{villain}</g>')]
+        name="Antibald"
+    else:
+        def art(jubel=False):
+            body=path("M17 56Q20 35 32 34Q45 36 48 56Z",color,INK,2)+circle(32,27,13,"#f1d9ac",INK,2)
+            body+=path("M13 20Q32 17 51 20L40 14L32 2L22 15Z",color,INK,2)
+            body+=circle(27,26,1.6,INK)+circle(37,26,1.6,INK)+path("M28 32Q32 36 36 32","none",INK,1.6)
+            body+=path("M21 39L9 25M43 39L55 25" if jubel else "M21 39L12 49M43 39L52 49","none",INK,4)
+            body+=path("M18 57H28M36 57H46","none",INK,5)
+            if jubel:body+=circle(7,12,3,GOLD)+circle(57,9,3,GOLD)
+            return body
+        cs=[costume("Reise",64,64,art()),costume("Jubel",64,64,art(True))]
+        name="08 Held "+("Blau" if side==1 else "Rot")
+        lesson=b.procedure("Mein Held",[b.say("Moin! Ich bin bereit!"),b.new("looks_nextcostume")],24,24)
+        b.note(lesson,"Ändere den Spruch. Zeichne neue Kostüme im Register Kostüme. Tippe auf Testen; dein neues Kostüm bleibt auch auf der Karte.",390,24,235,105)
+        def stop_preview():
+            node=b.new("control_stop",fields={"STOP_OPTION":["other scripts in sprite",None]})
+            b.d[node]["mutation"]={"tagName":"mutation","children":[],"hasnext":"true"}
+            return node
+        # The child can accidentally create a forever loop. Never wait for
+        # their custom script from the shared stage controller.
+        b.recv("held_test",[b.iff(b.both(phase(b,"Heldenwerkstatt"),active()),[stop_preview(),b.call("Mein Held")])],y=200)
+        b.recv("held_stop",[b.iff(active(),[stop_preview()])],y=330)
+        b.hat("event_whenthisspriteclicked",[b.iff(b.both(active(),b.eq(b.v("Klick"),0)),[
+            b.iff(phase(b,"Karte"),[b.set("Klick",141)],[b.iff(phase(b,"Heldenwerkstatt"),[b.set("Klick",142)])])])],y=400)
+    shown=b.both(role(),phase(b,"Karte","Reise"))
+    if bot:
+        b.recv("render",[b.iff(shown,map_view(),[b.show(False)])])
+    else:
+        b.recv("render",[b.say(""),b.iff(shown,map_view(),[
+            b.iff(b.both(phase(b,"Heldenwerkstatt"),active()),[size(180),b.go(-106,-6),b.show()],[b.show(False)])])])
+    b.recv("reise",[b.iff(active(),[
         b.set("RouteIndex",b.length("Route")),b.until(b.lt(b.v("RouteIndex"),1),[
             b.glide(b.plus(b.item("X",b.item("Route",b.v("RouteIndex"))),-19 if side==1 else 19),b.plus(b.item("Y",b.item("Route",b.v("RouteIndex"))),14)),
             b.change("RouteIndex",-1)])])],y=180)
-    color=BLUE if side==1 else RED
-    body=circle(15,15,14,color,"white",2)+circle(15,9,5,"#f1d9ac",INK)+path("M6 24L9 16H21L24 24Z",PAPER,INK)+text(15,29,side,9,INK,700)
-    cs=[costume("Held",30,30,body)]
-    if side==2:
-        villain=circle(15,15,14,RED,"white",2)+path("M6 26L10 15H20L24 26Z","#713b65",INK)+circle(15,11,7,"#79aa60",INK)+circle(10,6,5,"#5a8b50",INK)+circle(19,5,5,"#6b9b52",INK)+circle(15,2,4,"#7ab360",INK)+circle(12,12,1.3,INK)+circle(18,12,1.3,INK)
-        cs.append(costume("Antibald",30,30,villain))
-        b.recv("render",[b.iff(b.eq(b.v("Hotseat"),0),[b.costume("Antibald")],[b.costume("Held")])],y=350)
-    t=sprite("Held "+str(side),b,cs,layer=40+side);t["size"]=63
+    t=sprite(name,b,cs,layer=40+side);t["size"]=31
     return t
+
+def hero_badge(side):
+    # Independent team marker: custom costumes never have to carry a team colour.
+    # Route contains exactly one edge; no shared RouteIndex with the travelling hero.
+    b=Blocks()
+    def x(i):return b.plus(b.item("X",i),-19 if side==1 else 19)
+    def y(i):return b.plus(b.item("Y",i),14)
+    b.recv("render",[b.iff(phase(b,"Karte","Reise"),[
+        b.go(x(b.item("Ort",side)),y(b.item("Ort",side))),b.show()],[b.show(False)])])
+    b.recv("reise",[b.iff(b.eq(b.v("Spieler"),side),[
+        b.glide(x(b.item("Route",1)),y(b.item("Route",1)))])],y=180)
+    color=BLUE if side==1 else RED
+    art=circle(13,13,12,color,"white",1.5)+circle(13,13,9,"#f9edcb")+circle(13,2,2.4,color)
+    return sprite("Heldenzeichen "+("Blau" if side==1 else "Rot"),b,[costume("Reich",26,26,art)],layer=38+side)
 def opponent_target():
     b=Blocks()
     def active():
@@ -794,6 +842,10 @@ BACKS=[
      path("M170 200L184 168L204 165L224 200Z","#929487",INK,2)+text(196,195,"X",15,"white",700)+
      path("M300 198V163L330 173L300 184Z","#e6be58",INK,2)+text(312,195,"Ziel",13,INK,700)),
  backdrop("Gegnerwahl",panel("Antibald der Drölfte","Drölf? Eine unbestimmt hohe Zahl – wie sein Ego.|Wähle, wie schwierig der Gegner sein soll.")),
+ *[backdrop("Heldenwerkstatt "+color,panel("Heldenwerkstatt","Wähle 08 Held "+color+" in der Figurenliste.|Kostüme zeichnen · Code: Mein Held · Testen")+
+     rect(43,117,166,124,"#e8d9af",14,INK)+text(310,139,"Dein eigener Held",18,INK,700)+
+     lines(310,165,"Zeichne ein Kostüm.|Ändere den Spruch.|Was passiert beim Test?",14,21)+
+     text(240,270,"Dein Kostüm reist mit dir auf der Karte.",14,INK,700)) for color in ("Blau","Rot")],
  backdrop("Schmiede",panel("Geistschmiede","Tippe auf deinen Geist: Was passiert?|Wähle Üben oder einen Geisttyp.")+
     rect(53,232,374,34,"#e8d9af",8,INK)+text(240,253,"Antippen → Hallo sagen",16,INK,700)),
  backdrop("SchmiedeHallo",panel("1 · Begrüßen","Figur 01 Hallo deiner Farbe wählen.|Oben links: Begrüßen.")+
@@ -1362,6 +1414,11 @@ when(b.both(eq("Aktion",132),p("SchmiedeLogik")),forge_generate(logic=True))
 when(b.both(eq("Aktion",138),b.either(b.both(p("Schmiede"),eq("GeistErweckt",1)),b.both(p("SchmiedeTanz"),eq("GeistUebungOK",1)))),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeMuster")])
 when(b.both(eq("Aktion",139),p("SchmiedeMuster")),forge_generate(pattern=True))
 when(b.both(eq("Aktion",140),p("SchmiedeCode")),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeCode",scene="SchmiedeCodeFrei")])
+group("08b Heldenwerkstatt")
+when(b.both(eq("Aktion",141),b.both(p("Karte","Schmiede"),ishuman(b))),[
+    b.iff(eq("Spieler",1),screen("Heldenwerkstatt","Heldenwerkstatt Blau"),screen("Heldenwerkstatt","Heldenwerkstatt Rot"))])
+when(b.both(eq("Aktion",142),b.both(p("Heldenwerkstatt"),ishuman(b))),[b.send("held_test",wait=False)])
+when(b.both(eq("Aktion",143),b.both(p("Heldenwerkstatt"),ishuman(b))),[b.send("held_stop"),*map_screen()])
 group("09 Ungeist reparieren")
 for i in (1,2):
     when(b.both(eq("Aktion",132+i),b.both(p("Ungeist"),ishuman(b))),[setv("UngeistWahl",i),*repair_run(),b.send("render")])
@@ -1453,7 +1510,7 @@ stage_layout()
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments=b.comments,currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],goose(),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),*[spirit_choice(i) for i in range(1,4)]]
+targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),goose(),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),*[spirit_choice(i) for i in range(1,4)]]
 targets += [
  button("Einzelspieler","Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
@@ -1475,6 +1532,9 @@ targets += [
  button("Karte Blume","Blume",8,111,-164,["Karte"],67,28,ishuman),
  button("Geistschmiede","Schmiede",79,-190,-164,["Karte"],88,28,ishuman),
  button("Schmiede zurück","Zur Karte",80,-162,-150,["Schmiede"],120,30,ishuman),
+ button("Heldenwerkstatt öffnen","Held gestalten",141,118,-12,["Schmiede"],154,36,ishuman),
+ button("Heldenwerkstatt testen","Testen",142,111,-50,["Heldenwerkstatt"],140,34,ishuman),
+ button("Heldenwerkstatt zurück","Zur Karte",143,0,-150,["Heldenwerkstatt"],150,36,ishuman),
  button("Zur Werkstatt","Werkstatt",137,-162,-150,["SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeMuster","SchmiedeText","GeistTextProbe","GeistProbe"],120,30,ishuman),
  button("Geist Platz zurück","Zur Karte",80,-162,-164,["GeistPlatz"],120,30,ishuman),
  button("Schmiede weiter","Rechnen schnell",81,150,-150,["Schmiede"],130,30,lambda q:q.eq(q.v("GeistErweckt"),1)),

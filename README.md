@@ -25,6 +25,17 @@ Je eigener Lernstätte kann ein dauerhafter Schutzgeist stehen (keine Burgen). E
 
 Ein Gegner muss erst die Stättenaufgabe und danach die zusätzliche Schutzgeistaufgabe lösen. Erst beide Erfolge führen zum Besitzwechsel. Bei einem Fehler bleiben Stätte und Geist unverändert. Im symmetrischen Hotseat verschwindet ein besiegter Geist beim Besitzwechsel; die besondere Rückverwandlung gehört zum Kampf gegen Antibald.
 
+### Heldenwerkstatt: deinen eigenen Helden gestalten
+
+Tippe auf deinen Helden auf der Karte oder öffne **Schmiede → Held gestalten**. Die große Vorschau ist dieselbe Figur, mit der du durch die Welt reist. Der Besuch kostet keinen Zug, und du musst keinen Schutzgeist freischalten.
+
+1. Wähle im normalen Scratch-Editor die Figur **08 Held Blau** bzw. **08 Held Rot** aus.
+2. Zeichne oder dupliziere unter **Kostüme** eigene Kleidung, Gesichter, Wesen oder Bewegungsbilder. Die beiden Startkostüme Reise und Jubel sind nur Vorlagen; eigene Namen und weitere Kostüme funktionieren. Zeichne möglichst in der Größe der Vorlage, damit du auf der Karte erkennbar bleibst.
+3. Unter **Code** steht oben links der native eigene Block **Mein Held**. Ändere den Spruch, sage das Ergebnis voraus, füge Aussehen- oder Bewegungsblöcke hinzu und tippe auf **Testen** oder auf deinen Helden. Der anfängliche Code sagt einen Spruch und wechselt zum nächsten Kostüm; du kannst ihn frei verändern.
+4. **Zur Karte** übernimmt das aktuelle Kostüm. Mit dem normalen Scratch-Menü (Datei → Auf deinem Computer speichern) behältst du deine Kostüme und Programme in deiner SB3-Datei. Ein Flaggen-Neustart startet die Partie neu, löscht aber keine selbst erstellten Kostüme oder Blöcke.
+
+Blau und Rot gestalten unabhängig; Antibald besitzt eine eigene Figur. Die Farbzeichen der Reiche bleiben auch bei selbst gemalten Kostümen sichtbar. Gestaltung verändert keine Spielregeln, Ressourcen oder Eroberungschancen. Keine zusätzliche Spielwährung und keine Freischaltung von Kostümen.
+
 ## 3. Entgeisterung und Begeisterung
 
 **Stätte → entgeisterte Stätte → Stätte.** Begeisterung ist der Vorgang, nicht eine dritte dauerhafte Zustandsklasse.

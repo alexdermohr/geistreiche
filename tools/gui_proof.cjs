@@ -147,7 +147,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));return;
   }
 
-  await tap(322,205);await waitText('Runde');await snap('05-karte');await geometry("Karte",["Ort ", "Held ", "Zentrale ", "Blütenblatt ", "Schutzgeist ", "Geistmarker ", "Wortzeichen "]);
+  await tap(322,205);await waitText('Runde');await snap('05-karte');await geometry("Karte",["Ort ", "08 Held ", "Antibald", "Heldenzeichen ", "Zentrale ", "Blütenblatt ", "Schutzgeist ", "Geistmarker ", "Wortzeichen "]);
   await tap(351,344);assert.equal((await state()).Phase,'Blume');await snap('05a-buchstabenblume');await geometry("Blume",["Blütenblatt ", "Wortzeichen "]);await tap(414,340);await waitText('Runde');
   for(const [x,y] of [[240,153],[263,167],[263,193],[240,207],[240,180]])await tap(x,y,250);
   await waitText('KARTE');await snap('06-wort');

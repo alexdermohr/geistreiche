@@ -25,6 +25,9 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   const names=await page.evaluate(()=>[...document.querySelectorAll('[class*="sprite-selector-item_sprite-name"]')].map(e=>e.textContent));
   console.log('SPRITE ORDER',JSON.stringify(names.slice(0,2*labels.length+1)));
   assert.deepEqual(names.slice(0,2*labels.length),['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)));
+  const heroNames=['08 Held Blau','08 Held Rot'];
+  assert.deepEqual(names.slice(2*labels.length,2*labels.length+2),heroNames);
+  const learnerCount=2*labels.length+heroNames.length;
   const audited=[];
   const auditTarget=async target=>{
     const roots=Object.entries(target.blocks).filter(([,b])=>b.topLevel).map(([id,b])=>({
@@ -58,11 +61,12 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     assert.deepEqual(result.overlaps,[],target.name+' overlapping native scripts');
     audited.push(target.name);
   };
+  if(!process.argv.includes('--heroes-only')){
   await page.locator('[class*="stage-selector_stage-selector"]').first().click();
   await auditTarget(project.targets[0]);
   await page.screenshot({path:path.join(output,'stage-code.png')});
   const selected=[];
-  for(const name of names.slice(0,2*labels.length)){
+  for(const name of names.slice(0,learnerCount)){
     const target=project.targets.find(t=>t.name===name);
     const root=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===24)[0];
     const start=Date.now();
@@ -79,7 +83,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   }
   for(const [width,height] of [[1024,768],[820,1180]]){
     await page.setViewportSize({width,height});
-    for(const name of names.slice(0,2*labels.length)){
+    for(const name of names.slice(0,learnerCount)){
       const target=project.targets.find(t=>t.name===name);
       const root=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===24)[0];
       await tile(name).click({timeout:30000});
@@ -91,7 +95,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     }
   }
   await page.setViewportSize({width:1280,height:900});
-  const others=process.argv.includes('--all-targets')?names.slice(2*labels.length):names.slice(2*labels.length,2*labels.length+2);
+  const others=process.argv.includes('--all-targets')?names.slice(learnerCount):names.slice(learnerCount,learnerCount+2);
   for(const name of others){
     const target=project.targets.find(t=>t.name===name);
     await tile(name).click({timeout:30000});
@@ -125,7 +129,8 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   });
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});
-  if(process.argv.includes('--guided')){
+  }
+  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')){
     // No project/VM mutation via automation: only real flag, stage taps,
     // sprite selection and Blockly field edits. VM reads observe the result.
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -147,7 +152,8 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const stage=vm?.runtime?.getTargetForStage();
       if(!stage)return null;
       return {vars:Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])),
-        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName(),x:t.x,y:t.y}))};
+        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,
+          costumes:t.getCostumes().map(c=>({name:c.name,asset:c.assetId||c.md5||c.asset?.assetId}))}))};
     });
     const until=async(test,label)=>{
       let state;
@@ -170,13 +176,79 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await tile(name).click();
       const block=page.locator('.blocklyBlockCanvas [data-id="'+id+'"]').first();
       await block.waitFor({state:'visible',timeout:30000});
-      const field=block.locator('.blocklyEditableField').filter({hasText:new RegExp('^'+oldValue+'$')}).first();
+      const field=opcode==='looks_say'?block.locator('.blocklyEditableField').first():block.locator('.blocklyEditableField').filter({hasText:new RegExp('^'+oldValue+'$')}).first();
       await field.click({timeout:15000});
       const input=page.locator('.blocklyHtmlInput').first();
       await input.fill(String(newValue));await input.press('Enter');
     };
     await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
     await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
+    if(process.argv.includes('--heroes')||process.argv.includes('--heroes-only')){
+      const before=await observe();
+      await tap('Geistschmiede');await phase('Schmiede');
+      await tap('Heldenwerkstatt öffnen');await phase('Heldenwerkstatt');
+      const hero='08 Held Blau';
+      const current=s=>s.targets.find(t=>t.name===hero);
+      await until(s=>current(s)?.size>100,'enlarged real map hero');
+      await change(hero,'looks_say','Moin! Ich bin bereit!','Ich bin Fips, der Muffinritter!');
+      await page.getByText('Costumes',{exact:true}).first().click();
+      await page.getByText('Jubel',{exact:true}).filter({visible:true}).first().click({button:'right'});
+      await page.getByText(/^duplicate$/i).first().click();
+      const duplicated=await until(s=>current(s)?.costumes.length===3,'costume duplicate in native editor');
+      const t=current(duplicated),newName=t.costumes[2].name;
+      let nameInput;
+      for(const field of await page.locator('input').all()){
+        if(await field.isVisible()&&await field.inputValue().catch(()=>null)===newName){nameInput=field;break}
+      }
+      assert(nameInput,'No native costume name input for '+newName);
+      await nameInput.fill('Mein Drachenmantel');await nameInput.press('Enter');
+      const renamed=await until(s=>current(s)?.costumes[2]?.name==='Mein Drachenmantel','renamed native costume');
+      const oldAsset=current(renamed).costumes[2].asset;
+      // Use the real native paint editor. No VM writes.
+      const brush=page.locator('[title="Brush"],[aria-label="Brush"],img[alt="Brush"]').filter({visible:true}).first();
+      await brush.click({timeout:15000});
+      const paint=page.locator('canvas[class*="paper-canvas"],[class*="paper-canvas"] canvas').first();
+      const box=await paint.boundingBox({timeout:15000});
+      assert(box&&box.width>100&&box.height>100,'Native paint canvas missing');
+      await page.mouse.move(box.x+box.width*.50,box.y+box.height*.48);
+      await page.mouse.down();await page.mouse.move(box.x+box.width*.55,box.y+box.height*.53,{steps:8});await page.mouse.up();
+      await until(s=>current(s)?.costumes[2]?.asset&&current(s).costumes[2].asset!==oldAsset,'native paint asset changed');
+      await page.screenshot({path:path.join(output,'hero-costume.png')});
+      await page.getByText('Code',{exact:true}).first().click();
+      // The selected costume after drawing depends on native editor selection.
+      // Test at least once and continue until the authored costume is active.
+      for(let i=0;i<3;i++){
+        const previous=current(await observe()).currentCostume;
+        await tap('Heldenwerkstatt testen');
+        const next=await until(s=>current(s)?.currentCostume!==previous,'native next costume');
+        if(current(next).costumes[current(next).currentCostume].name==='Mein Drachenmantel')break;
+      }
+      await until(s=>{const h=current(s);return h?.costumes[h.currentCostume]?.name==='Mein Drachenmantel'},'authored costume active');
+      await page.screenshot({path:path.join(output,'hero-preview.png')});
+      await tap('Heldenwerkstatt zurück');await phase('Karte');
+      const after=await until(s=>{const h=current(s);return h?.size<=31&&h.costumes[h.currentCostume]?.name==='Mein Drachenmantel'},'authored costume on actual map hero');
+      for(const key of ['Ort','Besitz','Zug','Runde','Spieler','Honige','GeistArtAmOrt'])assert.deepEqual(after.vars[key],before.vars[key],key+' changed in workshop');
+      await page.screenshot({path:path.join(output,'hero-map.png')});
+      // Save and reopen through the native editor's File menu.
+      await page.getByRole('button',{name:'File menu'}).click();
+      const [download]=await Promise.all([page.waitForEvent('download',{timeout:120000}),page.getByText('Save to your computer',{exact:true}).click()]);
+      const saved=path.join(output,'authored-hero.sb3');
+      await download.saveAs(saved);
+      const savedZip=await JSZip.loadAsync(fs.readFileSync(saved));
+      const savedProject=JSON.parse(await savedZip.file('project.json').async('string'));
+      const savedHero=savedProject.targets.find(t=>t.name===hero);
+      assert(savedHero.costumes.some(c=>c.name==='Mein Drachenmantel'&&c.assetId!==oldAsset));
+      assert(Object.values(savedHero.blocks).some(b=>(b.opcode==='looks_say'||b.opcode==='text')&&JSON.stringify(b).includes('Ich bin Fips, der Muffinritter!')));
+      await page.getByRole('button',{name:'File menu'}).click();
+      const [reopen]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Load from your computer',{exact:true}).click()]);
+      await reopen.setFiles(saved);
+      await tile(hero).waitFor({state:'attached',timeout:120000});
+      await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
+      await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
+      await until(s=>current(s)?.costumes.some(c=>c.name==='Mein Drachenmantel'),'authored costume after actual reload');
+      console.log('PASS actual Scratch GUI: native hero text edit, costume duplication, rename, drawing, stage test, map and save/reopen');
+    }
+    if(process.argv.includes('--guided')){
     await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
     await phase('Brief');await tap('Herausforderung beginnen');await phase('Muffins');
     for(let i=0;i<4;i++)for(let n=1;n<=3;n++){
@@ -208,7 +280,8 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.GeistArtAmOrt[2])===2,'stationed authored multiplication guard');
     await page.screenshot({path:path.join(output,'guided-stationed.png')});
     console.log('PASS actual Scratch GUI: capture, greeting, failed/successful movement and dance, arithmetic edit and stationing');
+    }
   }
-  console.log('PASS official Scratch import, 14 editable sprites, no overlapping native script stacks in '+audited.length+' targets, native text literal edited in GUI');
+  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, 16 editable sprites, no overlapping native script stacks in '+audited.length+' targets, native text literal edited in GUI');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
