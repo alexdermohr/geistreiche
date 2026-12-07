@@ -27,7 +27,9 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert.deepEqual(names.slice(0,2*labels.length),['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)));
   const heroNames=['08 Held Blau','08 Held Rot'];
   assert.deepEqual(names.slice(2*labels.length,2*labels.length+2),heroNames);
-  const learnerCount=2*labels.length+heroNames.length;
+  const magicNames=['09 Schild Blau','09 Schild Rot','10 Stab Blau','10 Stab Rot'];
+  assert.deepEqual(names.slice(2*labels.length+heroNames.length,2*labels.length+heroNames.length+magicNames.length),magicNames);
+  const learnerCount=2*labels.length+heroNames.length+magicNames.length;
   const audited=[];
   const auditTarget=async target=>{
     const roots=Object.entries(target.blocks).filter(([,b])=>b.topLevel).map(([id,b])=>({
@@ -130,7 +132,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});
   }
-  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')){
+  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')){
     // No project/VM mutation via automation: only real flag, stage taps,
     // sprite selection and Blockly field edits. VM reads observe the result.
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -242,11 +244,38 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await page.getByRole('button',{name:'File menu'}).click();
       const [reopen]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Load from your computer',{exact:true}).click()]);
       await reopen.setFiles(saved);
+      // Tiles can still belong to the previous project while Scratch imports
+      // thousands of assets. Wait for the native loader, then the actual saved
+      // hero in the newly loaded VM, not merely an already attached tile.
+      await page.locator('[class*="loader_background"]').waitFor({state:'hidden',timeout:120000});
       await tile(hero).waitFor({state:'attached',timeout:120000});
-      await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
+      await page.waitForFunction(()=> {
+        const h=window.__editorProofVM?.runtime?.targets.find(t=>t.getName()==='08 Held Blau');
+        return h?.getCostumes().some(c=>c.name==='Mein Drachenmantel');
+      },null,{timeout:120000});
+      await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click({timeout:120000,noWaitAfter:true});
       await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
       await until(s=>current(s)?.costumes.some(c=>c.name==='Mein Drachenmantel'),'authored costume after actual reload');
       console.log('PASS actual Scratch GUI: native hero text edit, costume duplication, rename, drawing, stage test, map and save/reopen');
+    }
+    if(process.argv.includes('--magic')){
+      await tap('08 Held Blau');await phase('Heldenwerkstatt');
+      await tap('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
+      await tap('Ausrüstung Magie');await phase('AusruestungMagie');
+      await tap('Schild lernen');await phase('ZauberSchule');await tap('Zauber prüfen');
+      await until(s=>s.vars.ZauberMeldung==='Prüfe Gefahr 2','wrong shield threshold');
+      await change('09 Schild Blau','operator_gt',2,1);await tap('Zauber prüfen');
+      await until(s=>Number(s.vars.Schutzmagie[0])===1,'real edited shield');
+      await page.screenshot({path:path.join(output,'magic-shield.png')});
+      await tap('Zauber zurück');await phase('AusruestungMagie');
+      await tap('Stab lernen');await phase('ZauberSchule');await tap('Zauber prüfen');
+      await until(s=>s.vars.ZauberMeldung==='Prüfe die Folge ab 2','wrong repeat');
+      await change('10 Stab Blau','control_repeat',2,3);await tap('Zauber prüfen');
+      await until(s=>Number(s.vars.Runenmagie[0])===1,'real edited staff');
+      await page.screenshot({path:path.join(output,'magic-staff.png')});
+      await tap('Zauber zurück');await phase('AusruestungMagie');await tap('Magie zurück');await phase('Ausruestung');
+      await tap('Ausrüstung zurück');await phase('Heldenwerkstatt');await tap('Heldenwerkstatt zurück');await phase('Karte');
+      console.log('PASS actual Scratch GUI: shield threshold and staff loop edit, failed and successful tests, learned abilities');
     }
     if(process.argv.includes('--guided')){
     await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
@@ -282,6 +311,6 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     console.log('PASS actual Scratch GUI: capture, greeting, failed/successful movement and dance, arithmetic edit and stationing');
     }
   }
-  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, 16 editable sprites, no overlapping native script stacks in '+audited.length+' targets, native text literal edited in GUI');
+  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, 20 editable sprites, no overlapping native script stacks in '+audited.length+' targets, native text literal edited in GUI');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -161,6 +161,91 @@ async function game(hotseat,school=false){
       await planDuel([2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
     }
   };
+  if(school==='duel-balance'){
+    // Independent exhaustive test oracle over native arena plan data.
+    const all=Array.from({length:5**5},(_,i)=>Array.from({length:5},(_,j)=>1+Math.floor(i/5**j)%5));
+    const flat=get('DuellBotPläne').map(Number),bank=Array.from({length:flat.length/5},(_,i)=>flat.slice(i*5,i*5+5));
+    assert.equal(bank.length,8);
+    const move=(p,d,shield=false)=>{const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0],[0,0]][d-1],x=(p-1)%5+dx,y=Math.floor((p-1)/5)+dy,q=5*y+x+1;return x>=0&&x<5&&y>=0&&y<3&&(shield||![2,14].includes(q))?q:p};
+    const score=(a,b)=>{let x=6,y=10,s=0,t=0;const runes=new Set([3,8,13]);for(let i=0;i<5;i++){const d=a[i],special=d>5,staff=d>9;let u=move(x,special?d-(staff?9:5):d,special&&!staff),z=0;const v=move(y,b[i]);if(staff){z=u;u=x}if(u!==v&&!(u===y&&v===x)){x=u;y=v}if(runes.delete(x))s++;if(runes.delete(y))t++;if(runes.delete(z))s++}return s-t};
+    const max=(plans,indices,attacker)=>Math.max(...plans.map(a=>indices.filter(i=>score(a,bank[i])>=(attacker===1?1:0)).length));
+    for(const offset of [0,5,9]){
+      const plans=offset?[...all,...all.flatMap(a=>a.flatMap((d,i)=>d<5?[[...a.slice(0,i),d+offset,...a.slice(i+1)]]:[]))]:all;
+      assert.equal(plans.length,offset?15625:3125);
+      assert.equal(max(plans,[0,1,2,3,4,5,6,7],1),5);assert.equal(max(plans,[0,1,2,3,4,5,6,7],2),7);
+      assert.equal(max(plans,[0,4,5],1),1);assert.equal(max(plans,[0,6,7],2),2);
+    }
+    // Verify the live native selection for each of the hard-role choices.
+    const rnd=rt._primitives.operator_random;let pick=1;
+    rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&Number(a.TO)===3&&Number(get('DuellAktiv'))===1?pick:rnd(a,u);
+    vars.GegnerStufe.value=3;
+    for(let i=1;i<=3;i++){
+      pick=i;vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
+      vars.GegnerLetztesZiel.value=0;await refresh();
+      await click(dest(5));await phase('DuellPlan');assert.deepEqual(get('DuellPlanRot').map(Number),bank[[0,4,5][i-1]]);
+      const before=Number(get('Zug'));await planDuel([5]);await phase('DuellErgebnis');await click('Duell weiter');
+      await wait(()=>get('Phase')==='DuellPlan'&&Number(get('Spieler'))===2||get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Zug'))>before,25000);
+      if(get('Phase')==='DuellPlan'){
+        assert.equal(Number(get('DuellAngreifer')),2);assert.deepEqual(get('DuellPlanRot').map(Number),bank[[0,6,7][i-1]]);
+        await planDuel([2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
+      }
+      await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1,25000);
+    }
+    console.log('PASS exhaustive arena: 3125 ordinary routes, 15625 each with shield/staff, normal and hard worst-case bounds, native hard role-specific bot selection');return;
+  }
+  if(school==='magic'){
+    const active=()=>Number(get('Spieler'));
+    const editNumber=(name,opcode,input,oldValue,newValue)=>{
+      const t=rt.targets.find(x=>x.getName()===name);assert(t);const blocks=t.blocks._blocks;
+      const n=Object.values(blocks).find(x=>x.opcode===opcode);
+      const field=Object.values(blocks[n.inputs[input].block].fields)[0];assert.equal(Number(field.value),oldValue);
+      field.value=String(newValue);t.blocks.resetCache();
+    };
+    const equipment=async()=>{await click('08 Held '+(active()===1?'Blau':'Rot'));await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');await click('Ausrüstung Magie');await phase('AusruestungMagie')};
+    const back=async()=>{await click('Magie zurück');await phase('Ausruestung');await click('Ausrüstung zurück');await phase('Heldenwerkstatt');await click('Heldenwerkstatt zurück');await phase('Karte')};
+    const train=async(kind,color)=>{
+      await click(kind+' lernen');await phase('ZauberSchule');await click('Zauber prüfen');await wait(()=>get('ZauberMeldung').startsWith('Prüfe'));
+      assert.equal(Number(get(kind==='Schild'?'Schutzmagie':'Runenmagie')[active()-1]),0);
+      if(kind==='Schild')editNumber('09 Schild '+color,'operator_gt','OPERAND2',2,1);
+      else editNumber('10 Stab '+color,'control_repeat','TIMES',2,3);
+      await click('Zauber prüfen');await wait(()=>get('ZauberMeldung').startsWith('Gelernt'));
+      assert.equal(Number(get(kind==='Schild'?'Schutzmagie':'Runenmagie')[active()-1]),1);
+      await click('Zauber zurück');await phase('AusruestungMagie');
+    };
+    const append=async(d,n)=>{await click('Duell Richtung '+d);const plan=Number(get('DuellPlaner'))===1?'DuellPlanBlau':'DuellPlanRot';await wait(()=>get(plan).length===n)};
+    const handoff=async()=>{await phase('DuellUebergabe');await click('Duell Übergabe');await phase('DuellPlan')};
+    const next=async()=>{await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
+    vars.Funken.value[0]=16;vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
+    await refresh();await equipment();
+    await click('Schild kaufen');await wait(()=>Number(get('Schild')[0])===1);
+    assert.equal(Number(get('Funken')[0]),11);assert.equal(Number(get('Ausgeruestet')[0]),2);
+    await train('Schild','Blau');await click('Stab kaufen');await wait(()=>Number(get('Stab')[0])===1);await train('Stab','Blau');
+    assert.equal(Number(get('Funken')[0]),6);assert.deepEqual(get('Ausgeruestet').map(Number),[3,0]);
+    await click('Schild wechseln');await wait(()=>Number(get('Ausgeruestet')[0])===2);await back();
+    await click(dest(5));await phase('DuellPlan');assert(rt.targets.find(t=>t.getName()==='Duell Schild').visible);assert(!rt.targets.find(t=>t.getName()==='Duell Stab').visible);
+    await append(1,1);await click('Duell Schild');await wait(()=>Number(get('DuellZauberWahl'))===2);await append(2,2);
+    assert.deepEqual(get('DuellPlanBlau').map(Number),[1,7]);assert(!rt.targets.find(t=>t.getName()==='Duell Schild').visible);
+    await click('Duell löschen');await wait(()=>get('DuellPlanBlau').length===1);await click('Duell Schild');await wait(()=>Number(get('DuellZauberWahl'))===2);await append(2,2);
+    for(const [i,d] of [2,3,3].entries())await append(d,i+3);
+    assert.equal(Number(get('Funken')[0]),6,'No charge during planning');
+    await click('Duell planen');await handoff();await planDuel([5]);await phase('DuellErgebnis');
+    assert.deepEqual(get('DuellRunen').map(Number),[1,1,1]);assert.equal(Number(get('Funken')[0]),5);assert.deepEqual(get('DuellMagieGenutzt').map(Number),[1,0]);
+    await click('Duell weiter');await solveScene();await solveSpirit();await next();
+    // Red learns a staff too. Reposition only the starting scenario for the next duel.
+    vars.Funken.value[1]=12;vars.Ort.value=[5,3];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[4]=1;vars.Besitz.value[2]=2;await refresh();await equipment();
+    await click('Stab kaufen');await wait(()=>Number(get('Stab')[1])===1);await train('Stab','Rot');await back();
+    await click(dest(5));await phase('DuellPlan');assert.equal(Number(get('DuellPlaner')),2);
+    await append(4,1);await click('Duell Stab');await wait(()=>Number(get('DuellZauberWahl'))===3);await append(4,2);assert.deepEqual(get('DuellPlanRot').map(Number),[4,13]);
+    await click('Duell planen');await handoff();await planDuel([5]);await phase('DuellErgebnis');
+    assert.deepEqual(get('DuellOrt').map(Number),[6,9]);assert.deepEqual(get('DuellRunen').map(Number),[0,2,0]);assert.equal(Number(get('Funken')[1]),6);assert.equal(Number(get('DuellSieger')),2);
+    await click('Duell weiter');await solveScene();await solveSpirit();await next();
+    // Both can cast toward the same rune simultaneously: no color priority.
+    vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;await refresh();await equipment();await click('Stab wechseln');await wait(()=>Number(get('Ausgeruestet')[0])===3);await back();
+    await click(dest(5));await phase('DuellPlan');await append(2,1);await click('Duell Stab');await wait(()=>Number(get('DuellZauberWahl'))===3);await append(2,2);await click('Duell planen');await handoff();
+    await append(4,1);await click('Duell Stab');await wait(()=>Number(get('DuellZauberWahl'))===3);await append(4,2);await click('Duell planen');await phase('DuellErgebnis');
+    assert.deepEqual(get('DuellRunen').map(Number),[0,0,0]);assert.deepEqual(get('DuellOrt').map(Number),[7,9]);assert.deepEqual(get('DuellMagieGenutzt').map(Number),[1,1]);
+    console.log('PASS magic: real edits for four-case shield and two-seed staff tests, single equipment slot, paid shield crossing, remote rune, simultaneous claims cancel');return;
+  }
   if(school==='duel'){
     vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;vars.Besitz.value[16]=2;
     vars.GeistArtAmOrt.value[4]=1;vars.GeistAAmOrt.value[4]=2;vars.GeistBAmOrt.value[4]=3;
@@ -1007,5 +1092,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={magic:()=>game(true,'magic'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

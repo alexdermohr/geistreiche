@@ -125,6 +125,11 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       await geometry('Strategiekarte',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blütenblatt ","Schutzgeist ","Geistmarker ","Wortzeichen "]);
       await target('08 Held Blau');await until(v=>v.Phase==='Heldenwerkstatt');
       await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Ausruestung');await snap('S01-ausruestung');await geometry('Ausrüstung');
+      await target('Ausrüstung Magie');await until(v=>v.Phase==='AusruestungMagie');await geometry('Runenausrüstung');await snap('S00-runenmagie');
+      await target('Schild lernen');await until(v=>v.Phase==='ZauberSchule');await target('Zauber prüfen');await until(v=>v.ZauberMeldung==='Prüfe Gefahr 2');await geometry('Schutzregel');await snap('S00-schutzregel');
+      await target('Zauber zurück');await until(v=>v.Phase==='AusruestungMagie');
+      await target('Stab lernen');await until(v=>v.Phase==='ZauberSchule');await target('Zauber prüfen');await until(v=>v.ZauberMeldung==='Prüfe die Folge ab 2');await geometry('Runenfolge');
+      await target('Zauber zurück');await until(v=>v.Phase==='AusruestungMagie');await target('Magie zurück');await until(v=>v.Phase==='Ausruestung');
       await target('Stiefel kaufen');await until(v=>v.WirtschaftMeldung.includes('brauchst'));
       await target('Wegekunde üben');await until(v=>v.Phase==='Gans');await snap('S02-wegekunde');await geometry('Wegkunde');
       await target('Gans Norden');for(let i=0;i<4;i++)await target('Gans Osten');await target('Gans Süden');
@@ -138,14 +143,25 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       });
       await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
       await target('08 Held Blau');await target('Heldenwerkstatt Ausrüstung');await target('Stiefel kaufen');await until(v=>Number(v.Stiefel[0])===1&&Number(v.Funken[0])===2);
+      if(process.argv.includes('--magie')){
+        // Only the already separately editor-tested learned skill and earned funds
+        // are fixtures; actual purchase, equipment and duel are touch interactions.
+        await page.evaluate(()=>{const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));v.Funken.value[0]=7;v.Schutzmagie.value[0]=1});
+        await target('Ausrüstung Magie');await target('Schild kaufen');await until(v=>Number(v.Ausgeruestet[0])===2&&Number(v.Funken[0])===2);await geometry('Gekaufter Schild');
+        await target('Magie zurück');await until(v=>v.Phase==='Ausruestung');
+      }
       await target('Ausrüstung zurück');await target('Heldenwerkstatt zurück');await until(v=>v.Phase==='Karte');
       await tapSite(5);await until(v=>v.Phase==='DuellPlan');await snap('S03-duell');await geometry('Duellplan',["08 Held ","Antibald","Duell Rune "]);
-      for(const i of [2,2,3,1,1])await target('Duell Richtung '+i);
+      if(process.argv.includes('--magie')){
+        await target('Duell Richtung 1');await target('Duell Schild');await until(v=>Number(v.DuellZauberWahl)===2);await geometry('Schild planen',["08 Held ","Antibald","Duellrune "]);
+        await target('Duell Richtung 2');await until(v=>Number(v.DuellPlanBlau[1])===7);for(const i of [2,3,3])await target('Duell Richtung '+i);
+      }else for(const i of [2,2,3,1,1])await target('Duell Richtung '+i);
       await target('Duell planen');await until(v=>v.Phase==='DuellUebergabe');await geometry('Duellübergabe');await snap('S04-verdeckt');
       await target('Duell Übergabe');await until(v=>v.Phase==='DuellPlan'&&Number(v.DuellPlaner)===2);
       for(const i of [5,5,5,5,5])await target('Duell Richtung '+i);
       await target('Duell planen');await until(v=>v.Phase==='DuellErgebnis');await snap('S05-duellergebnis');
       assert.equal(Number((await state()).DuellSieger),1);
+      if(process.argv.includes('--magie')){assert.deepEqual((await state()).DuellRunen.map(Number),[1,1,1]);assert.equal(Number((await state()).Funken[0]),1)}
       await target('Duell weiter');await until(v=>['Aufgabe','Gans','Muffins','Logik','Reparatur'].includes(v.Phase));
       assert.equal(Number((await state()).Besitz[4]),2,'Duell darf Stätte nicht direkt erobern');
       assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));
