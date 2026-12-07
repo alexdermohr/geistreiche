@@ -166,7 +166,7 @@ async function game(hotseat,school=false){
   const assertMap=()=>{
     const actor=Number(get('Spieler')),origin=Number(get('Ort')[actor-1]);
     assert.equal(Number(get('Startort')),origin);
-    const boots=!Number(get('Schulmission'))&&Number(get('Ausgeruestet')[actor-1])===1&&Number(get('Wegekunde')[actor-1])===1&&Number(get('Funken')[actor-1])>=1;
+    const boots=!Number(get('Schulmission'))&&(Number(get('Ausgeruestet')[actor-1])===1||([5,8].includes(origin)&&Number(get('Besitz')[origin-1])===actor))&&Number(get('Wegekunde')[actor-1])===1&&Number(get('Funken')[actor-1])>=1;
     const owned=n=>Number(get('Besitz')[n-1])===actor&&Number(get('Ort')[2-actor])!==n;
     get('Eltern').forEach((parent,i)=>{
       const n=i+1;let expected=adjacent(origin,n)?origin:0;
@@ -184,7 +184,7 @@ async function game(hotseat,school=false){
       const forward=[origin,...route.slice().reverse()];
       for(let j=1;j<forward.length;j++)assert(adjacent(forward[j-1],forward[j]),'Journey crossed a non-neighbor edge');
       if(route.length===2){
-        assert.equal(Number(get('Ausgeruestet')[side-1]),1);assert.equal(Number(get('Wegekunde')[side-1]),1);
+        assert(Number(get('Ausgeruestet')[side-1])===1||([5,8].includes(origin)&&Number(get('Besitz')[origin-1])===side),'Two-edge travel requires equipped boots or owned station');assert.equal(Number(get('Wegekunde')[side-1]),1);
         assert(route.every(n=>Number(get('Besitz')[n-1])===side),'Boots may not skip enemy or neutral sites');
       }
       const prev=travelByTurn.get(turn);
@@ -619,6 +619,36 @@ async function game(hotseat,school=false){
     assert([2,3].includes(Number(get('Funken')[1])));
     assert.equal(Number(get('Stiefel')[0]),0);
     console.log('PASS Antibald: same paid equipment and native route skill');return;
+  }
+  if(hotseat&&school==='transport'){
+    const balance=()=>get('Funken').map(Number),parents=()=>get('Eltern').map(Number);
+    const handoff=async()=>{await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
+    const train=async color=>{
+      await click('08 Held '+color);await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
+      await click('Wegekunde üben');await phase('Gans');
+      const target=rt.targets.find(t=>t.getName().startsWith('Paketgans')),blocks=target.blocks._blocks;
+      const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
+      let id=def.next;for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){assert(id);blocks[id].mutation.proccode=name;id=blocks[id].next}
+      target.blocks.resetCache();await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1);
+      await click('Gans prüfen');await phase('Ausruestung');await click('Ausrüstung zurück');await phase('Heldenwerkstatt');await click('Heldenwerkstatt zurück');await phase('Karte');
+    };
+    vars.Ort.value=[5,8];vars.Besitz.value=[1,2,...Array(28).fill(0)];
+    for(const i of [3,5,19])vars.Besitz.value[i-1]=1;
+    for(const i of [8,10,22])vars.Besitz.value[i-1]=2;
+    vars.Funken.value=[5,5];vars.Ausgeruestet.value=[3,2];vars.Stab.value[0]=1;vars.Schild.value[1]=1;await refresh();
+    assert.equal(parents()[0],0,'untrained station cannot travel');
+    await train('Blau');assert.deepEqual(get('Wegekunde').map(Number),[1,0]);assert.equal(parents()[0],3);assert.equal(siteCostume(1),'1_2');
+    vars.Besitz.value[18]=0;vars.Ort.value[1]=3;await refresh();assert.equal(parents()[0],0,'occupied intermediate blocks service');
+    vars.Ort.value[1]=8;vars.Besitz.value[2]=0;await refresh();assert.equal(parents()[0],0,'neutral intermediate cannot be skipped');
+    vars.Besitz.value[2]=1;vars.Besitz.value[4]=0;await refresh();assert.equal(parents()[0],0,'station must be owned');
+    vars.Besitz.value[4]=1;vars.Funken.value[0]=0;await refresh();assert.equal(parents()[0],0,'station must be affordable');
+    vars.Funken.value[0]=5;await refresh();assert.equal(parents()[0],3);
+    await click(dest(1));await handoff();assert.equal(Number(get('Ort')[0]),1);assert.equal(balance()[0],4);assert.deepEqual(get('Ausgeruestet').map(Number),[3,2]);
+    assert.equal(parents()[1],0,'red training independent');
+    await train('Rot');assert.deepEqual(get('Wegekunde').map(Number),[1,1]);assert.equal(parents()[1],10);assert.equal(siteCostume(2),'2_2');
+    const before=balance()[1];await click(dest(2));await handoff();assert.equal(Number(get('Ort')[1]),2);assert.equal(balance()[1],before-1);
+    assert.deepEqual(get('Ausgeruestet').map(Number),[3,2]);assert.equal(parents()[4],0,'nonstation needs equipped boots');
+    console.log('PASS local transport: actual independent native training, both colors, one paid own two-edge route without gear swap, neutral/occupied/unowned/unaffordable blocked');return;
   }
   if(hotseat&&school==='economy'){
     const balance=()=>get('Funken').map(Number);
@@ -1482,5 +1512,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),transport:()=>game(true,'transport'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

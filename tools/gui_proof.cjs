@@ -121,6 +121,25 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       throw Error('missing visible target '+name);
     };
     if(process.argv.includes('--strategie')){
+      if(process.argv.includes('--transport')){
+        await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
+        await page.evaluate(()=>{
+          const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+          v.Ort.value=[5,8];v.Besitz.value=[1,2,...Array(28).fill(0)];
+          for(const i of [3,5,19])v.Besitz.value[i-1]=1;
+          for(const i of [8,10,22])v.Besitz.value[i-1]=2;
+          v.Funken.value=[5,5];v.Wegekunde.value=[1,0];v.Ausgeruestet.value=[3,0];v.Stab.value=[1,0];
+        });
+        await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte'&&Number(v.Eltern[0])===3);
+        await geometry('Reisestation',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blütenblatt ","Schutzgeist ","Geistmarker ","Wortzeichen "]);await snap('T01-reisestation');
+        await target('08 Held Blau');await until(v=>v.Phase==='Heldenwerkstatt');
+        await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Ausruestung');await geometry('Ausrüstung');await snap('T02-ausruestung');
+        await target('Ausrüstung zurück');await target('Heldenwerkstatt zurück');await until(v=>v.Phase==='Karte');
+        const before=await state();await tapSite(1);const after=await until(v=>v.Phase==='Uebergabe');
+        assert.equal(Number(after.Ort[0]),1);assert.equal(Number(after.Funken[0]),Number(before.Funken[0])-1);assert.equal(Number(after.Ausgeruestet[0]),3);
+        await target('Übergabe');await until(v=>v.Phase==='Karte');await snap('T03-ankunft');
+        assert.equal(errors.length,0);console.log('PASS actual touch: local station travel with magic equipped');return;
+      }
       if(process.argv.includes('--duellcode')){
         await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
         await page.evaluate(()=>{

@@ -71,6 +71,8 @@ NODES=[
 ]
 EDGES=[(1, 3), (1, 4), (3, 5), (4, 6), (2, 9), (7, 9), (2, 10), (8, 10), (3, 11), (12, 13), (13, 14), (7, 15), (14, 15), (9, 16), (15, 16), (5, 17), (13, 17), (7, 18), (1, 19), (5, 19), (6, 19), (17, 20), (18, 21), (2, 22), (7, 22), (8, 22), (20, 23), (8, 24), (21, 24), (4, 25), (6, 26), (23, 27), (26, 27), (24, 28), (27, 28), (28, 29), (10, 30), (29, 30)]
 assert len(NODES)==30 and len(EDGES)==38
+TRAVEL_STATIONS=tuple(i for i,node in enumerate(NODES,1) if node[0] in ('Runenwerk','Gansenpost'))
+assert len(TRAVEL_STATIONS)==2
 N=len(NODES)
 assert len({(x,y) for _,x,y,_ in NODES})==N
 def distances(start):
@@ -438,6 +440,9 @@ def site_sprite(index,node):
                 body+='<ellipse cx="28" cy="27" rx="18" ry="5" fill="#546746" fill-opacity=".22"/>'
             body+=f'<g transform="translate(10 2) scale(.53)">{landmark(label,kind,color,building)}</g>'
             cursed=body+path("M8 24Q7 17 15 16Q12 10 23 10Q28 3 35 11Q46 9 48 18Q54 22 47 28H12Z","#746383","#483e57",.7).replace('fill="#746383"','fill="#746383" fill-opacity=".72"')+path("M25 9L30 17L26 21L33 27","none","#eed6f2",1.3)
+            if index in TRAVEL_STATIONS:
+                station=rect(1,1,16,12,"#286f80",3,INK,.65)+text(9,10,"⇄",12,"#ffffff",700)
+                body+=station;cursed+=station
             # Only occupied sites carry a claim flag. The gold glow denotes a legal destination.
             if owner:
                 flag="M41 3H52V12H41Z" if owner==1 else "M41 3H52L47 7L52 12H41Z"
@@ -985,6 +990,12 @@ def gear_status(q,side):
 def travel_boots_ready(q,side):
     return q.both(q.eq(q.v("Schulmission"),0),q.both(q.eq(q.item("Ausgeruestet",side()),1),
         q.both(q.eq(q.item("Wegekunde",side()),1),q.gt(q.item("Funken",side()),BOOT_TRAVEL_COST-1))))
+def travel_station_ready(q,side):
+    def origin():return q.item("Ort",side())
+    return q.both(q.eq(q.v("Schulmission"),0),
+        q.both(q.either(*[q.eq(origin(),i) for i in TRAVEL_STATIONS]),
+          q.both(q.eq(q.item("Besitz",origin()),side()),
+            q.both(q.eq(q.item("Wegekunde",side()),1),q.gt(q.item("Funken",side()),BOOT_TRAVEL_COST-1)))))
 def public_gear(name,context,x,y,w,h):
     q=Blocks()
     if context=="Duell":
@@ -1051,7 +1062,7 @@ BACKS=[
      rect(43,117,166,124,"#e8d9af",14,INK)+text(310,139,"Dein eigener Held",18,INK,700)+
      lines(310,165,"Zeichne ein Kostüm.|Ändere den Spruch.|Was passiert beim Test?",14,21)+
      text(240,258,"Dein Kostüm reist mit dir.",12,INK,700)) for color in ("Blau","Rot")],
- backdrop("Ausruestung",panel("Ausrüstung & Wegekunde","Gansenstiefel: 4 Funken. Wegekunde: kostenlos.|Blaue Ziele: zwei eigene Wege für 1 Funken.")+rect(164,117,152,34,"#294b40",8)),
+ backdrop("Ausruestung",panel("Ausrüstung & Wegekunde","Gansenstiefel: 4 Funken. Wegekunde: kostenlos.|Runenwerk/Gansenpost ⇄: auch ohne Stiefel.|Blaue Ziele: 2 eigene Wege für 1 Funken.")+rect(164,117,152,34,"#294b40",8)),
  backdrop("AusruestungMagie",panel("Runenausrüstung","Schild: durch einen Fluch. Stab: Runen heranziehen.|Je 5 Funken, ein Ausrüstungsplatz.")+rect(164,117,152,34,"#294b40",8)),
  backdrop("Zauber Schild",panel("9 · Schutzmagie","Wähle Figur 09 Schild deiner Farbe.|Ändere die Bedingung und prüfe alle Fälle.")+
      text(280,142,"Gefahr 0, 1: kein Schutz",14,INK,700)+text(280,175,"Gefahr 2, 3: Schutz",14,INK,700)+text(280,215,"Teste dein echtes Scratch-Programm.",12,INK)),
@@ -1276,7 +1287,7 @@ def owned_unoccupied(node):
                   b.neg(b.eq(node(),item("Ort",b.minus(3,v("Spieler"))))))
 @native_routine("Erreichbare Wege berechnen")
 def paths():
-    # Ordinary edges are free; equipped and trained boots extend only owned routes.
+    # Ordinary edges are free; trained boots or owned local stations extend only owned routes.
     return [setv("Startort",item("Ort",v("Spieler"))),setv("I",1),
         b.repeat(N,[b.replace("Eltern",v("I"),0),b.change("I",1)]),
         b.clear("Queue"),b.clear("Route"),setv("J",1),
@@ -1286,7 +1297,7 @@ def paths():
             b.iff(b.eq(item("KanteB",v("J")),v("Startort")),
                 [b.replace("Eltern",item("KanteA",v("J")),v("Startort"))]),
             b.change("J",1)]),
-        b.iff(boots_ready(),[
+        b.iff(b.either(boots_ready(),travel_station_ready(b,lambda:v("Spieler"))),[
             setv("WegeZwischen",1),b.repeat(N,[
                 b.iff(b.both(b.eq(item("Eltern",v("WegeZwischen")),v("Startort")),
                     owned_unoccupied(lambda:v("WegeZwischen"))),[
@@ -1825,7 +1836,7 @@ def bot_prepare():
                 b.iff(b.eq(item("Schild",2),1),bot_magic(2),[
                     b.iff(b.gt(item("Funken",2),MAGIC_PRICE+MAGIC_COST-1),[
                         b.iff(b.eq(b.rand(1,2),1),bot_magic(2),bot_magic(3))])])])],
-            bot_boots()),
+            [b.iff(b.neg(travel_station_ready(b,lambda:2)),bot_boots())]),
         *economy_display(),*paths()])]
 def opponent():
     # Strategy uses graph/ownership only. It never consults Loesung while choosing an answer.

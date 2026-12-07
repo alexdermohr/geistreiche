@@ -32,7 +32,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   const duelNames=['11 Duell Blau','11 Duell Rot'];
   assert.deepEqual(names.slice(2*labels.length+heroNames.length+magicNames.length,2*labels.length+heroNames.length+magicNames.length+2),duelNames);
   const learnerCount=2*labels.length+heroNames.length+magicNames.length+duelNames.length;
-  const duelOnly=process.argv.includes('--duell-only'),learnerNames=duelOnly?duelNames:names.slice(0,learnerCount);
+  const transportOnly=process.argv.includes('--transport-only'),duelOnly=process.argv.includes('--duell-only'),learnerNames=transportOnly?[]:duelOnly?duelNames:names.slice(0,learnerCount);
   const audited=[];
   const auditTarget=async target=>{
     const roots=Object.entries(target.blocks).filter(([,b])=>b.topLevel).map(([id,b])=>({
@@ -101,14 +101,14 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     }
   }
   await page.setViewportSize({width:1280,height:900});
-  const others=duelOnly?[]:process.argv.includes('--all-targets')?names.slice(learnerCount):names.slice(learnerCount,learnerCount+2);
+  const others=transportOnly?['Ort 5 Runenwerk','Ort 8 Gansenpost']:duelOnly?[]:process.argv.includes('--all-targets')?names.slice(learnerCount):names.slice(learnerCount,learnerCount+2);
   for(const name of others){
     const target=project.targets.find(t=>t.name===name);
     await tile(name).click({timeout:30000});
     await auditTarget(target);
   }
   console.log('STACK AUDIT COUNT',audited.length);
-  if(!duelOnly){await tile('01 Hallo Blau').click();
+  if(!duelOnly&&!transportOnly){await tile('01 Hallo Blau').click();
   const greeting=project.targets.find(t=>t.name==='01 Hallo Blau');
   const sayId=Object.entries(greeting.blocks).find(([,b])=>b.opcode==='looks_say'&&b.parent&&greeting.blocks[b.parent].opcode==='procedures_definition')[0];
   const sayBlock=page.locator('.blocklyBlockCanvas [data-id="'+sayId+'"]').first();
@@ -341,6 +341,6 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     console.log('PASS actual Scratch GUI: capture, greeting, failed/successful movement and dance, arithmetic edit and stationing');
     }
   }
-  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, '+learnerNames.length+' inspected learner sprites, no overlapping native script stacks in '+audited.length+' targets'+(duelOnly?'':', native text literal edited in GUI'));
+  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, '+learnerNames.length+' inspected learner sprites, no overlapping native script stacks in '+audited.length+' targets'+(duelOnly||transportOnly?'':', native text literal edited in GUI'));
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
