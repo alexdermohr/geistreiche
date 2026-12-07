@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const JSZip=require('jszip');
 const file=path.resolve(__dirname,'..','Geistreiche.sb3');
 const output=process.env.GUI_EVIDENCE||path.join(__dirname,'..','gui-evidence','editor');
-const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Logik'];
+const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Logik','07 Muster'];
 (async()=>{
  const zip=await JSZip.loadAsync(fs.readFileSync(file));
  const project=JSON.parse(await zip.file('project.json').async('string'));
@@ -23,8 +23,8 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   const tile=name=>page.locator('[class*="sprite-selector-item_sprite-name"]').and(page.getByText(name,{exact:true})).first();
   await tile('01 Hallo Blau').waitFor({state:'attached',timeout:120000});
   const names=await page.evaluate(()=>[...document.querySelectorAll('[class*="sprite-selector-item_sprite-name"]')].map(e=>e.textContent));
-  console.log('SPRITE ORDER',JSON.stringify(names.slice(0,13)));
-  assert.deepEqual(names.slice(0,12),['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)));
+  console.log('SPRITE ORDER',JSON.stringify(names.slice(0,2*labels.length+1)));
+  assert.deepEqual(names.slice(0,2*labels.length),['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)));
   const audited=[];
   const auditTarget=async target=>{
     const roots=Object.entries(target.blocks).filter(([,b])=>b.topLevel).map(([id,b])=>({
@@ -62,7 +62,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   await auditTarget(project.targets[0]);
   await page.screenshot({path:path.join(output,'stage-code.png')});
   const selected=[];
-  for(const name of names.slice(0,12)){
+  for(const name of names.slice(0,2*labels.length)){
     const target=project.targets.find(t=>t.name===name);
     const root=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===24)[0];
     const start=Date.now();
@@ -77,7 +77,21 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     selected.push(name);
     if(name.endsWith('Blau'))await page.screenshot({path:path.join(output,name.replaceAll(' ','-')+'.png')});
   }
-  const others=process.argv.includes('--all-targets')?names.slice(12):names.slice(12,14);
+  for(const [width,height] of [[1024,768],[820,1180]]){
+    await page.setViewportSize({width,height});
+    for(const name of names.slice(0,2*labels.length)){
+      const target=project.targets.find(t=>t.name===name);
+      const root=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===24)[0];
+      await tile(name).click({timeout:30000});
+      const block=page.locator('.blocklyBlockCanvas [data-id="'+root+'"]').first();
+      await block.waitFor({state:'visible',timeout:30000});
+      const bounds=await block.boundingBox(), viewport=await page.locator('.blocklySvg').first().boundingBox();
+      console.log('SMALL EDITOR',width,height,name,JSON.stringify({bounds,viewport}));
+      assert(bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2,'Main stack clipped: '+name+' '+width+'x'+height);
+    }
+  }
+  await page.setViewportSize({width:1280,height:900});
+  const others=process.argv.includes('--all-targets')?names.slice(2*labels.length):names.slice(2*labels.length,2*labels.length+2);
   for(const name of others){
     const target=project.targets.find(t=>t.name===name);
     await tile(name).click({timeout:30000});
@@ -111,6 +125,90 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   });
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});
-  console.log('PASS official Scratch import, 12 editable sprites, no overlapping native script stacks in '+audited.length+' targets, native text literal edited in GUI');
+  if(process.argv.includes('--guided')){
+    // No project/VM mutation via automation: only real flag, stage taps,
+    // sprite selection and Blockly field edits. VM reads observe the result.
+    const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+    const observe=()=>page.evaluate(()=>{
+      let vm=window.__editorProofVM;
+      if(!vm){
+        for(const canvas of document.querySelectorAll('canvas')){
+          for(let el=canvas;el&&!vm;el=el.parentElement){
+            const key=Object.keys(el).find(k=>k.startsWith('__reactFiber')||k.startsWith('__reactInternalInstance'));
+            for(let f=el[key];f&&!vm;f=f.return){
+              for(const p of [f.memoizedProps,f.pendingProps,f.stateNode?.props,f.stateNode?.state]){
+                if(p?.vm?.runtime?.getTargetForStage){vm=p.vm;break}
+              }
+            }
+          }
+        }
+        if(vm)window.__editorProofVM=vm;
+      }
+      const stage=vm?.runtime?.getTargetForStage();
+      if(!stage)return null;
+      return {vars:Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])),
+        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName(),x:t.x,y:t.y}))};
+    });
+    const until=async(test,label)=>{
+      let state;
+      for(let i=0;i<200;i++){state=await observe();if(state&&test(state))return state;await sleep(100)}
+      throw Error('Guided timeout '+label+' phase='+state?.vars.Phase+' action='+state?.vars.Aktion);
+    };
+    const phase=label=>until(s=>s.vars.Phase===label,label);
+    const tap=async name=>{
+      const state=await until(s=>s.targets.some(t=>t.name===name),'visible '+name);
+      const t=state.targets.find(t=>t.name===name);
+      const boxes=(await Promise.all((await page.locator('canvas').all()).map(c=>c.boundingBox()))).filter(x=>x&&x.width>=240&&x.height>=180&&Math.abs(x.width/x.height-4/3)<.03);
+      assert(boxes.length,'No real Scratch stage canvas');
+      const b=boxes.sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+      await page.touchscreen.tap(b.x+b.width*(240+t.x)/480,b.y+b.height*(180-t.y)/360);
+      await sleep(250);
+    };
+    const change=async(name,opcode,oldValue,newValue,fieldName)=>{
+      const target=project.targets.find(t=>t.name===name);
+      const [id]=Object.entries(target.blocks).find(([,b])=>b.opcode===opcode&&(!fieldName||b.fields?.VARIABLE?.[0]===fieldName));
+      await tile(name).click();
+      const block=page.locator('.blocklyBlockCanvas [data-id="'+id+'"]').first();
+      await block.waitFor({state:'visible',timeout:30000});
+      const field=block.locator('.blocklyEditableField').filter({hasText:new RegExp('^'+oldValue+'$')}).first();
+      await field.click({timeout:15000});
+      const input=page.locator('.blocklyHtmlInput').first();
+      await input.fill(String(newValue));await input.press('Enter');
+    };
+    await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
+    await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
+    await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
+    await phase('Brief');await tap('Herausforderung beginnen');await phase('Muffins');
+    for(let i=0;i<4;i++)for(let n=1;n<=3;n++){
+      await tap('Korb '+n);
+      await until(s=>Number(s.vars.Koerbe[n-1])===i+1,'muffin '+n);
+    }
+    await tap('Muffin prüfen');await phase('Feedback');await tap('Nächster Zug');await phase('Uebergabe');
+    await tap('Übergabe');await phase('Karte');await tap('Passen');await phase('Uebergabe');await tap('Übergabe');await phase('Karte');
+    await tap('Geistschmiede');await phase('Schmiede');await tap('01 Hallo Blau');await until(s=>Number(s.vars.GeistErweckt)===1,'awaken');
+    await tap('Schmiede Code');await phase('SchmiedeHallo');await tap('01 Hallo Blau');await phase('SchmiedeHallo');
+    await tap('Geist Bewegung');await phase('SchmiedeBewegung');await tap('02 Bewegung Blau');
+    await until(s=>Number(s.vars.GeistUebung)===1&&Number(s.vars.GeistUebungOK)===0,'initial movement failure');
+    await change('02 Bewegung Blau','motion_changexby',40,80);await tap('02 Bewegung Blau');
+    await until(s=>Number(s.vars.GeistUebungOK)===1&&s.targets.some(t=>t.name==='Geist Tanz'),'edited movement success');
+    await tap('Geist Tanz');await phase('SchmiedeTanz');await tap('03 Tanz Blau');
+    await until(s=>Number(s.vars.GeistUebung)===1&&Number(s.vars.GeistUebungOK)===0,'initial dance failure');
+    await change('03 Tanz Blau','control_repeat',3,5);await tap('03 Tanz Blau');
+    await until(s=>Number(s.vars.GeistUebungOK)===1&&s.targets.some(t=>t.name==='Geist Rechnen'),'edited dance success');
+    await tap('Geist Rechnen');await phase('SchmiedeCode');await tap('Geist erzeugen');
+    await until(s=>s.vars.GeistMeldung==='Mission: Ändere GeistArt auf 2 (Mal).','initial arithmetic failure');
+    await change('04 Rechnen Blau','data_setvariableto',1,2,'GeistArt');
+    await tap('Geist erzeugen');const probe=await phase('GeistProbe');
+    assert.equal(Number(probe.vars.GeistArt),2);
+    const correct=Number(probe.vars.GeistRichtig);
+    await tap('Geist Antwort '+(correct%3+1));await until(s=>Number(s.vars.GeistTestFalsch)===1,'wrong choices rejected');
+    await tap('Geist Antwort '+correct);await until(s=>Number(s.vars.GeistTestRichtig)===1,'correct choice recognized');
+    await tap('Geist stationieren');await phase('GeistPlatz');
+    await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
+    await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.GeistArtAmOrt[2])===2,'stationed authored multiplication guard');
+    await page.screenshot({path:path.join(output,'guided-stationed.png')});
+    console.log('PASS actual Scratch GUI: capture, greeting, failed/successful movement and dance, arithmetic edit and stationing');
+  }
+  console.log('PASS official Scratch import, 14 editable sprites, no overlapping native script stacks in '+audited.length+' targets, native text literal edited in GUI');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

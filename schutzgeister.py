@@ -112,3 +112,62 @@ def logic_question(b):
             ]),
         ]),
     ]
+
+# A dance pattern is an arithmetic progression, but children produce it
+# with a native repeat/change algorithm, not a precomputed answer table.
+PATTERN_KIND = 5
+PATTERN_VALUES = range(1, 6)
+PATTERN_PROMPTS = tuple(
+    f"Tanz: {a}, {a+step}, {a+2*step}, ?"
+    for a in PATTERN_VALUES for step in PATTERN_VALUES
+)
+
+
+def pattern_workshop(b):
+    return [
+        b.set("GeistA", 2),
+        b.set("GeistB", 3),
+        b.set("GeistArt", PATTERN_KIND),
+        b.set("Zahl", b.v("GeistA")),
+        b.repeat(3, [b.change("Zahl", b.v("GeistB"))]),
+        b.set("GeistErwartet", b.v("Zahl")),
+    ]
+
+
+def pattern_solution(b):
+    # Independent reference, not a repeat of the editable child's loop.
+    return b.plus(b.v("GeistA"), b.times(3, b.v("GeistB")))
+
+
+def pattern_parameters_valid(b):
+    def valid(n):
+        return b.both(b.both(b.gt(b.v(n), 0), b.lt(b.v(n), 6)),
+                      b.eq(b.rep("operator_mod", NUM1=b.v(n), NUM2=1), 0))
+    return b.both(valid("GeistA"), valid("GeistB"))
+
+
+def pattern_prompt(b):
+    # Generate the actual sequence with a native loop from the stored rule.
+    return [b.set("Zahl", b.v("GeistA")), b.set("GeistFrage", "Tanz: "),
+        b.repeat(3, [
+            b.set("GeistFrage", b.join(b.join(b.v("GeistFrage"), b.v("Zahl")), ", ")),
+            b.change("Zahl", b.v("GeistB")),
+        ]),
+        b.set("GeistFrage", b.join(b.v("GeistFrage"), "?"))]
+
+
+def pattern_question(b):
+    # Three distinct next-term candidates, including the repeated last term.
+    return [b.set("GeistSoll", pattern_solution(b)), *pattern_prompt(b),
+        b.set("GeistRichtig", b.rand(1, 3)),
+        b.iff(b.eq(b.v("GeistRichtig"), 1),
+              [b.set("GeistWahl1", b.v("GeistSoll")),
+               b.set("GeistWahl2", b.minus(b.v("GeistSoll"), b.v("GeistB"))),
+               b.set("GeistWahl3", b.plus(b.v("GeistSoll"), b.v("GeistB")))],
+              [b.iff(b.eq(b.v("GeistRichtig"), 2),
+                     [b.set("GeistWahl1", b.minus(b.v("GeistSoll"), b.v("GeistB"))),
+                      b.set("GeistWahl2", b.v("GeistSoll")),
+                      b.set("GeistWahl3", b.plus(b.v("GeistSoll"), b.v("GeistB")))],
+                     [b.set("GeistWahl1", b.minus(b.v("GeistSoll"), b.v("GeistB"))),
+                      b.set("GeistWahl2", b.plus(b.v("GeistSoll"), b.v("GeistB"))),
+                      b.set("GeistWahl3", b.v("GeistSoll"))])])]

@@ -8,6 +8,7 @@ from itertools import product
 from schutzgeister import (
     LOGIC_KIND, LOGIC_PROMPTS, LOGIC_A_MIN, LOGIC_A_MAX,
     logic_workshop, logic_solution, logic_rule, logic_parameters_valid, logic_question,
+    PATTERN_KIND, PATTERN_PROMPTS, PATTERN_VALUES, pattern_workshop, pattern_solution, pattern_parameters_valid, pattern_question,
 )
 
 
@@ -75,6 +76,32 @@ class LogicGhostTest(unittest.TestCase):
 
     def test_prompt_count(self):
         self.assertEqual(len(set(LOGIC_PROMPTS)),16)
+
+
+class PatternGhostTest(unittest.TestCase):
+    def test_native_default_loop(self):
+        b=RecordingBlocks()
+        b.run(pattern_workshop(b))
+        self.assertEqual(b.vars["GeistArt"],PATTERN_KIND)
+        self.assertEqual(b.vars["GeistErwartet"],11)
+
+    def test_all_patterns(self):
+        for a,step,slot in product(PATTERN_VALUES,PATTERN_VALUES,(1,2,3)):
+            with self.subTest(a=a,step=step,slot=slot):
+                b=RecordingBlocks(a,step,slot)
+                self.assertTrue(pattern_parameters_valid(b)())
+                b.run(pattern_question(b))
+                self.assertEqual(b.vars["GeistFrage"],f"Tanz: {a}, {a+step}, {a+2*step}, ?")
+                self.assertIn(b.vars["GeistFrage"],PATTERN_PROMPTS)
+                self.assertEqual(b.vars["GeistSoll"],a+3*step)
+                self.assertEqual(pattern_solution(b)(),a+3*step)
+                opts=[b.vars["GeistWahl"+str(i)] for i in (1,2,3)]
+                self.assertEqual(set(opts),{a+2*step,a+3*step,a+4*step})
+                self.assertEqual(opts[slot-1],a+3*step)
+
+    def test_invalid_pattern(self):
+        for a,step in [(0,1),(1,0),(6,2),(2,6),(2.5,2),(1,1.5)]:
+            self.assertFalse(pattern_parameters_valid(RecordingBlocks(a,step))())
 
 
 if __name__=="__main__":

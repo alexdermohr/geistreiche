@@ -9,7 +9,9 @@ from pathlib import Path
 import textwrap
 from world_map import landscape, landmark
 from schutzgeister import (LOGIC_KIND, LOGIC_PROMPTS, logic_rule, logic_workshop,
-    logic_solution, logic_parameters_valid, logic_question)
+    logic_solution, logic_parameters_valid, logic_question,
+    PATTERN_KIND, PATTERN_VALUES, PATTERN_PROMPTS, pattern_workshop, pattern_solution,
+    pattern_parameters_valid, pattern_question)
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = {}
@@ -203,7 +205,7 @@ assert all(str(c) in t[1] for i,t in enumerate(TASKS,1) if (c:=AI_VARIANTS.get(i
 WORDS=["KARTE","KARTEN","STERN","STERNE","ERNTE","TANTE","KANTE","KANTEN","RASTE","RASTEN","RATEN","RATTE","RATTEN","NASE","NASEN","RAKETE","RAKETEN","KASSE","KASSEN","TEE","TEES","SEE","SEEN","ARTEN","ERSTE","ASTERN","TASSE","TASSEN","TASTE","TASTEN","KETTE","KETTEN"]
 from flower_bank import FLOWERS, LETTERS as FLOWER_LETTERS, NAMES as FLOWER_NAMES, ALPHABET as FLOWER_ALPHABET, KEYS as FLOWER_KEYS, ALL_WORDS as FLOWER_WORDS
 assert all(set(w)<=set("EKARTNS") and "E" in w and len(w)>=3 for w in WORDS)
-VARS={"Phase":"Modus","Klick":0,"Aktion":0,"AktionPhase":"Modus","Spieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":16,"BasisAufgabe":0,"VersuchIndex":0,"Expeditionen":0,"GeistErweckt":0,"GeistA":0,"GeistB":0,"GeistArt":0,"GeistErwartet":0,"GeistSoll":0,"GeistAntwortZahl":0,"GeistProgramOK":0,"GeistTestRichtig":0,"GeistTestFalsch":0,"GeistFrage":"","GeistMeldung":"","GeistWahl1":0,"GeistWahl2":0,"GeistWahl3":0,"GeistRichtig":0,"GeistTextfrage":"","GeistTextloesung":"","GeistUebung":0,"GeistUebungOK":0,"GeistSpruenge":0,"Grenze":0,"Parität":0,"Zahl":0,"Rest":0}
+VARS={"Phase":"Modus","Klick":0,"Aktion":0,"AktionPhase":"Modus","Spieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":16,"BasisAufgabe":0,"VersuchIndex":0,"Expeditionen":0,"GeistErweckt":0,"GeistMission":0,"GeistA":0,"GeistB":0,"GeistArt":0,"GeistErwartet":0,"GeistSoll":0,"GeistAntwortZahl":0,"GeistProgramOK":0,"GeistTestRichtig":0,"GeistTestFalsch":0,"GeistFrage":"","GeistMeldung":"","GeistWahl1":0,"GeistWahl2":0,"GeistWahl3":0,"GeistRichtig":0,"GeistTextfrage":"","GeistTextloesung":"","GeistUebung":0,"GeistUebungOK":0,"GeistSpruenge":0,"GeistOben":0,"GeistPruefwert":0,"GeistPruefOK":0,"Grenze":0,"Parität":0,"Zahl":0,"Rest":0}
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
        "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
@@ -217,7 +219,7 @@ LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerte
     "LernArt":["logical" if i in LOGICALS else "muffins" if i==3 else "gansenroute" if i==8 else "quiz" for i in range(1,len(TASKS)+1)]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm")}
+MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm")}
 SERIAL=0
 class Blocks:
     def __init__(self):self.d={};self.comments={};self.parameters={}
@@ -342,6 +344,9 @@ def button(name,label,action,x,y,phases,w=116,h=40,cond=None):
     visible=phase(b,*phases)
     if cond:visible=b.both(visible,cond(b))
     b.recv("render",[b.iff(visible,[b.show()],[b.show(False)])])
+    if name in ("Geist Tanz","Geist Rechnen","Geist Muster weiter"):
+        lesson_visible=b.both(phase(b,*phases),cond(b))
+        b.recv("geist_uebung",[b.iff(lesson_visible,[b.show()],[b.show(False)])])
     clickable=b.both(phase(b,*phases),ishuman(b))
     if cond:clickable=b.both(clickable,cond(b))
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),clickable),[b.set("Klick",action)])],y=160)
@@ -402,15 +407,36 @@ def site_sprite(index,node):
     return sprite("Ort "+str(index)+" "+label,b,cs,x,y,layer=10)
 def spirit_art(color):
     return path("M6 48V25Q6 4 28 4Q50 4 50 25V48L39 41L28 50L17 41Z",color,INK,2)+circle(20,24,3,INK)+circle(36,24,3,INK)+path("M22 33Q28 39 34 33","none",INK,2)
-def spirit_marker(index,node):
-    b=Blocks();_,x,y,_=node
-    b.recv("render",[b.iff(b.both(phase(b,"Karte","Reise","GeistPlatz"),b.gt(b.item("GeistArtAmOrt",index),0)),[b.iff(entgeistert(b,lambda:index),[b.costume("Ungeist")],[b.costume(b.join("G",b.item("GeistArtAmOrt",index)))]),b.show()],[b.show(False)])])
-    # Clicking the small shield still selects its underlying site.
-    b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"Karte","GeistPlatz"),ishuman(b)),[b.set("Klick",100+index)])],y=160)
-    t=sprite("Wache "+str(index),b,[costume("G"+str(i),56,56,spirit_art(color)+text(28,47,glyph,17,INK,700))
-        for i,(color,glyph) in enumerate([("#f5d490","+"),("#f5d490","×"),("#d7b6ea","?"),("#9ed6c7","&")],1)]+
-        [costume("Ungeist",56,56,spirit_art("#87728f")+path("M15 19L25 23M41 19L31 23","none","#412c51",2)+text(28,47,"!",20,"#fff1c5",700))],x-19,y+15,layer=44)
-    t["size"]=31;return t
+def spirit_markers():
+    # One visible, editable Scratch program; each native clone owns its
+    # local site number. No second ownership table or game state.
+    b=Blocks()
+    locals_={"Wachort":"wache_ort","IstWache":"wache_klon"}
+    local=lambda n:("rep",b.new("data_variable",fields={"VARIABLE":[n,locals_[n]]}))
+    def assign(n,value):
+        return b.new("data_setvariableto",{"VALUE":value},{"VARIABLE":[n,locals_[n]]})
+    def increment(n,value):
+        return b.new("data_changevariableby",{"VALUE":value},{"VARIABLE":[n,locals_[n]]})
+    def index():return local("Wachort")
+    def clone():return b.eq(local("IstWache"),1)
+    b.procedure("Wachbild aktualisieren",[
+        b.iff(b.both(clone(),b.both(phase(b,"Karte","Reise","GeistPlatz"),b.gt(b.item("GeistArtAmOrt",index()),0))),[
+            b.iff(entgeistert(b,index),[b.costume("Ungeist")],[b.costume(b.join("G",b.item("GeistArtAmOrt",index())))]),b.show()
+        ],[b.show(False)])],24,24)
+    b.hat("event_whenflagclicked",[b.show(False),assign("IstWache",0),assign("Wachort",3),
+        b.repeat(N-2,[b.new("control_create_clone_of",{"CLONE_OPTION":b.menu("control_create_clone_of_menu","CLONE_OPTION","_myself_")}),increment("Wachort",1)]),assign("Wachort",0)])
+    b.hat("control_start_as_clone",[assign("IstWache",1),
+        b.go(b.minus(b.item("X",index()),19),b.plus(b.item("Y",index()),15)),b.call("Wachbild aktualisieren")])
+    b.recv("render",[b.call("Wachbild aktualisieren")])
+    # Clicking a clone still selects exactly its own underlying site.
+    b.hat("event_whenthisspriteclicked",[b.iff(b.both(clone(),b.both(b.eq(b.v("Klick"),0),
+        b.both(phase(b,"Karte","GeistPlatz"),ishuman(b)))),[b.set("Klick",b.plus(100,index()))])])
+    t=sprite("Wachen",b,[costume("G"+str(i),56,56,spirit_art(color)+text(28,47,glyph,17,INK,700))
+        for i,(color,glyph) in enumerate([("#f5d490","+"),("#f5d490","×"),("#d7b6ea","?"),("#9ed6c7","&"),("#d9c0ef","♪")],1)]+
+        [costume("Ungeist",56,56,spirit_art("#87728f")+path("M15 19L25 23M41 19L31 23","none","#412c51",2)+text(28,47,"!",20,"#fff1c5",700))],0,0,layer=44)
+    t["size"]=31
+    t["variables"]={ident:[name,0] for name,ident in locals_.items()}
+    return t
 # Native, independent editable templates per side. The target order is the
 # editor's lesson index; the stage uses the same names in its instructions.
 LESSONS = (
@@ -420,6 +446,7 @@ LESSONS = (
     ("04 Rechnen", "4 · Rechnen", "+", "#f5d490"),
     ("05 Frage", "5 · Eigene Frage", "?", "#edbcd5"),
     ("06 Logik", "6 · Logikgeist", "&", "#9ed6c7"),
+    ("07 Muster", "7 · Tanzmuster", "♪", "#d9c0ef"),
 )
 def spirit_workshop(side,lesson):
     b=Blocks()
@@ -435,39 +462,55 @@ def spirit_workshop(side,lesson):
         body=[b.new("motion_changexby",{"DX":40})]
         hint="Ändere 40 in 80. Teste: Er soll 80 Schritte nach rechts gehen."
     elif lesson==3:
-        body=[b.repeat(3,[b.new("motion_changeyby",{"DY":25}),b.wait(.35),
-                          b.new("motion_changeyby",{"DY":-25}),b.wait(.35),b.change("GeistSpruenge",1)])]
+        body=[b.repeat(3,[b.new("motion_changeyby",{"DY":25}),b.call("Oben prüfen"),b.wait(.35),
+                          b.new("motion_changeyby",{"DY":-25}),b.call("Landung prüfen"),b.wait(.35)])]
         hint="Ändere die Wiederholungszahl. Ziel: fünf vollständige Sprünge."
     elif lesson==4:
         body=[b.set("GeistA",b.rand(1,3)),b.set("GeistB",b.rand(1,3)),b.set("GeistArt",1)]
         hint="Zahlenbereiche 1–9. GeistArt 1 = Plus, 2 = Mal. Teste richtige und falsche Antworten."
     elif lesson==5:
-        body=[b.set("GeistTextfrage","Welches Tier baut Dämme?"),b.set("GeistTextloesung","Biber")]
+        body=[b.set("GeistTextfrage","Wer baut Dämme?"),b.set("GeistTextloesung","Biber")]
         hint="Erfinde Frage und eindeutige Antwort. Eigene Textfragen nur im Hotseat."
-    else:
-        body=logic_workshop(b)
+    elif lesson==6:
+        rule=logic_workshop(b)
+        body=[*rule[:3],b.call("Zahl finden")]
         hint="Ändere Zufallsgrenzen und die Regelparameter. Prüfe, welche Zahl beide Bedingungen erfüllt."
+    else:
+        body=pattern_workshop(b)
+        hint="Ändere Start und Schrittweite (je 1–5). Die Schleife wiederholt den Schritt dreimal. Sage die nächste Zahl voraus."
     main=b.procedure(program,body,24,24)
     b.note(main,hint,390,24)
+    if lesson==6:
+        algorithm=b.procedure("Zahl finden",rule[3:],24,500)
+        b.note(algorithm,"Die Schleife sucht eine Zahl, die beide Regeln erfüllt.",390,500)
+    if lesson==3:
+        # The editable loop calls independent observations of the actual
+        # sprite position, not an unconditional counter increment.
+        b.procedure("Oben prüfen",[b.set("GeistOben",0),
+            b.iff(b.eq(b.rep("motion_yposition"),17),[b.set("GeistOben",1)])])
+        b.procedure("Landung prüfen",[b.iff(b.both(b.eq(b.v("GeistOben"),1),
+            b.eq(b.rep("motion_yposition"),-8)),[b.change("GeistSpruenge",1)]),
+            b.set("GeistOben",0)])
     if lesson<=3:
         scene=("Schmiede","SchmiedeBewegung","SchmiedeTanz")[lesson-1]
+        in_scene=lambda:phase(b,"Schmiede","SchmiedeHallo") if lesson==1 else phase(b,scene)
         run=[b.call(program)]
         if lesson==1:
             run += [b.wait(1.2),b.iff(phase(b,"Schmiede"),[b.set("GeistErweckt",1),b.send("render")])]
         elif lesson==2:
             run=[b.go(-85,-8),b.set("GeistUebung",0),b.set("GeistUebungOK",0),*run,
                  b.iff(b.eq(b.rep("motion_xposition"),-5),[b.set("GeistUebungOK",1),b.say("80 Schritte – geschafft!")],
-                       [b.say("Teste 80 Schritte.")]),b.set("GeistUebung",1)]
+                       [b.say("Teste 80 Schritte.")]),b.send("geist_uebung"),b.set("GeistUebung",1)]
         else:
-            run=[b.go(-85,-8),b.set("GeistUebung",0),b.set("GeistUebungOK",0),b.set("GeistSpruenge",0),*run,
+            run=[b.go(-85,-8),b.set("GeistUebung",0),b.set("GeistUebungOK",0),b.set("GeistSpruenge",0),b.set("GeistOben",0),*run,
                  b.iff(b.both(b.eq(b.v("GeistSpruenge"),5),b.eq(b.rep("motion_yposition"),-8)),[b.set("GeistUebungOK",1),b.say("Fünf Sprünge – geschafft!")],
-                       [b.say("Teste fünf Sprünge.")]),b.set("GeistUebung",1)]
+                       [b.say("Teste fünf Sprünge.")]),b.send("geist_uebung"),b.set("GeistUebung",1)]
         y=400 if lesson==3 else 220
-        b.hat("event_whenthisspriteclicked",[b.iff(b.both(active(),phase(b,scene)),run)],x=24,y=y)
-        b.recv("render",[b.say(""),b.iff(b.both(active(),phase(b,scene)),[b.go(0 if lesson==1 else -85,-10 if lesson==1 else -8),b.show()],[b.show(False)])],x=600,y=y)
+        b.hat("event_whenthisspriteclicked",[b.iff(b.both(active(),in_scene()),run)],x=24,y=y)
+        b.recv("render",[b.say(""),b.iff(b.both(active(),in_scene()),[b.iff(phase(b,"SchmiedeHallo"),[b.go(-138,-12)],[b.go(0 if lesson==1 else -85,-10 if lesson==1 else -8)]),b.show()],[b.show(False)])],x=600,y=y)
     else:
-        scene={4:"SchmiedeCode",5:"SchmiedeText",6:"SchmiedeLogik"}[lesson]
-        msg={4:"geist_programm",5:"geist_textprogramm",6:"geist_logikprogramm"}[lesson]
+        scene={4:"SchmiedeCode",5:"SchmiedeText",6:"SchmiedeLogik",7:"SchmiedeMuster"}[lesson]
+        msg={4:"geist_programm",5:"geist_textprogramm",6:"geist_logikprogramm",7:"geist_musterprogramm"}[lesson]
         extra=[]
         if lesson==4:
             extra=[b.iff(b.eq(b.v("GeistArt"),1),[b.set("GeistErwartet",b.plus(b.v("GeistA"),b.v("GeistB")))],[b.set("GeistErwartet",b.times(b.v("GeistA"),b.v("GeistB")))])]
@@ -480,7 +523,7 @@ def spirit_workshop(side,lesson):
         b.note(check,"Erkenne sowohl die richtige als auch eine falsche Antwort.",check_x+380,check_y)
         b.recv(msg,[b.iff(b.both(phase(b,scene),active()),[b.call(program),*extra])],x=check_x,y=check_y+340)
         probe="GeistTextProbe" if lesson==5 else "GeistProbe"
-        kind=b.eq(b.v("GeistArt"),3 if lesson==5 else LOGIC_KIND) if lesson!=4 else b.either(b.eq(b.v("GeistArt"),1),b.eq(b.v("GeistArt"),2))
+        kind=b.eq(b.v("GeistArt"),{5:3,6:LOGIC_KIND,7:PATTERN_KIND}[lesson]) if lesson!=4 else b.either(b.eq(b.v("GeistArt"),1),b.eq(b.v("GeistArt"),2))
         b.recv("geist_textpruefen" if lesson==5 else "geist_pruefen",
                [b.iff(b.both(b.both(phase(b,probe),active()),kind),[b.call(P6)])],x=check_x+570,y=check_y+340)
     # Costume thumbnails carry the same lesson number and glyph as the editor
@@ -496,6 +539,9 @@ def spirit_explanations():
     for a in range(2,10):
         for parity,word in ((1,"gerade"),(2,"ungerade")):
             values[f"Größer als {2*a} UND {word}"]=f"Richtig: {2*a+3-parity} ist größer als {2*a} und {word}."
+    for a in PATTERN_VALUES:
+        for step in PATTERN_VALUES:
+            values[f"Tanz: {a}, {a+step}, {a+2*step}, ?"]=f"Richtig: {a+3*step}. Immer {step} weiter."
     return values
 def spirit_choice(i):
     b=Blocks()
@@ -748,36 +794,45 @@ BACKS=[
      path("M170 200L184 168L204 165L224 200Z","#929487",INK,2)+text(196,195,"X",15,"white",700)+
      path("M300 198V163L330 173L300 184Z","#e6be58",INK,2)+text(312,195,"Ziel",13,INK,700)),
  backdrop("Gegnerwahl",panel("Antibald der Drölfte","Drölf? Eine unbestimmt hohe Zahl – wie sein Ego.|Wähle, wie schwierig der Gegner sein soll.")),
- backdrop("Schmiede",panel("Geistschmiede","Tippe auf 01 Hallo (deine Farbe).|Was passiert?")+
+ backdrop("Schmiede",panel("Geistschmiede","Tippe auf deinen Geist: Was passiert?|Wähle Üben oder einen Geisttyp.")+
     rect(53,232,374,34,"#e8d9af",8,INK)+text(240,253,"Antippen → Hallo sagen",16,INK,700)),
  backdrop("SchmiedeHallo",panel("1 · Begrüßen","Figur 01 Hallo deiner Farbe wählen.|Oben links: Begrüßen.")+
-    rect(65,132,350,48,"#9264cf",8)+text(240,162,"sage Hallo! Ich bin dein Schutzgeist.",15,"white",700)+
-    text(240,212,"Ändere die Begrüßung.",20,INK,700)+text(240,239,"Zum Beispiel: Moin! Ich heiße Fips.",15,INK)+
-    text(240,269,"Tippe danach wieder auf deinen Geist.",14,INK)),
+    rect(65,114,350,38,"#9264cf",8)+text(240,138,"sage Hallo! Ich bin dein Schutzgeist.",15,"white",700)+
+    text(315,206,"Ändere die Begrüßung.",16,INK,700)+text(315,234,"Zum Beispiel: Moin, ich bin Fips!",12,INK)+
+    text(240,269,"Tippe danach auf deinen Geist.",14,INK)),
  backdrop("SchmiedeBewegung",panel("2 · Der Geist bewegt sich","Figur 02 Bewegung deiner Farbe wählen.|Tippe auf den Geist und teste.")+
     rect(95,245,290,36,"#4c97ff",7)+text(240,268,"ändere x um 40",17,"white",700)+text(240,302,"Ändere 40 in 80 und teste erneut.",14,INK,700)+
     path("M155 204H315","none",INK,2)+path("M305 198L315 204L305 210","none",INK,2)),
  backdrop("SchmiedeTanz",panel("3 · Der Geist tanzt","Figur 03 Tanz deiner Farbe wählen.|Tippe auf den Geist und zähle.")+
     rect(95,245,290,36,"#e8ad29",7)+text(240,268,"wiederhole 3 mal",17,"white",700)+text(240,302,"Ändere 3 in 5. Teste und zähle!",14,INK,700)),
  backdrop("SchmiedeText",panel("5 · Dein eigenes Rätsel","Figur 05 Frage deiner Farbe wählen.|Erfinde Frage und Antwort.")+
-    rect(40,132,400,40,"#e58d31",7)+text(240,157,"setze GeistTextfrage auf Welches Tier baut Dämme?",12,"white",700)+
+    rect(40,132,400,40,"#e58d31",7)+text(240,157,"setze GeistTextfrage auf Wer baut Dämme?",12,"white",700)+
     rect(40,178,400,40,"#e58d31",7)+text(240,203,"setze GeistTextloesung auf Biber",15,"white",700)+
     text(240,248,"Nur zu zweit im Hotseat.",14,INK)+text(240,270,"Eindeutige, faire Fragen vereinbaren.",14,INK,700)),
- backdrop("GeistTextProbe",panel("6 · Antwort prüfen","Dein Geist hat eine falsche Antwort getestet.|Gib nun die richtige Antwort ein.")),
+ backdrop("GeistTextProbe",panel("Fragegeist prüfen","Dein Geist hat eine falsche Antwort getestet.|Gib nun die richtige Antwort ein.")),
  backdrop("GeistTextDuell",panel("Der Fragegeist fordert dich heraus","Die erste Aufgabe ist geschafft.|Gib die Antwort auf sein Rätsel ein.")),
- backdrop("SchmiedeCode",panel("4 · Rechnen","Figur 04 Rechnen deiner Farbe wählen.|Ändere die Zahl im ersten Zufallsblock.")+
-    rect(91,138,298,42,"#e58d31",7)+text(240,165,"setze GeistA auf Zufallszahl 1 bis 3",15,"white",700)+
-    text(240,212,"Ändere nur die 3 in eine 4.",18,INK,700)+
-    text(240,237,"Probiere danach dein neues Rätsel aus.",14,INK)+
-    text(240,251,"Du kannst später mehr Blöcke verändern.",12,INK)),
+ backdrop("SchmiedeCode",panel("4 · Rechengeist","Figur 04 Rechnen deiner Farbe wählen.|1 = Plus, 2 = Mal. Ändere die Regel.")+
+    rect(91,132,298,42,"#e58d31",7)+text(240,159,"setze GeistArt auf 2",17,"white",700)+
+    text(240,194,"Mission: Der Geist soll multiplizieren.",16,INK,700)+
+    text(240,218,"Sage das Ergebnis voraus und teste es.",14,INK)+
+    text(240,240,"Oder schmiede frei mit eigenen Werten.",12,INK)),
+ backdrop("SchmiedeCodeFrei",panel("4 · Rechengeist frei schmieden","Figur 04 Rechnen deiner Farbe wählen.|Wähle Plus (1) oder Mal (2).")+
+    rect(91,132,298,42,"#e58d31",7)+text(240,159,"setze GeistArt auf 1 oder 2",16,"white",700)+
+    text(240,194,"Erfinde eigene Zahlen und Regeln.",16,INK,700)+
+    text(240,218,"Sage das Ergebnis voraus und teste es.",14,INK)),
  backdrop("SchmiedeLogik",panel("6 · Professor Wennundsonst","Figur 06 Logik deiner Farbe wählen.|Nur Zahlen mit beiden Regeln kommen durch.")+
     rect(38,135,404,58,"#e6d9af",8,INK)+text(240,158,"Größer als 8 UND gerade",19,INK,700)+text(240,180,"8 ✗    9 ✗    10 ✓",16,INK)+
     text(240,233,"Ändere die Zufallsgrenzen oder die Zahl für gerade/ungerade.",12,INK)+
     text(240,259,"Die Schleife sucht eine Zahl, die beide Regeln erfüllt.",13,INK)),
- backdrop("GeistProbe",panel("6 · Antwort prüfen","Tippe auf eine passende Zahl.|Links: 6 · Antwort prüfen.")),
+ backdrop("SchmiedeMuster",panel("7 · Tanzmuster schmieden","Figur 07 Muster deiner Farbe wählen.|Start und Schrittweite (1 bis 5) ändern.")+
+    rect(60,125,360,47,"#e8ad29",8)+text(240,155,"2 → 5 → 8 → ?",23,INK,700)+
+    text(240,207,"Sage voraus, welche Zahl als Nächstes kommt.",14,INK)+
+    text(240,235,"Die Schleife macht drei gleiche Schritte.",14,INK)),
+ backdrop("GeistProbe",panel("Geist prüfen","Teste richtige und falsche Antworten.|In deiner Figur: Antwort prüfen.")),
  backdrop("GeistProbeEinfach",panel("Dein erstes Geisterrätsel","Der Geist hat die falsche Antwort erkannt.|Findest du die richtige?")),
  backdrop("GeistDuell",panel("Ein Schutzgeist bewacht die Stätte!","Die erste Aufgabe ist gelöst.|Löse nun die zusätzliche Herausforderung.")),
  backdrop("UngeistRechnen",panel("Befreie deinen Rechengeist","Antibald hat den Rechenoperator vertauscht.|Teste mit 2 und 3. Repariere den Operator.")),
+ backdrop("UngeistMuster",panel("Befreie deinen Mustergeist","Antibald lässt die Zahlen rückwärts tanzen.|Wähle die richtige Schritt-Richtung.")),
  backdrop("UngeistLogik",panel("Befreie deinen Logikgeist","Antibald hat UND durch ODER ersetzt.|Nur eine der drei Zahlen erfüllt beide Regeln.")),
  backdrop("UngeistErfolg",panel("Begeistert!","Die Stätte ist befreit.|Dein Schutzgeist ist wieder da.")+f'<g transform="translate(212 135)">{spirit_art("#9ed6c7")}</g>'),
  backdrop("UngeistAbbruch",panel("Noch entgeistert","Die Reparatur ist noch nicht gelungen.|Stätte und Ungeist bleiben unverändert.")+f'<g transform="translate(212 135)">{spirit_art("#87728f")}</g>'),
@@ -927,7 +982,8 @@ def begin_task():
 @native_routine("Sollantwort des Geists berechnen")
 def guardian_expected():
     return [b.iff(eq("GeistArt",LOGIC_KIND),[setv("GeistSoll",logic_solution(b))],[
-        b.iff(eq("GeistArt",1),[setv("GeistSoll",b.plus(v("GeistA"),v("GeistB")))],[setv("GeistSoll",b.times(v("GeistA"),v("GeistB")))])])]
+        b.iff(eq("GeistArt",PATTERN_KIND),[setv("GeistSoll",pattern_solution(b))],[
+            b.iff(eq("GeistArt",1),[setv("GeistSoll",b.plus(v("GeistA"),v("GeistB")))],[setv("GeistSoll",b.times(v("GeistA"),v("GeistB")))])])])]
 def quiz_allowed():
     return eq("Hotseat",1)
 def quiz_valid():
@@ -939,7 +995,8 @@ def guardian_valid():
         return b.both(b.both(b.gt(v(n),0),b.lt(v(n),10)),b.eq(v(n),b.rep("operator_round",NUM=v(n))))
     arithmetic=b.both(b.both(integer("GeistA"),integer("GeistB")),b.both(b.either(eq("GeistArt",1),eq("GeistArt",2)),eq("GeistErwartet",v("GeistSoll"))))
     logic=b.both(eq("GeistArt",LOGIC_KIND),b.both(logic_parameters_valid(b),eq("GeistErwartet",v("GeistSoll"))))
-    return b.either(b.both(eq("GeistArt",3),quiz_valid()),b.either(arithmetic,logic))
+    pattern=b.both(eq("GeistArt",PATTERN_KIND),b.both(pattern_parameters_valid(b),eq("GeistErwartet",v("GeistSoll"))))
+    return b.either(b.both(eq("GeistArt",3),quiz_valid()),b.either(arithmetic,b.either(logic,pattern)))
 @native_routine("Rechenrätsel erzeugen")
 def arithmetic_question():
     # Fresh answer position; distinct, bounded distractors even at 1×1.
@@ -951,28 +1008,41 @@ def arithmetic_question():
           setv("GeistWahl1",b.plus(v("GeistSoll"),1)),setv("GeistWahl2",b.plus(v("GeistSoll"),2)),setv("GeistWahl3",v("GeistSoll"))])])]
 @native_routine("Geistaufgabe erzeugen")
 def guardian_question():
-    return [b.iff(eq("GeistArt",LOGIC_KIND),logic_question(b),arithmetic_question())]
+    return [b.iff(eq("GeistArt",LOGIC_KIND),logic_question(b),[b.iff(eq("GeistArt",PATTERN_KIND),pattern_question(b),arithmetic_question())])]
 def guardian_ready():
     return b.both(b.both(eq("GeistTestRichtig",1),eq("GeistTestFalsch",1)),guardian_valid())
 @native_routine("Geistschmiede öffnen")
 def forge_open():
-    return [setv("GeistErweckt",0),setv("GeistMeldung",""),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),*screen("Schmiede")]
-def forge_generate(easy=False,logic=False):
+    return [setv("GeistErweckt",0),setv("GeistMission",0),setv("GeistMeldung",""),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),*screen("Schmiede")]
+def forge_generate(easy=False,logic=False,pattern=False):
     return [setv("GeistA",0),setv("GeistB",0),setv("GeistArt",0),setv("GeistErwartet",0),setv("GeistTextfrage",""),setv("GeistTextloesung",""),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),
-        b.send("geist_logikprogramm" if logic else "geist_programm"),*guardian_expected(),
-        b.iff(guardian_valid(),[*guardian_question(),*([setv("Phase","GeistProbe"),*forge_test_value(b.plus(v("GeistSoll"),1),demo=True),
+        b.send("geist_musterprogramm" if pattern else "geist_logikprogramm" if logic else "geist_programm"),*guardian_expected(),
+        b.iff(guardian_valid(),[b.iff(b.both(eq("GeistMission",1),b.neg(eq("GeistArt",2))),[setv("GeistMeldung","Mission: Ändere GeistArt auf 2 (Mal)."),*show("SchmiedeCode")],[*guardian_question(),*([setv("Phase","GeistProbe"),*forge_test_value(b.plus(v("GeistSoll"),1),demo=True),
             b.iff(eq("GeistTestFalsch",1),[setv("GeistMeldung","Jetzt finde die richtige Zahl."),*show("GeistProbeEinfach")],
-                [*show("GeistProbe")])] if easy else [setv("GeistMeldung","Probiere eine richtige und eine falsche Zahl."),*screen("GeistProbe")])],
-            [setv("GeistMeldung","Aufgabe ungültig. Prüfe Zahlen und Regel."),*show("SchmiedeLogik" if logic else "SchmiedeCode")])]
+                [*show("GeistProbe")])] if easy else [setv("GeistMeldung","Probiere eine richtige und eine falsche Zahl."),*screen("GeistProbe")])])],
+            [setv("GeistMeldung","Aufgabe ungültig. Prüfe Zahlen und Regel."),*([*show("SchmiedeMuster" if pattern else "SchmiedeLogik")] if pattern or logic else [b.iff(eq("GeistMission",1),show("SchmiedeCode"),show("SchmiedeCodeFrei"))])])]
 def forge_test(i):
     return forge_test_value(v("GeistWahl"+str(i)))
-def forge_test_value(value,demo=False):
-    return [setv("GeistAntwortZahl",value),setv("GeistProgramOK",-1),b.send("geist_pruefen"),
+@native_routine("Alle falschen Antworten prüfen")
+def check_wrong_options():
+    # The answer checker must reject BOTH displayed distractors, not merely
+    # the first one the child happens to choose. Preserve the chosen input.
+    return [setv("GeistPruefwert",v("GeistAntwortZahl")),setv("GeistPruefOK",1),
+        *[b.iff(b.neg(b.eq(v("GeistWahl"+str(i)),v("GeistSoll"))),[
+            setv("GeistAntwortZahl",v("GeistWahl"+str(i))),setv("GeistProgramOK",-1),b.send("geist_pruefen"),
+            b.iff(b.neg(eq("GeistProgramOK",0)),[setv("GeistPruefOK",0)])
+        ]) for i in range(1,4)],
+        setv("GeistAntwortZahl",v("GeistPruefwert")),setv("GeistProgramOK",b.minus(1,v("GeistPruefOK")))]
+TEST_ANSWER="Antwort %s prüfen (Demo %b)"
+def forge_test_body():
+    return [setv("GeistAntwortZahl",b.arg("Antwort")),setv("GeistProgramOK",-1),b.send("geist_pruefen"),
         b.iff(b.eq(v("GeistAntwortZahl"),v("GeistSoll")),
             [b.iff(eq("GeistProgramOK",1),[setv("GeistTestRichtig",1),setv("GeistMeldung","Richtige Antwort erkannt.")],[setv("GeistTestRichtig",0),setv("GeistMeldung","Prüfprogramm erkennt die richtige Antwort nicht.")])],
-            [b.iff(eq("GeistProgramOK",0),[setv("GeistTestFalsch",1),setv("GeistMeldung","Falsche Antwort erkannt.")],[setv("GeistTestFalsch",0),setv("GeistMeldung","Prüfprogramm akzeptiert eine falsche Antwort.")])]),
+            [*check_wrong_options(),b.iff(eq("GeistProgramOK",0),[setv("GeistTestFalsch",1),setv("GeistMeldung","Falsche Antwort erkannt.")],[setv("GeistTestFalsch",0),setv("GeistMeldung","Prüfprogramm akzeptiert eine falsche Antwort.")])]),
         b.iff(guardian_ready(),[setv("GeistMeldung","Geschafft! Setze deinen Geist ein.")]),
-        *([] if demo else [b.send("render")])]
+        b.iff(b.neg(b.arg("Demo",True)),[b.send("render")])]
+native_routines.append(b.procedure(TEST_ANSWER,forge_test_body(),24,24,params=(("Antwort",False),("Demo",True))))
+def forge_test_value(value,demo=False):return [b.call(TEST_ANSWER,value,b.eq(1,1 if demo else 0))]
 @native_routine("Fragegeist herstellen")
 def forge_quiz():
     return [setv("GeistArt",3),setv("GeistA",0),setv("GeistB",0),setv("GeistTextfrage",""),setv("GeistTextloesung",""),
@@ -994,6 +1064,16 @@ def quiz_probe():
             [b.iff(eq("GeistProgramOK",0),[setv("GeistTestFalsch",1),setv("GeistMeldung","Falsche Antwort erkannt.")],
                  [setv("GeistTestFalsch",0),setv("GeistMeldung","Falsche Antwort akzeptiert.")])]),
         b.iff(guardian_ready(),[setv("GeistMeldung","Geschafft! Setze deinen Geist ein.")]),b.send("render")]
+@native_routine("Vor Stationierung erneut prüfen")
+def verify_guard():
+    # The editor may have changed since the manual probe. Recheck the native
+    # checker on the concrete stored puzzle, not a stale success indicator.
+    return [b.iff(eq("GeistArt",3),[
+        setv("GeistAntwortZahl",v("GeistTextloesung")),setv("GeistProgramOK",-1),b.send("geist_textpruefen"),
+        b.iff(eq("GeistProgramOK",1),[setv("GeistTestRichtig",1)],[setv("GeistTestRichtig",0),setv("GeistMeldung","Richtige Antwort nicht erkannt.")]),
+        setv("GeistAntwortZahl",b.join(v("GeistTextloesung"),"?")),setv("GeistProgramOK",-1),b.send("geist_textpruefen"),
+        b.iff(eq("GeistProgramOK",0),[setv("GeistTestFalsch",1)],[setv("GeistTestFalsch",0),setv("GeistMeldung","Falsche Antwort akzeptiert.")])
+    ],[*forge_test_value(v("GeistSoll"),demo=True),*forge_test_value(b.plus(v("GeistSoll"),1),demo=True)])]
 @native_routine("Freien Wachplatz suchen")
 def find_guard_place():
     return [setv("I",3),setv("Temp",0),b.repeat(N-2,[
@@ -1007,6 +1087,12 @@ def place_guard(index):
 def clear_guard():
     return [*[b.replace(n,v("Ziel"),0) for n in ("GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt")],
         *[b.replace(n,v("Ziel"),"") for n in ("GeistFrageAmOrt","GeistLoesungAmOrt")]]
+@native_routine("Tanzmuster reparieren")
+def pattern_repair():
+    return [setv("UngeistIst",v("GeistA")),b.repeat(3,[
+        b.iff(eq("UngeistWahl",1),[b.change("UngeistIst",v("GeistB"))],
+            [b.change("UngeistIst",b.minus(0,v("GeistB")))])]),
+        b.iff(eq("UngeistIst",v("GeistSoll")),[setv("UngeistOK",1)])]
 @native_routine("Ungeist-Programm testen")
 def repair_run():
     # Real native operators execute against concrete test cases. The buttons
@@ -1020,18 +1106,18 @@ def repair_run():
     def eval_rule(rule):
         return [setv("UngeistIst",0),*[b.iff(rule(n),[b.change("UngeistIst",1)]) for n in (candidate_good,candidate_small,candidate_parity)],
             b.iff(b.both(eq("UngeistIst",1),rule(candidate_good)),[setv("UngeistOK",1)])]
-    return [setv("UngeistOK",0),b.iff(eq("GeistArt",LOGIC_KIND),
+    return [setv("UngeistOK",0),b.iff(eq("GeistArt",PATTERN_KIND),pattern_repair(),[b.iff(eq("GeistArt",LOGIC_KIND),
         [b.iff(eq("UngeistWahl",1),eval_rule(lambda n:logic_rule(b,n)),eval_rule(either_rule))],
         [b.iff(eq("UngeistWahl",1),
             [setv("UngeistIst",b.plus(2,3)),
              b.iff(b.both(eq("GeistArt",1),b.eq(b.plus(v("GeistA"),v("GeistB")),v("GeistSoll"))),[setv("UngeistOK",1)])],
             [setv("UngeistIst",b.times(2,3)),
-             b.iff(b.both(eq("GeistArt",2),b.eq(b.times(v("GeistA"),v("GeistB")),v("GeistSoll"))),[setv("UngeistOK",1)])])])]
+             b.iff(b.both(eq("GeistArt",2),b.eq(b.times(v("GeistA"),v("GeistB")),v("GeistSoll"))),[setv("UngeistOK",1)])])])])]
 @native_routine("Ungeist-Reparatur beginnen")
 def repair_begin():
     return [*guardian_question(),setv("UngeistWahl",2),
         b.iff(eq("GeistArt",2),[setv("UngeistWahl",1)]),*repair_run(),
-        b.iff(eq("GeistArt",LOGIC_KIND),screen("Ungeist",scene="UngeistLogik"),screen("Ungeist",scene="UngeistRechnen"))]
+        b.iff(eq("GeistArt",LOGIC_KIND),screen("Ungeist",scene="UngeistLogik"),[b.iff(eq("GeistArt",PATTERN_KIND),screen("Ungeist",scene="UngeistMuster"),screen("Ungeist",scene="UngeistRechnen"))])]
 @native_routine("Schutzgeist herausfordern")
 def guard_challenge():
     return [setv("GeistArt",item("GeistArtAmOrt",v("Ziel"))),setv("GeistA",item("GeistAAmOrt",v("Ziel"))),setv("GeistB",item("GeistBAmOrt",v("Ziel"))),
@@ -1156,7 +1242,7 @@ def opponent():
                     b.iff(eq("GeistArt",LOGIC_KIND),[
                         *[b.iff(logic_rule(b,lambda i=i:v("GeistWahl"+str(i))),[setv("Antwort",i)]) for i in range(1,4)]
                     ],[
-                        b.iff(eq("GeistArt",1),[setv("GegnerKandidat",b.plus(v("GeistA"),v("GeistB")))],[setv("GegnerKandidat",b.times(v("GeistA"),v("GeistB")))]),
+                        b.iff(eq("GeistArt",PATTERN_KIND),[setv("GegnerKandidat",pattern_solution(b))],[b.iff(eq("GeistArt",1),[setv("GegnerKandidat",b.plus(v("GeistA"),v("GeistB")))],[setv("GegnerKandidat",b.times(v("GeistA"),v("GeistB")))])]),
                         *[b.iff(b.eq(v("GeistWahl"+str(i)),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)]])]),
                 *guard_answer(v("Antwort"))]),
             b.iff(eq("Richtig",1),[setv("GegnerAnzeige",4)],[setv("GegnerAnzeige",5)]),
@@ -1254,14 +1340,14 @@ for i,l in enumerate("EKARTNS"):
 group("08 Geistschmiede")
 when(b.both(eq("Aktion",79),b.both(p("Karte"),ishuman(b))),forge_open())
 when(b.both(eq("Aktion",80),p("Schmiede","SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeText","GeistTextProbe","GeistProbe","GeistPlatz")),map_screen())
-when(b.both(eq("Aktion",81),p("Schmiede")),[b.iff(eq("GeistErweckt",1),[setv("Phase","SchmiedeCode"),*forge_generate(easy=True)])])
+when(b.both(eq("Aktion",81),p("Schmiede")),[b.iff(eq("GeistErweckt",1),[setv("GeistMission",0),setv("Phase","SchmiedeCode"),*forge_generate(easy=True)])])
 when(b.both(eq("Aktion",89),p("Schmiede")),[b.iff(eq("GeistErweckt",1),screen("SchmiedeHallo"))])
-when(b.both(eq("Aktion",90),p("SchmiedeHallo")),screen("Schmiede"))
-when(b.both(eq("Aktion",91),p("SchmiedeHallo")),screen("SchmiedeCode"))
+when(b.both(eq("Aktion",91),p("SchmiedeHallo")),[setv("GeistMission",1),setv("GeistMeldung",""),*screen("SchmiedeCode")])
 when(b.both(eq("Aktion",92),p("SchmiedeHallo")),[setv("GeistUebung",0),setv("GeistUebungOK",0),*screen("SchmiedeBewegung")])
-when(b.both(eq("Aktion",93),p("SchmiedeBewegung")),[setv("GeistUebung",0),setv("GeistUebungOK",0),*screen("SchmiedeTanz")])
-when(b.both(eq("Aktion",94),p("SchmiedeTanz")),screen("SchmiedeCode"))
-when(b.both(eq("Aktion",95),b.both(p("SchmiedeCode","GeistProbe","GeistTextProbe"),quiz_allowed())),[setv("GeistMeldung",""),*screen("SchmiedeText")])
+when(b.both(eq("Aktion",93),b.both(p("SchmiedeBewegung"),eq("GeistUebungOK",1))),[setv("GeistUebung",0),setv("GeistUebungOK",0),*screen("SchmiedeTanz")])
+when(b.both(eq("Aktion",94),b.both(p("SchmiedeTanz"),eq("GeistUebungOK",1))),[setv("GeistMission",1),setv("GeistMeldung",""),*screen("SchmiedeCode")])
+when(b.both(eq("Aktion",137),p("SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeMuster","SchmiedeText","GeistProbe","GeistTextProbe")),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("Schmiede")])
+when(b.both(eq("Aktion",95),b.both(p("Schmiede","SchmiedeCode","GeistProbe","GeistTextProbe"),quiz_allowed())),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeText")])
 when(b.both(eq("Aktion",96),b.both(p("SchmiedeText"),quiz_allowed())),forge_quiz())
 when(b.both(eq("Aktion",97),p("GeistTextProbe")),quiz_probe())
 when(b.both(eq("Aktion",98),p("GeistTextDuell")),[
@@ -1270,9 +1356,12 @@ when(b.both(eq("Aktion",98),p("GeistTextDuell")),[
     *settle(b.eq(v("GeistAntwortZahl"),v("GeistTextloesung")),"GeistErfolg","GeistAbwehr")])
 when(b.both(eq("Aktion",99),p("GeistTextDuell")),settle(b.eq(1,0),"GeistErfolg","GeistAbwehr"))
 when(b.both(eq("Aktion",82),p("SchmiedeCode")),forge_generate())
-when(b.both(eq("Aktion",83),p("GeistProbe")),[b.iff(eq("GeistArt",LOGIC_KIND),screen("SchmiedeLogik"),screen("SchmiedeCode"))])
-when(b.both(eq("Aktion",131),p("Schmiede")),[b.iff(eq("GeistErweckt",1),screen("SchmiedeLogik"))])
+when(b.both(eq("Aktion",83),p("GeistProbe")),[b.iff(eq("GeistArt",LOGIC_KIND),screen("SchmiedeLogik"),[b.iff(eq("GeistArt",PATTERN_KIND),screen("SchmiedeMuster"),[b.iff(eq("GeistMission",1),screen("SchmiedeCode"),screen("SchmiedeCode",scene="SchmiedeCodeFrei"))])])])
+when(b.both(eq("Aktion",131),p("Schmiede")),[b.iff(eq("GeistErweckt",1),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeLogik")])])
 when(b.both(eq("Aktion",132),p("SchmiedeLogik")),forge_generate(logic=True))
+when(b.both(eq("Aktion",138),b.either(b.both(p("Schmiede"),eq("GeistErweckt",1)),b.both(p("SchmiedeTanz"),eq("GeistUebungOK",1)))),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeMuster")])
+when(b.both(eq("Aktion",139),p("SchmiedeMuster")),forge_generate(pattern=True))
+when(b.both(eq("Aktion",140),p("SchmiedeCode")),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeCode",scene="SchmiedeCodeFrei")])
 group("09 Ungeist reparieren")
 for i in (1,2):
     when(b.both(eq("Aktion",132+i),b.both(p("Ungeist"),ishuman(b))),[setv("UngeistWahl",i),*repair_run(),b.send("render")])
@@ -1280,9 +1369,9 @@ when(b.both(eq("Aktion",135),b.both(p("Ungeist"),ishuman(b))),settle(eq("Ungeist
 when(b.both(eq("Aktion",136),b.both(p("Ungeist"),ishuman(b))),settle(b.eq(1,0),"UngeistErfolg","UngeistAbbruch"))
 group("10 Schutzgeist prüfen und einsetzen")
 when(b.both(eq("Aktion",84),p("GeistProbe","GeistTextProbe")),[
-    *find_guard_place(),b.iff(guardian_ready(),[
+    b.iff(guardian_ready(),verify_guard()),*find_guard_place(),b.iff(guardian_ready(),[
         b.iff(eq("Temp",1),[setv("GeistMeldung","Wähle eine eigene unbewachte Stätte."),*screen("GeistPlatz")],
-            [setv("GeistMeldung","Erobere zuerst eine freie Lernstätte."),b.send("render")])])])
+            [setv("GeistMeldung","Erobere zuerst eine freie Lernstätte."),b.send("render")])], [b.send("render")])])
 for i in range(1,4):
     when(b.both(eq("Aktion",85+i),p("GeistProbe")),forge_test(i))
     when(b.both(eq("Aktion",85+i),b.both(p("GeistDuell"),ishuman(b))),guard_answer(i))
@@ -1364,7 +1453,7 @@ stage_layout()
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments=b.comments,currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,7)],goose(),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2),opponent_target(),flower_button(),map_honey(),*[spirit_marker(i,n) for i,n in enumerate(NODES,1) if i>2],*[spirit_choice(i) for i in range(1,4)]]
+targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],goose(),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(1),hero(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),*[spirit_choice(i) for i in range(1,4)]]
 targets += [
  button("Einzelspieler","Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
@@ -1385,30 +1474,36 @@ targets += [
  button("Karte löschen","←",12,-103,-164,["Karte"],48,28,ishuman),
  button("Karte Blume","Blume",8,111,-164,["Karte"],67,28,ishuman),
  button("Geistschmiede","Schmiede",79,-190,-164,["Karte"],88,28,ishuman),
- button("Schmiede zurück","Zur Karte",80,-162,-150,["Schmiede","SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeText","GeistTextProbe","GeistProbe"],120,30,ishuman),
+ button("Schmiede zurück","Zur Karte",80,-162,-150,["Schmiede"],120,30,ishuman),
+ button("Zur Werkstatt","Werkstatt",137,-162,-150,["SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeMuster","SchmiedeText","GeistTextProbe","GeistProbe"],120,30,ishuman),
  button("Geist Platz zurück","Zur Karte",80,-162,-164,["GeistPlatz"],120,30,ishuman),
- button("Schmiede weiter","Rechengeist",81,150,-150,["Schmiede"],130,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
+ button("Schmiede weiter","Rechnen schnell",81,150,-150,["Schmiede"],130,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
  button("Geist Logik","Logikgeist",131,0,-112,["Schmiede"],150,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
+ button("Geist Muster","Tanzmuster",138,150,-112,["Schmiede"],130,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
+ button("Geist Muster weiter","Tanzmuster",138,0,-150,["SchmiedeTanz"],130,30,lambda q:q.eq(q.v("GeistUebungOK"),1)),
+ button("Geist Muster erzeugen","Ausprobieren",139,138,-150,["SchmiedeMuster"],160,30,ishuman),
  button("Geist Logik erzeugen","Ausprobieren",132,138,-150,["SchmiedeLogik"],160,30,ishuman),
  button("Ungeist Plus","+",133,-78,-25,["Ungeist"],140,40,lambda q:q.neg(q.eq(q.v("GeistArt"),LOGIC_KIND))),
- button("Ungeist Mal","×",134,78,-25,["Ungeist"],140,40,lambda q:q.neg(q.eq(q.v("GeistArt"),LOGIC_KIND))),
+ button("Ungeist Mal","×",134,78,-25,["Ungeist"],140,40,lambda q:q.lt(q.v("GeistArt"),3)),
+ button("Ungeist Minus","−",134,78,-25,["Ungeist"],140,40,lambda q:q.eq(q.v("GeistArt"),PATTERN_KIND)),
  button("Ungeist UND","UND",133,-78,-25,["Ungeist"],140,40,lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)),
  button("Ungeist ODER","ODER",134,78,-25,["Ungeist"],140,40,lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)),
  button("Ungeist prüfen","Reparatur prüfen",135,-85,-145,["Ungeist"],175,32,ishuman),
  button("Ungeist aufgeben","Aufgeben",136,105,-145,["Ungeist"],125,32,ishuman),
- button("Schmiede Code","1 Begrüßen",89,-1,-150,["Schmiede"],138,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
- button("Geist Begrüßung testen","Geist testen",90,-8,-150,["SchmiedeHallo"],140,30,ishuman),
+ button("Schmiede Code","Üben",89,-1,-150,["Schmiede"],138,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
  button("Geist Rätselcode","4 Rechnen",91,150,-150,["SchmiedeHallo"],140,30,ishuman),
  button("Geist Bewegung","2 Bewegung",92,0,-115,["SchmiedeHallo"],132,28,ishuman),
- button("Geist Tanz","3 Tanz",93,146,-150,["SchmiedeBewegung"],140,30,ishuman),
- button("Geist Rechnen","4 Rechnen",94,146,-150,["SchmiedeTanz"],145,30,ishuman),
+ button("Geist Tanz","3 Tanz",93,146,-150,["SchmiedeBewegung"],140,30,lambda q:q.eq(q.v("GeistUebungOK"),1)),
+ button("Geist Rechnen","4 Rechnen",94,146,-150,["SchmiedeTanz"],145,30,lambda q:q.eq(q.v("GeistUebungOK"),1)),
  button("Geist eigene Frage","5 Eigene Frage",95,0,-115,["SchmiedeCode","GeistProbe"],150,28,lambda q:q.eq(q.v("Hotseat"),1)),
+ button("Geist Frage direkt","Fragegeist",95,-150,-112,["Schmiede"],130,30,lambda q:q.both(q.eq(q.v("Hotseat"),1),q.eq(q.v("GeistErweckt"),1))),
+ button("Geist frei schmieden","Frei schmieden",140,-5,-150,["SchmiedeCode"],135,30,lambda q:q.eq(q.v("GeistMission"),1)),
  button("Geist Frage erzeugen","Frage testen",96,146,-150,["SchmiedeText"],150,30,ishuman),
  button("Geist Text testen","Antwort testen",97,0,-80,["GeistTextProbe"],170,38,ishuman),
  button("Geist Text ändern","Zur Frage",95,0,-150,["GeistTextProbe"],130,30,ishuman),
  button("Geist Text antworten","Antworten",98,-78,-85,["GeistTextDuell"],140,40,ishuman),
  button("Geist Text aufgeben","Aufgeben",99,78,-85,["GeistTextDuell"],130,40,ishuman),
- button("Geist erzeugen","Ausprobieren",82,112,-150,["SchmiedeCode"],190,30,ishuman),
+ button("Geist erzeugen","Ausprobieren",82,146,-150,["SchmiedeCode"],150,30,ishuman),
  button("Geist ändern","Code ändern",83,-8,-150,["GeistProbe"],140,30,ishuman),
  button("Geist stationieren","Stationieren",84,155,-150,["GeistProbe","GeistTextProbe"],140,30,lambda q:q.both(q.eq(q.v("GeistTestRichtig"),1),q.eq(q.v("GeistTestFalsch"),1))),
  button("Tipp","Honig-Tipp",17,160,-135,["Aufgabe"],112,36,ishuman),
@@ -1463,22 +1558,25 @@ targets += [
  hud_display("Gans-Rückmeldung","GansMeldung",["","Die Gans ist noch nicht am Ziel.","Weg gesperrt!"],["Gans"],-54,-99,300,28),
  hud_display("Weltwandel","WeltWandel",["","Entgeistert","Begeistert"],["Feedback"],0,-72,340,25,
     lambda x:("Antibald entgeistert die Stätte." if x=="Entgeistert" else "Begeistert! Die Stätte lebt wieder." if x=="Begeistert" else "")),
- hud_display("Ungeist Rechenauftrag","GeistArt",[1,2],["Ungeist"],0,44,350,28,lambda n:"2 ? 3 soll "+("5" if n==1 else "6")+" ergeben.",when=lambda q:q.neg(q.eq(q.v("GeistArt"),LOGIC_KIND))),
+ hud_display("Ungeist Rechenauftrag","GeistArt",[1,2],["Ungeist"],0,44,350,28,lambda n:"2 ? 3 soll "+("5" if n==1 else "6")+" ergeben.",when=lambda q:q.lt(q.v("GeistArt"),3)),
+ hud_display("Ungeist Musterauftrag","GeistFrage",list(PATTERN_PROMPTS),["Ungeist"],0,44,350,28,when=lambda q:q.eq(q.v("GeistArt"),PATTERN_KIND)),
+ hud_display("Ungeist Musteroperator","UngeistWahl",[1,2],["Ungeist"],0,9,180,25,lambda n:"Schritt: "+("+" if n==1 else "−"),when=lambda q:q.eq(q.v("GeistArt"),PATTERN_KIND)),
+ hud_display("Ungeist Musterergebnis","UngeistIst",range(-14,21),["Ungeist"],0,-76,240,28,lambda n:"Programm endet bei "+str(n),when=lambda q:q.eq(q.v("GeistArt"),PATTERN_KIND)),
  hud_display("Ungeist Logikauftrag","GeistFrage",list(LOGIC_PROMPTS),["Ungeist"],0,44,350,28,lambda x:x.replace(" UND "," ? "),when=lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)),
  *[hud_display("Ungeist Testzahl "+str(i),"GeistWahl"+str(i),range(1,84),["Ungeist"],-75+(i-1)*75,9,65,28,when=lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)) for i in (1,2,3)],
- hud_display("Ungeist Rechenoperator","UngeistWahl",[1,2],["Ungeist"],0,9,130,26,lambda n:"Programm: "+("+" if n==1 else "×"),when=lambda q:q.neg(q.eq(q.v("GeistArt"),LOGIC_KIND))),
+ hud_display("Ungeist Rechenoperator","UngeistWahl",[1,2],["Ungeist"],0,9,130,26,lambda n:"Programm: "+("+" if n==1 else "×"),when=lambda q:q.lt(q.v("GeistArt"),3)),
  hud_display("Ungeist Logikoperator","UngeistWahl",[1,2],["Ungeist"],0,-63,180,25,lambda n:"Programm: "+("UND" if n==1 else "ODER"),when=lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)),
- hud_display("Ungeist Rechenergebnis","UngeistIst",[5,6],["Ungeist"],0,-76,240,28,lambda n:"Test ergibt "+str(n),when=lambda q:q.neg(q.eq(q.v("GeistArt"),LOGIC_KIND))),
+ hud_display("Ungeist Rechenergebnis","UngeistIst",[5,6],["Ungeist"],0,-76,240,28,lambda n:"Test ergibt "+str(n),when=lambda q:q.lt(q.v("GeistArt"),3)),
  hud_display("Ungeist Logikergebnis","UngeistIst",range(4),["Ungeist"],0,-96,350,28,lambda n:str(n)+" von 3 Zahlen kommen durch",when=lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)),
  hud_display("Geist-Platz-Rückmeldung","GeistMeldung",["Wähle eine eigene unbewachte Stätte.","Wähle eine eigene unbewachte Lernstätte."],["GeistPlatz"],0,-139,460,22),
  hud_display("Geist-Lösung","GeistFrage",list(spirit_explanations()),["Feedback"],0,-54,390,27,
     format_value=lambda prompt:spirit_explanations()[prompt],
     when=lambda q:q.both(q.eq(("rep",q.new("looks_backdropnumbername",fields={"NUMBER_NAME":["name",None]})),"GeistAbwehr"),q.neg(q.eq(q.v("GeistArt"),3)))),
- hud_display("Geist-Rätsel","GeistFrage",[f"{a} {op} {c} = ?" for a in range(1,10) for c in range(1,10) for op in ("+","×")]+list(LOGIC_PROMPTS),["GeistProbe","GeistDuell"],0,48,320,29),
- hud_display("Geist-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte."],["GeistProbe"],0,-80,420,32),
- hud_display("Geist-Text-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte."],["GeistTextProbe"],0,-122,420,30),
- hud_display("Geist-Code-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte."],["SchmiedeCode","SchmiedeLogik"],0,-86,420,24),
- hud_display("Geist-Frage-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte."],["SchmiedeText"],0,-113,420,28),
+ hud_display("Geist-Rätsel","GeistFrage",[f"{a} {op} {c} = ?" for a in range(1,10) for c in range(1,10) for op in ("+","×")]+list(LOGIC_PROMPTS)+list(PATTERN_PROMPTS),["GeistProbe","GeistDuell"],0,48,320,29),
+ hud_display("Geist-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte."],["GeistProbe"],0,-80,420,32),
+ hud_display("Geist-Text-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte."],["GeistTextProbe"],0,-122,420,30),
+ hud_display("Geist-Code-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte."],["SchmiedeCode","SchmiedeLogik","SchmiedeMuster"],0,-86,420,24),
+ hud_display("Geist-Frage-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte."],["SchmiedeText"],0,-113,420,28),
  muffin_stock(),flower_collection(),*[word_glyph(i) for i in range(1,16)]]
 targets += [petal(i,l) for i,l in enumerate("EKARTNS")]
 def monitor(n,x,y):
