@@ -91,3 +91,5 @@ Historische Quellen: [legacy/geistreiche-20261206](https://github.com/alexdermoh
 ## Scratch-Codeorganisation
 
 Die Lernfiguren stehen im Figurenverzeichnis zuerst; die Gansenpost folgt. 28 Wachen entstehen aus einer einzigen nativen, anklickbaren Klonfigur mit lokalem Ortsindex. Auf der Bühne ist die zentrale Regie in benannte native eigene Blöcke gegliedert. Alle Programme sind im offiziellen Editor einsehbar. Scratch kann die aktuell ausgewählte Editorfigur nicht selbst wechseln: Die Aufgaben nennen deshalb die genaue Figur. [Verbindliche Entwicklerregeln](AGENTS.md).
+
+**Lage der Burg:** Im normalen Spiel zeigt die obere Kartenleiste die Warnstufe und angelegte gegnerische Ausrüstung. Tippe auf die Burgwarnung für die öffentlichen Wegentfernungen zur eigenen Burg und eine optimistische Untergrenze der gegnerischen Zugzahl. Die Schätzung berücksichtigt einsatzbereite Stiefel, aber weder Besitzwechsel, Aufgaben noch einen geheimen Zugplan. Im Duell zeigt die linke Karte, ob der gegnerische Schild/Stab bereit ist. Die Schulmission bleibt übersichtlich.

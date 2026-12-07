@@ -31,3 +31,5 @@ Build reproduzierbar, fachliche Datenprüfungen, native Scratch-VM-Tests mit ech
 ### Entwicklung
 
 `python3 build.py`, `python3 -m unittest test_schutzgeister test_logicals test_flower_bank`, `npm ci --ignore-scripts --no-audit --no-fund`, `npm test`. Browserharness: `tools/gui_proof.cjs --entgeisterung` (Logik) bzw. `--entgeisterung --mustergeist` (Tanzmuster); Editorharness siehe oben. Geistreiche.sb3 ist das kanonische Build-Artefakt, nicht unabhängig gepflegter Quellcode.
+
+Burgwarnung und öffentliche Ausrüstung: Karten-HUD und native Lageansicht nur außerhalb der Schulmission; eigener/feindlicher Wegabstand zur Burg aus Kartendistanzen, optimistische Zuguntergrenze bei einsatzbereiten Stiefeln (letzte fremde Kante einzeln). Kein zusätzlicher Gear-Zustand: dieselben nativen Verfügbarkeitsprädikate wie Bewegung und Magie. Lageansicht darf Zug, Besitz, Geld oder private Duellpläne nicht verändern. Im Hotseat immer relativ zum aktiven Spieler bzw. Duellplaner.

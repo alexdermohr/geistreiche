@@ -121,6 +121,29 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       throw Error('missing visible target '+name);
     };
     if(process.argv.includes('--strategie')){
+      if(process.argv.includes('--burgwarnung')){
+        await target('Einzelspieler');await until(v=>v.Phase==='Gegnerwahl');await target('Gegner schwer');await until(v=>v.Phase==='Karte');
+        await page.evaluate(()=>{
+          const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+          v.Ort.value=[23,13];v.Besitz.value[22]=1;v.Besitz.value[12]=2;
+          v.Ausgeruestet.value[1]=2;v.Schild.value[1]=1;v.Schutzmagie.value[1]=1;v.Funken.value[1]=5;
+        });
+        await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte'&&Number(v.Burgwarnung)===2);
+        await geometry('Burgwarnung auf Karte',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blütenblatt ","Schutzgeist ","Geistmarker ","Wortzeichen "]);
+        await snap('B01-warnung');const before=await state();
+        await target('Burgwarnung');await until(v=>v.Phase==='Lage');await geometry('Lage');await snap('B02-lage');
+        await target('Lage zurück');const after=await until(v=>v.Phase==='Karte');
+        for(const k of ['Funken','Ort','Besitz','Zug','Runde'])assert.deepEqual(after[k],before[k]);
+        await page.evaluate(()=>{
+          const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+          v.Ort.value=[3,5];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[2]=1;v.Besitz.value[4]=2;
+        });
+        await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
+        await tapSite(5);await until(v=>v.Phase==='DuellPlan');await geometry('Gegnerische Ausrüstung im Duell',["08 Held ","Antibald","Duellrune "]);await snap('B03-duell');
+        const ready=await page.evaluate(()=>{const t=window.__geistreicheVM.runtime.targets.find(t=>t.getName()==='Gegner Ausrüstung Duell');return t.visible&&t.getCostumes()[t.currentCostume].name});
+        assert.equal(ready,'Schild bereit');assert.equal(errors.length,0);
+        console.log('PASS actual touch: castle warning, read-only strategic view, visible enemy shield and private plan');return;
+      }
       await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
       await geometry('Strategiekarte',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blütenblatt ","Schutzgeist ","Geistmarker ","Wortzeichen "]);
       await target('08 Held Blau');await until(v=>v.Phase==='Heldenwerkstatt');
