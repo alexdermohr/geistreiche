@@ -29,7 +29,9 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert.deepEqual(names.slice(2*labels.length,2*labels.length+2),heroNames);
   const magicNames=['09 Schild Blau','09 Schild Rot','10 Stab Blau','10 Stab Rot'];
   assert.deepEqual(names.slice(2*labels.length+heroNames.length,2*labels.length+heroNames.length+magicNames.length),magicNames);
-  const learnerCount=2*labels.length+heroNames.length+magicNames.length;
+  const duelNames=['11 Duell Blau','11 Duell Rot'];
+  assert.deepEqual(names.slice(2*labels.length+heroNames.length+magicNames.length,2*labels.length+heroNames.length+magicNames.length+2),duelNames);
+  const learnerCount=2*labels.length+heroNames.length+magicNames.length+duelNames.length;
   const audited=[];
   const auditTarget=async target=>{
     const roots=Object.entries(target.blocks).filter(([,b])=>b.topLevel).map(([id,b])=>({
@@ -132,7 +134,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});
   }
-  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')){
+  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')){
     // No project/VM mutation via automation: only real flag, stage taps,
     // sprite selection and Blockly field edits. VM reads observe the result.
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -257,6 +259,16 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
       await until(s=>current(s)?.costumes.some(c=>c.name==='Mein Drachenmantel'),'authored costume after actual reload');
       console.log('PASS actual Scratch GUI: native hero text edit, costume duplication, rename, drawing, stage test, map and save/reopen');
+    }
+    if(process.argv.includes('--duellcode')){
+      await change('11 Duell Blau','control_repeat',2,3);
+      const edited=await page.evaluate(()=>{
+        const t=window.__editorProofVM.runtime.targets.find(t=>t.getName()==='11 Duell Blau');
+        const bs=t.blocks._blocks,n=Object.values(bs).find(b=>b.opcode==='control_repeat');
+        return Number(Object.values(bs[n.inputs.TIMES.block].fields)[0].value);
+      });
+      assert.equal(edited,3);await page.screenshot({path:path.join(output,'duell-code-edited.png')});
+      console.log('PASS actual Scratch GUI: native duel loop edited');
     }
     if(process.argv.includes('--magic')){
       await tap('08 Held Blau');await phase('Heldenwerkstatt');

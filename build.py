@@ -266,12 +266,13 @@ LISTS.update({"DuellPlanBlau":[],"DuellPlanRot":[],"DuellOrt":[6,10],"DuellVorsc
 VARS.update({"SchildStand":0,"StabStand":0,"SchutzStand":0,"RunenStand":0,
     "ZauberArt":2,"ZauberEingabe":0,"ZauberAntwort":0,"ZauberSoll":0,
     "ZauberFehler":0,"ZauberMeldung":"","DuellZauberWahl":0,"DuellPlanZauber":0,
-    "DuellBefehl":0,"DuellSchutz":0})
+    "DuellBefehl":0,"DuellSchutz":0,
+    "DuellCodeFertig":0,"DuellCodeMeldung":"","DuellCodeZauber":0})
 LISTS.update({"Schild":[0,0],"Stab":[0,0],"Schutzmagie":[0,0],"Runenmagie":[0,0],
-    "ZauberFolge":[],"DuellMagieGenutzt":[0,0],"DuellZauberZiel":[0,0]})
+    "ZauberFolge":[],"DuellMagieGenutzt":[0,0],"DuellZauberZiel":[0,0],"DuellEntwurf":[]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","held_test","held_stop","gans_bot_wege","zauber_test")}
+MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","held_test","held_stop","gans_bot_wege","zauber_test","duell_code_run","duell_code_stop")}
 SERIAL=0
 class Blocks:
     def __init__(self):self.d={};self.comments={};self.parameters={}
@@ -620,6 +621,30 @@ def spell_lesson(side,kind):
     q.recv("zauber_test",[q.iff(active(),[q.call("Meine Schutzregel" if shield else "Meine Runenfolge")])],x=24,y=410)
     q.recv("render",[q.iff(active(),[q.show()],[q.show(False)])],x=460,y=410)
     return sprite(name,q,[costume(name,64,64,art)],-146,-14,layer=41)
+def duel_lesson(side):
+    """Native editable program writes a draft, not either locked private plan."""
+    q=Blocks()
+    color="Blau" if side==1 else "Rot"
+    def append(value):
+        return q.iff(q.lt(q.length("DuellEntwurf"),DUEL_STEPS+1),[q.add("DuellEntwurf",value)])
+    for name,offset,limit in (("Schritt %s",0,5),("Schild %s",5,4),("Stab %s",9,4)):
+        def direction():return q.arg("Richtung")
+        valid=q.both(q.both(q.gt(direction(),0),q.lt(direction(),limit+1)),
+            q.eq(direction(),q.rep("operator_round",NUM=direction())))
+        q.procedure(name,[q.iff(valid,[append(q.plus(direction(),offset))],[append(0)])],
+            params=(("Richtung",False),))
+    lesson=q.procedure("Mein Duellprogramm",[q.repeat(2,[q.call("Schritt %s",5)])],24,24)
+    q.note(lesson,"Schreibe deine eigene Route. Schritt: 1 ↑, 2 →, 3 ↓, 4 ←, 5 warten. Schild/Stab: 1 bis 4, nur einmal mit gelernter angelegter Magie. 1 bis 5 Befehle. Dein Code entscheidet, nicht das Spiel.",390,24,245,140)
+    def active():
+        return q.both(phase(q,"DuellCode"),q.both(q.eq(q.v("DuellPlaner"),side),
+            q.either(q.eq(q.v("Hotseat"),1),q.eq(side,1))))
+    q.recv("duell_code_run",[q.iff(active(),[q.call("Mein Duellprogramm"),q.set("DuellCodeFertig",1)])])
+    stop=q.new("control_stop",fields={"STOP_OPTION":["other scripts in sprite",None]})
+    q.d[stop]["mutation"]={"tagName":"mutation","children":[],"hasnext":"true"}
+    q.recv("duell_code_stop",[q.iff(active(),[stop,q.show(False)])])
+    art=rect(4,4,56,56,PAPER,10,INK,2)+text(32,26,"11",17,INK,700)+text(32,46,"Code",14,BLUE if side==1 else RED,700)
+    return sprite("11 Duell "+color,q,[costume("Duellprogramm",64,64,art)])
+
 def arena_x(q,index):
     return q.plus(-128,q.times(q.rep("operator_mod",NUM1=q.minus(index,1),NUM2=5),64))
 def arena_y(q,index):
@@ -1013,6 +1038,9 @@ BACKS=[
  backdrop("Zauber Stab",panel("10 · Runenmagie","Wähle Figur 10 Stab deiner Farbe.|Erzeuge drei nächste Zahlen im Abstand 2.")+
      text(280,142,"2 → 4, 6, 8",18,INK,700)+text(280,175,"4 → 6, 8, 10",18,INK,700)+text(280,215,"Teste deine echte Wiederholung.",12,INK)),
  backdrop("DuellPlan",arena_backdrop("Bann-Duell","Plane bis zu 5 Schritte. Goldene Runen sammeln.|Lila Flüche und Kollisionen stoppen den Schritt.")),
+ *[backdrop("Duell Code "+color,panel("11 · Mein Duellprogramm","Wähle 11 Duell "+color+" in der Figurenliste.|Ändere Mein Duellprogramm, dann übernimm den Entwurf.")+
+     lines(240,128,"Schritt: 1 ↑   2 →   3 ↓   4 ←   5 warten|Schild / Stab: Richtung 1 bis 4, einmal bei Bereitschaft|1 bis 5 Befehle. Auch Wiederholungen sind möglich.",14,25)+
+     text(240,214,"Dein bisheriger Plan bleibt bei einem Fehler erhalten.",12,INK,600)) for color in ("Blau","Rot")],
  backdrop("DuellAuflösung",arena_backdrop("Die Zauber wirken","Beide Routen werden gleichzeitig ausgeführt.")),
  backdrop("DuellErgebnis",arena_backdrop("Das Duell ist entschieden","Mehr Runen gewinnen. Bei Gleichstand hält der Verteidiger.")),
  backdrop("DuellUebergabe",panel("Verdeckte Planung","Gib das Gerät an den anderen Spieler.|Die erste Route bleibt verborgen.")),
@@ -1634,6 +1662,35 @@ def duel_edit(direction):
               for kind,offset in ((2,5),(3,9))],
             b.add(plan,v("DuellBefehl")),setv("DuellZauberWahl",0)])]
     return [b.iff(eq("DuellPlaner",1),append(1),append(2)),b.send("render")]
+@native_routine("Eigenes Duellprogramm übernehmen")
+def duel_code_run():
+    # A finite draft transaction. The learner may write a forever loop;
+    # the shared stage must never wait indefinitely for that program.
+    def code():return item("DuellEntwurf",v("I"))
+    def valid_code():return b.both(b.both(b.gt(code(),0),b.lt(code(),14)),b.eq(code(),b.rep("operator_round",NUM=code())))
+    def copy_plan(side):
+        plan=duel_plan_name(side)
+        return [b.clear(plan),setv("I",1),b.repeat(b.length("DuellEntwurf"),[b.add(plan,code()),b.change("I",1)])]
+    checks=[b.iff(b.neg(valid_code()),[setv("DuellCodeMeldung","Unbekannter Befehl.")],[
+        b.iff(b.gt(code(),5),[
+            b.change("DuellCodeZauber",1),
+            b.iff(b.neg(b.both(eq("DuellCodeZauber",1),
+                b.either(b.both(b.lt(code(),10),spell_available(b,lambda:v("DuellPlaner"),2)),
+                         b.both(b.gt(code(),9),spell_available(b,lambda:v("DuellPlaner"),3))))),
+                [setv("DuellCodeMeldung","Nur ein verfügbarer Zauber.")])])]),b.change("I",1)]
+    return [b.clear("DuellEntwurf"),setv("DuellCodeFertig",0),setv("DuellCodeZauber",0),
+        setv("DuellCodeMeldung","Programm läuft ..."),b.send("render"),b.send("duell_code_run",wait=False),
+        b.repeat(30,[b.iff(eq("DuellCodeFertig",0),[b.wait(.1)])]),b.send("duell_code_stop"),
+        setv("DuellCodeMeldung",""),
+        b.iff(eq("DuellCodeFertig",0),[setv("DuellCodeMeldung","Programm nicht beendet.")],[
+            b.iff(b.both(b.gt(b.length("DuellEntwurf"),0),b.lt(b.length("DuellEntwurf"),DUEL_STEPS+1)),
+                [setv("I",1),b.repeat(b.length("DuellEntwurf"),checks)],
+                [setv("DuellCodeMeldung","Bitte 1 bis 5 Befehle.")])]),
+        b.iff(eq("DuellCodeMeldung",""),[
+            b.iff(eq("DuellPlaner",1),copy_plan(1),copy_plan(2)),
+            setv("DuellPlanZauber",v("DuellCodeZauber")),setv("DuellZauberWahl",0),
+            b.clear("DuellEntwurf"),setv("DuellCodeFertig",0),setv("DuellCodeZauber",0),*screen("DuellPlan")],[
+            b.clear("DuellEntwurf"),setv("DuellCodeFertig",0),setv("DuellCodeZauber",0),setv("Klick",0),b.send("render")])]
 def duel_undo():
     def remove(side):
         plan=duel_plan_name(side)
@@ -1907,6 +1964,10 @@ when(b.both(eq("Aktion",229),p("DuellErgebnis")),duel_finish())
 for kind in (2,3):
     when(b.both(eq("Aktion",228+kind),b.both(p("DuellPlan"),spell_plan_button(b,kind))),[setv("DuellZauberWahl",kind),b.send("render")])
 when(b.both(eq("Aktion",232),p("DuellPlan")),[setv("DuellZauberWahl",0),b.send("render")])
+when(b.both(eq("Aktion",233),p("DuellPlan")),[b.clear("DuellEntwurf"),setv("DuellCodeMeldung",""),
+    b.iff(eq("DuellPlaner",1),screen("DuellCode","Duell Code Blau"),screen("DuellCode","Duell Code Rot"))])
+when(b.both(eq("Aktion",234),p("DuellCode")),duel_code_run())
+when(b.both(eq("Aktion",235),p("DuellCode")),[b.clear("DuellEntwurf"),setv("DuellCodeMeldung",""),*screen("DuellPlan")])
 group("09 Ungeist reparieren")
 for i in (1,2):
     when(b.both(eq("Aktion",132+i),b.both(p("Ungeist"),ishuman(b))),[setv("UngeistWahl",i),*repair_run(),b.send("render")])
@@ -1934,7 +1995,7 @@ def reset_list(name):
     if values and all(value==values[0] for value in values):
         return [b.clear(name),b.repeat(len(values),[b.add(name,values[0])])]
     return [b.clear(name),*[b.add(name,value) for value in values]]
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Funken","Stiefel","Wegekunde","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schild","Stab","Schutzmagie","Runenmagie","ZauberFolge","DuellMagieGenutzt","DuellZauberZiel") for x in reset_list(name)],*screen("Modus")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Funken","Stiefel","Wegekunde","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schild","Stab","Schutzmagie","Runenmagie","ZauberFolge","DuellMagieGenutzt","DuellZauberZiel","DuellEntwurf") for x in reset_list(name)],*screen("Modus")]
 stage_sections=[]
 stage_sections.append(b.procedure("Spiel vorbereiten",init,24,24))
 stage_sections.append(b.procedure("Antibald spielt",opponent(),24,24))
@@ -1998,7 +2059,7 @@ stage_layout()
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments=b.comments,currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],goose(),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),*[spirit_choice(i) for i in range(1,4)]]
+targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),*[spirit_choice(i) for i in range(1,4)]]
 targets += [
  button("Einzelspieler","Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
@@ -2042,6 +2103,10 @@ targets += [
  button("Duell weiter","Weiter",229,0,-150,["DuellErgebnis"],150,36,duel=True),
  button("Duell Schild","Schild · 1",230,198,0,["DuellPlan"],76,36,lambda q:spell_plan_button(q,2),duel=True),
  button("Duell Stab","Stab · 1",231,198,0,["DuellPlan"],76,36,lambda q:spell_plan_button(q,3),duel=True),
+ button("Duell Code","Code",233,198,49,["DuellPlan"],76,32,duel=True),
+ button("Duell Code übernehmen","Plan ersetzen",234,105,-135,["DuellCode"],180,36,lambda q:q.neg(q.eq(q.v("DuellCodeMeldung"),"Programm läuft ...")),duel=True),
+ button("Duell Code zurück","Zurück",235,-105,-135,["DuellCode"],170,36,lambda q:q.neg(q.eq(q.v("DuellCodeMeldung"),"Programm läuft ...")),duel=True),
+ hud_display("Duell Code Meldung","DuellCodeMeldung",["","Programm läuft ...","Programm nicht beendet.","Unbekannter Befehl.","Nur ein verfügbarer Zauber.","Bitte 1 bis 5 Befehle."],["DuellCode"],0,-79,400,34),
  button("Duell Zauber abbrechen","Normal",232,198,0,["DuellPlan"],76,36,lambda q:q.gt(q.v("DuellZauberWahl"),0),duel=True),
  hud_display("Duell Zauberwahl","DuellZauberWahl",[0,2,3],["DuellPlan"],198,-41,76,37,lambda n:"Schild|Richtung!" if n==2 else "Stab|Richtung!" if n==3 else "",when=lambda q:q.gt(q.v("DuellZauberWahl"),0)),
  button("Zur Werkstatt","Werkstatt",137,-162,-150,["SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeMuster","SchmiedeText","GeistTextProbe","GeistProbe"],120,30,ishuman),
@@ -2188,6 +2253,8 @@ def arrange_other_targets():
         if t["name"]=="Paketgans – programmiere mich":
             preferred=["Meine Gansenroute","Antibalds Gansenroute"]
             roots.sort(key=lambda k:preferred.index(name(k)) if name(k) in preferred else 2)
+        if t["name"].startswith("11 Duell "):
+            roots.sort(key=lambda k:0 if name(k)=="Mein Duellprogramm" else 1)
         y=24
         for i,k in enumerate(roots):
             blocks[k].update(x=24,y=y)

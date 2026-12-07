@@ -369,6 +369,44 @@ async function game(hotseat,school=false){
       const field=Object.values(blocks[n.inputs[input].block].fields)[0];assert.equal(Number(field.value),oldValue);
       field.value=String(newValue);t.blocks.resetCache();
     };
+  if(school==='duell-code'){
+    assert(hotseat);vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
+    vars.Funken.value=[3,3];vars.Schild.value[0]=1;vars.Schutzmagie.value[0]=1;vars.Ausgeruestet.value[0]=2;await refresh();
+    await click(dest(5));await phase('DuellPlan');
+    const before=JSON.stringify([get('Ort'),get('Besitz'),get('Funken'),get('Zug'),get('Runde')]);
+    await click('Duell Richtung 2');await wait(()=>get('DuellPlanBlau').length===1);
+    const open=async()=>{await click('Duell Code');await phase('DuellCode')};
+    const run=async()=>{await click('Duell Code übernehmen')};
+    const failure=async(msg,old)=>{await wait(()=>get('Phase')==='DuellCode'&&get('DuellCodeMeldung')===msg&&get('DuellEntwurf').length===0);assert.deepEqual(get('DuellPlanBlau').map(Number),old);assert.equal(get('DuellPlanRot').length,0)};
+    const t=rt.targets.find(x=>x.getName()==='11 Duell Blau'),blocks=t.blocks._blocks;
+    const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Mein Duellprogramm');
+    const loop=blocks[def.next],call=blocks[loop.inputs.SUBSTACK.block];
+    const setRepeat=(n)=>{Object.values(blocks[loop.inputs.TIMES.block].fields)[0].value=String(n);t.blocks.resetCache()};
+    const setCommand=(name,n)=>{
+      const proto=Object.values(blocks).find(x=>x.opcode==='procedures_prototype'&&x.mutation.proccode===name);
+      const old=Object.values(call.inputs)[0],id=JSON.parse(proto.mutation.argumentids)[0];
+      call.inputs={[id]:old};call.mutation.proccode=name;call.mutation.argumentids=proto.mutation.argumentids;
+      Object.values(blocks[old.block].fields)[0].value=String(n);t.blocks.resetCache();
+    };
+    await open();await run();await phase('DuellPlan');assert.deepEqual(get('DuellPlanBlau').map(Number),[5,5]);
+    assert.equal(get('DuellEntwurf').length,0);assert.equal(get('DuellPlanRot').length,0);
+    setRepeat(6);await open();await run();await failure('Bitte 1 bis 5 Befehle.',[5,5]);
+    setRepeat(3);setCommand('Schritt %s',2);await run();await phase('DuellPlan');assert.deepEqual(get('DuellPlanBlau').map(Number),[2,2,2]);
+    setRepeat(1);setCommand('Stab %s',2);await open();await run();await failure('Nur ein verfügbarer Zauber.',[2,2,2]);
+    setRepeat(2);setCommand('Schild %s',2);await run();await failure('Nur ein verfügbarer Zauber.',[2,2,2]);
+    setRepeat(1);setCommand('Schild %s',0);await run();await failure('Unbekannter Befehl.',[2,2,2]);
+    setCommand('Schild %s',2);await run();await phase('DuellPlan');assert.deepEqual(get('DuellPlanBlau').map(Number),[7]);assert.equal(Number(get('DuellPlanZauber')),1);
+    assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Funken'),get('Zug'),get('Runde')]),before);
+    await open();loop.opcode='control_forever';t.blocks.resetCache();await run();await failure('Programm nicht beendet.',[7]);
+    loop.opcode='control_repeat';t.blocks.resetCache();await click('Duell Code zurück');await phase('DuellPlan');
+    assert.equal(Number(get('DuellPlanZauber')),1);
+    await click('Duell planen');await phase('DuellUebergabe');await click('Duell Übergabe');await phase('DuellPlan');
+    assert.equal(Number(get('DuellPlaner')),2);await open();await run();await phase('DuellPlan');
+    assert.deepEqual(get('DuellPlanBlau').map(Number),[7]);assert.deepEqual(get('DuellPlanRot').map(Number),[5,5]);
+    assert.equal(get('DuellEntwurf').length,0);assert.equal(Number(get('DuellPlanZauber')),0);
+    await click('Duell planen');await phase('DuellErgebnis');assert.equal(Number(get('Funken')[0]),2);assert.deepEqual(get('DuellMagieGenutzt').map(Number),[1,0]);
+    console.log('PASS native authored duel programs: edited loops/directions, bounded failure, atomic plan replacement, private hotseat, legal paid magic');return;
+  }
   if(school==='staff-benefit'){
     // Same native encounter and opponent route as the ordinary tie in duel-balance.
     // Purchase and actually edit/verify the learner's own Scratch loop.
@@ -1396,5 +1434,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

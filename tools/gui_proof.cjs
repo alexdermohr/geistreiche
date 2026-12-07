@@ -121,6 +121,25 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       throw Error('missing visible target '+name);
     };
     if(process.argv.includes('--strategie')){
+      if(process.argv.includes('--duellcode')){
+        await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
+        await page.evaluate(()=>{
+          const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+          v.Ort.value=[3,5];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[2]=1;v.Besitz.value[4]=2;
+        });
+        await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
+        await tapSite(5);await until(v=>v.Phase==='DuellPlan');
+        await geometry('Duell mit Codeoption',["08 Held ","Antibald","Duellrune "]);await snap('D01-codeoption');
+        await target('Duell Richtung 2');await until(v=>v.DuellPlanBlau.length===1);
+        await target('Duell Code');await until(v=>v.Phase==='DuellCode');await geometry('Duell Code');await snap('D02-code');
+        await target('Duell Code übernehmen');await until(v=>v.Phase==='DuellPlan');
+        assert.deepEqual((await state()).DuellPlanBlau.map(Number),[5,5]);
+        await target('Duell planen');await until(v=>v.Phase==='DuellUebergabe');await target('Duell Übergabe');await until(v=>v.Phase==='DuellPlan');
+        await target('Duell Code');await until(v=>v.Phase==='DuellCode');await snap('D03-code-rot');
+        await target('Duell Code übernehmen');await until(v=>v.Phase==='DuellPlan');
+        const s=await state();assert.deepEqual(s.DuellPlanBlau.map(Number),[5,5]);assert.deepEqual(s.DuellPlanRot.map(Number),[5,5]);assert.equal(s.DuellEntwurf.length,0);
+        assert.equal(errors.length,0);console.log('PASS actual touch: optional native code plan and private hotseat');return;
+      }
       if(process.argv.includes('--gegnerausruestung')){
         await target('Einzelspieler');await until(v=>v.Phase==='Gegnerwahl');await target('Gegner schwer');await until(v=>v.Phase==='Karte');
         await page.evaluate(()=>{
