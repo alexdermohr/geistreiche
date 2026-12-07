@@ -10,6 +10,8 @@ Antibald entgeistert durch erfolgreiche Einnahme; aus einer entgeisterten Stätt
 
 Zwei Burgen, 28 Stätten, echte Alternativrouten und zentrale neutrale Buchstabiene. Eine Kante je Zug auch auf eigenem Gebiet, Passen erlaubt; 16 Runden oder Burgsieg, Schulmission vier Runden ohne Burgangriff. Solo und Hotseat mit derselben Regie. Kein Online-Multiplayer als Voraussetzung, keine Armeen/Rohstoffwirtschaft/XP ohne belegten Zusatznutzen. Antibalds Züge und Resultate sichtbar, seine internen Aufgaben verborgen. Gegnerstärke einstellbar. Keine automatische Entgeisterungsausbreitung.
 
+Die freiwillige Heldenwerkstatt nutzt dieselben nativen menschlichen Scratch-Figuren in Vorschau und Spiel. Eigene Kostüme, Begrüßungen und später sinnvolle expressive Ereignisreaktionen; keine Charakterwerte, Kampfboni, zusätzliche Ressourcen oder Freischaltungen. Das Spiel bleibt unabhängig von der persönlichen Gestaltung. Antibald bleibt getrennt. Native Kostüme und Programme werden in der persönlichen SB3-Datei gespeichert; keine zweite Editor-Engine.
+
 ## 2. Lernziele und fachliche Qualität
 
 - Beobachten, Vorhersagen, Ausprobieren, Verändern, Testen und Debuggen mit echten Scratch-Ereignissen, Variablen, Schleifen, Operatoren und Bedingungen.

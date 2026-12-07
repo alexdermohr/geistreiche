@@ -62,7 +62,7 @@ async function game(hotseat,school=false){
   const travelByTurn=new Map();
   const oldGlide=rt._primitives.motion_glidesecstoxy;
   rt._primitives.motion_glidesecstoxy=(args,u)=>{
-    if(/^Held /.test(u.target.getName())&&get('Phase')==='Reise'){
+    if(/^(08 Held |Antibald$)/.test(u.target.getName())&&get('Phase')==='Reise'){
       const side=Number(get('Spieler')),turn=Number(get('Zug')),origin=Number(get('Ort')[side-1]),route=get('Route').map(Number);
       assert.equal(route.length,1,'Journey may contain exactly one edge');
       assert(adjacent(origin,route[0]),'Journey crossed a non-neighbor edge');
@@ -128,6 +128,93 @@ async function game(hotseat,school=false){
   const guardIndex=t=>Number(Object.values(t.variables).find(v=>v.name==='Wachort')?.value);
   await wait(()=>guards().length===28);assert.deepEqual(guards().map(guardIndex).sort((a,b)=>a-b),Array.from({length:28},(_,i)=>i+3));
   const guardCostume=n=>{const t=guards().find(t=>guardIndex(t)===n);assert(t);return t.getCostumes()[t.currentCostume].name};
+  if(school==='heldenwerkstatt'){
+    const blue=rt.targets.find(t=>t.getName()==='08 Held Blau'),red=rt.targets.find(t=>t.getName()==='08 Held Rot'),bot=rt.targets.find(t=>t.getName()==='Antibald');
+    assert(blue&&red&&bot);
+    assert.deepEqual(rt.targets.filter(t=>t.isOriginal).slice(15,17).map(t=>t.getName()),['08 Held Blau','08 Held Rot']);
+    const costume=t=>t.getCostumes()[t.currentCostume].name;
+    await wait(()=>blue.visible&&(hotseat?red.visible&&!bot.visible:bot.visible&&!red.visible));
+    const gameState=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Runde'),get('Spieler'),get('Honige'),get('GeistArtAmOrt')]);
+    const before=gameState();
+    // Headless scratch-vm deliberately skips setSize without a renderer.
+    // Observe the actual native size blocks; the official editor checks the visible scale.
+    let requestedSize=0;
+    const originalSize=rt._primitives.looks_setsizeto;
+    rt._primitives.looks_setsizeto=(args,u)=>{if(u.target===blue)requestedSize=Number(args.SIZE);return originalSize(args,u)};
+    await click('Geistschmiede');await phase('Schmiede');await click('Heldenwerkstatt öffnen');await phase('Heldenwerkstatt');
+    await wait(()=>blue.visible&&blue.x===-106&&requestedSize===180&&!red.visible&&!bot.visible);
+    assert.equal(stage.getCostumes()[stage.currentCostume].name,'Heldenwerkstatt Blau');
+    const editGreeting=(t,value)=>{
+      const blocks=t.blocks._blocks;
+      const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Mein Held');
+      assert(def);assert.equal(def.x,24);assert.equal(def.y,24);
+      const say=blocks[def.next];assert.equal(say.opcode,'looks_say');
+      blocks[say.inputs.MESSAGE.block].fields.TEXT.value=value;t.blocks.resetCache();
+    };
+    editGreeting(blue,'Ich bin Fips, der Muffinritter!');
+    // Custom costume names and extra costumes are deliberately not fixed by render.
+    blue.getCostumes()[0].name='Meine Reise';
+    blue.getCostumes()[1].name='Mein Jubel';
+    blue.getCostumes().push({...blue.getCostumes()[1],name:'Mein Drachenmantel'});
+    let heard='';
+    const originalSay=rt._primitives.looks_say;
+    rt._primitives.looks_say=(args,u)=>{if(u.target===blue&&args.MESSAGE)heard=args.MESSAGE;return originalSay(args,u)};
+    await click('Heldenwerkstatt testen');await wait(()=>costume(blue)==='Mein Jubel'&&heard==='Ich bin Fips, der Muffinritter!');
+    await click('08 Held Blau');await wait(()=>costume(blue)==='Mein Drachenmantel');
+    assert.equal(gameState(),before);
+    await click('Heldenwerkstatt zurück');await phase('Karte');await wait(()=>blue.visible&&requestedSize===31&&blue.x!==-106);
+    assert.equal(gameState(),before);assert.equal(costume(blue),'Mein Drachenmantel');
+    assert.equal(costume(red),'Reise');assert.equal(costume(bot),'Antibald');
+    await click('08 Held Blau');await phase('Heldenwerkstatt');await click('Heldenwerkstatt zurück');await phase('Karte');
+    assert.equal(costume(blue),'Mein Drachenmantel');assert.equal(gameState(),before);
+    // A child's accidental forever loop must not block the central stage.
+    await click('08 Held Blau');await phase('Heldenwerkstatt');
+    const blocks=blue.blocks._blocks;
+    const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Mein Held');
+    const say=blocks[def.next],next=blocks[say.next],originalNext=say.next;
+    const loopId='test-native-forever';
+    blue.blocks.createBlock({id:loopId,opcode:'control_forever',inputs:{SUBSTACK:{name:'SUBSTACK',block:originalNext,shadow:null}},fields:{},next:null,parent:say.id,topLevel:false,shadow:false});
+    say.next=loopId;next.parent=loopId;blue.blocks.resetCache();
+    await click('Heldenwerkstatt testen');
+    await wait(()=>rt.threads.some(t=>t.target===blue&&t.status!==4));
+    await click('Heldenwerkstatt zurück');await phase('Karte');
+    await wait(()=>!rt.threads.some(t=>t.target===blue&&t.status!==4));
+    assert.equal(gameState(),before);
+    say.next=originalNext;next.parent=say.id;delete blocks[loopId];blue.blocks.resetCache();
+    // Restore the authored costume using the native costume selection API
+    // (fixture only); the loop itself was executed and cancelled natively.
+    blue.setCostume(2);
+    if(hotseat){
+      await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+      await click('08 Held Rot');await phase('Heldenwerkstatt');await wait(()=>red.visible&&!blue.visible);
+      assert.equal(stage.getCostumes()[stage.currentCostume].name,'Heldenwerkstatt Rot');
+      editGreeting(red,'Rot grüßt!');
+      await click('Heldenwerkstatt testen');await wait(()=>costume(red)==='Jubel');
+      await click('Heldenwerkstatt zurück');await phase('Karte');assert.equal(costume(red),'Jubel');
+      await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+      assert.equal(costume(blue),'Mein Drachenmantel');assert.equal(costume(red),'Jubel');
+      // Exercise travel and actual capture with the customised hero.
+      await begin(3);await solveScene();await phase('Feedback');assert.equal(Number(get('Besitz')[2]),1);
+      assert.equal(costume(blue),'Mein Drachenmantel');
+      await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+      assert.equal(costume(red),'Jubel');
+    }
+    const saved=await vm.saveProjectSb3();
+    const reloaded=new VM();reloaded.attachStorage(new Storage());
+    try{
+      await reloaded.loadProject(Buffer.isBuffer(saved)?saved:Buffer.from(await saved.arrayBuffer()));
+      const t=reloaded.runtime.targets.find(t=>t.getName()==='08 Held Blau');
+      assert(t.getCostumes().some(c=>c.name==='Mein Drachenmantel'));
+      assert(Object.values(t.blocks._blocks).some(x=>x.opcode==='text'&&x.fields.TEXT.value==='Ich bin Fips, der Muffinritter!'));
+    }finally{reloaded.quit()}
+    rt._primitives.looks_say=originalSay;
+    rt._primitives.looks_setsizeto=originalSize;
+    vm.greenFlag();await phase('Modus');await click(hotseat?'Zwei Spieler':'Einzelspieler');
+    if(!hotseat){await phase('Gegnerwahl');await click('Gegner leicht')}
+    await phase('Karte');await wait(()=>blue.visible);
+    assert.equal(costume(blue),'Mein Drachenmantel');
+    console.log('PASS Heldenwerkstatt '+(hotseat?'Hotseat':'Solo')+': native code edit, custom costume, independent characters, map return, save/reload and reset');return;
+  }
   if(!hotseat&&school==='repair-catalog'){
     const repairs=get('ReparaturAufgabe').map(Number);
     assert.deepEqual(repairs.slice(0,2),[0,0]);assert.equal(repairs.length,30);
@@ -266,7 +353,7 @@ async function game(hotseat,school=false){
     const marker=rt.targets.find(t=>t.getName()==='Gegner-Ziel');
     const status=rt.targets.find(t=>t.getName()==='Gegner-Zugmeldung');
     assert(marker&&status);
-    const publicSprite=n=>/^(Ort \d+ |Held [12]$|Wachen$|Zentrale Buchstabiene$|Blütenblatt \d+$|Rundenanzeige$|Reiseanzeige$|Blauer Besitz$|Roter Besitz$|Gegner-Ziel$|Gegner-Zugmeldung$)/.test(n);
+    const publicSprite=n=>/^(Ort \d+ |08 Held (Blau|Rot)$|Antibald$|Heldenzeichen (Blau|Rot)$|Wachen$|Zentrale Buchstabiene$|Blütenblatt \d+$|Rundenanzeige$|Reiseanzeige$|Blauer Besitz$|Roter Besitz$|Gegner-Ziel$|Gegner-Zugmeldung$)/.test(n);
     const active=()=>Number(get('GegnerAnzeige'))>0;
     const board=()=>stage.sprite.costumes[stage.currentCostume].name;
     let phases=[],publicFrames=[],caseName='',wantSuccess=true,wantGuardSuccess=true,attemptedInput=false;
@@ -733,5 +820,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'repair-catalog':()=>game(false,'repair-catalog'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios)){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
