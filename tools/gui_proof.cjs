@@ -236,7 +236,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     },pattern);
     await target('Geistschmiede');await until(v=>v.Phase==='Schmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
     await snap('E01-entgeisterte-karte');
-    await target('Geistschmiede');await target('01 Hallo Blau');await until(v=>Number(v.GeistErweckt)===1);
+    await target('Geistschmiede');await until(v=>v.Phase==='Schmiede');
     await geometry('Schmiede',[]);await target(pattern?'Geist Muster':'Geist Logik');await until(v=>v.Phase===(pattern?'SchmiedeMuster':'SchmiedeLogik'));await snap('E02-werkstatt');await geometry(pattern?'SchmiedeMuster':'SchmiedeLogik',[]);
     await target(pattern?'Geist Muster erzeugen':'Geist Logik erzeugen');const probe=await until(v=>v.Phase==='GeistProbe');
     const correct=Number(probe.GeistRichtig);

@@ -316,7 +316,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     }
     await tap('Muffin prüfen');await phase('Feedback');await tap('Nächster Zug');await phase('Uebergabe');
     await tap('Übergabe');await phase('Karte');await tap('Passen');await phase('Uebergabe');await tap('Übergabe');await phase('Karte');
-    await tap('Geistschmiede');await phase('Schmiede');await tap('01 Hallo Blau');await until(s=>Number(s.vars.GeistErweckt)===1,'awaken');
+    await tap('Geistschmiede');await phase('Schmiede');
     await tap('Schmiede Code');await phase('SchmiedeHallo');await tap('01 Hallo Blau');await phase('SchmiedeHallo');
     await tap('Geist Bewegung');await phase('SchmiedeBewegung');await tap('02 Bewegung Blau');
     await until(s=>Number(s.vars.GeistUebung)===1&&Number(s.vars.GeistUebungOK)===0,'initial movement failure');

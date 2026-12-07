@@ -4,6 +4,10 @@
 
 Geistreiche ist eine native, vollständig editierbare Scratch-Lernspielwelt. Die Scratch-Programmieroberfläche ist Teil des Produkts, nicht nur der technische Unterbau. Die kanonische Spielbeschreibung steht in [README.md](README.md), der technische Ist-Stand in [SPIELSTAND.md](SPIELSTAND.md), die Zielentwicklung in [ENTWICKLUNGSPLAN.md](ENTWICKLUNGSPLAN.md) und die Geistregeln in [SCHUTZGEISTER.md](SCHUTZGEISTER.md).
 
+### Produktpriorität nach kritischer Neubewertung
+
+Die aktuelle Entwicklungsrichtung steht am Anfang von [ENTWICKLUNGSPLAN.md](ENTWICKLUNGSPLAN.md) und hat Vorrang vor früheren Ausbauprioritäten. Bewährte Spielmechaniken sind nicht unantastbar; neue Funktionen müssen einen eigenständigen Lern- oder Spielnutzen nachweisen. Bevor zusätzliche Ausrüstung, Stättenboni oder Ressourcen eingeführt werden, bestehende Reibung entfernen, direkte Programmauswirkung und Wiederverwendung verbessern. Ein technisch grüner Test beweist keine Lernwirksamkeit. Die programmierbare Welt und Geistschmiede sind Kern, nicht ein Quiz mit äußeren Belohnungen. Eine Begrüßung ist freiwillig, keine Zugangsvoraussetzung. Editierbare Rätselgeist-Erstellungs- und Prüfprogramme laufen begrenzt, bei Abbruch sind Prüffreigaben ungültig und Korrektur ohne Flaggen-Neustart möglich. Kein Schutzversprechen gegen absichtlich manipulierte Regie oder beliebige Scratch-Stoppblöcke.
+
 ### Scratch-Code sichtbar und auffindbar halten
 
 - Alle Programme bleiben im offiziellen Scratch-Editor vollständig als echte, bearbeitbare Blöcke zugänglich. Kein versteckter Interpreter, kein Fork, keine Erweiterung als Voraussetzung.
