@@ -621,6 +621,14 @@ def spell_lesson(side,kind):
     q.recv("zauber_test",[q.iff(active(),[q.call("Meine Schutzregel" if shield else "Meine Runenfolge")])],x=24,y=410)
     q.recv("render",[q.iff(active(),[q.show()],[q.show(False)])],x=460,y=410)
     return sprite(name,q,[costume(name,64,64,art)],-146,-14,layer=41)
+def bow_first(q,code):
+    return q.plus(1,("rep",q.new("operator_mathop",{"NUM":q.div(q.minus(code(),14),4)},{"OPERATOR":["floor",None]})))
+def bow_second(q,code):
+    return q.plus(1,q.rep("operator_mod",NUM1=q.minus(code(),14),NUM2=4))
+def bow_valid(q,code):
+    return q.both(q.both(q.gt(code(),13),q.lt(code(),30)),
+        q.both(q.eq(code(),q.rep("operator_round",NUM=code())),
+               q.neg(q.eq(q.rep("operator_mod",NUM1=q.minus(bow_first(q,code),bow_second(q,code)),NUM2=4),2))))
 def duel_lesson(side):
     """Native editable program writes a draft, not either locked private plan."""
     q=Blocks()
@@ -633,8 +641,18 @@ def duel_lesson(side):
             q.eq(direction(),q.rep("operator_round",NUM=direction())))
         q.procedure(name,[q.iff(valid,[append(q.plus(direction(),offset))],[append(0)])],
             params=(("Richtung",False),))
+    def first():return q.arg("Erste Richtung")
+    def second():return q.arg("Zweite Richtung")
+    def encoded():return q.plus(14,q.plus(q.times(q.minus(first(),1),4),q.minus(second(),1)))
+    def direction_ok(d):return q.both(q.both(q.gt(d(),0),q.lt(d(),5)),q.eq(d(),q.rep("operator_round",NUM=d())))
+    not_reverse=q.neg(q.eq(q.rep("operator_mod",NUM1=q.minus(first(),second()),NUM2=4),2))
+    q.procedure("Runenbogen %s dann %s",[q.iff(direction_ok(first),[
+        q.iff(direction_ok(second),[q.iff(not_reverse,[append(5),append(encoded())],[append(0)])],[append(0)])],[append(0)])],
+        params=(("Erste Richtung",False),("Zweite Richtung",False)))
     lesson=q.procedure("Mein Duellprogramm",[q.repeat(2,[q.call("Schritt %s",5)])],24,24)
-    q.note(lesson,"Schreibe deine eigene Route. Schritt: 1 ↑, 2 →, 3 ↓, 4 ←, 5 warten. Schild/Stab: 1 bis 4, nur einmal mit gelernter angelegter Magie. 1 bis 5 Befehle. Dein Code entscheidet, nicht das Spiel.",390,24,245,140)
+    q.note(lesson,"Schritt: 1 ↑, 2 →, 3 ↓, 4 ←, 5 warten. Schild/Stab: Richtung 1–4. Eigene Blöcke: Mein Runenbogen lädt und zaubert in zwei Schritten. Nur mit gelerntem Stab, einmal je Duell. Höchstens 5 Schritte. Dein Code entscheidet.",390,24,245,140)
+    form=q.procedure("Mein Runenbogen",[q.call("Runenbogen %s dann %s",1,1)],24,200)
+    q.note(form,"Wähle zwei Richtungen, gerade oder um eine Ecke, nicht zurück. Setze Mein Runenbogen in dein Duellprogramm ein. Beide Felder müssen frei von Flüchen und innerhalb der Arena sein.",390,200,245,120)
     def active():
         return q.both(phase(q,"DuellCode"),q.both(q.eq(q.v("DuellPlaner"),side),
             q.either(q.eq(q.v("Hotseat"),1),q.eq(side,1))))
@@ -1001,6 +1019,8 @@ def arena_plan_slot(slot):
         q.iff(q.eq(q.v("DuellPlaner"),1),[q.costume(q.join("V",q.item("DuellPlanBlau",slot)))],[q.costume(q.join("V",q.item("DuellPlanRot",slot)))]),
         q.show()],[q.show(False)])])
     cs=[costume("V"+str(i) if i else "V",44,27,rect(1,1,42,25,PAPER,5,INK,.7)+text(22,18,s,15,INK,700)) for i,s in enumerate(("·","↑","→","↓","←","–","S↑","S→","S↓","S←","Z↑","Z→","Z↓","Z←"))]
+    arrows="↑→↓←"
+    cs += [costume("V"+str(14+4*a+c),44,27,rect(1,1,42,25,PAPER,5,INK,.7)+text(22,18,"Z"+arrows[a]+arrows[c],12,INK,700)) for a in range(4) for c in range(4) if (a-c)%4!=2]
     return sprite("Duellbefehl "+str(slot),q,cs,-110+(slot-1)*55,-103,layer=65)
 def terrain():
     s=landscape(NODES,EDGES)
@@ -1039,7 +1059,7 @@ BACKS=[
      text(280,142,"2 → 4, 6, 8",18,INK,700)+text(280,175,"4 → 6, 8, 10",18,INK,700)+text(280,215,"Teste deine echte Wiederholung.",12,INK)),
  backdrop("DuellPlan",arena_backdrop("Bann-Duell","Plane bis zu 5 Schritte. Goldene Runen sammeln.|Lila Flüche und Kollisionen stoppen den Schritt.")),
  *[backdrop("Duell Code "+color,panel("11 · Mein Duellprogramm","Wähle 11 Duell "+color+" in der Figurenliste.|Ändere Mein Duellprogramm, dann übernimm den Entwurf.")+
-     lines(240,128,"Schritt: 1 ↑   2 →   3 ↓   4 ←   5 warten|Schild / Stab: Richtung 1 bis 4, einmal bei Bereitschaft|1 bis 5 Befehle. Auch Wiederholungen sind möglich.",14,25)+
+     lines(240,128,"Schritt: 1 ↑   2 →   3 ↓   4 ←   5 warten|Schild/Stab: einmal, Richtung 1 bis 4|Mein Runenbogen: zwei Richtungen, kostet zwei Schritte.|1 bis 5 Schritte, auch mit Wiederholungen.",13,22)+
      text(240,214,"Dein bisheriger Plan bleibt bei einem Fehler erhalten.",12,INK,600)) for color in ("Blau","Rot")],
  backdrop("DuellAuflösung",arena_backdrop("Die Zauber wirken","Beide Routen werden gleichzeitig ausgeführt.")),
  backdrop("DuellErgebnis",arena_backdrop("Das Duell ist entschieden","Mehr Runen gewinnen. Bei Gleichstand hält der Verteidiger.")),
@@ -1667,7 +1687,8 @@ def duel_code_run():
     # A finite draft transaction. The learner may write a forever loop;
     # the shared stage must never wait indefinitely for that program.
     def code():return item("DuellEntwurf",v("I"))
-    def valid_code():return b.both(b.both(b.gt(code(),0),b.lt(code(),14)),b.eq(code(),b.rep("operator_round",NUM=code())))
+    def valid_code():return b.either(b.both(b.both(b.gt(code(),0),b.lt(code(),14)),b.eq(code(),b.rep("operator_round",NUM=code()))),
+        b.both(bow_valid(b,code),b.both(b.gt(v("I"),1),b.eq(item("DuellEntwurf",b.minus(v("I"),1)),5))))
     def copy_plan(side):
         plan=duel_plan_name(side)
         return [b.clear(plan),setv("I",1),b.repeat(b.length("DuellEntwurf"),[b.add(plan,code()),b.change("I",1)])]
@@ -1720,10 +1741,21 @@ def spell_step(side):
                 b.replace("Funken",side,b.minus(item("Funken",side),MAGIC_COST)),b.replace("DuellMagieGenutzt",side,1),
                 setv("DuellRichtung",b.minus(v("DuellBefehl"),offset)),setv("DuellSchutz",1 if kind==2 else 0)],
                 [setv("DuellRichtung",5)])]))
-    return [*result,*duel_candidate(),
+    ordinary=[*result[3:],*duel_candidate(),
         b.iff(b.both(b.gt(v("DuellBefehl"),9),b.both(b.lt(v("DuellBefehl"),14),b.lt(v("DuellRichtung"),5))),[
-            b.replace("DuellZauberZiel",side,v("DuellNeu")),setv("DuellNeu",v("DuellFeld"))]),
-        b.replace("DuellVorschlag",side,v("DuellNeu"))]
+            b.replace("DuellZauberZiel",side,v("DuellNeu")),setv("DuellNeu",v("DuellFeld"))])]
+    code=lambda:v("DuellBefehl")
+    bow=[setv("DuellNeu",v("DuellFeld")),
+        b.iff(b.both(bow_valid(b,code),
+              b.both(b.both(b.gt(v("DuellSchritt"),1),b.eq(item(duel_plan_name(side),b.minus(v("DuellSchritt"),1)),5)),
+                     b.both(b.eq(item("DuellMagieGenutzt",side),0),spell_available(b,lambda:side,3)))),[
+            b.replace("Funken",side,b.minus(item("Funken",side),MAGIC_COST)),b.replace("DuellMagieGenutzt",side,1),
+            setv("DuellRichtung",bow_first(b,code)),*duel_candidate(),
+            b.iff(b.neg(b.eq(v("DuellNeu"),v("DuellFeld"))),[
+                setv("DuellFeld",v("DuellNeu")),setv("DuellRichtung",bow_second(b,code)),*duel_candidate(),
+                b.iff(b.neg(b.eq(v("DuellNeu"),v("DuellFeld"))),[b.replace("DuellZauberZiel",side,v("DuellNeu"))])]),
+            setv("DuellFeld",item("DuellOrt",side)),setv("DuellNeu",v("DuellFeld"))])]
+    return [*result[:3],b.iff(b.gt(code(),13),bow,ordinary),b.replace("DuellVorschlag",side,v("DuellNeu"))]
 @native_routine("Gleichzeitige Duellroute ausführen")
 def duel_resolve():
     # A proposal phase and a simultaneous commit phase per step.
@@ -2254,7 +2286,7 @@ def arrange_other_targets():
             preferred=["Meine Gansenroute","Antibalds Gansenroute"]
             roots.sort(key=lambda k:preferred.index(name(k)) if name(k) in preferred else 2)
         if t["name"].startswith("11 Duell "):
-            roots.sort(key=lambda k:0 if name(k)=="Mein Duellprogramm" else 1)
+            roots.sort(key=lambda k:0 if name(k)=="Mein Duellprogramm" else 1 if name(k)=="Mein Runenbogen" else 2)
         y=24
         for i,k in enumerate(roots):
             blocks[k].update(x=24,y=y)

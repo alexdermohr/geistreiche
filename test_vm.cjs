@@ -21,8 +21,11 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ordinaryPlans=()=>Array.from({length:5**5},(_,i)=>Array.from({length:5},(_,j)=>1+Math.floor(i/5**j)%5));
 const magicPlans=(all,offset)=>[...all,...all.flatMap(a=>a.flatMap((d,i)=>d<5?[[...a.slice(0,i),d+offset,...a.slice(i+1)]]:[]))];
 const arenaMove=(p,d,shield=false)=>{const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0],[0,0]][d-1],x=(p-1)%5+dx,y=Math.floor((p-1)/5)+dy,q=5*y+x+1;return x>=0&&x<5&&y>=0&&y<3&&(shield||![2,14].includes(q))?q:p};
-const arenaMovePlan=(p,d)=>{const staff=d>9,u=arenaMove(p,d>5?d-(staff?9:5):d,d>5&&!staff);return staff?[p,u]:[u,0]};
-const arenaScore=(a,b)=>{let x=6,y=10,s=0,t=0;const runes=new Set([3,8,13]);for(let i=0;i<5;i++){const [u,z]=arenaMovePlan(x,a[i]),[v,w]=arenaMovePlan(y,b[i]);if(u!==v&&!(u===y&&v===x)){x=u;y=v}if(runes.delete(x))s++;if(runes.delete(y))t++;if(z!==w){if(runes.delete(z))s++;if(runes.delete(w))t++}}return s-t};
+const bowPairs=[1,2,3,4].flatMap(a=>[1,2,3,4].filter(b=>Math.abs(a-b)!==2).map(b=>[a,b]));
+const bowCode=(a,b)=>14+4*(a-1)+b-1;
+const bowPlans=all=>all.flatMap(a=>a.flatMap((d,i)=>i>0&&d===5&&a[i-1]===5?bowPairs.map(([f,g])=>a.map((v,j)=>j===i?bowCode(f,g):v)):[]));
+const arenaMovePlan=(p,d,previous)=>{if(d>=14){const a=1+Math.floor((d-14)/4),b=1+(d-14)%4;if(previous!==5||!bowPairs.some(([f,g])=>a===f&&b===g))return [p,0];const m=arenaMove(p,a),z=arenaMove(m,b);return [p,m!==p&&z!==m?z:0]}const staff=d>9,u=arenaMove(p,d>5?d-(staff?9:5):d,d>5&&!staff);return staff?[p,u]:[u,0]};
+const arenaScore=(a,b)=>{let x=6,y=10,s=0,t=0;const runes=new Set([3,8,13]);for(let i=0;i<5;i++){const [u,z]=arenaMovePlan(x,a[i],a[i-1]),[v,w]=arenaMovePlan(y,b[i],b[i-1]);if(u!==v&&!(u===y&&v===x)){x=u;y=v}if(runes.delete(x))s++;if(runes.delete(y))t++;if(z!==w){if(runes.delete(z))s++;if(runes.delete(w))t++}}return s-t};
 // Synthetic analytical opponent of the bot. This uses the documented route
 // distribution, never the already locked hidden DuellPlanRot.
 function publicDuelPlan(get){
@@ -337,6 +340,18 @@ async function game(hotseat,school=false){
         assert.equal(Math.max(...plans.map(a=>routes.filter(r=>score(a,r)>=(role===1?1:0)).length)),role===1?(offset===9?3:2):3);
       }
     }
+    const bows=bowPlans(all);assert.equal(bows.length,6000);
+    assert.equal(max(bows,[0,1,2,3,4,5,6,7],1),5);assert.equal(max(bows,[0,1,2,3,4,5,6,7],2),7);
+    assert.equal(max(bows,[0,4,5],1),1);assert.equal(max(bows,[0,6,7],2),2);
+    const extra=get('DuellMagiePläne').map(Number);
+    for(const [role,normal] of [[1,[0,4,5]],[2,[0,6,7]]])for(const kind of [0,1]){
+      const index=kind*2+role-1,routes=[...normal.map(i=>bank[i]),extra.slice(index*5,index*5+5)];
+      assert.equal(Math.max(...bows.map(a=>routes.filter(r=>score(a,r)>=(role===1?1:0)).length)),role===1?2:3);
+    }
+    const example=[2,5,bowCode(2,1),3,2],opponent=bank[5];
+    assert.equal(score(example,opponent),1);
+    assert(!magicPlans(all,9).some(a=>a[0]===2&&a[3]===3&&a[4]===2&&score(a,opponent)>0));
+    console.log('PASS 6000 charged bow routes, no increased worst-case coverage, situational alternative');
     // Verify the live native selection for each of the hard-role choices.
     const rnd=rt._primitives.operator_random;let pick=1;
     rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&Number(a.TO)===3&&Number(get('DuellAktiv'))===1?pick:rnd(a,u);
@@ -406,6 +421,39 @@ async function game(hotseat,school=false){
     assert.equal(get('DuellEntwurf').length,0);assert.equal(Number(get('DuellPlanZauber')),0);
     await click('Duell planen');await phase('DuellErgebnis');assert.equal(Number(get('Funken')[0]),2);assert.deepEqual(get('DuellMagieGenutzt').map(Number),[1,0]);
     console.log('PASS native authored duel programs: edited loops/directions, bounded failure, atomic plan replacement, private hotseat, legal paid magic');return;
+  }
+  if(['runenbogen','runenbogen-blocked'].includes(school)){
+    const blocked=school==='runenbogen-blocked';
+    assert(hotseat);vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
+    vars.Funken.value=[3,3];vars.Stab.value[0]=1;vars.Runenmagie.value[0]=1;vars.Ausgeruestet.value[0]=3;await refresh();
+    await click(dest(5));await phase('DuellPlan');
+    const t=rt.targets.find(x=>x.getName()==='11 Duell Blau'),blocks=t.blocks._blocks;
+    const def=name=>Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode===name);
+    const loop=blocks[def('Mein Duellprogramm').next],call=blocks[loop.inputs.SUBSTACK.block],form=blocks[def('Mein Runenbogen').next];
+    const number=(node,key,value)=>{Object.values(blocks[node.inputs[key].block].fields)[0].value=String(value)};
+    const formKeys=Object.keys(form.inputs);number(loop,'TIMES',1);number(call,Object.keys(call.inputs)[0],2);
+    const cloneStep=(id,n,parent,next)=>{
+      const c=JSON.parse(JSON.stringify(call)),key=Object.keys(c.inputs)[0],literal=JSON.parse(JSON.stringify(blocks[c.inputs[key].block]));
+      c.id=id;c.parent=parent;c.next=next;c.inputs[key].block=id+'_n';c.inputs[key].shadow=id+'_n';
+      literal.id=id+'_n';literal.parent=id;Object.values(literal.fields)[0].value=String(n);
+      blocks[id]=c;blocks[literal.id]=literal;
+    };
+    const proto=blocks[def('Mein Runenbogen').inputs.custom_block.block];
+    blocks['test_bow_call']={...JSON.parse(JSON.stringify(call)),id:'test_bow_call',parent:loop.id,next:'test_bow_step3',inputs:{},mutation:{...call.mutation,proccode:'Mein Runenbogen',argumentids:proto.mutation.argumentids}};
+    loop.next='test_bow_call';cloneStep('test_bow_step3',3,'test_bow_call','test_bow_step2');cloneStep('test_bow_step2',2,'test_bow_step3',null);
+    const setForm=(a,b)=>{number(form,formKeys[0],a);number(form,formKeys[1],b);t.blocks.resetCache()};
+    const run=async()=>{await click('Duell Code übernehmen')};
+    const failure=async(msg,old)=>{await wait(()=>get('Phase')==='DuellCode'&&get('DuellCodeMeldung')===msg&&get('DuellEntwurf').length===0);assert.deepEqual(get('DuellPlanBlau').map(Number),old);assert.equal(get('DuellPlanRot').length,0)};
+    setForm(2,4);await click('Duell Code');await phase('DuellCode');await run();await failure('Unbekannter Befehl.',[]);
+    setForm(2,1);vars.Runenmagie.value[0]=0;await run();await failure('Nur ein verfügbarer Zauber.',[]);
+    vars.Runenmagie.value[0]=1;number(loop,'TIMES',2);t.blocks.resetCache();await run();await failure('Bitte 1 bis 5 Befehle.',[]);
+    number(loop,'TIMES',1);setForm(2,2);await run();await phase('DuellPlan');assert.deepEqual(get('DuellPlanBlau').map(Number),[2,5,bowCode(2,2),3,2]);
+    setForm(blocked?1:2,1);await click('Duell Code');await phase('DuellCode');await run();await phase('DuellPlan');assert.deepEqual(get('DuellPlanBlau').map(Number),[2,5,bowCode(blocked?1:2,1),3,2]);
+    assert.deepEqual(get('Funken').map(Number),[3,3]);await click('Duell planen');await phase('DuellUebergabe');await click('Duell Übergabe');await phase('DuellPlan');
+    await planDuel([4,4,4,4,4]);await phase('DuellErgebnis');
+    assert.equal(Number(get('DuellBlauPunkte'))-Number(get('DuellRotPunkte')),blocked?0:1);assert.equal(Number(get('DuellSieger')),blocked?2:1);
+    assert.deepEqual(get('DuellMagieGenutzt').map(Number),[1,0]);assert.deepEqual(get('Funken').map(Number),[2,3]);
+    console.log('PASS native authored bow: parameters change private plan, reverse/unlearned/overlong rejected, '+(blocked?'curse blocks the path and defender holds':'charge and cast win')+' with one paid spark');return;
   }
   if(school==='staff-benefit'){
     // Same native encounter and opponent route as the ordinary tie in duel-balance.
@@ -1434,5 +1482,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

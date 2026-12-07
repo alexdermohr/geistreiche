@@ -32,6 +32,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   const duelNames=['11 Duell Blau','11 Duell Rot'];
   assert.deepEqual(names.slice(2*labels.length+heroNames.length+magicNames.length,2*labels.length+heroNames.length+magicNames.length+2),duelNames);
   const learnerCount=2*labels.length+heroNames.length+magicNames.length+duelNames.length;
+  const duelOnly=process.argv.includes('--duell-only'),learnerNames=duelOnly?duelNames:names.slice(0,learnerCount);
   const audited=[];
   const auditTarget=async target=>{
     const roots=Object.entries(target.blocks).filter(([,b])=>b.topLevel).map(([id,b])=>({
@@ -63,14 +64,15 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     console.log('STACK GEOMETRY',target.name,JSON.stringify(result));
     assert.deepEqual(result.missing,[],target.name+' missing native scripts');
     assert.deepEqual(result.overlaps,[],target.name+' overlapping native scripts');
+    if(duelNames.includes(target.name))assert(result.extent.width<2000,'Duel helper overly wide: '+target.name);
     audited.push(target.name);
   };
   if(!process.argv.includes('--heroes-only')){
-  await page.locator('[class*="stage-selector_stage-selector"]').first().click();
+  if(!duelOnly){await page.locator('[class*="stage-selector_stage-selector"]').first().click();
   await auditTarget(project.targets[0]);
-  await page.screenshot({path:path.join(output,'stage-code.png')});
+  await page.screenshot({path:path.join(output,'stage-code.png')});}
   const selected=[];
-  for(const name of names.slice(0,learnerCount)){
+  for(const name of learnerNames){
     const target=project.targets.find(t=>t.name===name);
     const root=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===24)[0];
     const start=Date.now();
@@ -87,7 +89,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   }
   for(const [width,height] of [[1024,768],[820,1180]]){
     await page.setViewportSize({width,height});
-    for(const name of names.slice(0,learnerCount)){
+    for(const name of learnerNames){
       const target=project.targets.find(t=>t.name===name);
       const root=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===24)[0];
       await tile(name).click({timeout:30000});
@@ -99,14 +101,14 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     }
   }
   await page.setViewportSize({width:1280,height:900});
-  const others=process.argv.includes('--all-targets')?names.slice(learnerCount):names.slice(learnerCount,learnerCount+2);
+  const others=duelOnly?[]:process.argv.includes('--all-targets')?names.slice(learnerCount):names.slice(learnerCount,learnerCount+2);
   for(const name of others){
     const target=project.targets.find(t=>t.name===name);
     await tile(name).click({timeout:30000});
     await auditTarget(target);
   }
   console.log('STACK AUDIT COUNT',audited.length);
-  await tile('01 Hallo Blau').click();
+  if(!duelOnly){await tile('01 Hallo Blau').click();
   const greeting=project.targets.find(t=>t.name==='01 Hallo Blau');
   const sayId=Object.entries(greeting.blocks).find(([,b])=>b.opcode==='looks_say'&&b.parent&&greeting.blocks[b.parent].opcode==='procedures_definition')[0];
   const sayBlock=page.locator('.blocklyBlockCanvas [data-id="'+sayId+'"]').first();
@@ -132,7 +134,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     return t?Object.values(t.blocks._blocks).filter(b=>b.opcode==='text').map(b=>b.fields.TEXT.value):null;
   });
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
-  await page.screenshot({path:path.join(output,'edited-greeting.png')});
+  await page.screenshot({path:path.join(output,'edited-greeting.png')});}
   }
   if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')){
     // No project/VM mutation via automation: only real flag, stage taps,
@@ -269,6 +271,22 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       });
       assert.equal(edited,3);await page.screenshot({path:path.join(output,'duell-code-edited.png')});
       console.log('PASS actual Scratch GUI: native duel loop edited');
+      const target=project.targets.find(t=>t.name==='11 Duell Blau');
+      const [bowId]=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_call'&&b.mutation?.proccode==='Runenbogen %s dann %s');
+      const bowBlock=page.locator('.blocklyBlockCanvas [data-id="'+bowId+'"]').first();
+      await bowBlock.waitFor({state:'visible',timeout:30000});
+      const field=bowBlock.locator('.blocklyEditableField').filter({hasText:/^1$/}).first();
+      await field.scrollIntoViewIfNeeded();await field.click({timeout:15000});
+      const input=page.locator('.blocklyHtmlInput').first();
+      await input.fill('2');await input.press('Enter');
+      const params=await page.evaluate(()=>{
+        const t=window.__editorProofVM.runtime.targets.find(t=>t.getName()==='11 Duell Blau');
+        const bs=t.blocks._blocks,n=Object.values(bs).find(b=>b.opcode==='procedures_call'&&b.mutation?.proccode==='Runenbogen %s dann %s');
+        return Object.values(n.inputs).map(i=>Number(Object.values(bs[i.block].fields)[0].value));
+      });
+      assert.deepEqual(params,[2,1]);await page.screenshot({path:path.join(output,'runenbogen-edited.png')});
+      console.log('PASS actual Scratch GUI: native two-direction spell parameter edited');
+
     }
     if(process.argv.includes('--magic')){
       await tap('08 Held Blau');await phase('Heldenwerkstatt');
@@ -323,6 +341,6 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     console.log('PASS actual Scratch GUI: capture, greeting, failed/successful movement and dance, arithmetic edit and stationing');
     }
   }
-  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, 20 editable sprites, no overlapping native script stacks in '+audited.length+' targets, native text literal edited in GUI');
+  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, '+learnerNames.length+' inspected learner sprites, no overlapping native script stacks in '+audited.length+' targets'+(duelOnly?'':', native text literal edited in GUI'));
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
