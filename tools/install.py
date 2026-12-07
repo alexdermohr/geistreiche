@@ -33,7 +33,7 @@ def main():
     entry=home/".local/share/applications/geistreiche.desktop"
     data=f"""[Desktop Entry]
 Type=Application
-Name=Geistreiche – Bekämpft die Entgeisterung
+Name=Geistreiche – wider die Entgeisterung
 GenericName=Scratch-Strategiespiel
 Comment=Rundenbasierte Kartenstrategie mit Lernrätseln und Scratch-Programmierung
 Exec="{editor}" "{target}"

@@ -1,11 +1,13 @@
-# Geistreiche – Schlachtplan Lernwerkstatt (Entwurf)
+# Geistreiche – Lernwerkstatt (Ausbauplan)
+
+Verbindlicher Spielkern und aktueller Stand: [Spielbeschreibung](README.md). Dieser Ausbauplan enthält Vorschläge, keine Zusage bereits implementierter Funktionen. Geistschmiede, Entgeisterung und Begeisterung sind das übergreifende Kernkonzept; die folgenden Lernhandlungen vertiefen es.
 Zielgruppe primär Klasse 4, ca. 9–11. Eine native Scratch-Engine. Die integrierte Fassung verzichtet auf Sprachbank und Lesemodus; UI und Geistschmiede bleiben gemeinsame Integrationsbereiche. Jede Stufe endet mit spielbarer, getesteter Integration. Keine Lernwirkung aus automatisierten Tests ableiten.
 
 ## 1. Honigwabe
-In diesem PR: zwölf Blüten, persönliche Wortfunde, Pflichtmitte, Fehlerkorrektur, keine doppelte Belohnung. Wörterbank ist kuratiert und erweiterbar; gültige nicht enthaltene Wörter nicht als falsch bezeichnen. Wortfamilien, Wortverwandlungen (MAUS–HAUS–HAUT–LAUT), Komposita als nächste eigene Aufgabenmechaniken; nicht mit beliebigen Blütenwortmengen vermischen. Wortbedeutungen ergänzen, ausgewählte seltene Wörter erklären; echte Wortlisten-Erprobung.
+Implementierte Grundlage: zwölf Blüten, persönliche Wortfunde, Pflichtmitte, Fehlerkorrektur, keine doppelte Belohnung. Wörterbank ist kuratiert und erweiterbar; gültige nicht enthaltene Wörter nicht als falsch bezeichnen. Wortfamilien, Wortverwandlungen (MAUS–HAUS–HAUT–LAUT), Komposita als nächste eigene Aufgabenmechaniken; nicht mit beliebigen Blütenwortmengen vermischen. Wortbedeutungen ergänzen, ausgewählte seltene Wörter erklären; echte Wortlisten-Erprobung.
 
 ## 2. Wissenskompass
-In diesem PR: Beobachtungsdaten je Spieler und Aufgabe, unabhängig von Eroberung. Nächster Schritt: eindeutige Kompetenz-ID, fachliche Schwierigkeit, Aufgabentyp, Transferpartner pro Aufgabe; manuell kuratieren, nicht pauschal aus Ort ableiten. Unterstützung/Standard/Knobler unabhängig von Lesen/Gegner. Zwei unabhängige erfolgreiche Anwendungen → Transfer anbieten; wiederholte Fehler → passende Hilfen anbieten; manuell übersteuerbar. Kein öffentliches Ranking, keine dauerhafte Diagnose. Fachlich notwendige Hinweise kostenfrei. Eigene Orte im freiwilligen Übungsmodus zugänglich machen, ohne strategischen Vorteil oder Besitzverlust; noch nicht implementiert.
+Implementierte Grundlage: Beobachtungsdaten je Spieler und Aufgabe, unabhängig von Eroberung. Nächster Schritt: eindeutige Kompetenz-ID, fachliche Schwierigkeit, Aufgabentyp, Transferpartner pro Aufgabe; manuell kuratieren, nicht pauschal aus Ort ableiten. Unterstützung/Standard/Knobler unabhängig von Lesen/Gegner. Zwei unabhängige erfolgreiche Anwendungen → Transfer anbieten; wiederholte Fehler → passende Hilfen anbieten; manuell übersteuerbar. Kein öffentliches Ranking, keine dauerhafte Diagnose. Fachlich notwendige Hinweise kostenfrei. Eigene Orte im freiwilligen Übungsmodus zugänglich machen, ohne strategischen Vorteil oder Besitzverlust; noch nicht implementiert.
 
 ## 3. Muffinwahnsinn
 - Bestehende Muffinverteilung parametrisieren: 12:3, 17:4 mit Rest, volle Boxen, Rücknahme, sichtbare Gleichheit. Erst das vorhandene native Modell erweitern.
@@ -14,7 +16,7 @@ In diesem PR: Beobachtungsdaten je Spieler und Aufgabe, unabhängig von Eroberun
 - Bauflächen: Raster, Umfang vs. Fläche, verschiedene gültige Formen.
 - Waage: Gewichte kombinieren und Gleichheit herstellen.
 - Zeit: Uhrzeiten und Zeitspannen, keine Echtzeitstrafe.
-Je Mechanik datengetriebene Aufgabenvarianten, Vorwärts/Rückwärts, Fehlertypen, Hilfe, Abbruch, native Prüfung, Brokkolbert mit eigenem Verfahren.
+Je Mechanik datengetriebene Aufgabenvarianten, Vorwärts/Rückwärts, Fehlertypen, Hilfe, Abbruch, native Prüfung, Antibald mit eigenem Verfahren.
 
 ## 4. Eigenleben (Identitäten, Vorschläge)
 | Ort | Lernschwerpunkt / Figur |
@@ -23,7 +25,7 @@ Je Mechanik datengetriebene Aufgabenvarianten, Vorwärts/Rückwärts, Fehlertype
 | Bibliothek | Textbelege / Eule Klugschnabel |
 | Runenwerk | Muster und Technik / Professor Murks |
 | Wortdorf | Wortfamilien / Buchstabiene |
-| Sternenturm | Weltraum / Brokkolbert |
+| Sternenturm | Weltraum / Antibald |
 | Gansenpost | Algorithmen / Gans Günther |
 | Zaubergarten | Experimente / Wurzelbert |
 | Wasserwerk | Mengen / Kapitän Platsch |
@@ -31,7 +33,7 @@ Je Mechanik datengetriebene Aufgabenvarianten, Vorwärts/Rückwärts, Fehlertype
 | Zifferntor | Zahlen, Runden / Troll Torsten |
 | Nordwacht | Orientierung, Zeit / Troll Torsten |
 | Frostturm | Temperatur / Eisgeist |
-| Mondwarte | Mondphasen / Brokkolbert |
+| Mondwarte | Mondphasen / Antibald |
 | Glockenhof | Muster, Zeit / Gnom Bimmel |
 | Silbenhain | Silben, Wortbau / Buchstabiene |
 | Rechenfels | Sachrechnen / Zwerg Geizbert |
@@ -50,7 +52,7 @@ Je Mechanik datengetriebene Aufgabenvarianten, Vorwärts/Rückwärts, Fehlertype
 Humor aus Figuren und absurden Problemen, nicht aus Fehlern der Kinder. Keine neue Engine pro Ort.
 
 ## 5. Geistesblitz
-PR #19 ist Basis. Nächste Iteration: visuelles Abhaken von Hinweisen, optionale Ausschlussmarkierungen, fünf Karten, danach zweidimensionale Zuordnungsraster. Eindeutigkeit aller Logical-Daten per vollständiger Enumeration; gezielte Hilfe ohne Lösung.
+Die zwölf nativen Logicals sind implementierte Grundlage. Nächste Iteration: visuelles Abhaken von Hinweisen, optionale Ausschlussmarkierungen, fünf Karten, danach zweidimensionale Zuordnungsraster. Eindeutigkeit aller Logical-Daten per vollständiger Enumeration; gezielte Hilfe ohne Lösung.
 
 ## 6. Zusammenhängende Quest
 Prototyp Muffinskandal: Textbelege/Logical identifizieren die Lieferung; 38 Muffins in Boxen (6 volle Sechserboxen, 2 Rest) planen; anhand der tatsächlichen Karte eine legale Route wählen; Gansenprogramm im Scratch-Editor korrigieren und testen. Ergebnisse vorheriger Aufgaben werden als Zustandsdaten weiterverwendet. Vier Begegnungen in Schulmission, keine zweite Spielengine; optionaler Pfad, keine Sackgasse durch falsche Antwort. Die Karte muss tatsächliche Wege und Zugregeln respektieren.

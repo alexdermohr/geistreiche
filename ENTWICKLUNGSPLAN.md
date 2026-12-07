@@ -1,67 +1,40 @@
-# Geistreiche 2.0 – Masterplan (6. Dezember 2026)
+# Geistreiche – Entwicklungsplan (konsolidiert, 6. Dezember 2026)
 
-**Verbindliche Neuausrichtung** nach Nutzerentscheidung. Ersetzt den Paketgans-zentrierten Plan; historische Versionen sind Legacy. Repository bleibt alexdermohr/geistreiche. Eine Integrationsbahn; keine konkurrierenden Writer.
+Die [Spielbeschreibung](README.md) beschreibt den implementierten Spielkern; [SPIELSTAND.md](SPIELSTAND.md) dokumentiert Technik und Prüfevidenz. Dieser Plan beschreibt Ziele und noch offene Arbeit. Er ersetzt widersprüchliche historische Einzelentscheidungen; alte Fassungen sind im Git-Verlauf erhalten.
 
-## 1. Vision
-Rundenbasiertes Fantasy-Lernstrategiespiel nach dem Vorbild der Abenteuerkarte von Heroes of Might and Magic III. Die Karte und Eroberung sind das Spiel; Wissen ersetzt militärischen Kampf. Sprache, Mathematik, Sachwissen und echte Scratch-Programmierung eröffnen Handlungsmöglichkeiten. Für Grundschulkinder, zunächst Klasse 4. Freundlicher absurder Humor, eigene Figuren, Grafiken und Musik. Kein Schulquiz mit äußerlichen Belohnungen, keine isolierte Minispielsammlung.
+## 1. Kernkonzept und verbindliche Entscheidungen
 
-## 2. Karte und Welt
-Zwei Burgen Morgenfeder und Krawallkamm, sichtbare Helden, geografisch mittige neutrale Buchstabenblume/Buchstabiene. Zusammenhängende Fantasylandschaft, Wege, Flüsse, Brücken, Berge, Wälder, Dörfer und individuelle Lernstätten. Erreichbarkeit aus tatsächlichem Wegenetz; Besitz über sichtbare Flaggen und nicht nur Farbe. Die Blume ist jederzeit auch über die UI erreichbar, nicht eroberbar oder blockierbar. Alternative Wege und Engstellen ermöglichen echte Entscheidungen. Zunächst kleine vollständige Karte, später etwa 20–32 Stätten sofern sinnvoll; historische 64×48 Kacheln nur Referenz. Eigenständige hochwertige Grafik, keine Übernahme fremder Assets.
-## 3. Einstieg
-Kurze visuelle Einführung und unmittelbare Spielmoduswahl. Maus und Touch, große Symbole, kein Hover-/Tastaturzwang.
-## 4. Modi
-Einzelspieler gegen Baron Brokkolbert und lokaler Hotseat sind verbindlich, dieselbe Engine und dieselbe Karte. Schulmission als vorbereitete Ausgangslage mit vier Begegnungen. Freies Üben ohne Wettbewerbsdruck. Kooperation später optional; kein Online-Multiplayer als Voraussetzung.
-## 5. Runden und Eroberung
-Ziel wählen → sichtbar entlang legalen Weges reisen → Lernstätte betreten → passende Aufgabe(n) lösen → Besitzwechsel bei Erfolg → Gegenzug. Ausgangsregel eine Expedition pro Zug; eigene Stätten Transit, erste neutrale/feindliche Stätte mögliche Begegnung. Abbruch vor Herausforderung ohne Vorteil oder Zugverbrauch; nach Fehler informative Rückmeldung, keine Zeitstrafe, faire Korrektur. Keine reinen Warte-/Bewegungszüge. Sichtbare Gegnerzüge und persönliche Zustände. Historische Schwellen 2/3 bzw. 3/4 nur Vergleich. Teste Schutzregeln, alternative Wege, Burgangriff und Rundenlimit; vermeide endlose Rückeroberung, dominante Strategien und Benachteiligung fachlich Schwächerer. Keine Armeen/Rohstoffwirtschaft/Städtebau ohne nachgewiesenen Nutzen.
-## 6. Buchstabiene
-Geografisches und interaktives Zentrum. Wortbildung aus Blüte, mittlerer Buchstabe Pflicht, Wiederholungen erlaubt, direkte Touchwahl. Kuratierter deutscher Wortschatz, neue gültige Wörter belohnt, kein doppelter Fund. Honig maximal 3 pro Spieler, nur optionale fachliche Hilfen, keine Wort-XP. Grundinfos und Fehlerfeedback gratis. Blume während Lernhandlungen erreichbar; keine Veränderung des Zugzustands beim Öffnen.
-## 7. Lernstätten
-Muffinbank (Mathematik: Mengen, Gruppieren, Rechnen, Rest, Brüche), Bibliothek (Deutsch), Sternenturm (Sachunterricht), Geistschmiede (Informatik), verwunschener Garten (Natur), Paketgansenpost (Orientierung, Lieferungen, Algorithmen) als individuelle Orte auf der Hauptkarte. Klassische Fragen erlaubt, aber möglichst Handlungen mit realer Bedeutung. Fachlich korrekte Aufgaben, mehrere Niveaus von Vorläufer bis Klasse 4/Knobler, informative Rückmeldung, variierte Abrufübungen und Transfer. Paketgans ist eine Stätte, nicht die Spielengine oder Startdominante.
-## 8. Brokkolbert
-Nativer Regelgegner mit legalen Wegen, strategischer Zielwahl, sichtbaren Zügen, variierbarer Stärke. Eigene Rechenverfahren/Antwortversuche, kein verdeckter Lösungszugriff. Keine externe KI ohne Mehrwert. Humorvolle Figur, keine Gewalt.
-## 9. Schutzgeister und Helden
-Schutzgeister bleiben, Wirkung neu prüfen (z.B. eigene Aufgabe, räumliche Verteidigung, wirksames Scratch-Programm). Nicht nur mehr/schwierigere Aufgaben; faire Chancen. Charakterwahl und Gestalt; XP, Ausrüstung, Skillpunkte erst bei nachgewiesenem Spielnutzen; Kern ohne diese Systeme vollständig.
-## 10. Programmierung
-Native Scratch-Skripte, echte Ereignisse, Schleifen, Bedingungen, Variablen. Kinder gestalten Figuren/Schutzgeister, entwickeln Aufgaben und tatsächlich wirksame Programme (Gansroute, Reaktion, Bewegung etc.). Keine künstliche Blocksprache, Interpreter, zweite Programmieroberfläche oder Laufzeit-Fremdcodeimporte. Echte Scratch-Projektkopien nutzbar.
-## 11. UI
-480×360 native Scratch-Bühne als reale Randbedingung. Karte dominant, klarer Zug-/Besitzstatus, große Touchziele, lesearme Navigation. Blume im Zentrum und bei Aufgaben erreichbar. Zoom/Kamera/Minikarte nur wenn hilfreich. Neue Kartenästhetik, keine Emoji-Platzhalter als endgültige Grafiken.
-## 12. Technik
-Ein reproduzierbarer Python-Generator, eine native Scratch-Engine, ein maßgebliches Weltmodell, eine gemeinsame Zug-/Besitzlogik. Karten, Aufgaben und Grafiken datengetrieben getrennt von Regie. Bestehende Block-/SVG-Hilfen und Tests gezielt wiederverwenden, nicht alte Paketgans-Architektur fortschreiben. Keine zusätzlichen Laufzeitabhängigkeiten. SB3 offline in Scratch 3/TurboWarp editierbar, deterministisch erzeugt.
-## 13. Legacy
-Vor Überschreiben sämtliche veröffentlichte Referenzen und relevanten lokalen/unpublizierten Bestand sichern, inklusive SB3, Quellcode, Tests, Grafik, Audio, Dokumentation. Alte Branches/PRs nicht blind löschen; keine Zwangsänderung alter Checkouts. Dedizierte Legacy-Referenz des bisherigen main, lokale Dirty-Snapshots und Wiederherstellung verifizieren. Alte Installation als Rückfall erhalten. Neue Quellen in demselben Repo ohne komplette Legacy-Kopie im aktiven Baum.
-## 14. Organisation
-Eine gemeinsame Integrationsbahn (Spielkern, Regie, Hauptgenerator, SB3, produktive Installation). Abgrenzbare Arbeitspakete Wortbildung/Blume, Fachstätten/Programmierung, Strategie/Gegner/Hotseat/Balance; keine konkurrierenden Writer gemeinsamer Dateien. Alte Entwicklungsstränge nach Sicherung umstellen, überholte PRs beenden. Native Mechanismen bevorzugen, keine neuen Meta-Systeme.
-## 15. Umsetzungsphasen und Abnahme
-0. Legacy verifizieren, Masterplan versionieren.
-1. Kleiner vollständiger neuer Karten-Spielkern: zwei Burgen, mittige Blume, mehrere Stätten, echte legale Wege, sichtbare Figuren, Besitzwechsel, abwechselnde Züge, vollständige Hotseat-Partie inkl. Spielende. Neue UI statt alter Paketgans-Startlogik.
-2. Kurze visuelle Einführung, direkte Moduswahl und gemeinsame Aufgabenrotation.
-3. Mindestens vier verschiedene Lernbegegnungen, echte Lernhandlungen, fachliche Validierung und Feedback.
-4. Brokkolbert, faire Regeln, vollständige Solo-/Hotseat-Partien, keine Stalemates; Simulation und tatsächliche VM.
-5. Zusammenhängende größere Karte und eigene Fantasygrafik, Geschichten, Musik.
-6. Native editierbare Figuren und tatsächlich wirksame Scratch-Skripte.
-7. Reproduzierbare SB3, Tests, reale grafische Touchprüfung, normale PR/CI/Integration, produktive Installation mit Rückfallversion, menschliche Unterrichtserprobung gesondert.
-Phasen beschreiben Ergebnisse, keine künstlichen Wartebedingungen. Kleine Ende-zu-Ende-Version vor Erweiterung.
-## 16. Qualität
-Native Scratch-VM muss vollständige Spielzüge ausführen, beide Modi, Besitz, Wege, persönliche Zustände, Abbruch/Fehler, Ende, Blume/Honig; echte Browser-/Touch-Prüfung gesondert. Verständlichkeit, fachliche Korrektheit, unterschiedliche Niveaus, Balance, Performance, Editor-Veränderbarkeit, reproduzierbarer Build. Keine Behauptung von Lernerfolg oder Kindererprobung allein aus Tests.
-## 17. Leistungsnachweis
-Ursprünglicher Auftrag: Grundschule, mindestens vier Runden/Level, kurze Einführung, konkretes Lernziel, gemeinsame Erprobung, nachvollziehbare Durchführung, maximal 10 Minuten Präsentation (nicht Kampagnenlimit). Gewichtung Komplexität 50%, Klarheit Lernziel 10%, Kreativität/Material 20%, Struktur/Durchführung 20%. Schulmission als normale Karte mit vorbereiteter Lage, keine zweite Engine.
-## 18. Prioritäten und Grenzen
-Unverzichtbar: Karte, rundenbasierte Eroberung, zentrale Blume, Brokkolbert, Hotseat, abwechslungsreiche Lernstätten, native Scratch-Programmierung, faire Regeln. Später: zusätzliche Welten, Online-Multiplayer, komplexe Helden/Wirtschaft nur bei Mehrwert. Kartengröße, Honiglimit, Verteidigung, Siegschwellen vorläufig; anhand tatsächlicher Partien prüfen.
-## 19. Gesamtauftrag
-Neuentwicklung produktiv abschließen. Nicht von einzelnen Lernaufgaben aus eine Welt bauen, sondern eine attraktive strategische Welt, in der Wissen wirksam ist. Entscheidungen autonom anhand Nettonutzen und Evidenz treffen, Altbestand nicht ungesichert verändern. 
+Geistreiche ist eine native, programmierbare Fantasy-Lernstrategie für die Grundschule, zunächst Klasse 4. Wissen wirkt unmittelbar auf der Karte. Die zentrale Spielidee verbindet Einnehmen, Schutzgeister erschaffen, Antibalds Entgeisterung und Begeisterung durch fachliche Reparatur. Die Geistschmiede ist keine bloße Nebenquest: ihre Nutzung ist freiwillig, ihre Rolle für das Spielkonzept zentral.
 
-## Verbindliche Hauptspielentscheidung vom 6. Dezember 2026
-Die neue Kartenstrategie ersetzt das bisherige Hauptspiel sofort nach bestandenen technischen Prüfungen. Kein paralleles Preview-Produkt. Ein kanonischer Generator build.py, ein Artefakt Geistreiche.sb3, eine aktive CI und ein Startmenüeintrag. Die Weiterentwicklung erfolgt an dieser Hauptversion. Historische Quellstände und installierte Artefakte bleiben auf den verifizierten Legacy-Zweigen; alte Engines und alte Tests werden nicht im aktiven Baum weitergeführt.
+Antibald entgeistert durch erfolgreiche Einnahme; aus einer entgeisterten Stätte wird nach erfolgreicher Begeisterung wieder eine Stätte. Keine dritte dauerhafte Zustandsklasse. Besiegte Schutzgeister werden Ungeister, behalten ihre Parameter und werden durch Reparatur zurückgewonnen. Antibald erschafft keine eigenen Geister. Pro eigener Lernstätte ein dauerhaft wirksamer geprüfter Schutzgeist, keine Reichs-/Zugbegrenzung und kein Verbrauch. Keine Burggeister. Misslungene Angriffe verändern Besitz und Geist nicht. Im menschlichen Hotseat bleibt die Regie symmetrisch; ein besiegter Geist verschwindet bei Besitzwechsel.
 
-## Verbindliche Karten- und Schutzgeistkorrektur
-Die Karte umfasst nun als Ziel mindestens 28 einnehmbare Stätten, echte Alternativrouten und zwei Flussübergänge. Die zentrale Buchstabenblume zeigt auf der Karte stets die gemeinsamen Buchstaben. Wortbildung und Honig erfolgen unmittelbar auf der Karte, ohne den Zug zu verbrauchen; eine Detailansicht während einer Aufgabe bleibt möglich.
-Die Geistschmiede ist keine eroberbare Lernstätte, sondern eine freiwillige, immer zugängliche Scratch-Programmierwerkstatt innerhalb derselben Spielwelt. Sie vermittelt Ereignis, Reihenfolge, Bewegung, Variable, Wiederholung, Zufall, Operator und Bedingung über editierbare native Programme. Kinder entwickeln eigene Schutzgeistaufgaben und testen richtige und falsche Antworten. Ein erfolgreich getesteter Geist wird an einer bereits eigenen Stätte stationiert. Gegner müssen beim Angriff zunächst die gewöhnliche Aufgabe und zusätzlich die Schutzgeistaufgabe lösen; Besitzwechsel erst nach beiden Erfolgen. Maximal ein Schutzgeist pro Stätte, keine unlösbaren Verteidigungsaufgaben und keine künstliche Blocksprache. Anfängerpfad, Gegnerlogik und Hotseat müssen dieselbe Regie nutzen. Die erste funktionsfähige Ausbaustufe darf einen begrenzten, geprüften Rechengeist verwenden; weitere Sprach-, Logik- und Weggeister folgen.
+Zwei Burgen, 28 Stätten, echte Alternativrouten und zentrale neutrale Buchstabiene. Eine Kante je Zug auch auf eigenem Gebiet, Passen erlaubt; 16 Runden oder Burgsieg, Schulmission vier Runden ohne Burgangriff. Solo und Hotseat mit derselben Regie. Kein Online-Multiplayer als Voraussetzung, keine Armeen/Rohstoffwirtschaft/XP ohne belegten Zusatznutzen. Antibalds Züge und Resultate sichtbar, seine internen Aufgaben verborgen. Gegnerstärke einstellbar. Keine automatische Entgeisterungsausbreitung.
 
-## Vereinfachter Geistschmiede-Einstieg
-Der Einstieg erfolgt nach dem Prinzip Beobachten – Ausprobieren – Verändern. Ein Kind tippt den Geist an und beobachtet ein natives Ereignisprogramm (Begrüßung und Hüpfen). Es kann unmittelbar ein sehr kleines Additionsrätsel aus der nativen Vorlage erzeugen. Das Programm führt einen negativen Test vor; das Kind löst selbst die Aufgabe und kann den Geist stationieren. Keine Pflicht, vor der ersten Nutzung den Editor zu öffnen oder Programmierbegriffe zu kennen. Der optionale echte Editorpfad beginnt mit genau einer Textänderung im vorhandenen Sage-Block. Erst danach folgt eine Zahlenänderung im Rechenprogramm, nicht die Konstruktion eines ganzen Programms. Die vollständige native Antwortprüfung mit beiden Testfällen bleibt im fortgeschrittenen Pfad erhalten. Das Verwenden der Vorlage allein gilt nicht als selbständiges Programmieren.
+## 2. Lernziele und fachliche Qualität
 
-## Geistschmiede: native Scratch-Präsentation
-Das Hauptspiel und sämtliche Lernfiguren bleiben native Scratch 3; keine TurboWarp-Erweiterung. Erste Figuren: HALLO Blau/Rot, BEWEGUNG, TANZ, RÄTSEL Blau/Rot, FRAGE Blau/Rot. Beobachten, Vorhersagen, eine Änderung vornehmen, testen. Bewegungs- und Schleifenübungen sind freiwillig; der einfache Schutzgeist bleibt direkt erreichbar. Rechengeist ist in allen Modi einsetzbar. Ein eigener Textfragegeist mit editierbaren Frage-/Antwortblöcken und nativer Scratch-Eingabe ist nur im Hotseat einsetzbar; fachlich faire, eindeutige Antworten müssen die Kinder/Lehrkraft vereinbaren. Keine simulierte KI-Antwort auf beliebige Fragen. Die stationierte Frage bleibt unverändert, auch wenn die Vorlage später umprogrammiert wird. Alle Geister nutzen die gemeinsame Eroberungsregie.
+- Beobachten, Vorhersagen, Ausprobieren, Verändern, Testen und Debuggen mit echten Scratch-Ereignissen, Variablen, Schleifen, Operatoren und Bedingungen.
+- Deutsch, Mathematik, Sachunterricht, Orientierung und Logik als Handlungsmöglichkeiten. Altersgerechte, fachlich eindeutige Aufgaben mit informativen Rückmeldungen; Hilfe ohne Zwang zur Lösung, zunehmend eigenständige Anwendung und Transfer.
+- Humor entsteht durch Antibalds absurde Fehler und die Figuren, niemals durch Abwertung der Kinder.
+- Buchstabiene: zwölf Blüten, persönliche Wortfunde, Pflichtmitte, maximal drei Honige nur für optionale Hilfen. Wortfamilien, Komposita, Wortbedeutungen und Schreibstrategien gezielt ergänzen.
+- Wissenskompass: bestehende Beobachtungsdaten nutzen; Kompetenzzuordnung, differenzierte Hilfen und Transferpartner erst kuratieren, dann optional adaptive Auswahl. Keine Noten oder Diagnostik.
+- Keine behauptete Lernwirkung allein aus automatisierten Tests. Reale Unterrichtserprobung und kurze Transferaufgabe.
 
-## Gemeinsamer nummerierter Geistschmiede-Codebereich
-Je Spieler eine Lernfigur mit sechs nummerierten nativen Skripten in zwei linken Spalten. Technische Ereignisregie steht rechts. Die Bühne verwendet dieselben Nummern. Beide Vorlagen bleiben getrennt editierbar; kein programmgesteuerter Editorwechsel.
+## 3. Priorisierte Weiterentwicklung
+
+1. **Ende-zu-Ende-Integration:** Geistschmiede, Schutzgeister, Entgeisterung, Begeisterung, Reparaturaufgaben und sichtbare Gegnerzüge vollständig in derselben SB3 integrieren; alte Begrenzungsregeln entfernen. Erst geprüfter Commit, dann CI, Merge, Installation und Funktionsnachweis. Keine parallelen Hauptversionen.
+2. **Lernhandlungen vertiefen:** alle 28 Stätten mit ortsbezogenen Entgeisterungen; drei interaktive Pilotstätten und übrige Reparaturfragen als Grundlage. Weitere echte Manipulationen insbesondere Mengen/Einheiten, Wortbausteine, Muster, Geometrie, Ursache/Wirkung. Vorhandene Mechaniken parametrisieren statt je Stätte eine zweite Engine. Die normalen Aufgabenrotationen bleiben erhalten; Wiederbegeisterung soll später abwechslungsreiche Reparaturvarianten bieten, nicht ein starres Wiederholungsquiz.
+3. **Geister vertiefen:** vorhandene Rechen-/Logik-/Hotseat-Fragegeister und Ungeist-Reparaturen nutzen. Tanzgeist als echte Schleifen-/Mustervorhersage prüfen, Runengeist als Wortbildungsmechanik. Nur integrieren, wenn Verteidigung, eigenständige Programmierhandlung und Reparatur jeweils sinnvoll sind. Pfadgeist vorerst zurückgestellt (Gansenpost), Truggeist als separate Klasse entbehrlich (Ungeister). Beliebige Fragen nur Hotseat; keine vorgetäuschte KI und keine unlösbaren Verteidigungsaufgaben.
+4. **Atmosphäre und Bedienung:** organische Landschaft, individuelle Stätten, humorvolle Figuren, lokale Entgeisterungskostüme, erkennbare Flaggen, große Touchziele. Mehr Atmosphäre bei nachgewiesenem Nutzen; keine globale Verdunklung, die Wege unlesbar macht. Kurzer Einstieg ohne Editorzwang, optional echte Editorarbeit. Ton/Leselernmodus nicht Bestandteil der aktuellen Fassung; mögliche spätere unabhängige Entscheidung.
+5. **Balance und Unterricht:** vollständige Partien beobachten, insbesondere stark bewachte Engstellen und unterschiedlich starke Kinder. Gegnerstrategie und Aufgabenniveaus statt künstlicher Geistergrenzen verbessern. Freies Üben und Kooperation sind offene Optionen. Keine Anpassungen allein anhand behaupteter Balance.
+
+Details zur Lernwerkstatt: [SCHLACHTPLAN_LERNWERKSTATT.md](SCHLACHTPLAN_LERNWERKSTATT.md). Geisterregeln: [SCHUTZGEISTER.md](SCHUTZGEISTER.md).
+
+## 4. Architektur und Arbeitsorganisation
+
+Eine gemeinsame Integrationsbahn für build.py, Spielregie, Geistreiche.sb3 und produktive Installation. Datengetriebene Karten-, Aufgaben- und Grafikmodule, native Scratch-Laufzeit ohne Erweiterungen. Keine künstliche Blocksprache, Interpreter, zweite Spielregie oder Laufzeit-Fremdcodeimporte. SB3 deterministisch, offline editierbar in Scratch 3. Alte Hauptversion und installierte Artefakte auf Legacy-Referenzen erhalten; keine ungesicherten Überschreibungen fremder Arbeitskopien. Unabhängige Inhaltsarbeit zulassen, gemeinsame Generatoränderungen zusammenführen.
+
+## 5. Abnahme
+
+Reproduzierbarer SB3-Build; vollständige native VM-Partien und gezielte Fälle für beide Modi, Schulmission, Wege, Besitz, Lernrotation, Buchstabiene/Honig, Geisterherstellung, erfolglose/erfolgreiche Angriffe, Ungeist und Wiederherstellung. Gezielte reale Browser-Touchprüfung, keine überlappenden Klickziele. Prüfung der fachlichen Aufgaben und der echten Editierbarkeit. GitHub-CI, Merge, bytegleiche produktive Installation mit Rückfallmöglichkeit. Keine neue Meta-Infrastruktur.
+
+Schulischer Leistungsnachweis: Grundschule, mindestens vier Runden/Level, kurze Einführung, konkretes Lernziel, gemeinsame Erprobung und nachvollziehbare Durchführung, maximal zehn Minuten Präsentation (kein Kampagnenlimit). Gewichtung Komplexität 50 %, Lernzielklarheit 10 %, Kreativität/Material 20 %, Struktur/Durchführung 20 %. Schulmission in der gemeinsamen Welt, keine zweite Engine.

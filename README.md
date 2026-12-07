@@ -1,55 +1,70 @@
-# Geistreiche 2.0 – Bekämpft die Entgeisterung
+# Geistreiche – wider die Entgeisterung
 
-**Das Hauptspiel.** Die Fantasykarte ist wieder das Spiel: zwei Reiche, 28 einnehmbare Stätten, zentrale Buchstabenblume, abwechselnde Expeditionen und Eroberung durch Lernaufgaben.
+**Eine programmierbare Fantasy-Lernspielwelt für die Grundschule (zunächst Klasse 4). Wissen macht die Welt lebendig.**
 
-[Masterplan](ENTWICKLUNGSPLAN.md) · [Implementierungsstand](SPIELSTAND.md) · [Spiel herunterladen](Geistreiche.sb3)
+Antibald der Drölfte (den Titel hat er sich selbst verliehen: Drölf ist eine unbestimmt hohe Zahl, ganz nach seinem Ego) will das Tal der Wissenskrone entgeistern. Er verdreht Regeln, bringt die Stätten durcheinander und verwandelt ihre Schutzgeister in Ungeister. Die Kinder erkunden die Welt, lösen Herausforderungen, erschaffen und programmieren eigene Schutzgeister und begeistern entgeisterte Stätten wieder. Die Karte ist das Spiel; Lernen, Programmieren, logisches Denken und Reparieren sind die Handlungsmöglichkeiten, keine Belohnungsquizze neben dem Spiel.
 
-Geistreiche.sb3 in Scratch 3 öffnen (Datei → Von deinem Computer laden) und die grüne Flagge anklicken. Es folgt die Wahl Einzelspieler, Hotseat oder vier Runden Schulmission und im Einzelspieler die unabhängig einstellbare Stärke Brokkolberts. Die Blume in der Kartenmitte ist neutral und zeigt die anklickbaren Buchstaben während des Kartenaufenthalts. Wörter können direkt auf der Karte zusammengesetzt und geprüft werden, ohne einen Zug zu verbrauchen. Ein erfolgreicher Wortfund bringt bis zu drei Honige pro Spieler; Honig wird nur für einen optionalen Aufgabentipp verwendet. Pro Spielerzug genau höchstens einen direkt verbundenen Nachbarort wählen. Ein eigener Nachbarort wird ohne Aufgabe betreten und verbraucht den Zug; ein fremder Ort wird durch eine richtige Antwort oder Lernhandlung erobert. Ein misslungener Angriff verbraucht den Zug, die Figur bleibt am Ausgangsort. Ein unterlegener Verteidiger wird nicht automatisch versetzt. Goldene Markierungen zeigen erreichbare Nachbarn. In der Muffinbank werden Muffins real auf Körbe verteilt. In der Paketgansenpost steuert man die Gans mit Pfeilen oder führt ihre native, im Scratch-Editor editierbare Prozedur Meine Gansenroute aus. Nach dem Wechsel ist die andere Seite dran. Burgsieg oder Gebietsvergleich nach 16 Runden; in der Schulmission Gebietsvergleich nach vier Runden ohne Burgangriff. Wiederholte Besuche gewöhnlicher Lernstätten wechseln die Aufgabenvariante.
+[Spiel öffnen (SB3)](Geistreiche.sb3) · [Spielstand und Prüfnachweise](SPIELSTAND.md) · [Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Geistermechanik](SCHUTZGEISTER.md)
 
-## Geistschmiede und Schutzgeister
+## 1. Die Welt und ihr Ziel
 
-Die Geistschmiede ist eine freiwillige Nebenquest. Der direkte Einsteigerweg: Geist antippen, kleines Rätsel lösen, an einer eigenen Stätte einsetzen. Für den Lernweg im normalen Scratch-Editor nur einmal die Figur GEISTSCHMIEDE Blau bzw. Rot wählen. Links stehen sechs nummerierte native Skripte: 1 Begrüßen, 2 Bewegen, 3 Tanzen, 4 Rechnen, 5 Eigene Frage, 6 Antwort prüfen. Die Bühne verwendet dieselben Nummern; technische Ereignisskripte stehen rechts abseits. Beide Spieler können ihre Vorlagen getrennt bearbeiten. Der Rechengeist ist in allen Modi verfügbar. Textfragegeister sind im Hotseat verfügbar. Stationierung höchstens einmal pro Zug an einer eigenen unbewachten Stätte; Eroberung erst nach normaler Aufgabe und Schutzgeistaufgabe.
+Zwei Burgen (Morgenfeder und Krawallkamm), 28 einnehmbare Lernstätten, 38 Wege und die neutrale Buchstabiene bilden eine gemeinsame Fantasykarte. Einnehmen, beschützen und begeistern sind die drei miteinander verbundenen strategischen Handlungen. Die Wissenskrone erhält, wer die gegnerische Burg einnimmt oder nach 16 Runden mehr Stätten besitzt. Die Schulmission endet nach vier Runden mit einem Gebietsvergleich; Burgangriffe sind dort gesperrt.
 
-## Entwicklung
+Solo gegen Antibald (drei Gegnerstärken), lokaler Hotseat für zwei Menschen oder Schulmission. Alle Modi verwenden dieselbe Karte und dieselbe native Regie. Im Hotseat spielen beide Seiten symmetrisch; die Entgeisterung gehört ausdrücklich zu Antibalds Rolle, nicht automatisch zur roten Spielerfarbe.
 
-\`\`\`sh
+## 2. Die Geister sind der Spielkern
+
+Die Geistschmiede ist eine jederzeit auf der Karte erreichbare, neutrale Programmierwerkstatt, keine eroberbare Stätte. Kinder erschaffen eigene Geister, prüfen ihre Programme und stellen sie als zusätzliche Hürde an einer bereits eigenen Lernstätte auf. Der Einstieg ist ohne Editorwechsel möglich; die echte Programmierung erfolgt im normalen Scratch-Editor.
+
+- **Rechengeist:** Addition oder Multiplikation mit veränderbaren Parametern.
+- **Logikgeist (Professor Wennundsonst):** Zahlen müssen zwei Bedingungen zugleich erfüllen. Eine native Schleife sucht passende Zahlen; die Kinder können die Zufallsgrenzen und Parameter bearbeiten.
+- **Eigener Fragegeist:** eine selbst formulierte Frage mit eindeutiger Antwort; ausschließlich im menschlichen Hotseat.
+
+Je eigener Lernstätte kann ein dauerhafter Schutzgeist stehen (keine Burgen). Es gibt kein Reichsmaximum, kein Zuglimit für die Stationierung, keine Lebensdauer und keinen Verbrauch bei Abwehr. Jeder Geist muss erzeugt und geprüft werden; seine stationierten Parameter bleiben erhalten, auch wenn die Vorlage später verändert wird.
+
+Ein Gegner muss erst die Stättenaufgabe und danach die zusätzliche Schutzgeistaufgabe lösen. Erst beide Erfolge führen zum Besitzwechsel. Bei einem Fehler bleiben Stätte und Geist unverändert. Im symmetrischen Hotseat verschwindet ein besiegter Geist beim Besitzwechsel; die besondere Rückverwandlung gehört zum Kampf gegen Antibald.
+
+## 3. Entgeisterung und Begeisterung
+
+**Stätte → entgeisterte Stätte → Stätte.** Begeisterung ist der Vorgang, nicht eine dritte dauerhafte Zustandsklasse.
+
+Antibald erschafft keine eigenen Geister. Er entgeistert eine Stätte durch ihre erfolgreiche Einnahme. Ihr Kartenbild verdunkelt sich, ihr fachliches Eigenleben gerät aus den Fugen. Hat sie einen Schutzgeist, verwandelt er ihn in einen Ungeist. Der ursprüngliche Geist bleibt mit seinen Parametern am Ort. Antibalds Bewegung, Angriff und Ergebnis sind auf der Karte sichtbar; seine interne Rätselbearbeitung bleibt verborgen.
+
+Bei der Rückeroberung behebt das Kind Antibalds Unsinn. Muffinbank, Gansenpost und Runenwerk besitzen dafür konkrete interaktive Aufgaben: ungerechte Muffinverteilung korrigieren, eine fehlerhafte native Gansenroute korrigieren oder den Weg selbst steuern, logische Zuordnungen wiederherstellen. An den anderen 25 Lernstätten gibt es jeweils eine eigens formulierte fachliche Reparaturaufgabe im bestehenden Aufgabenformat. Ist ein Ungeist vorhanden, kommt seine Reparatur hinzu: falsche Rechenoperatoren oder eine verdrehte logische Verknüpfung anhand tatsächlich ausgeführter Tests berichtigen. Erst die erfolgreiche Wiederherstellung begeistert die Stätte und gibt dem Kind den ursprünglichen Schutzgeist zurück.
+
+Die normale Aufgabenrotation bleibt von den Reparaturaufgaben getrennt. Es gibt keine automatische Ausbreitung der Entgeisterung, keine Mana- oder Rohstoffwirtschaft und keinen Sonderangriff, der Schutzgeister umgeht.
+
+## 4. Ein Zug und die Buchstabiene
+
+Pro Zug höchstens einen direkt benachbarten Ort wählen; goldene Markierungen zeigen erreichbare Nachbarn. Ein eigener Ort wird ohne Aufgabe betreten und verbraucht den Zug. Neutrale oder fremde Stätten werden nach erfolgreicher Lernhandlung eingenommen. Vor Beginn lässt sich ein Angriff abbrechen; nach erfolglosem Angriff bleibt die Figur am Ausgangsort. Ein unterlegener Verteidiger wird nicht automatisch versetzt. Passen ist erlaubt.
+
+Die Buchstabiene besitzt zwölf persönlich wechselbare Buchstabenblüten. Auf der Karte oder in der Blütenansicht Wörter aus sieben Buchstaben bilden; der mittlere Buchstabe muss vorkommen, mindestens drei Buchstaben, Wiederholungen erlaubt. Die kuratierte Bank umfasst 631 Wortformen (707 Blütenzuordnungen). Ein Wort gibt pro Spieler und Partie nur einmal Honig. Höchstens drei Honige gleichzeitig, ausschließlich für optionale Aufgabentipps. Das Öffnen der Blume verbraucht keinen Zug und erhält die laufende Lernhandlung. Nicht enthaltene Wörter sind nicht automatisch falsch.
+
+## 5. Lernen und Programmieren
+
+Mathematik, Deutsch, Sachunterricht, räumliche Orientierung und Informatik sind in den 28 Lernstätten verbunden. Die normale Aufgabenbank umfasst humorvolle Fragen, ortsbezogene Varianten und zwölf Logicals (eindeutig geprüfte Reihenfolge-/Zuordnungsrätsel). Die Muffinbank und Gansenpost verwenden direkt manipulierbare Gegenstände beziehungsweise native Befehlsfolgen. Weitere interaktive Aufgabenformate sind Entwicklungsziele, nicht bereits vorhandene Funktionen.
+
+Die Geistschmiede vermittelt Ereignisse, Bewegung, Schleifen, Variablen, Zufall, Operatoren, Bedingungen und Tests. In Scratch die Figur GEISTSCHMIEDE Blau oder Rot wählen. Sieben nummerierte native Skripte: 1 Begrüßen, 2 Bewegen, 3 Tanzen, 4 Rechnen, 5 Eigene Frage, 6 Antwort prüfen, 7 Logikgeist. Die Vorlagen bleiben unabhängig editierbar. Der Einstieg folgt Beobachten – Vorhersagen – Ausprobieren – Verändern – Testen. Das Benutzen einer Vorlage allein ist noch kein eigenständiges Programmieren.
+
+Ungeister ergänzen diese Schaffensarbeit um Debugging. Die Operatorauswahl im Spiel prüft vorbereitete native Programmvarianten, nicht beliebigen zur Laufzeit umgeschriebenen Scratch-Code. Die Gansenroute ist tatsächlich im Editor veränderbar. Kein künstlicher Interpreter.
+
+Der Wissenskompass erfasst innerhalb einer Partie je menschlichem Spieler und Aufgabe Prüfungen, Erfolge, selbstständige Erfolge und Hilfen. Keine Noten, Diagnostik oder dauerhafte Lernprofile; noch keine adaptive Aufgabenauswahl. Der schulische Leistungsnachweis verlangt mindestens vier Runden/Level, eine kurze Einführung, ein konkretes Lernziel und eine Erprobung. Die Schulmission ist auf diesen Rahmen ausgelegt. Echte Lernwirkung und strategische Balance müssen mit Kindern erprobt werden.
+
+## 6. Start und Technik
+
+Geistreiche.sb3 in Scratch 3 öffnen (Datei → Von deinem Computer laden), grüne Flagge anklicken. Maus und Touch; keine Erweiterungen oder Netzwerkabhängigkeit beim Spielen. Im normalen Scratch-Editor können die Programme bearbeitet werden. TurboWarp ist ein optionaler kompatibler Player. Keine Sprachausgabe und kein gesonderter Lesemodus in dieser Fassung.
+
+```sh
 python3 build.py
+python3 -m unittest test_schutzgeister test_logicals test_flower_bank
 npm ci --ignore-scripts --no-audit --no-fund
 npm test
-\`\`\`
+```
 
-Der Generator produziert ein editierbares, vollständig natives und reproduzierbares SB3 ohne externe Laufzeitabhängigkeiten. Die Spielgrafik, Aufgabenvielfalt, Balance, Schutzgeister und reale Kindererprobung bleiben Entwicklungsaufgaben.
+Der Python-Generator arbeitet ausschließlich zur Build-Zeit; alle Spielhandlungen laufen nativ in Scratch. Ein maßgebliches Weltmodell, eine gemeinsame Regie, ein reproduzierbares SB3. Linux: `python3 tools/install.py` (TurboWarp Desktop vorhanden), danach `~/.local/share/geistreiche/Geistreiche.sb3` und der Startmenüeintrag Geistreiche – wider die Entgeisterung.
 
-## Installation unter Linux
-Für den lokalen optionalen Desktop-Start: python3 tools/install.py (mit vorhandenem TurboWarp Desktop als kompatiblem Player). Für die Schulpräsentation die SB3 direkt im offiziellen Scratch-Editor öffnen. Das Spiel liegt danach unter ~/.local/share/geistreiche/Geistreiche.sb3; im Anwendungsmenü heißt es Geistreiche – Bekämpft die Entgeisterung. Kein zweiter Launcher, kein Netzwerk zur Laufzeit. Scratch kann die Datei ebenfalls direkt öffnen und bearbeiten.
+## 7. Weiterentwicklung
 
-## Legacy
+Tanzgeist (Schleifen und Muster vorhersagen) und Runengeist (Wortbildung) sind mögliche Erweiterungen, noch keine stationierbaren Geisttypen. Ein Pfadgeist ist wegen Überschneidung mit der Gansenpost zurückgestellt; Ungeister übernehmen bereits die Rolle des Debuggings. Mehr interaktive Reparaturen und Aufgabenvarianten haben Vorrang vor bloßen zusätzlichen Quizfragen. Details und Abgrenzung zum Ist-Stand stehen im [Entwicklungsplan](ENTWICKLUNGSPLAN.md).
 
-Die alte Spielengine und alle alten Tests sind aus dem aktiven Quellbaum entfernt. Historischer Quellstand: [legacy/geistreiche-20261206](https://github.com/alexdermohr/geistreiche/tree/legacy/geistreiche-20261206). Bytegenaue frühere Installationsartefakte: [legacy/installed-20261206](https://github.com/alexdermohr/geistreiche/tree/legacy/installed-20261206). Die neue Version ist das einzige Hauptspiel. Weitere Entwicklungsarbeiten folgen dem Masterplan.
-
-### Geistschmiede: die sechs Übungen
-Im Scratch-Editor links Code öffnen und eine der beiden ersten Figuren GEISTSCHMIEDE Blau oder Rot wählen. Nummer 1: Gruß verändern. Nummer 2: 40 → 80. Nummer 3: Wiederhole 3 → 5. Nummer 4: Zufallsgrenzen ändern und testen. Nummer 5: eine eigene Frage und Lösung im Hotseat erfinden. Nummer 6: die native Wenn-dann-sonst-Antwortprüfung untersuchen. Nicht alle Übungen sind vor dem ersten Schutzgeist erforderlich. Auf kleineren Bildschirmen mit der normalen Scratch-Minus-Schaltfläche herauszoomen. Keine Editorerweiterung.
-
-### Rätselwerkstatt 0.1
-
-Toms 22 humorvolle Quizfragen rotieren an passenden Lernorten nach den vorhandenen Aufgaben; Lösungen und fachliche Erklärungen bleiben erhalten. Die Muffinbank erhält das Gänsefest-Motiv. Die drei weiteren alten Muffinrunden (Gänsealarm, Muffin-Murks, Gänsepost) werden nicht als Altcontroller wieder eingeführt. Sie bleiben Ideen für spätere eigenständige Lernhandlungen.
-
-Die Rätselwerkstatt 2.0 überarbeitet zusätzlich 36 bestehende Aufgaben; die 22 Varianten aus 0.1 bleiben in der Aufgabenrotation erhalten.
-
-### Rätselvielfalt 3.0
-
-Zwei neue, ortsbezogene Rätsel für jeden der 30 Kartenorte (28 Lernstätten und zwei Burgen). Jede Aufgabenrotation enthält mindestens drei verschiedene Herausforderungen, einschließlich der nativen Muffin- und Gansenaufgabe bei ihrem ersten Besuch. Pro Spieler und Ort wird bis zum Ende der jeweiligen Aufgabenbank ohne Wiederholung rotiert. Ein Rätsel aus einer anderen Stätte wird nicht mehr als Ersatz für die eigene Aufgabenbank verwendet. Die neuen Aufgaben kombinieren Sachrechnen, Größen, Geometrie, Rechtschreibung, Textverständnis, Logik, Natur und Technik; mit kurzen Hilfen und Erklärungen.
-
-### Logicals 1.0
-
-Zwölf neue, eindeutig geprüfte Reihenfolge- und Zuordnungsrätsel in Bibliothek, Runenwerk, Wortdorf, Rätselhöhle, Kartenwald und Märcheneck, je zwei zusätzliche Varianten in der bestehenden Aufgabenrotation. Zwei Karten antippen, um sie zu tauschen; die obere Zeile benennt die Position oder die Figur. Prüfen und Tipp markieren bei einem Fehler die erste verletzte Regel, ohne die Lösung zu verraten. Bei korrekter Zuordnung ermöglicht Prüfen die reguläre Eroberung einschließlich Schutzgeist. Die Blume kann ohne Verlust der Zuordnung geöffnet werden. Brokkolbert testet unabhängig gemischte Kandidaten anhand derselben Hinweise. Keine zweite Engine oder Auswahl vorgefertigter Reihenfolgen.
-
-Daten- und Eindeutigkeitstests: `python3 -m unittest test_logicals`; nativer Test: `node test_vm.cjs logical`. Die 3–4 Karten sind der Einstieg; mehrdimensionale Einsteinraster und Ausschlussmarkierungen folgen später.
-
-### Operation Honigwabe und Wissenskompass – erster Ausbauschritt
-
-12 persönlich wechselbare Buchstabenblüten, 631 verschiedene kuratierte Wortformen (707 Blütenzuordnungen). Mitte muss vorkommen, mindestens drei Buchstaben, Wiederholungen erlaubt. Ein Wort gibt pro Spieler und Partie nur einmal Honig, unabhängig von der Blüte; maximal drei Honige gleichzeitig. Fehlende Mitte und unbekannte Wörter werden unterschieden; unbekannt bedeutet nicht falsch geschrieben. Fehlerhafte Eingabe bleibt korrigierbar. Persönlicher Fundzähler in der Blume. Alle Blüten sind textbasiert und in allen Spielmodi verfügbar.
-
-Wissenskompass-Grundlage: pro Spieler und Aufgabe getrennte Listen für Prüfungen, Erfolge, selbstständige Erfolge (keine frühere Fehlprüfung oder Hilfe in der Begegnung) und Hilfen. Erfolge werden beim fachlichen Aufgabenabschluss verbucht, nicht beim Besitzwechsel. Nur menschliche Spieler, nur innerhalb der Partie, keine Noten oder Diagnostik; noch keine adaptive Aufgabenauswahl.
-
-Tests: `python3 -m unittest test_flower_bank`, `node test_vm.cjs flower`.
+Historische Quellen: [legacy/geistreiche-20261206](https://github.com/alexdermohr/geistreiche/tree/legacy/geistreiche-20261206), frühere Installationsartefakte: [legacy/installed-20261206](https://github.com/alexdermohr/geistreiche/tree/legacy/installed-20261206). Keine zweite aktive Spielengine.
