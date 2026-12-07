@@ -250,12 +250,17 @@ DUEL_STEPS=5
 # Hard: uniform role-specific counterplay bank; no human plan is inspected.
 DUEL_BOT_PLANS=((1,4,4,3,3),(4,4,1,3,3),(4,3,4,1,1),(1,4,4,3,5),
                 (4,4,4,2,1),(4,4,4,4,4),(4,4,3,4,1),(4,4,4,3,4))
+# One extra route per equipped spell and role (defender, attacker).
+# Keep all three existing hard-role routes: no fixed universal counter.
+DUEL_MAGIC_BOT_PLANS=((4,8,4,1,1),(3,9,4,1,1),
+                      (4,13,4,1,1),(4,4,10,3,1))
 VARS.update({"DuellAktiv":0,"DuellPlaner":1,"DuellAngreifer":0,"DuellSieger":0,
     "DuellSchritt":0,"DuellSeite":0,"DuellRichtung":5,"DuellFeld":0,"DuellNeu":0,
     "DuellX":0,"DuellY":0,"DuellBlauPunkte":0,"DuellRotPunkte":0,
     "DuellBotWahl":0,"DuellRückzug":0,"DuellDistanz":999,"DuellSuche":0,"DuellDistanzKandidat":0})
 LISTS.update({"DuellPlanBlau":[],"DuellPlanRot":[],"DuellOrt":[6,10],"DuellVorschlag":[6,10],
     "DuellRunen":[0,0,0],"DuellBotPläne":[n for plan in DUEL_BOT_PLANS for n in plan],
+    "DuellMagiePläne":[n for plan in DUEL_MAGIC_BOT_PLANS for n in plan],
     "Kartendistanzen":[n for i in range(1,N+1) for n in distances(i)]})
 # Equipment slot: 0 none, 1 boots, 2 shield, 3 staff.
 VARS.update({"SchildStand":0,"StabStand":0,"SchutzStand":0,"RunenStand":0,
@@ -1139,19 +1144,33 @@ def toggle_item(kind,owned):
         b.iff(b.eq(item("Ausgeruestet",v("Spieler")),kind),[b.replace("Ausgeruestet",v("Spieler"),0)],[b.replace("Ausgeruestet",v("Spieler"),kind)]),
         setv("WirtschaftMeldung","Ausrüstung gewechselt.")],
         [setv("WirtschaftMeldung","Wechsel nur auf eigenen Stätten.")]),*economy_display(),b.send("render")]
+@native_routine("Antibalds eigenes Zauberprogramm")
+def bot_spell_program():
+    # Separate native program; never execute the editable red human lesson
+    # or look up the expected output of the checker.
+    return [b.iff(eq("ZauberArt",2),[
+        setv("ZauberAntwort",0),
+        b.iff(b.gt(v("ZauberEingabe"),1),[setv("ZauberAntwort",1)])],[
+        setv("ZauberAntwort",v("ZauberEingabe")),
+        b.repeat(3,[b.change("ZauberAntwort",2),b.add("ZauberFolge",v("ZauberAntwort"))])])]
+def spell_test_program():
+    # Both use the same verifier. Only the solo bot on its own map turn
+    # may use its own program; the human workshop always sends the lesson.
+    return [b.iff(b.both(p("Karte"),b.both(eq("Hotseat",0),eq("Spieler",2))),
+                  bot_spell_program(),[b.send("zauber_test")])]
 @native_routine("Schutzregel prüfen")
 def verify_shield():
     return [setv("ZauberEingabe",0),setv("ZauberFehler",0),b.repeat(4,[
         setv("ZauberAntwort",-1),setv("ZauberSoll",0),
         b.iff(b.gt(v("ZauberEingabe"),1),[setv("ZauberSoll",1)]),
-        b.send("zauber_test"),
+        *spell_test_program(),
         b.iff(b.both(eq("ZauberFehler",0),b.neg(eq("ZauberAntwort",v("ZauberSoll")))),[setv("ZauberFehler",b.plus(v("ZauberEingabe"),1))]),
         b.change("ZauberEingabe",1)]),
         b.iff(eq("ZauberFehler",0),[b.replace("Schutzmagie",v("Spieler"),1)])]
 @native_routine("Runenfolge prüfen")
 def verify_staff():
     return [setv("ZauberEingabe",2),setv("ZauberFehler",0),b.repeat(2,[
-        b.clear("ZauberFolge"),setv("ZauberAntwort",-1),b.send("zauber_test"),
+        b.clear("ZauberFolge"),setv("ZauberAntwort",-1),*spell_test_program(),
         b.iff(b.neg(b.both(b.eq(b.length("ZauberFolge"),3),
             b.both(b.eq(item("ZauberFolge",1),b.plus(v("ZauberEingabe"),2)),
                 b.both(b.eq(item("ZauberFolge",2),b.plus(v("ZauberEingabe"),4)),
@@ -1532,17 +1551,29 @@ def duel_candidate():
             b.iff(b.both(eq("DuellSchutz",0),b.either(eq("DuellNeu",DUEL_CURSES[0]),eq("DuellNeu",DUEL_CURSES[1]))),[setv("DuellNeu",v("DuellFeld"))])])]
 def duel_plan_name(side):
     return "DuellPlanBlau" if side==1 else "DuellPlanRot"
+def bot_spell_available():
+    return b.either(spell_available(b,lambda:2,2),spell_available(b,lambda:2,3))
+def bot_copy_plan(bank):
+    return [setv("DuellSchritt",1),b.repeat(DUEL_STEPS,[
+        b.add("DuellPlanRot",item(bank,b.plus(b.times(b.minus(v("DuellBotWahl"),1),DUEL_STEPS),v("DuellSchritt")))),
+        b.change("DuellSchritt",1)])]
 @native_routine("Antibald plant unabhängig")
 def duel_bot_plan():
-    # Public arena routes, chosen without inspecting any human command.
+    # Only public arena, role, own equipment, skill and wallet. The human
+    # plan has not been entered; the ordinary hard-role bank stays intact.
     return [b.clear("DuellPlanRot"),
-        b.iff(eq("GegnerStufe",1),[setv("DuellBotWahl",b.rand(1,4))],
-            [b.iff(eq("GegnerStufe",2),[setv("DuellBotWahl",b.rand(1,len(DUEL_BOT_PLANS)))],
-                [setv("DuellBotWahl",b.rand(1,3)),
-                 b.iff(b.gt(v("DuellBotWahl"),1),[b.iff(eq("DuellAngreifer",1),[b.change("DuellBotWahl",3)],[b.change("DuellBotWahl",5)])])])]),
-        setv("DuellSchritt",1),b.repeat(DUEL_STEPS,[
-            b.add("DuellPlanRot",item("DuellBotPläne",b.plus(b.times(b.minus(v("DuellBotWahl"),1),DUEL_STEPS),v("DuellSchritt")))),
-            b.change("DuellSchritt",1)])]
+        b.iff(eq("GegnerStufe",1),[setv("DuellBotWahl",b.rand(1,4))],[
+            b.iff(eq("GegnerStufe",2),[setv("DuellBotWahl",b.rand(1,len(DUEL_BOT_PLANS)))],[
+                b.iff(bot_spell_available(),[setv("DuellBotWahl",b.rand(1,4))],
+                    [setv("DuellBotWahl",b.rand(1,3))])])]),
+        b.iff(b.both(eq("GegnerStufe",3),eq("DuellBotWahl",4)),[
+            setv("DuellBotWahl",1),
+            b.iff(spell_available(b,lambda:2,3),[b.change("DuellBotWahl",2)]),
+            b.iff(eq("DuellAngreifer",2),[b.change("DuellBotWahl",1)]),
+            *bot_copy_plan("DuellMagiePläne")],[
+            b.iff(b.both(eq("GegnerStufe",3),b.gt(v("DuellBotWahl"),1)),[
+                b.iff(eq("DuellAngreifer",1),[b.change("DuellBotWahl",3)],[b.change("DuellBotWahl",5)])]),
+            *bot_copy_plan("DuellBotPläne")])]
 @native_routine("Begegnungsduell eröffnen")
 def duel_start():
     return [setv("GegnerAnzeige",0),setv("DuellAktiv",1),setv("DuellAngreifer",v("Spieler")),setv("DuellSieger",0),
@@ -1641,14 +1672,34 @@ def duel_finish():
             *duel_retreat(),
             b.iff(ishuman(b),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),begin_task())],opponent_attack())],
             next_turn())]
-@native_routine("Antibald bereitet Ausrüstung vor")
-def bot_prepare():
-    return [b.iff(b.both(eq("Schulmission",0),b.both(b.gt(v("GegnerStufe"),1),
-        b.both(b.gt(v("Rot"),1),b.both(owns_here(),b.gt(item("Funken",2),BOOT_PRICE-1))))),[
+def bot_boots():
+    return [b.iff(b.both(b.gt(v("Rot"),1),b.gt(item("Funken",2),BOOT_PRICE-1)),[
         b.iff(b.eq(item("Stiefel",2),0),purchase_boots()),
         b.iff(b.eq(item("Wegekunde",2),0),[
             *reset_goose(),b.send("gans_bot_wege"),
-            b.iff(goose_ok(),[b.replace("Wegekunde",2,1)])]),
+            b.iff(goose_ok(),[b.replace("Wegekunde",2,1)])])]),
+        b.iff(b.both(b.eq(item("Stiefel",2),1),b.neg(b.eq(item("Ausgeruestet",2),1))),
+              toggle_item(1,"Stiefel"))]
+def bot_magic(kind):
+    owned,skill=("Schild","Schutzmagie") if kind==2 else ("Stab","Runenmagie")
+    return [b.iff(b.eq(item(owned,2),0),purchase_magic(kind)),
+        b.iff(b.eq(item(owned,2),1),[
+            setv("ZauberArt",kind),
+            b.iff(b.eq(item(skill,2),0),verify_shield() if kind==2 else verify_staff()),
+            b.iff(b.both(b.eq(item(skill,2),1),b.neg(b.eq(item("Ausgeruestet",2),kind))),
+                  toggle_item(kind,owned))])]
+@native_routine("Antibald bereitet Ausrüstung vor")
+def bot_prepare():
+    # At short public graph distance, a hard opponent saves for magic
+    # rather than always buying boots. Far away, travel gear is useful.
+    near=b.lt(item("Kartendistanzen",b.plus(b.times(b.minus(item("Ort",2),1),N),item("Ort",1))),3)
+    return [b.iff(b.both(eq("Schulmission",0),b.both(b.gt(v("GegnerStufe"),1),owns_here())),[
+        b.iff(b.both(eq("GegnerStufe",3),near),[
+            b.iff(b.eq(item("Stab",2),1),bot_magic(3),[
+                b.iff(b.eq(item("Schild",2),1),bot_magic(2),[
+                    b.iff(b.gt(item("Funken",2),MAGIC_PRICE+MAGIC_COST-1),[
+                        b.iff(b.eq(b.rand(1,2),1),bot_magic(2),bot_magic(3))])])])],
+            bot_boots()),
         *economy_display(),*paths()])]
 def opponent():
     # Strategy uses graph/ownership only. It never consults Loesung while choosing an answer.
