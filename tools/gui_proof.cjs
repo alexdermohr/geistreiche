@@ -84,8 +84,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const flag=page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first();
   await flag.waitFor({state:'visible',timeout:60000});
   const full=page.locator('img[alt="Enter full screen mode"]').first();
-  if(!process.argv.includes('--entgeisterung')&&await full.count()&&await full.isVisible()){await full.click();await sleep(500)}
-  if(process.argv.includes('--entgeisterung')){
+  if(!(process.argv.includes('--entgeisterung')||process.argv.includes('--strategie'))&&await full.count()&&await full.isVisible()){await full.click();await sleep(500)}
+  if((process.argv.includes('--entgeisterung')||process.argv.includes('--strategie'))){
     // Wait for the loaded project before interacting with the actual GUI.
     for(let i=0;i<150;i++){if(await state())break;await sleep(200)}
     assert(await state(),'VM not loaded');
@@ -106,7 +106,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     console.log('STAGE INPUT',await page.evaluate(({x,y})=>{const el=document.elementFromPoint(x,y);return el?.outerHTML.slice(0,600)},{x:b.x+b.width*158/480,y:b.y+b.height*205/360}));
   }else await flag.click();
   await sleep(2500);await snap('01-start');
-  if(process.argv.includes('--entgeisterung')){
+  if((process.argv.includes('--entgeisterung')||process.argv.includes('--strategie'))){
     const pattern=process.argv.includes('--mustergeist');
     const until=async(test)=>{for(let i=0;i<150;i++){const v=await state();if(v&&test(v))return v;await sleep(100)}throw Error('state timeout '+JSON.stringify(Object.fromEntries(Object.entries(await state()||{}).filter(([k,v])=>!Array.isArray(v)))))};
     const target=async(name)=>{
@@ -120,6 +120,37 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       }
       throw Error('missing visible target '+name);
     };
+    if(process.argv.includes('--strategie')){
+      await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
+      await geometry('Strategiekarte',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blütenblatt ","Schutzgeist ","Geistmarker ","Wortzeichen "]);
+      await target('08 Held Blau');await until(v=>v.Phase==='Heldenwerkstatt');
+      await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Ausruestung');await snap('S01-ausruestung');await geometry('Ausrüstung');
+      await target('Stiefel kaufen');await until(v=>v.WirtschaftMeldung.includes('brauchst'));
+      await target('Wegekunde üben');await until(v=>v.Phase==='Gans');await snap('S02-wegekunde');await geometry('Wegkunde');
+      await target('Gans Norden');for(let i=0;i<4;i++)await target('Gans Osten');await target('Gans Süden');
+      await target('Gans prüfen');await until(v=>v.Phase==='Ausruestung'&&Number(v.Wegekunde[0])===1);
+      await target('Ausrüstung zurück');await target('Heldenwerkstatt zurück');await until(v=>v.Phase==='Karte');
+      assert.equal(Number((await state()).Funken[0]),2);
+      // Scenario fixture: two neighbouring heroes, enough earned funds and an owned route.
+      await page.evaluate(()=>{
+        const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+        v.Funken.value[0]=6;v.Ort.value=[3,5];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[2]=1;v.Besitz.value[4]=2;
+      });
+      await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
+      await target('08 Held Blau');await target('Heldenwerkstatt Ausrüstung');await target('Stiefel kaufen');await until(v=>Number(v.Stiefel[0])===1&&Number(v.Funken[0])===2);
+      await target('Ausrüstung zurück');await target('Heldenwerkstatt zurück');await until(v=>v.Phase==='Karte');
+      await tapSite(5);await until(v=>v.Phase==='DuellPlan');await snap('S03-duell');await geometry('Duellplan',["08 Held ","Antibald","Duell Rune "]);
+      for(const i of [2,2,3,1,1])await target('Duell Richtung '+i);
+      await target('Duell planen');await until(v=>v.Phase==='DuellUebergabe');await geometry('Duellübergabe');await snap('S04-verdeckt');
+      await target('Duell Übergabe');await until(v=>v.Phase==='DuellPlan'&&Number(v.DuellPlaner)===2);
+      for(const i of [5,5,5,5,5])await target('Duell Richtung '+i);
+      await target('Duell planen');await until(v=>v.Phase==='DuellErgebnis');await snap('S05-duellergebnis');
+      assert.equal(Number((await state()).DuellSieger),1);
+      await target('Duell weiter');await until(v=>['Aufgabe','Gans','Muffins','Logik','Reparatur'].includes(v.Phase));
+      assert.equal(Number((await state()).Besitz[4]),2,'Duell darf Stätte nicht direkt erobern');
+      assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));
+      console.log('PASS actual touch: income, purchase, route practice, private duel and capture separation');return;
+    }
     await tap(158,205);await until(v=>v.Phase==='Gegnerwahl');await target('Gegner leicht');await until(v=>v.Phase==='Karte');
     // Set only the starting scenario; all subsequent interactions are actual touch.
     await page.evaluate(pattern=>{

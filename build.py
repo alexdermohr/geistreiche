@@ -233,9 +233,28 @@ LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerte
     "ReparaturPool":[k for pool in REPAIR_POOLS for k in pool],
     "ReparaturNaechste":[0]*N,
     "LernArt":["logical" if i in LOGICALS else "muffins" if i in (3,PACK_TASK) else "gansenroute" if i==8 else "quiz" for i in range(1,len(TASKS)+1)]})
+# Strategy prototype: one resource, one active item, one tested skill.
+BOOT_PRICE=4
+BOOT_TRAVEL_COST=1
+VARS.update({"WirtschaftsZug":0,"Funkenstand":0,"FunkenEinkommen":0,
+    "StiefelStand":0,"WegeStand":0,"WegeTraining":0,"WirtschaftMeldung":"",
+    "WegeZwischen":0,"WegeA":0,"WegeB":0,"WegeKante":0})
+LISTS.update({"Funken":[0,0],"Stiefel":[0,0],"Wegekunde":[0,0],"Ausgeruestet":[0,0]})
+# A fixed, public 5x3 arena. Plans are private until both are locked.
+DUEL_RUNES=(3,8,13)
+DUEL_CURSES=(2,14)
+DUEL_STEPS=5
+DUEL_BOT_PLANS=((1,4,4,3,3),(4,4,1,3,3),(4,3,4,1,1),(1,4,4,3,5))
+VARS.update({"DuellAktiv":0,"DuellPlaner":1,"DuellAngreifer":0,"DuellSieger":0,
+    "DuellSchritt":0,"DuellSeite":0,"DuellRichtung":5,"DuellFeld":0,"DuellNeu":0,
+    "DuellX":0,"DuellY":0,"DuellBlauPunkte":0,"DuellRotPunkte":0,
+    "DuellBotWahl":0,"DuellRückzug":0,"DuellDistanz":999,"DuellSuche":0,"DuellDistanzKandidat":0})
+LISTS.update({"DuellPlanBlau":[],"DuellPlanRot":[],"DuellOrt":[6,10],"DuellVorschlag":[6,10],
+    "DuellRunen":[0,0,0],"DuellBotPläne":[n for plan in DUEL_BOT_PLANS for n in plan],
+    "Kartendistanzen":[n for i in range(1,N+1) for n in distances(i)]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","held_test","held_stop")}
+MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","held_test","held_stop","gans_bot_wege")}
 SERIAL=0
 class Blocks:
     def __init__(self):self.d={};self.comments={};self.parameters={}
@@ -355,7 +374,7 @@ def entgeistert(b,index):
     # No separate persistent curse flag: a non-castle site owned by Antibald
     # is cursed in solo mode, never merely because a human plays red.
     return b.both(b.eq(b.v("Hotseat"),0),b.both(b.gt(index(),2),b.eq(b.item("Besitz",index()),2)))
-def button(name,label,action,x,y,phases,w=116,h=40,cond=None):
+def button(name,label,action,x,y,phases,w=116,h=40,cond=None,duel=False):
     b=Blocks()
     visible=phase(b,*phases)
     if cond:visible=b.both(visible,cond(b))
@@ -363,7 +382,7 @@ def button(name,label,action,x,y,phases,w=116,h=40,cond=None):
     if name in ("Geist Tanz","Geist Rechnen","Geist Muster weiter"):
         lesson_visible=b.both(phase(b,*phases),cond(b))
         b.recv("geist_uebung",[b.iff(lesson_visible,[b.show()],[b.show(False)])])
-    clickable=b.both(phase(b,*phases),ishuman(b))
+    clickable=b.both(phase(b,*phases),b.either(b.eq(b.v("Hotseat"),1),b.eq(b.v("DuellPlaner"),1)) if duel else ishuman(b))
     if cond:clickable=b.both(clickable,cond(b))
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),clickable),[b.set("Klick",action)])],y=160)
     primary=name in ("Herausforderung beginnen","Nächster Zug","Muffin prüfen","Gans prüfen","Wort prüfen","Übergabe")
@@ -392,11 +411,11 @@ def site_sprite(index,node):
     label,x,y,kind=node
     cs=[]
     for owner,color in enumerate((GOLD,BLUE,RED)):
-        for reach in (0,1):
+        for reach in (0,1,2):
             # Neutral sites are actual landmarks, not a row of identical tokens.
             body=""
             if reach:
-                body+=path("M5 26Q3 15 13 10Q19 3 34 7Q48 5 51 20L47 30H8Z","#f6e5a5","#fff7d4",2)
+                body+=path("M5 26Q3 15 13 10Q19 3 34 7Q48 5 51 20L47 30H8Z","#a7dce5" if reach==2 else "#f6e5a5","#e7fcff" if reach==2 else "#fff7d4",2)
             else:
                 body+='<ellipse cx="28" cy="27" rx="18" ry="5" fill="#546746" fill-opacity=".22"/>'
             body+=f'<g transform="translate(10 2) scale(.53)">{landmark(label,kind,color,building)}</g>'
@@ -416,8 +435,8 @@ def site_sprite(index,node):
     b.recv("render",[b.iff(phase(b,"Karte","Reise","GeistPlatz"),[
         b.iff(b.either(
             b.both(phase(b,"GeistPlatz"),b.both(b.gt(index,2),b.both(b.eq(b.item("Besitz",index),b.v("Spieler")),b.eq(b.item("GeistArtAmOrt",index),0)))),
-            b.both(phase(b,"Karte","Reise"),b.both(b.both(b.eq(b.item("Eltern",index),b.v("Startort")),b.neg(b.eq(index,b.v("Startort")))),b.either(b.eq(b.v("Schulmission"),0),b.either(b.gt(index,2),b.eq(b.item("Besitz",index),b.v("Spieler"))))))),
-              [b.iff(entgeistert(b,lambda:index),[b.costume("2_1E")],[b.costume(b.join(b.item("Besitz",index),"_1"))])],
+            b.both(phase(b,"Karte","Reise"),b.both(b.both(b.gt(b.item("Eltern",index),0),b.neg(b.eq(index,b.v("Startort")))),b.either(b.eq(b.v("Schulmission"),0),b.either(b.gt(index,2),b.eq(b.item("Besitz",index),b.v("Spieler"))))))),
+              [b.iff(entgeistert(b,lambda:index),[b.costume("2_1E")],[b.iff(b.both(phase(b,"Karte","Reise"),b.neg(b.eq(b.item("Eltern",index),b.v("Startort")))),[b.costume(b.join(b.item("Besitz",index),"_2"))],[b.costume(b.join(b.item("Besitz",index),"_1"))])])],
               [b.iff(entgeistert(b,lambda:index),[b.costume("2_0E")],[b.costume(b.join(b.item("Besitz",index),"_0"))])]),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),b.both(phase(b,"Karte","GeistPlatz"),ishuman(b))),[b.set("Klick",100+index)])],y=180)
     return sprite("Ort "+str(index)+" "+label,b,cs,x,y,layer=10)
@@ -565,6 +584,11 @@ def spirit_choice(i):
     b.recv("render",[b.iff(b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b)),[b.costume(b.join("Z",b.v("GeistWahl"+str(i)))),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b)),[b.set("Klick",85+i)])],y=180)
     return sprite("Geist Antwort "+str(i),b,[costume("Z"+str(z),114,86,rect(1,1,112,84,PAPER,10,INK,2)+text(57,55,str(z),32,INK,700)) for z in range(1,84)],-136+(i-1)*136,-14,layer=36)
+def arena_x(q,index):
+    return q.plus(-128,q.times(q.rep("operator_mod",NUM1=q.minus(index,1),NUM2=5),64))
+def arena_y(q,index):
+    row=("rep",q.new("operator_mathop",{"NUM":q.div(q.minus(index,1),5)},{"OPERATOR":["floor",None]}))
+    return q.minus(45,q.times(row,51))
 def hero(side, bot=False):
     """The editable human target itself appears on the map and in the workshop."""
     b=Blocks()
@@ -605,11 +629,15 @@ def hero(side, bot=False):
         b.hat("event_whenthisspriteclicked",[b.iff(b.both(active(),b.eq(b.v("Klick"),0)),[
             b.iff(phase(b,"Karte"),[b.set("Klick",141)],[b.iff(phase(b,"Heldenwerkstatt"),[b.set("Klick",142)])])])],y=400)
     shown=b.both(role(),phase(b,"Karte","Reise"))
+    def arena():
+        return b.both(role(),phase(b,"DuellPlan","DuellAuflösung","DuellErgebnis"))
+    def arena_view():
+        return [size(64),b.go(arena_x(b,b.item("DuellOrt",side)),arena_y(b,b.item("DuellOrt",side))),b.show()]
     if bot:
-        b.recv("render",[b.iff(shown,map_view(),[b.show(False)])])
+        b.recv("render",[b.iff(shown,map_view(),[b.iff(arena(),arena_view(),[b.show(False)])])])
     else:
         b.recv("render",[b.say(""),b.iff(shown,map_view(),[
-            b.iff(b.both(phase(b,"Heldenwerkstatt"),active()),[size(180),b.go(-106,-6),b.show()],[b.show(False)])])])
+            b.iff(arena(),arena_view(),[b.iff(b.both(phase(b,"Heldenwerkstatt"),active()),[size(180),b.go(-106,-6),b.show()],[b.show(False)])])])])
     b.recv("reise",[b.iff(active(),[
         b.set("RouteIndex",b.length("Route")),b.until(b.lt(b.v("RouteIndex"),1),[
             b.glide(b.plus(b.item("X",b.item("Route",b.v("RouteIndex"))),-19 if side==1 else 19),b.plus(b.item("Y",b.item("Route",b.v("RouteIndex"))),14)),
@@ -822,6 +850,9 @@ def goose():
     b.procedure("Antibalds Gansenroute",[b.call(n) for n in ("nach Norden","nach Osten","nach Süden","nach Osten","nach Osten","nach Osten")],360,40)
     b.recv("gans_programm",[b.iff(phase(b,"Gans"),[
         b.iff(entgeistert(b,lambda:b.v("Ziel")),[b.call("Antibalds Gansenroute")],[b.call("Meine Gansenroute")])])],y=790)
+    # Antibald takes the public route test independently of edited human code.
+    b.recv("gans_bot_wege",[b.iff(b.both(b.eq(b.v("Hotseat"),0),b.both(b.eq(b.v("Spieler"),2),b.gt(b.v("GegnerAnzeige"),0))),
+        [b.call(n) for n in ("nach Norden","nach Osten","nach Osten","nach Osten","nach Osten","nach Süden")])],y=960)
     body=circle(20,25,15,"#fdf7df",INK,1.5)+path("M12 28Q24 35 31 24","none","#c4c6b5",2)+path("M26 26Q25 13 30 10L32 16","#fdf7df",INK,2)+circle(31,9,7,"#fdf7df",INK)+circle(33,8,1.5,INK)+path("M37 9L46 13L37 15Z","#e5a84b",INK)
     s=sprite("Paketgans – programmiere mich",b,[costume("Gans",48,44,body)],layer=42)
     s["size"]=85
@@ -834,11 +865,43 @@ def panel(title,subtitle=""):
     step=min(19,60/max(1,len(rows)-1))
     size=min(15,step/.95,422/max(1,max(len(row)*.56 for row in rows)))
     return rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,51,title,min(24,280/max(1,len(title)*.55)),INK,700)+"".join(text(240,78+i*step,row,size,INK) for i,row in enumerate(rows))
+def funken_display():
+    # Three native digit sprites keep the asset count bounded.
+    result=[]
+    for i,place in enumerate((100,10,1)):
+        q=Blocks()
+        digit=q.rep("operator_mod",NUM1=("rep",q.new("operator_mathop",{"NUM":q.div(q.v("Funkenstand"),place)},{"OPERATOR":["floor",None]})),NUM2=10)
+        visible=q.both(phase(q,"Karte","Reise","Ausruestung"),q.eq(q.v("Schulmission"),0))
+        q.recv("render",[q.iff(visible,[q.costume(q.join("V",digit)),q.iff(phase(q,"Ausruestung"),[q.go(25+i*14,49)],[q.go(5+i*12,167)]),q.show()],[q.show(False)])])
+        result.append(sprite("Funkenziffer "+str(i),q,[costume("V"+str(n),14,20,text(7,15,str(n),14,"#fff4cd",700)) for n in range(10)],layer=68))
+    q=Blocks()
+    q.recv("render",[q.iff(q.both(phase(q,"Karte","Reise","Ausruestung"),q.eq(q.v("Schulmission"),0)),[q.iff(phase(q,"Ausruestung"),[q.go(-29,49)],[q.go(-31,167)]),q.show()],[q.show(False)])])
+    result.append(sprite("Funkenzeichen",q,[costume("Funken",58,22,rect(1,1,56,20,"#294b40",4)+path("M10 3L13 8L19 11L13 14L10 19L7 14L1 11L7 8Z","#e8ca6c",INK,.7)+text(39,15,"Funken",10,"#fff4cd",700))],layer=67))
+    return result
+def arena_backdrop(title,subtitle):
+    return panel(title,subtitle)+"".join(
+        rect(82+64*((i-1)%5),110+51*((i-1)//5),60,47,
+             "#957487" if i in DUEL_CURSES else "#d2ddba",5,INK,.7)+
+        (text(112+64*((i-1)%5),139+51*((i-1)//5),"×",25,"#fff4cd",700) if i in DUEL_CURSES else "")
+        for i in range(1,16))
+def arena_rune(slot,cell):
+    q=Blocks()
+    q.recv("render",[q.iff(phase(q,"DuellPlan","DuellAuflösung","DuellErgebnis"),
+        [q.costume(q.join("V",q.item("DuellRunen",slot))),q.show()],[q.show(False)])])
+    cs=[costume("V"+str(owner),36,36,path("M18 1L35 18L18 35L1 18Z",color,INK,2)+text(18,23,"✦" if owner==0 else "✓",14,INK,700)) for owner,color in enumerate((GOLD,BLUE,RED))]
+    return sprite("Duellrune "+str(slot),q,cs,-128+64*((cell-1)%5),45-51*((cell-1)//5),layer=31)
+def arena_plan_slot(slot):
+    q=Blocks()
+    q.recv("render",[q.iff(phase(q,"DuellPlan"),[
+        q.iff(q.eq(q.v("DuellPlaner"),1),[q.costume(q.join("V",q.item("DuellPlanBlau",slot)))],[q.costume(q.join("V",q.item("DuellPlanRot",slot)))]),
+        q.show()],[q.show(False)])])
+    cs=[costume("V"+str(i) if i else "V",44,27,rect(1,1,42,25,PAPER,5,INK,.7)+text(22,18,s,15,INK,700)) for i,s in enumerate(("·","↑","→","↓","←","–"))]
+    return sprite("Duellbefehl "+str(slot),q,cs,-110+(slot-1)*55,-103,layer=65)
 def terrain():
     s=landscape(NODES,EDGES)
     s+=rect(0,308,480,52,"#294b40")+rect(0,308,480,22,"#e8dcb0")
     s+=text(7,323,"Wort:",11,INK,700,"start")
-    s+=rect(0,0,480,25,"#294b40")+text(229,17,"GEISTREICHE",11,"#fbefc6",700)
+    s+=rect(0,0,480,25,"#294b40")
     return s
 BACKS=[
  backdrop("Modus",panel("Geistreiche – wider die Entgeisterung","Antibald der Drölfte hält sich für drölfmal wichtiger.|Erobere Stätten, erschaffe Schutzgeister|und begeistere die Welt wieder.")),
@@ -862,7 +925,15 @@ BACKS=[
  *[backdrop("Heldenwerkstatt "+color,panel("Heldenwerkstatt","Wähle 08 Held "+color+" in der Figurenliste.|Kostüme zeichnen · Code: Mein Held · Testen")+
      rect(43,117,166,124,"#e8d9af",14,INK)+text(310,139,"Dein eigener Held",18,INK,700)+
      lines(310,165,"Zeichne ein Kostüm.|Ändere den Spruch.|Was passiert beim Test?",14,21)+
-     text(240,270,"Dein Kostüm reist mit dir auf der Karte.",14,INK,700)) for color in ("Blau","Rot")],
+     text(240,258,"Dein Kostüm reist mit dir.",12,INK,700)) for color in ("Blau","Rot")],
+ backdrop("Ausruestung",panel("Ausrüstung & Wegekunde","Gansenstiefel: 4 Funken. Wegekunde: kostenlos.|Blaue Ziele: zwei eigene Wege für 1 Funken.")+rect(164,117,152,34,"#294b40",8)),
+ backdrop("DuellPlan",arena_backdrop("Bann-Duell","Plane bis zu 5 Schritte. Goldene Runen sammeln.|Lila Flüche und Kollisionen stoppen den Schritt.")),
+ backdrop("DuellAuflösung",arena_backdrop("Die Zauber wirken","Beide Routen werden gleichzeitig ausgeführt.")),
+ backdrop("DuellErgebnis",arena_backdrop("Das Duell ist entschieden","Mehr Runen gewinnen. Bei Gleichstand hält der Verteidiger.")),
+ backdrop("DuellUebergabe",panel("Verdeckte Planung","Gib das Gerät an den anderen Spieler.|Die erste Route bleibt verborgen.")),
+ backdrop("Gans Übung",panel("Wegekunde lernen","Führe die Gans um den Felsen zum Ziel.|Im Editor: Paketgans – programmiere mich.")+
+      "".join(rect(51+x*58,114+y*45,57,44,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))+
+      path("M170 200L184 168L204 165L224 200Z","#929487",INK,2)+text(196,195,"X",15,"white",700)+path("M300 198V163L330 173L300 184Z","#e6be58",INK,2)+text(312,195,"Ziel",13,INK,700)),
  backdrop("Schmiede",panel("Geistschmiede","Tippe auf deinen Geist: Was passiert?|Wähle Üben oder einen Geisttyp.")+
     rect(53,232,374,34,"#e8d9af",8,INK)+text(240,253,"Antippen → Hallo sagen",16,INK,700)),
  backdrop("SchmiedeHallo",panel("1 · Begrüßen","Figur 01 Hallo deiner Farbe wählen.|Oben links: Begrüßen.")+
@@ -985,9 +1056,37 @@ def scores():
     return [setv("Blau",0),setv("Rot",0),setv("I",3),b.repeat(N-2,[
         b.iff(b.eq(item("Besitz",v("I")),1),[b.change("Blau",1)]),
         b.iff(b.eq(item("Besitz",v("I")),2),[b.change("Rot",1)]),b.change("I",1)])]
+@native_routine("Wirtschaft anzeigen")
+def economy_display():
+    return [setv("Funkenstand",item("Funken",v("Spieler"))),
+        setv("StiefelStand",b.plus(item("Stiefel",v("Spieler")),item("Ausgeruestet",v("Spieler")))),
+        setv("WegeStand",item("Wegekunde",v("Spieler")))]
+@native_routine("Zugeinkommen buchen")
+def income():
+    # Same turn id is never paid twice, even on workshop return or map redraw.
+    return [b.iff(b.both(eq("Schulmission",0),b.neg(eq("WirtschaftsZug",v("Zug")))),[
+        setv("FunkenEinkommen",2),
+        b.iff(eq("Spieler",1),[setv("FunkenEinkommen",b.plus(2,b.rep("operator_round",NUM=b.div(v("Blau"),2))))],
+            [setv("FunkenEinkommen",b.plus(2,b.rep("operator_round",NUM=b.div(v("Rot"),2))))]),
+        b.replace("Funken",v("Spieler"),b.plus(item("Funken",v("Spieler")),v("FunkenEinkommen"))),
+        setv("WirtschaftsZug",v("Zug"))]),*economy_display()]
+def owns_here():
+    return b.eq(item("Besitz",item("Ort",v("Spieler"))),v("Spieler"))
+def boots_ready():
+    return b.both(eq("Schulmission",0),b.both(b.eq(item("Ausgeruestet",v("Spieler")),1),b.both(b.eq(item("Wegekunde",v("Spieler")),1),b.gt(item("Funken",v("Spieler")),BOOT_TRAVEL_COST-1))))
+def purchase_boots():
+    return [b.iff(b.both(owns_here(),b.both(b.eq(item("Stiefel",v("Spieler")),0),b.gt(item("Funken",v("Spieler")),BOOT_PRICE-1))),[
+        b.replace("Funken",v("Spieler"),b.minus(item("Funken",v("Spieler")),BOOT_PRICE)),
+        b.replace("Stiefel",v("Spieler"),1),b.replace("Ausgeruestet",v("Spieler"),1),setv("WirtschaftMeldung","Stiefel gekauft und angelegt.")],
+        [setv("WirtschaftMeldung","Du brauchst 4 Funken und eine eigene Stätte.")]),*economy_display()]
+def open_equipment():
+    return [setv("WirtschaftMeldung",""),*economy_display(),*screen("Ausruestung")]
+def owned_unoccupied(node):
+    return b.both(b.eq(item("Besitz",node()),v("Spieler")),
+                  b.neg(b.eq(node(),item("Ort",b.minus(3,v("Spieler"))))))
 @native_routine("Erreichbare Wege berechnen")
 def paths():
-    # Exactly one edge from the current hero position, independent of ownership.
+    # Ordinary edges are free; equipped and trained boots extend only owned routes.
     return [setv("Startort",item("Ort",v("Spieler"))),setv("I",1),
         b.repeat(N,[b.replace("Eltern",v("I"),0),b.change("I",1)]),
         b.clear("Queue"),b.clear("Route"),setv("J",1),
@@ -996,16 +1095,31 @@ def paths():
                 [b.replace("Eltern",item("KanteB",v("J")),v("Startort"))]),
             b.iff(b.eq(item("KanteB",v("J")),v("Startort")),
                 [b.replace("Eltern",item("KanteA",v("J")),v("Startort"))]),
-            b.change("J",1)])]
+            b.change("J",1)]),
+        b.iff(boots_ready(),[
+            setv("WegeZwischen",1),b.repeat(N,[
+                b.iff(b.both(b.eq(item("Eltern",v("WegeZwischen")),v("Startort")),
+                    owned_unoccupied(lambda:v("WegeZwischen"))),[
+                    setv("WegeKante",1),b.repeat(len(EDGES),[
+                        setv("WegeA",item("KanteA",v("WegeKante"))),
+                        setv("WegeB",item("KanteB",v("WegeKante"))),
+                        b.iff(eq("WegeB",v("WegeZwischen")),[
+                            setv("WegeB",v("WegeA")),setv("WegeA",v("WegeZwischen"))]),
+                        b.iff(b.both(eq("WegeA",v("WegeZwischen")),
+                            b.both(b.neg(eq("WegeB",v("Startort"))),
+                                b.both(b.eq(item("Eltern",v("WegeB")),0),
+                                    owned_unoccupied(lambda:v("WegeB"))))),
+                            [b.replace("Eltern",v("WegeB"),v("WegeZwischen"))]),
+                        b.change("WegeKante",1)])]),b.change("WegeZwischen",1)])])]
 def legal(target):
     # The origin itself is not a destination; school mode protects both castles.
-    return b.both(b.both(b.eq(item("Eltern",target()),v("Startort")),
+    return b.both(b.both(b.gt(item("Eltern",target()),0),
                          b.neg(b.eq(target(),v("Startort")))),
                   b.either(eq("Schulmission",0),b.either(b.gt(target(),2),
                          b.eq(item("Besitz",target()),v("Spieler")))))
 @native_routine("Karte anzeigen")
 def map_screen():
-    return [setv("Klick",0),*scores(),*paths(),setv("Honig",item("Honige",v("Spieler"))),
+    return [setv("Klick",0),*scores(),*income(),*paths(),setv("Honig",item("Honige",v("Spieler"))),
             setv("BlumenNr",item("Blumenwahl",v("Spieler"))),setv("Phase","Karte"),*show("Karte")]
 @native_routine("Muffins vorbereiten")
 def reset_muffins():
@@ -1030,8 +1144,11 @@ def task_scene():
                 setv("Phase","Aufgabe"),*show(b.join("Aufgabe ",v("Aufgabe")))])])])]
 @native_routine("Zur Stätte reisen")
 def travel():
-    # The route contains one and only one node. No implicit traversal of owned sites.
+    # Route stored destination-first for the existing reverse-order glide.
     return [setv("Klick",0),b.clear("Route"),b.add("Route",v("Ziel")),
+        b.iff(b.neg(b.eq(item("Eltern",v("Ziel")),v("Startort"))),[
+            b.add("Route",item("Eltern",v("Ziel"))),
+            b.replace("Funken",v("Spieler"),b.minus(item("Funken",v("Spieler")),BOOT_TRAVEL_COST)),*economy_display()]),
         setv("Phase","Reise"),*show("Karte"),b.send("reise"),setv("Klick",0)]
 @native_routine("Eigene Stätte betreten")
 def move_owned():
@@ -1213,8 +1330,8 @@ def settle_body():
                     [b.iff(entgeistert(b,lambda:v("Ziel")),[setv("WeltWandel","Begeistert")],clear_guard())])],
                 clear_guard()),
             b.replace("Besitz",v("Ziel"),v("Spieler")),b.replace("Ort",v("Spieler"),v("Ziel")),
-            # Capture never teleports the defender: both heroes may occupy the same site
-            # until its next ordinary one-edge move (or the castle victory).
+            # In the main game the encounter duel was resolved before capture.
+            # The simplified school mission retains its original co-location rule.
             b.iff(b.eq(v("Ziel"),v("Andere")),[setv("Sieg",v("Spieler"))])]),
         *scores(),setv("Phase","Feedback"),
         b.iff(eq("Richtig",1),show(b.arg("Erfolgsszene")),show(b.arg("Fehlerszene")))]
@@ -1291,22 +1408,9 @@ def next_turn():
         setv("Klick",0),setv("Spieler",b.minus(3,v("Spieler"))),b.change("Zug",1),setv("Wort",""),setv("Wortmeldung",""),
         b.iff(eq("Spieler",1),[b.change("Runde",1)]),
         b.iff(eq("Hotseat",1),screen("Uebergabe"),map_screen())])]
-def opponent():
-    # Strategy uses graph/ownership only. It never consults Loesung while choosing an answer.
-    return [setv("GegnerAnzeige",1),b.send("render"),b.wait(.55),setv("BesteWahl",0),setv("BesterWert",-1000),setv("I",1),b.repeat(N,[
-        b.iff(legal(lambda:v("I")),[
-            setv("Wert",b.minus(20,b.times(2,item("DistanzBlau",v("I"))))),
-            b.iff(b.eq(item("Besitz",v("I")),0),[b.change("Wert",2)]),
-            b.iff(b.eq(item("Besitz",v("I")),1),[b.change("Wert",3)]),
-            b.iff(b.eq(item("Besitz",v("I")),2),[b.change("Wert",-5)]),
-            b.iff(b.gt(item("GeistArtAmOrt",v("I")),0),[b.change("Wert",-2)]),
-            b.iff(b.eq(v("I"),v("GegnerLetztesZiel")),[b.change("Wert",-4)]),
-            b.iff(b.eq(v("I"),1),[b.change("Wert",30)]),
-            b.iff(b.gt(v("Wert"),v("BesterWert")),[setv("BesteWahl",v("I")),setv("BesterWert",v("Wert"))])]),
-        b.change("I",1)]),
-        b.iff(b.gt(v("BesteWahl"),0),[
-            setv("Ziel",v("BesteWahl")),setv("GegnerLetztesZiel",v("BesteWahl")),
-            b.iff(b.eq(item("Besitz",v("Ziel")),2),[setv("GegnerAnzeige",2),*move_owned()],[
+@native_routine("Antibald führt Zielaktion aus")
+def opponent_attack():
+    return [b.iff(b.eq(item("Besitz",v("Ziel")),2),[setv("GegnerAnzeige",2),*move_owned()],[
             setv("GegnerAnzeige",3),*begin_task(),b.wait(.6),b.iff(p("Logical"),logical_opponent(),[setv("Antwort",b.rand(1,3)),
             setv("GegnerKandidat",""),
             b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
@@ -1324,7 +1428,124 @@ def opponent():
                         *[b.iff(b.eq(v("GeistWahl"+str(i)),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)]])]),
                 *guard_answer(v("Antwort"))]),
             b.iff(eq("Richtig",1),[setv("GegnerAnzeige",4)],[setv("GegnerAnzeige",5)]),
-            setv("Phase","Reise"),*show("Karte"),b.wait(.9),*next_turn()])],
+            setv("Phase","Reise"),*show("Karte"),b.wait(.9),*next_turn()])]
+def encounter():
+    return b.both(eq("Schulmission",0),b.eq(v("Ziel"),item("Ort",b.minus(3,v("Spieler")))))
+@native_routine("Duellschritt berechnen")
+def duel_candidate():
+    # Compute from an immutable start position; invalid steps stay in place.
+    return [setv("DuellX",b.rep("operator_mod",NUM1=b.minus(v("DuellFeld"),1),NUM2=5)),
+        setv("DuellY",("rep",b.new("operator_mathop",{"NUM":b.div(b.minus(v("DuellFeld"),1),5)},{"OPERATOR":["floor",None]}))),
+        b.iff(eq("DuellRichtung",1),[b.change("DuellY",-1)]),
+        b.iff(eq("DuellRichtung",2),[b.change("DuellX",1)]),
+        b.iff(eq("DuellRichtung",3),[b.change("DuellY",1)]),
+        b.iff(eq("DuellRichtung",4),[b.change("DuellX",-1)]),
+        setv("DuellNeu",v("DuellFeld")),
+        b.iff(b.both(b.both(b.gt(v("DuellX"),-1),b.lt(v("DuellX"),5)),b.both(b.gt(v("DuellY"),-1),b.lt(v("DuellY"),3))),[
+            setv("DuellNeu",b.plus(b.plus(b.times(v("DuellY"),5),v("DuellX")),1)),
+            b.iff(b.either(eq("DuellNeu",DUEL_CURSES[0]),eq("DuellNeu",DUEL_CURSES[1])),[setv("DuellNeu",v("DuellFeld"))])])]
+def duel_plan_name(side):
+    return "DuellPlanBlau" if side==1 else "DuellPlanRot"
+@native_routine("Antibald plant unabhängig")
+def duel_bot_plan():
+    # Public arena routes, chosen without inspecting any human command.
+    return [b.clear("DuellPlanRot"),
+        b.iff(eq("GegnerStufe",1),[setv("DuellBotWahl",b.rand(1,len(DUEL_BOT_PLANS)))],
+            [setv("DuellBotWahl",b.rand(1,2))]),
+        setv("DuellSchritt",1),b.repeat(DUEL_STEPS,[
+            b.add("DuellPlanRot",item("DuellBotPläne",b.plus(b.times(b.minus(v("DuellBotWahl"),1),DUEL_STEPS),v("DuellSchritt")))),
+            b.change("DuellSchritt",1)])]
+@native_routine("Begegnungsduell eröffnen")
+def duel_start():
+    return [setv("GegnerAnzeige",0),setv("DuellAktiv",1),setv("DuellAngreifer",v("Spieler")),setv("DuellSieger",0),
+        setv("DuellSchritt",0),setv("DuellBlauPunkte",0),setv("DuellRotPunkte",0),
+        b.clear("DuellPlanBlau"),b.clear("DuellPlanRot"),
+        b.replace("DuellOrt",1,6),b.replace("DuellOrt",2,10),
+        b.replace("DuellVorschlag",1,6),b.replace("DuellVorschlag",2,10),
+        *[b.replace("DuellRunen",i,0) for i in range(1,4)],
+        b.iff(eq("Hotseat",1),[setv("DuellPlaner",v("Spieler"))],[setv("DuellPlaner",1),*duel_bot_plan()]),
+        setv("DuellSchritt",0),*screen("DuellPlan")]
+def duel_edit(direction):
+    return [b.iff(eq("DuellPlaner",1),
+        [b.iff(b.lt(b.length("DuellPlanBlau"),DUEL_STEPS),[b.add("DuellPlanBlau",direction)])],
+        [b.iff(b.lt(b.length("DuellPlanRot"),DUEL_STEPS),[b.add("DuellPlanRot",direction)])]),b.send("render")]
+def duel_undo():
+    return [b.iff(eq("DuellPlaner",1),
+        [b.iff(b.gt(b.length("DuellPlanBlau"),0),[b.new("data_deleteoflist",{"INDEX":b.length("DuellPlanBlau")},{"LIST":["DuellPlanBlau",LID["DuellPlanBlau"]]})])],
+        [b.iff(b.gt(b.length("DuellPlanRot"),0),[b.new("data_deleteoflist",{"INDEX":b.length("DuellPlanRot")},{"LIST":["DuellPlanRot",LID["DuellPlanRot"]]})])]),b.send("render")]
+@native_routine("Runen sichern")
+def duel_collect():
+    return [*[b.iff(b.eq(item("DuellRunen",i),0),[
+        b.iff(b.eq(item("DuellOrt",1),cell),[b.replace("DuellRunen",i,1),b.change("DuellBlauPunkte",1)]),
+        b.iff(b.eq(item("DuellOrt",2),cell),[b.replace("DuellRunen",i,2),b.change("DuellRotPunkte",1)])])
+        for i,cell in enumerate(DUEL_RUNES,1)]]
+@native_routine("Gleichzeitige Duellroute ausführen")
+def duel_resolve():
+    # A proposal phase and a simultaneous commit phase per step.
+    steps=[]
+    for side in (1,2):
+        plan=duel_plan_name(side)
+        steps += [setv("DuellFeld",item("DuellOrt",side)),setv("DuellRichtung",5),
+            b.iff(b.gt(b.length(plan),b.minus(v("DuellSchritt"),1)),[setv("DuellRichtung",item(plan,v("DuellSchritt")))]),
+            *duel_candidate(),b.replace("DuellVorschlag",side,v("DuellNeu"))]
+    steps += [b.iff(b.neg(b.either(b.eq(item("DuellVorschlag",1),item("DuellVorschlag",2)),
+        b.both(b.eq(item("DuellVorschlag",1),item("DuellOrt",2)),b.eq(item("DuellVorschlag",2),item("DuellOrt",1))))),
+        [b.replace("DuellOrt",1,item("DuellVorschlag",1)),b.replace("DuellOrt",2,item("DuellVorschlag",2))]),
+        *duel_collect(),b.send("render"),b.wait(.45),b.change("DuellSchritt",1)]
+    return [*screen("DuellAuflösung"),setv("DuellSchritt",1),b.repeat(DUEL_STEPS,steps),
+        setv("DuellSieger",b.minus(3,v("DuellAngreifer"))),
+        b.iff(b.gt(v("DuellBlauPunkte"),v("DuellRotPunkte")),[setv("DuellSieger",1)]),
+        b.iff(b.gt(v("DuellRotPunkte"),v("DuellBlauPunkte")),[setv("DuellSieger",2)]),
+        *screen("DuellErgebnis")]
+def duel_lock():
+    return [b.iff(b.both(eq("Hotseat",1),eq("DuellPlaner",v("DuellAngreifer"))),
+        [setv("DuellPlaner",b.minus(3,v("DuellPlaner"))),*screen("DuellUebergabe")],duel_resolve())]
+@native_routine("Unterlegenen Held zurückziehen")
+def duel_retreat():
+    # Prefer nearest own site, then neutral, then a non-castle fallback.
+    return [setv("Andere",b.minus(3,v("Spieler"))),setv("DuellRückzug",0),setv("DuellDistanz",999),setv("DuellSuche",1),
+        b.repeat(N,[
+            b.iff(b.both(b.neg(eq("DuellSuche",v("Ziel"))),b.both(b.neg(eq("DuellSuche",item("Ort",v("Spieler")))),
+                b.either(b.gt(v("DuellSuche"),2),eq("DuellSuche",v("Andere"))))),[
+                setv("DuellDistanzKandidat",item("Kartendistanzen",b.plus(b.times(b.minus(v("Ziel"),1),N),v("DuellSuche")))),
+                b.iff(b.neg(b.eq(item("Besitz",v("DuellSuche")),v("Andere"))),[
+                    b.change("DuellDistanzKandidat",100),
+                    b.iff(b.neg(b.eq(item("Besitz",v("DuellSuche")),0)),[b.change("DuellDistanzKandidat",100)])]),
+                b.iff(b.lt(v("DuellDistanzKandidat"),v("DuellDistanz")),[
+                    setv("DuellDistanz",v("DuellDistanzKandidat")),setv("DuellRückzug",v("DuellSuche"))])]),b.change("DuellSuche",1)]),
+        b.iff(b.gt(v("DuellRückzug"),0),[b.replace("Ort",v("Andere"),v("DuellRückzug"))])]
+@native_routine("Duell abschließen")
+def duel_finish():
+    return [setv("DuellAktiv",0),
+        b.iff(eq("DuellSieger",v("Spieler")),[
+            *duel_retreat(),
+            b.iff(ishuman(b),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),begin_task())],opponent_attack())],
+            next_turn())]
+@native_routine("Antibald bereitet Ausrüstung vor")
+def bot_prepare():
+    return [b.iff(b.both(eq("Schulmission",0),b.both(b.gt(v("GegnerStufe"),1),
+        b.both(b.gt(v("Rot"),1),b.both(owns_here(),b.gt(item("Funken",2),BOOT_PRICE-1))))),[
+        b.iff(b.eq(item("Stiefel",2),0),purchase_boots()),
+        b.iff(b.eq(item("Wegekunde",2),0),[
+            *reset_goose(),b.send("gans_bot_wege"),
+            b.iff(goose_ok(),[b.replace("Wegekunde",2,1)])]),
+        *economy_display(),*paths()])]
+def opponent():
+    # Strategy uses graph/ownership only. It never consults Loesung while choosing an answer.
+    return [setv("GegnerAnzeige",1),b.send("render"),b.wait(.55),*bot_prepare(),setv("BesteWahl",0),setv("BesterWert",-1000),setv("I",1),b.repeat(N,[
+        b.iff(legal(lambda:v("I")),[
+            setv("Wert",b.minus(20,b.times(2,item("DistanzBlau",v("I"))))),
+            b.iff(b.eq(item("Besitz",v("I")),0),[b.change("Wert",2)]),
+            b.iff(b.eq(item("Besitz",v("I")),1),[b.change("Wert",3)]),
+            b.iff(b.eq(item("Besitz",v("I")),2),[b.change("Wert",-5)]),
+            b.iff(b.gt(item("GeistArtAmOrt",v("I")),0),[b.change("Wert",-2)]),
+            b.iff(b.eq(v("I"),v("GegnerLetztesZiel")),[b.change("Wert",-4)]),
+            b.iff(b.eq(v("I"),1),[b.change("Wert",30)]),
+            b.iff(b.gt(v("Wert"),v("BesterWert")),[setv("BesteWahl",v("I")),setv("BesterWert",v("Wert"))])]),
+        b.change("I",1)]),
+        b.iff(b.gt(v("BesteWahl"),0),[
+            setv("Ziel",v("BesteWahl")),setv("GegnerLetztesZiel",v("BesteWahl")),
+            b.iff(encounter(),duel_start(),opponent_attack())],
             [setv("GegnerAnzeige",7),b.send("render"),b.wait(.9),*next_turn()])]
 @native_routine("Buchstabiene öffnen")
 def open_flower():
@@ -1403,9 +1624,14 @@ when(b.both(eq("Aktion",75),p("Gans")),[*reset_goose(),b.send("render")])
 when(b.both(eq("Aktion",76),p("Gans")),[*reset_goose(),b.send("render"),b.send("gans_programm")])
 def goose_ok():return b.both(b.both(eq("GansX",4),eq("GansY",1)),eq("GansFehler",0))
 when(b.both(eq("Aktion",77),p("Gans")),[
-    b.iff(goose_ok(),answer(goose_ok(),"Gans"),[
-        *learning_check(False),setv("GansMeldung","Die Gans ist noch nicht am Ziel.")])])
-when(b.both(eq("Aktion",78),p("Muffins","Gans")),[b.iff(eq("Phase","Muffins"),answer(b.eq(1,0),"Muffins",record=False),answer(b.eq(1,0),"Gans",record=False))])
+    b.iff(eq("WegeTraining",1),[
+        b.iff(goose_ok(),[b.replace("Wegekunde",v("Spieler"),1),setv("WegeTraining",0),*open_equipment(),setv("WirtschaftMeldung","Wegekunde gelernt!"),b.send("render")],
+            [setv("GansMeldung","Die Gans ist noch nicht am Ziel.")])],
+        [b.iff(goose_ok(),answer(goose_ok(),"Gans"),[
+            *learning_check(False),setv("GansMeldung","Die Gans ist noch nicht am Ziel.")])])])
+when(b.both(eq("Aktion",78),p("Muffins","Gans")),[
+    b.iff(eq("WegeTraining",1),[setv("WegeTraining",0),*open_equipment()],
+        [b.iff(eq("Phase","Muffins"),answer(b.eq(1,0),"Muffins",record=False),answer(b.eq(1,0),"Gans",record=False))])])
 group("06 Logicals und Antworten")
 for i in range(1,5):
     when(b.both(eq("Aktion",200+i),b.both(p("Logical"),ishuman(b))),logical_select(i))
@@ -1448,6 +1674,23 @@ when(b.both(eq("Aktion",141),b.both(p("Karte","Schmiede"),ishuman(b))),[
     b.iff(eq("Spieler",1),screen("Heldenwerkstatt","Heldenwerkstatt Blau"),screen("Heldenwerkstatt","Heldenwerkstatt Rot"))])
 when(b.both(eq("Aktion",142),b.both(p("Heldenwerkstatt"),ishuman(b))),[b.send("held_test",wait=False)])
 when(b.both(eq("Aktion",143),b.both(p("Heldenwerkstatt"),ishuman(b))),[b.send("held_stop"),*map_screen()])
+when(b.both(eq("Aktion",144),b.both(p("Heldenwerkstatt"),eq("Schulmission",0))),[b.send("held_stop"),*open_equipment()])
+when(b.both(eq("Aktion",145),b.both(p("Ausruestung"),eq("Schulmission",0))),[*purchase_boots(),b.send("render")])
+when(b.both(eq("Aktion",146),b.both(p("Ausruestung"),eq("Schulmission",0))),[
+    b.iff(b.both(owns_here(),b.eq(item("Stiefel",v("Spieler")),1)),[
+        b.replace("Ausgeruestet",v("Spieler"),b.minus(1,item("Ausgeruestet",v("Spieler")))),setv("WirtschaftMeldung","Ausrüstung gewechselt.")],
+        [setv("WirtschaftMeldung","Wechsel nur auf eigenen Stätten.")]),*economy_display(),b.send("render")])
+when(b.both(eq("Aktion",147),b.both(p("Ausruestung"),eq("Schulmission",0))),[
+    setv("WegeTraining",1),setv("Ziel",0),setv("Aufgabe",8),setv("Hinweis",""),*reset_goose(),*screen("Gans","Gans Übung")])
+when(b.both(eq("Aktion",148),p("Ausruestung")),[
+    b.iff(eq("Spieler",1),screen("Heldenwerkstatt","Heldenwerkstatt Blau"),screen("Heldenwerkstatt","Heldenwerkstatt Rot"))])
+group("08c Begegnungsduelle")
+for direction in range(1,6):
+    when(b.both(eq("Aktion",220+direction),p("DuellPlan")),duel_edit(direction))
+when(b.both(eq("Aktion",226),p("DuellPlan")),duel_undo())
+when(b.both(eq("Aktion",227),p("DuellPlan")),duel_lock())
+when(b.both(eq("Aktion",228),p("DuellUebergabe")),screen("DuellPlan"))
+when(b.both(eq("Aktion",229),p("DuellErgebnis")),duel_finish())
 group("09 Ungeist reparieren")
 for i in (1,2):
     when(b.both(eq("Aktion",132+i),b.both(p("Ungeist"),ishuman(b))),[setv("UngeistWahl",i),*repair_run(),b.send("render")])
@@ -1466,7 +1709,7 @@ def clicked_site():return b.minus(v("Aktion"),100)
 def site_click():return b.both(b.gt(v("Aktion"),100),b.lt(v("Aktion"),101+N))
 when(b.both(site_click(),b.both(p("GeistPlatz"),ishuman(b))),place_guard(clicked_site))
 when(b.both(site_click(),b.both(p("Karte"),ishuman(b))),[
-    b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),[b.iff(entgeistert(b,clicked_site),screen("Brief",scene=b.join("Brief R ",item("ReparaturAufgabe",v("Ziel")))),screen("Brief",scene=b.join("Brief ",v("Ziel"))))])])])
+    b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),b.iff(encounter(),duel_start(),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),[b.iff(entgeistert(b,clicked_site),screen("Brief",scene=b.join("Brief R ",item("ReparaturAufgabe",v("Ziel")))),screen("Brief",scene=b.join("Brief ",v("Ziel"))))])])])])
 action_groups[-1][1].extend(actions); actions.clear()
 # Variables remain fully editable in Scratch, but developer monitors never cover the game.
 b.recv("render",[*[b.monitor(n,False) for n in ("Runde","Spieler","Blau","Rot","Sieg","Wort","Wortmeldung","Honig","Hinweis","Ziel","MuffinVorrat","GansMeldung","GeistFrage","GeistMeldung")]])
@@ -1475,7 +1718,7 @@ def reset_list(name):
     if values and all(value==values[0] for value in values):
         return [b.clear(name),b.repeat(len(values),[b.add(name,values[0])])]
     return [b.clear(name),*[b.add(name,value) for value in values]]
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste") for x in reset_list(name)],*screen("Modus")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Funken","Stiefel","Wegekunde","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen") for x in reset_list(name)],*screen("Modus")]
 stage_sections=[]
 stage_sections.append(b.procedure("Spiel vorbereiten",init,24,24))
 stage_sections.append(b.procedure("Antibald spielt",opponent(),24,24))
@@ -1564,6 +1807,16 @@ targets += [
  button("Heldenwerkstatt öffnen","Held gestalten",141,118,-12,["Schmiede"],154,36,ishuman),
  button("Heldenwerkstatt testen","Testen",142,111,-50,["Heldenwerkstatt"],140,34,ishuman),
  button("Heldenwerkstatt zurück","Zur Karte",143,0,-150,["Heldenwerkstatt"],150,36,ishuman),
+ button("Heldenwerkstatt Ausrüstung","Ausrüstung",144,110,-109,["Heldenwerkstatt"],148,32,lambda q:q.eq(q.v("Schulmission"),0)),
+ button("Stiefel kaufen","Kaufen (4)",145,-112,-38,["Ausruestung"],150,36,lambda q:q.eq(q.v("StiefelStand"),0)),
+ button("Stiefel wechseln","An-/Ablegen",146,-112,-38,["Ausruestung"],150,36,lambda q:q.gt(q.v("StiefelStand"),0)),
+ button("Wegekunde üben","Weg üben",147,112,-38,["Ausruestung"],150,36),
+ button("Ausrüstung zurück","Zum Helden",148,0,-150,["Ausruestung"],150,36),
+ *[button("Duell Richtung "+str(i),label,220+i,-196+(i-1)*55,-146,["DuellPlan"],49,32,duel=True) for i,label in enumerate(("↑","→","↓","←","Warten"),1)],
+ button("Duell löschen","←",226,78,-146,["DuellPlan"],42,32,duel=True),
+ button("Duell planen","Fertig",227,166,-146,["DuellPlan"],120,32,duel=True),
+ button("Duell Übergabe","Bereit",228,0,-105,["DuellUebergabe"],140,40,duel=True),
+ button("Duell weiter","Weiter",229,0,-150,["DuellErgebnis"],150,36,duel=True),
  button("Zur Werkstatt","Werkstatt",137,-162,-150,["SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeMuster","SchmiedeText","GeistTextProbe","GeistProbe"],120,30,ishuman),
  button("Geist Platz zurück","Zur Karte",80,-162,-164,["GeistPlatz"],120,30,ishuman),
  button("Schmiede weiter","Rechnen schnell",81,150,-150,["Schmiede"],130,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
@@ -1613,9 +1866,9 @@ targets += [
  button("Gans Programm","Programm",76,162,17,["Gans"],95,32),
  button("Gans prüfen","Prüfen",77,162,-21,["Gans"],90,32),
  button("Gans aufgeben","Aufgeben",78,-181,137,["Gans"],84,32),
- button("Gans Blume","Blume",8,162,-135,["Gans"],96,32),
- button("Gans Tipp","Honig-Tipp",17,162,-98,["Gans"],96,30,lambda q:q.neg(entgeistert(q,lambda:q.v("Ziel")))),
- button("Gans Reparatur Tipp","Tipp (gratis)",17,162,-98,["Gans"],96,30,lambda q:entgeistert(q,lambda:q.v("Ziel")))]
+ button("Gans Blume","Blume",8,162,-135,["Gans"],96,32,lambda q:q.eq(q.v("WegeTraining"),0)),
+ button("Gans Tipp","Honig-Tipp",17,162,-98,["Gans"],96,30,lambda q:q.both(q.eq(q.v("WegeTraining"),0),q.neg(entgeistert(q,lambda:q.v("Ziel"))))),
+ button("Gans Reparatur Tipp","Tipp (gratis)",17,162,-98,["Gans"],96,30,lambda q:q.both(q.eq(q.v("WegeTraining"),0),entgeistert(q,lambda:q.v("Ziel"))))]
 targets += [basket(i) for i in range(1,4)]
 targets += [button("Korb minus "+str(i),"−",63+i,-136+(i-1)*136-30,-59,["Muffins"],48,30) for i in range(1,4)]
 targets += [button("Korb plus "+str(i),"+",60+i,-136+(i-1)*136+30,-59,["Muffins"],48,30) for i in range(1,4)]
@@ -1634,8 +1887,18 @@ targets += [
     lambda n:("Antibald ist am Zug","Antibald zieht","Antibald greift an",
               "Ort erobert","Angriff abgewehrt","Stätte erreicht","Kein Zug möglich")[n-1],
     when=lambda q:q.gt(q.v("GegnerAnzeige"),0)),
- hud_display("Rundenanzeige","Runde",range(1,17),["Karte","Reise"],-198,167,76,22,lambda n:"Runde "+str(n)),
- hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-106,167,96,22,lambda n:"Blau: 1 Feld" if n==1 else "Rot: 1 Feld"),
+ hud_display("Rundenanzeige","Runde",range(1,33),["Karte","Reise"],-198,167,76,22,lambda n:"Runde "+str(n)),
+  *funken_display(),
+  *[arena_rune(i,cell) for i,cell in enumerate(DUEL_RUNES,1)],
+  *[arena_plan_slot(i) for i in range(1,DUEL_STEPS+1)],
+  hud_display("Duell Planer","DuellPlaner",[1,2],["DuellPlan","DuellUebergabe"],176,-103,84,25,lambda n:"Blau plant" if n==1 else "Rot plant"),
+  hud_display("Duell Punkte Blau","DuellBlauPunkte",range(4),["DuellAuflösung","DuellErgebnis"],-153,-105,110,28,lambda n:"Blau: "+str(n)),
+  hud_display("Duell Punkte Rot","DuellRotPunkte",range(4),["DuellAuflösung","DuellErgebnis"],153,-105,110,28,lambda n:"Rot: "+str(n)),
+  hud_display("Duell Gewinner","DuellSieger",[1,2],["DuellErgebnis"],0,-105,182,28,lambda n:("Blau" if n==1 else "Rot")+" gewinnt"),
+  hud_display("Stiefelstatus","StiefelStand",range(3),["Ausruestung"],-112,3,200,40,lambda n:["Gansenstiefel|Noch nicht gekauft","Gansenstiefel|Im Gepäck","Gansenstiefel|Angelegt"][n]),
+  hud_display("Wegekundestatus","WegeStand",range(2),["Ausruestung"],112,3,200,40,lambda n:"Wegekunde|"+("Gelernt" if n else "Noch nicht gelernt")),
+  hud_display("Wirtschaft Rückmeldung","WirtschaftMeldung",["","Stiefel gekauft und angelegt.","Du brauchst 4 Funken und eine eigene Stätte.","Ausrüstung gewechselt.","Wechsel nur auf eigenen Stätten.","Wegekunde gelernt!"],["Ausruestung"],0,-94,410,40),
+ hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-106,167,96,22,lambda n:"Blau am Zug" if n==1 else "Rot am Zug"),
  hud_display("Reiseanzeige","Spieler",[1,2],["Reise"],-106,167,96,22,lambda n:"Blau zieht" if n==1 else "Rot zieht"),
  hud_display("Blauer Besitz","Blau",range(N-1),["Karte","Reise"],69,167,64,22,lambda n:"Blau "+str(n)),
  hud_display("Roter Besitz","Rot",range(N-1),["Karte","Reise"],139,167,64,22,lambda n:"Rot "+str(n)),
