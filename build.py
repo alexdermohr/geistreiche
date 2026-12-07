@@ -71,6 +71,8 @@ NODES=[
 ]
 EDGES=[(1, 3), (1, 4), (3, 5), (4, 6), (2, 9), (7, 9), (2, 10), (8, 10), (3, 11), (12, 13), (13, 14), (7, 15), (14, 15), (9, 16), (15, 16), (5, 17), (13, 17), (7, 18), (1, 19), (5, 19), (6, 19), (17, 20), (18, 21), (2, 22), (7, 22), (8, 22), (20, 23), (8, 24), (21, 24), (4, 25), (6, 26), (23, 27), (26, 27), (24, 28), (27, 28), (28, 29), (10, 30), (29, 30)]
 assert len(NODES)==30 and len(EDGES)==38
+TRAVEL_STATIONS=tuple(i for i,node in enumerate(NODES,1) if node[0] in ('Runenwerk','Gansenpost'))
+assert len(TRAVEL_STATIONS)==2
 N=len(NODES)
 assert len({(x,y) for _,x,y,_ in NODES})==N
 def distances(start):
@@ -187,10 +189,23 @@ for site,(name,*_) in enumerate(NODES,1):
     REPAIR_DAMAGE[name]=damage
     assert len(set(task[1]))==3 and 1<=task[2]<=3
     TASKS.append(task);REPAIR_TASKS[site]=len(TASKS)
+from korrumpierung import REPAIR_LOGICALS, add_quizzes, pack_pools
+REPAIR_QUIZ_IDS=add_quizzes(TASKS,question)
+PACK_TASK=REPAIR_QUIZ_IDS[3]
 from logicals import append_tasks as append_logicals, native_condition
 LOGICALS=append_logicals(TASKS, TASK_POOLS, question)
 REPAIR_TASKS.update({3:3,8:8,5:next(t for t in TASK_POOLS[4] if t in LOGICALS)})
 assert set(REPAIR_TASKS)==set(range(3,N+1))
+# Keep all Logical task IDs contiguous at the end of TASKS for the test harness.
+REPAIR_CARD_POOLS=[[] for _ in NODES]
+REPAIR_CARD_TASKS=append_logicals(TASKS,REPAIR_CARD_POOLS,question,puzzles=REPAIR_LOGICALS)
+LOGICALS.update(REPAIR_CARD_TASKS)
+REPAIR_POOLS=pack_pools(REPAIR_TASKS,REPAIR_QUIZ_IDS,{p["site"]:k for k,(p,_) in REPAIR_CARD_TASKS.items()},N)
+REPAIR_ALL={k for pool in REPAIR_POOLS for k in pool}
+REPAIR_BRIEFS={k:(site, REPAIR_DAMAGE[NODES[site-1][0]] if k==REPAIR_TASKS[site] else
+                  "Antibald hat die Zuordnung verdreht. "+LOGICALS[k][0]["title"] if k in REPAIR_CARD_TASKS else
+                  "Antibald hat eine Regel verfälscht. Finde den Fehler.")
+               for site,pool in enumerate(REPAIR_POOLS,1) for k in pool}
 TASK_POOL=[];TASK_OFFSETS=[];TASK_COUNTS=[]
 for pool in TASK_POOLS:
     TASK_OFFSETS.append(len(TASK_POOL)+1)
@@ -209,6 +224,7 @@ VARS={"Phase":"Modus","Klick":0,"Aktion":0,"AktionPhase":"Modus","Spieler":1,"Ho
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
        "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
+VARS.update({"MuffinSoll":4,"MuffinRest":0})
 VARS.update({"LogikN":0,"LogikAuswahl":0,"LogikTausch":0,"LogikFehler":0,"LogikBotI":0,"LogikBotJ":0})
 LISTS.update({"LogikAnzahl":[len(LOGICALS[i][0]["labels"]) if i in LOGICALS else 0 for i in range(1,len(TASKS)+1)],"LogikReihe":[]})
 VARS.update({"WeltWandel":"","UngeistWahl":0,"UngeistIst":0,"UngeistOK":0,"BlumenNr":1,"LernFehlerAktuell":0,"LernHilfeAktuell":0,"GegnerAnzeige":0})
@@ -216,10 +232,49 @@ LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerte
     "LernPruefungen":[0]*(2*len(TASKS)), "LernErfolge":[0]*(2*len(TASKS)),
     "LernSelbst":[0]*(2*len(TASKS)), "LernHilfen":[0]*(2*len(TASKS)),
     "ReparaturAufgabe":[REPAIR_TASKS.get(i,0) for i in range(1,N+1)],
-    "LernArt":["logical" if i in LOGICALS else "muffins" if i==3 else "gansenroute" if i==8 else "quiz" for i in range(1,len(TASKS)+1)]})
+    "ReparaturPool":[k for pool in REPAIR_POOLS for k in pool],
+    "ReparaturNaechste":[0]*N,
+    "LernArt":["logical" if i in LOGICALS else "muffins" if i in (3,PACK_TASK) else "gansenroute" if i==8 else "quiz" for i in range(1,len(TASKS)+1)]})
+# Strategy prototype: one resource, one active item, one tested skill.
+BOOT_PRICE=4
+BOOT_TRAVEL_COST=1
+MAGIC_PRICE=5
+MAGIC_COST=1
+VARS.update({"WirtschaftsZug":0,"Funkenstand":0,"FunkenEinkommen":0,
+    "StiefelStand":0,"WegeStand":0,"WegeTraining":0,"WirtschaftMeldung":"",
+    "WegeZwischen":0,"WegeA":0,"WegeB":0,"WegeKante":0})
+LISTS.update({"Funken":[0,0],"Stiefel":[0,0],"Wegekunde":[0,0],"Ausgeruestet":[0,0]})
+# A fixed, public 5x3 arena. Plans are private until both are locked.
+DUEL_RUNES=(3,8,13)
+DUEL_CURSES=(2,14)
+DUEL_STEPS=5
+# Easy: accessible original four routes. Normal: all eight routes.
+# Hard: uniform role-specific counterplay bank; no human plan is inspected.
+DUEL_BOT_PLANS=((1,4,4,3,3),(4,4,1,3,3),(4,3,4,1,1),(1,4,4,3,5),
+                (4,4,3,4,4),(4,4,4,4,4),(4,4,3,4,1),(4,4,4,3,4))
+# One extra route per equipped spell and role (defender, attacker).
+# Keep all three existing hard-role routes: no fixed universal counter.
+DUEL_MAGIC_BOT_PLANS=((4,8,4,1,1),(3,9,4,1,1),
+                      (4,13,4,1,1),(4,4,10,3,1))
+VARS.update({"DuellAktiv":0,"DuellPlaner":1,"DuellAngreifer":0,"DuellSieger":0,
+    "DuellSchritt":0,"DuellSeite":0,"DuellRichtung":5,"DuellFeld":0,"DuellNeu":0,
+    "DuellX":0,"DuellY":0,"DuellBlauPunkte":0,"DuellRotPunkte":0,
+    "DuellBotWahl":0,"DuellRückzug":0,"DuellDistanz":999,"DuellSuche":0,"DuellDistanzKandidat":0})
+LISTS.update({"DuellPlanBlau":[],"DuellPlanRot":[],"DuellOrt":[6,10],"DuellVorschlag":[6,10],
+    "DuellRunen":[0,0,0],"DuellBotPläne":[n for plan in DUEL_BOT_PLANS for n in plan],
+    "DuellMagiePläne":[n for plan in DUEL_MAGIC_BOT_PLANS for n in plan],
+    "Kartendistanzen":[n for i in range(1,N+1) for n in distances(i)]})
+# Equipment slot: 0 none, 1 boots, 2 shield, 3 staff.
+VARS.update({"SchildStand":0,"StabStand":0,"SchutzStand":0,"RunenStand":0,
+    "ZauberArt":2,"ZauberEingabe":0,"ZauberAntwort":0,"ZauberSoll":0,
+    "ZauberFehler":0,"ZauberMeldung":"","DuellZauberWahl":0,"DuellPlanZauber":0,
+    "DuellBefehl":0,"DuellSchutz":0,
+    "DuellCodeFertig":0,"DuellCodeMeldung":"","DuellCodeZauber":0})
+LISTS.update({"Schild":[0,0],"Stab":[0,0],"Schutzmagie":[0,0],"Runenmagie":[0,0],
+    "ZauberFolge":[],"DuellMagieGenutzt":[0,0],"DuellZauberZiel":[0,0],"DuellEntwurf":[]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","held_test","held_stop")}
+MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","held_test","held_stop","gans_bot_wege","zauber_test","duell_code_run","duell_code_stop")}
 SERIAL=0
 class Blocks:
     def __init__(self):self.d={};self.comments={};self.parameters={}
@@ -339,7 +394,7 @@ def entgeistert(b,index):
     # No separate persistent curse flag: a non-castle site owned by Antibald
     # is cursed in solo mode, never merely because a human plays red.
     return b.both(b.eq(b.v("Hotseat"),0),b.both(b.gt(index(),2),b.eq(b.item("Besitz",index()),2)))
-def button(name,label,action,x,y,phases,w=116,h=40,cond=None):
+def button(name,label,action,x,y,phases,w=116,h=40,cond=None,duel=False):
     b=Blocks()
     visible=phase(b,*phases)
     if cond:visible=b.both(visible,cond(b))
@@ -347,7 +402,7 @@ def button(name,label,action,x,y,phases,w=116,h=40,cond=None):
     if name in ("Geist Tanz","Geist Rechnen","Geist Muster weiter"):
         lesson_visible=b.both(phase(b,*phases),cond(b))
         b.recv("geist_uebung",[b.iff(lesson_visible,[b.show()],[b.show(False)])])
-    clickable=b.both(phase(b,*phases),ishuman(b))
+    clickable=b.both(phase(b,*phases),b.either(b.eq(b.v("Hotseat"),1),b.eq(b.v("DuellPlaner"),1)) if duel else ishuman(b))
     if cond:clickable=b.both(clickable,cond(b))
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),clickable),[b.set("Klick",action)])],y=160)
     primary=name in ("Herausforderung beginnen","Nächster Zug","Muffin prüfen","Gans prüfen","Wort prüfen","Übergabe")
@@ -376,15 +431,18 @@ def site_sprite(index,node):
     label,x,y,kind=node
     cs=[]
     for owner,color in enumerate((GOLD,BLUE,RED)):
-        for reach in (0,1):
+        for reach in (0,1,2):
             # Neutral sites are actual landmarks, not a row of identical tokens.
             body=""
             if reach:
-                body+=path("M5 26Q3 15 13 10Q19 3 34 7Q48 5 51 20L47 30H8Z","#f6e5a5","#fff7d4",2)
+                body+=path("M5 26Q3 15 13 10Q19 3 34 7Q48 5 51 20L47 30H8Z","#a7dce5" if reach==2 else "#f6e5a5","#e7fcff" if reach==2 else "#fff7d4",2)
             else:
                 body+='<ellipse cx="28" cy="27" rx="18" ry="5" fill="#546746" fill-opacity=".22"/>'
             body+=f'<g transform="translate(10 2) scale(.53)">{landmark(label,kind,color,building)}</g>'
             cursed=body+path("M8 24Q7 17 15 16Q12 10 23 10Q28 3 35 11Q46 9 48 18Q54 22 47 28H12Z","#746383","#483e57",.7).replace('fill="#746383"','fill="#746383" fill-opacity=".72"')+path("M25 9L30 17L26 21L33 27","none","#eed6f2",1.3)
+            if index in TRAVEL_STATIONS:
+                station=rect(1,1,16,12,"#286f80",3,INK,.65)+text(9,10,"⇄",12,"#ffffff",700)
+                body+=station;cursed+=station
             # Only occupied sites carry a claim flag. The gold glow denotes a legal destination.
             if owner:
                 flag="M41 3H52V12H41Z" if owner==1 else "M41 3H52L47 7L52 12H41Z"
@@ -400,8 +458,8 @@ def site_sprite(index,node):
     b.recv("render",[b.iff(phase(b,"Karte","Reise","GeistPlatz"),[
         b.iff(b.either(
             b.both(phase(b,"GeistPlatz"),b.both(b.gt(index,2),b.both(b.eq(b.item("Besitz",index),b.v("Spieler")),b.eq(b.item("GeistArtAmOrt",index),0)))),
-            b.both(phase(b,"Karte","Reise"),b.both(b.both(b.eq(b.item("Eltern",index),b.v("Startort")),b.neg(b.eq(index,b.v("Startort")))),b.either(b.eq(b.v("Schulmission"),0),b.either(b.gt(index,2),b.eq(b.item("Besitz",index),b.v("Spieler"))))))),
-              [b.iff(entgeistert(b,lambda:index),[b.costume("2_1E")],[b.costume(b.join(b.item("Besitz",index),"_1"))])],
+            b.both(phase(b,"Karte","Reise"),b.both(b.both(b.gt(b.item("Eltern",index),0),b.neg(b.eq(index,b.v("Startort")))),b.either(b.eq(b.v("Schulmission"),0),b.either(b.gt(index,2),b.eq(b.item("Besitz",index),b.v("Spieler"))))))),
+              [b.iff(entgeistert(b,lambda:index),[b.costume("2_1E")],[b.iff(b.both(phase(b,"Karte","Reise"),b.neg(b.eq(b.item("Eltern",index),b.v("Startort")))),[b.costume(b.join(b.item("Besitz",index),"_2"))],[b.costume(b.join(b.item("Besitz",index),"_1"))])])],
               [b.iff(entgeistert(b,lambda:index),[b.costume("2_0E")],[b.costume(b.join(b.item("Besitz",index),"_0"))])]),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),b.both(phase(b,"Karte","GeistPlatz"),ishuman(b))),[b.set("Klick",100+index)])],y=180)
     return sprite("Ort "+str(index)+" "+label,b,cs,x,y,layer=10)
@@ -549,6 +607,72 @@ def spirit_choice(i):
     b.recv("render",[b.iff(b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b)),[b.costume(b.join("Z",b.v("GeistWahl"+str(i)))),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b)),[b.set("Klick",85+i)])],y=180)
     return sprite("Geist Antwort "+str(i),b,[costume("Z"+str(z),114,86,rect(1,1,112,84,PAPER,10,INK,2)+text(57,55,str(z),32,INK,700)) for z in range(1,84)],-136+(i-1)*136,-14,layer=36)
+def spell_lesson(side,kind):
+    q=Blocks()
+    color="Blau" if side==1 else "Rot"
+    shield=kind==2
+    name=("09 Schild " if shield else "10 Stab ")+color
+    if shield:
+        lesson=q.procedure("Meine Schutzregel",[q.set("ZauberAntwort",0),
+            q.iff(q.gt(q.v("ZauberEingabe"),2),[q.set("ZauberAntwort",1)])],24,24)
+        q.note(lesson,"Bei Gefahr 2 und 3 muss der Schild schützen. Bei 0 und 1 nicht. Ändere die Bedingung, dann teste alle vier Fälle.",370,24,235,96)
+        art=path("M8 5H56V34Q51 49 32 59Q13 49 8 34Z",BLUE if side==1 else RED,INK,2)+text(32,34,"S",24,"white",700)
+    else:
+        lesson=q.procedure("Meine Runenfolge",[q.set("ZauberAntwort",q.v("ZauberEingabe")),
+            q.repeat(2,[q.change("ZauberAntwort",2),q.add("ZauberFolge",q.v("ZauberAntwort"))])],24,24)
+        q.note(lesson,"Erzeuge drei nächste Zahlen im Abstand 2. Der Test startet bei 2 und bei 4. Ändere die Wiederholungszahl.",390,24,225,96)
+        art=path("M23 58L43 9","none",INK,6)+circle(43,9,7,GOLD,INK,2)+path("M22 18L25 5L29 18L42 21L29 25L25 38L22 25L9 21Z","#d2b7e5",INK,1)
+    active=lambda:q.both(phase(q,"ZauberSchule"),q.both(q.eq(q.v("Spieler"),side),q.eq(q.v("ZauberArt"),kind)))
+    q.recv("zauber_test",[q.iff(active(),[q.call("Meine Schutzregel" if shield else "Meine Runenfolge")])],x=24,y=410)
+    q.recv("render",[q.iff(active(),[q.show()],[q.show(False)])],x=460,y=410)
+    return sprite(name,q,[costume(name,64,64,art)],-146,-14,layer=41)
+def bow_first(q,code):
+    return q.plus(1,("rep",q.new("operator_mathop",{"NUM":q.div(q.minus(code(),14),4)},{"OPERATOR":["floor",None]})))
+def bow_second(q,code):
+    return q.plus(1,q.rep("operator_mod",NUM1=q.minus(code(),14),NUM2=4))
+def bow_valid(q,code):
+    return q.both(q.both(q.gt(code(),13),q.lt(code(),30)),
+        q.both(q.eq(code(),q.rep("operator_round",NUM=code())),
+               q.neg(q.eq(q.rep("operator_mod",NUM1=q.minus(bow_first(q,code),bow_second(q,code)),NUM2=4),2))))
+def duel_lesson(side):
+    """Native editable program writes a draft, not either locked private plan."""
+    q=Blocks()
+    color="Blau" if side==1 else "Rot"
+    def append(value):
+        return q.iff(q.lt(q.length("DuellEntwurf"),DUEL_STEPS+1),[q.add("DuellEntwurf",value)])
+    for name,offset,limit in (("Schritt %s",0,5),("Schild %s",5,4),("Stab %s",9,4)):
+        def direction():return q.arg("Richtung")
+        valid=q.both(q.both(q.gt(direction(),0),q.lt(direction(),limit+1)),
+            q.eq(direction(),q.rep("operator_round",NUM=direction())))
+        q.procedure(name,[q.iff(valid,[append(q.plus(direction(),offset))],[append(0)])],
+            params=(("Richtung",False),))
+    def first():return q.arg("Erste Richtung")
+    def second():return q.arg("Zweite Richtung")
+    def encoded():return q.plus(14,q.plus(q.times(q.minus(first(),1),4),q.minus(second(),1)))
+    def direction_ok(d):return q.both(q.both(q.gt(d(),0),q.lt(d(),5)),q.eq(d(),q.rep("operator_round",NUM=d())))
+    not_reverse=q.neg(q.eq(q.rep("operator_mod",NUM1=q.minus(first(),second()),NUM2=4),2))
+    q.procedure("Runenbogen %s dann %s",[q.iff(direction_ok(first),[
+        q.iff(direction_ok(second),[q.iff(not_reverse,[append(5),append(encoded())],[append(0)])],[append(0)])],[append(0)])],
+        params=(("Erste Richtung",False),("Zweite Richtung",False)))
+    lesson=q.procedure("Mein Duellprogramm",[q.repeat(2,[q.call("Schritt %s",5)])],24,24)
+    q.note(lesson,"Schritt: 1 ↑, 2 →, 3 ↓, 4 ←, 5 warten. Schild/Stab: Richtung 1–4. Eigene Blöcke: Mein Runenbogen lädt und zaubert in zwei Schritten. Nur mit gelerntem Stab, einmal je Duell. Höchstens 5 Schritte. Dein Code entscheidet.",390,24,245,140)
+    form=q.procedure("Mein Runenbogen",[q.call("Runenbogen %s dann %s",1,1)],24,200)
+    q.note(form,"Wähle zwei Richtungen, gerade oder um eine Ecke, nicht zurück. Setze Mein Runenbogen in dein Duellprogramm ein. Beide Felder müssen frei von Flüchen und innerhalb der Arena sein.",390,200,245,120)
+    def active():
+        return q.both(phase(q,"DuellCode"),q.both(q.eq(q.v("DuellPlaner"),side),
+            q.either(q.eq(q.v("Hotseat"),1),q.eq(side,1))))
+    q.recv("duell_code_run",[q.iff(active(),[q.call("Mein Duellprogramm"),q.set("DuellCodeFertig",1)])])
+    stop=q.new("control_stop",fields={"STOP_OPTION":["other scripts in sprite",None]})
+    q.d[stop]["mutation"]={"tagName":"mutation","children":[],"hasnext":"true"}
+    q.recv("duell_code_stop",[q.iff(active(),[stop,q.show(False)])])
+    art=rect(4,4,56,56,PAPER,10,INK,2)+text(32,26,"11",17,INK,700)+text(32,46,"Code",14,BLUE if side==1 else RED,700)
+    return sprite("11 Duell "+color,q,[costume("Duellprogramm",64,64,art)])
+
+def arena_x(q,index):
+    return q.plus(-128,q.times(q.rep("operator_mod",NUM1=q.minus(index,1),NUM2=5),64))
+def arena_y(q,index):
+    row=("rep",q.new("operator_mathop",{"NUM":q.div(q.minus(index,1),5)},{"OPERATOR":["floor",None]}))
+    return q.minus(45,q.times(row,51))
 def hero(side, bot=False):
     """The editable human target itself appears on the map and in the workshop."""
     b=Blocks()
@@ -589,11 +713,15 @@ def hero(side, bot=False):
         b.hat("event_whenthisspriteclicked",[b.iff(b.both(active(),b.eq(b.v("Klick"),0)),[
             b.iff(phase(b,"Karte"),[b.set("Klick",141)],[b.iff(phase(b,"Heldenwerkstatt"),[b.set("Klick",142)])])])],y=400)
     shown=b.both(role(),phase(b,"Karte","Reise"))
+    def arena():
+        return b.both(role(),phase(b,"DuellPlan","DuellAuflösung","DuellErgebnis"))
+    def arena_view():
+        return [size(64),b.go(arena_x(b,b.item("DuellOrt",side)),arena_y(b,b.item("DuellOrt",side))),b.show()]
     if bot:
-        b.recv("render",[b.iff(shown,map_view(),[b.show(False)])])
+        b.recv("render",[b.iff(shown,map_view(),[b.iff(arena(),arena_view(),[b.show(False)])])])
     else:
         b.recv("render",[b.say(""),b.iff(shown,map_view(),[
-            b.iff(b.both(phase(b,"Heldenwerkstatt"),active()),[size(180),b.go(-106,-6),b.show()],[b.show(False)])])])
+            b.iff(arena(),arena_view(),[b.iff(b.both(phase(b,"Heldenwerkstatt"),active()),[size(180),b.go(-106,-6),b.show()],[b.show(False)])])])])
     b.recv("reise",[b.iff(active(),[
         b.set("RouteIndex",b.length("Route")),b.until(b.lt(b.v("RouteIndex"),1),[
             b.glide(b.plus(b.item("X",b.item("Route",b.v("RouteIndex"))),-19 if side==1 else 19),b.plus(b.item("Y",b.item("Route",b.v("RouteIndex"))),14)),
@@ -806,6 +934,9 @@ def goose():
     b.procedure("Antibalds Gansenroute",[b.call(n) for n in ("nach Norden","nach Osten","nach Süden","nach Osten","nach Osten","nach Osten")],360,40)
     b.recv("gans_programm",[b.iff(phase(b,"Gans"),[
         b.iff(entgeistert(b,lambda:b.v("Ziel")),[b.call("Antibalds Gansenroute")],[b.call("Meine Gansenroute")])])],y=790)
+    # Antibald takes the public route test independently of edited human code.
+    b.recv("gans_bot_wege",[b.iff(b.both(b.eq(b.v("Hotseat"),0),b.both(b.eq(b.v("Spieler"),2),b.gt(b.v("GegnerAnzeige"),0))),
+        [b.call(n) for n in ("nach Norden","nach Osten","nach Osten","nach Osten","nach Osten","nach Süden")])],y=960)
     body=circle(20,25,15,"#fdf7df",INK,1.5)+path("M12 28Q24 35 31 24","none","#c4c6b5",2)+path("M26 26Q25 13 30 10L32 16","#fdf7df",INK,2)+circle(31,9,7,"#fdf7df",INK)+circle(33,8,1.5,INK)+path("M37 9L46 13L37 15Z","#e5a84b",INK)
     s=sprite("Paketgans – programmiere mich",b,[costume("Gans",48,44,body)],layer=42)
     s["size"]=85
@@ -818,11 +949,95 @@ def panel(title,subtitle=""):
     step=min(19,60/max(1,len(rows)-1))
     size=min(15,step/.95,422/max(1,max(len(row)*.56 for row in rows)))
     return rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,51,title,min(24,280/max(1,len(title)*.55)),INK,700)+"".join(text(240,78+i*step,row,size,INK) for i,row in enumerate(rows))
+def funken_display():
+    # Three native digit sprites keep the asset count bounded.
+    result=[]
+    for i,place in enumerate((100,10,1)):
+        q=Blocks()
+        digit=q.rep("operator_mod",NUM1=("rep",q.new("operator_mathop",{"NUM":q.div(q.v("Funkenstand"),place)},{"OPERATOR":["floor",None]})),NUM2=10)
+        visible=q.both(phase(q,"Karte","Reise","Ausruestung","AusruestungMagie"),q.eq(q.v("Schulmission"),0))
+        q.recv("render",[q.iff(visible,[q.costume(q.join("V",digit)),q.iff(phase(q,"Ausruestung","AusruestungMagie"),[q.go(25+i*14,49)],[q.go(5+i*12,167)]),q.show()],[q.show(False)])])
+        result.append(sprite("Funkenziffer "+str(i),q,[costume("V"+str(n),14,20,text(7,15,str(n),14,"#fff4cd",700)) for n in range(10)],layer=68))
+    q=Blocks()
+    q.recv("render",[q.iff(q.both(phase(q,"Karte","Reise","Ausruestung","AusruestungMagie"),q.eq(q.v("Schulmission"),0)),[q.iff(phase(q,"Ausruestung","AusruestungMagie"),[q.go(-29,49)],[q.go(-31,167)]),q.show()],[q.show(False)])])
+    result.append(sprite("Funkenzeichen",q,[costume("Funken",58,22,rect(1,1,56,20,"#294b40",4)+path("M10 3L13 8L19 11L13 14L10 19L7 14L1 11L7 8Z","#e8ca6c",INK,.7)+text(39,15,"Funken",10,"#fff4cd",700))],layer=67))
+    return result
+def arena_backdrop(title,subtitle):
+    return panel(title,subtitle)+"".join(
+        rect(82+64*((i-1)%5),110+51*((i-1)//5),60,47,
+             "#957487" if i in DUEL_CURSES else "#d2ddba",5,INK,.7)+
+        (text(112+64*((i-1)%5),139+51*((i-1)//5),"×",25,"#fff4cd",700) if i in DUEL_CURSES else "")
+        for i in range(1,16))
+def arena_rune(slot,cell):
+    q=Blocks()
+    q.recv("render",[q.iff(phase(q,"DuellPlan","DuellAuflösung","DuellErgebnis"),
+        [q.costume(q.join("V",q.item("DuellRunen",slot))),q.show()],[q.show(False)])])
+    cs=[costume("V"+str(owner),36,36,path("M18 1L35 18L18 35L1 18Z",color,INK,2)+text(18,23,"✦" if owner==0 else "✓",14,INK,700)) for owner,color in enumerate((GOLD,BLUE,RED))]
+    return sprite("Duellrune "+str(slot),q,cs,-128+64*((cell-1)%5),45-51*((cell-1)//5),layer=31)
+def spell_available(q,side,kind):
+    return q.both(q.eq(q.item("Ausgeruestet",side()),kind),
+        q.both(q.eq(q.item("Schutzmagie" if kind==2 else "Runenmagie",side()),1),
+            q.gt(q.item("Funken",side()),MAGIC_COST-1)))
+# Public equipment presentation reads the actual rules; no second gear state.
+def gear_status(q,side):
+    return [q.iff(q.eq(q.item("Ausgeruestet",side()),1),[
+        q.iff(travel_boots_ready(q,side),[q.costume("Stiefel bereit")],[q.costume("Stiefel inaktiv")])],[
+        q.iff(q.eq(q.item("Ausgeruestet",side()),2),[
+            q.iff(spell_available(q,side,2),[q.costume("Schild bereit")],[q.costume("Schild inaktiv")])],[
+            q.iff(q.eq(q.item("Ausgeruestet",side()),3),[
+                q.iff(spell_available(q,side,3),[q.costume("Stab bereit")],[q.costume("Stab inaktiv")])],
+                [q.costume("Ohne Ausrüstung")])])])]
+def travel_boots_ready(q,side):
+    return q.both(q.eq(q.v("Schulmission"),0),q.both(q.eq(q.item("Ausgeruestet",side()),1),
+        q.both(q.eq(q.item("Wegekunde",side()),1),q.gt(q.item("Funken",side()),BOOT_TRAVEL_COST-1))))
+def travel_station_ready(q,side):
+    def origin():return q.item("Ort",side())
+    return q.both(q.eq(q.v("Schulmission"),0),
+        q.both(q.either(*[q.eq(origin(),i) for i in TRAVEL_STATIONS]),
+          q.both(q.eq(q.item("Besitz",origin()),side()),
+            q.both(q.eq(q.item("Wegekunde",side()),1),q.gt(q.item("Funken",side()),BOOT_TRAVEL_COST-1)))))
+def public_gear(name,context,x,y,w,h):
+    q=Blocks()
+    if context=="Duell":
+        side=lambda:q.minus(3,q.v("DuellPlaner"))
+        visible=phase(q,"DuellPlan")
+    else:
+        side=lambda:q.minus(3,q.v("Spieler"))
+        visible=phase(q,"Karte")
+    q.recv("render",[q.iff(q.both(visible,q.eq(q.v("Schulmission"),0)),
+        [*gear_status(q,side),q.show()],[q.show(False)])])
+    cs=[]
+    for label,short,ready in (("Ohne Ausrüstung","ohne",False),("Stiefel bereit","Stiefel",True),
+        ("Stiefel inaktiv","Stiefel",False),("Schild bereit","Schild",True),("Schild inaktiv","Schild",False),
+        ("Stab bereit","Stab",True),("Stab inaktiv","Stab",False)):
+        bg="#e5e9c5" if ready else "#e8dcb9"
+        body=rect(1,1,w-2,h-2,bg,4,INK,.7)
+        if context=="Karte":
+            body+=text(w/2,8,"Gegner",8.5,INK,600)
+            body+=text(w/2,18,short+(" ✓" if ready else ""),10.5,INK,700)
+        elif context=="Duell":
+            body+=text(w/2,11,"Gegner",10,INK,600)
+            body+=text(w/2,22,short,11,INK,700)
+            body+=text(w/2,31,"kein Zauber" if short in ("ohne","Stiefel") else "bereit" if ready else "inaktiv",9,INK,700)
+        cs.append(costume(label,w,h,body))
+    return sprite(name,q,cs,x,y,layer=65)
+def spell_plan_button(q,kind):
+    return q.both(q.both(q.eq(q.v("DuellPlanZauber"),0),q.eq(q.v("DuellZauberWahl"),0)),
+        spell_available(q,lambda:q.v("DuellPlaner"),kind))
+def arena_plan_slot(slot):
+    q=Blocks()
+    q.recv("render",[q.iff(phase(q,"DuellPlan"),[
+        q.iff(q.eq(q.v("DuellPlaner"),1),[q.costume(q.join("V",q.item("DuellPlanBlau",slot)))],[q.costume(q.join("V",q.item("DuellPlanRot",slot)))]),
+        q.show()],[q.show(False)])])
+    cs=[costume("V"+str(i) if i else "V",44,27,rect(1,1,42,25,PAPER,5,INK,.7)+text(22,18,s,15,INK,700)) for i,s in enumerate(("·","↑","→","↓","←","–","S↑","S→","S↓","S←","Z↑","Z→","Z↓","Z←"))]
+    arrows="↑→↓←"
+    cs += [costume("V"+str(14+4*a+c),44,27,rect(1,1,42,25,PAPER,5,INK,.7)+text(22,18,"Z"+arrows[a]+arrows[c],12,INK,700)) for a in range(4) for c in range(4) if (a-c)%4!=2]
+    return sprite("Duellbefehl "+str(slot),q,cs,-110+(slot-1)*55,-103,layer=65)
 def terrain():
     s=landscape(NODES,EDGES)
     s+=rect(0,308,480,52,"#294b40")+rect(0,308,480,22,"#e8dcb0")
     s+=text(7,323,"Wort:",11,INK,700,"start")
-    s+=rect(0,0,480,25,"#294b40")+text(229,17,"GEISTREICHE",11,"#fbefc6",700)
+    s+=rect(0,0,480,25,"#294b40")
     return s
 BACKS=[
  backdrop("Modus",panel("Geistreiche – wider die Entgeisterung","Antibald der Drölfte hält sich für drölfmal wichtiger.|Erobere Stätten, erschaffe Schutzgeister|und begeistere die Welt wieder.")),
@@ -837,6 +1052,7 @@ BACKS=[
  backdrop("Ende 3",panel("Unentschieden","Beide Reiche teilen sich die Wissenskrone.")+circle(218,190,36,BLUE,INK,2)+circle(262,190,36,RED,INK,2)+path("M218 206L214 172L230 187L240 166L250 187L266 172L262 206Z",GOLD,INK,2)),
  backdrop("Brief",panel("Eine Lernstätte ruft","Starte die Herausforderung oder kehre zurück.")),
  backdrop("Muffins",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Muffinbank · Gänsefest",20,INK,700)+text(240,70,"Verteile 12 Muffins gerecht auf drei Körbe.",15,INK)+text(240,88,"Tippe auf einen Korb oder benutze + und −.",15,INK)),
+ backdrop("Muffins Rest",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Antibalds Paket-Murks",20,INK,700)+text(240,70,"Packe 11 Muffins: je 3 in jeden Korb.",15,INK)+text(240,88,"Übrige Muffins bleiben im Vorrat. Nutze + und −.",14,INK)),
  backdrop("Gans",panel("Paketgansenpost","Bringe die Gans zum Ziel. Umgehe den Felsen.")+
      "".join(rect(51+x*58,114+y*45,57,44,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))+
      path("M170 200L184 168L204 165L224 200Z","#929487",INK,2)+text(196,195,"X",15,"white",700)+
@@ -845,7 +1061,23 @@ BACKS=[
  *[backdrop("Heldenwerkstatt "+color,panel("Heldenwerkstatt","Wähle 08 Held "+color+" in der Figurenliste.|Kostüme zeichnen · Code: Mein Held · Testen")+
      rect(43,117,166,124,"#e8d9af",14,INK)+text(310,139,"Dein eigener Held",18,INK,700)+
      lines(310,165,"Zeichne ein Kostüm.|Ändere den Spruch.|Was passiert beim Test?",14,21)+
-     text(240,270,"Dein Kostüm reist mit dir auf der Karte.",14,INK,700)) for color in ("Blau","Rot")],
+     text(240,258,"Dein Kostüm reist mit dir.",12,INK,700)) for color in ("Blau","Rot")],
+ backdrop("Ausruestung",panel("Ausrüstung & Wegekunde","Gansenstiefel: 4 Funken. Wegekunde: kostenlos.|Runenwerk/Gansenpost ⇄: auch ohne Stiefel.|Blaue Ziele: 2 eigene Wege für 1 Funken.")+rect(164,117,152,34,"#294b40",8)),
+ backdrop("AusruestungMagie",panel("Runenausrüstung","Schild: durch einen Fluch. Stab: Runen heranziehen.|Je 5 Funken, ein Ausrüstungsplatz.")+rect(164,117,152,34,"#294b40",8)),
+ backdrop("Zauber Schild",panel("9 · Schutzmagie","Wähle Figur 09 Schild deiner Farbe.|Ändere die Bedingung und prüfe alle Fälle.")+
+     text(280,142,"Gefahr 0, 1: kein Schutz",14,INK,700)+text(280,175,"Gefahr 2, 3: Schutz",14,INK,700)+text(280,215,"Teste dein echtes Scratch-Programm.",12,INK)),
+ backdrop("Zauber Stab",panel("10 · Runenmagie","Wähle Figur 10 Stab deiner Farbe.|Erzeuge drei nächste Zahlen im Abstand 2.")+
+     text(280,142,"2 → 4, 6, 8",18,INK,700)+text(280,175,"4 → 6, 8, 10",18,INK,700)+text(280,215,"Teste deine echte Wiederholung.",12,INK)),
+ backdrop("DuellPlan",arena_backdrop("Bann-Duell","Plane bis zu 5 Schritte. Goldene Runen sammeln.|Lila Flüche und Kollisionen stoppen den Schritt.")),
+ *[backdrop("Duell Code "+color,panel("11 · Mein Duellprogramm","Wähle 11 Duell "+color+" in der Figurenliste.|Ändere Mein Duellprogramm, dann übernimm den Entwurf.")+
+     lines(240,128,"Schritt: 1 ↑   2 →   3 ↓   4 ←   5 warten|Schild/Stab: einmal, Richtung 1 bis 4|Mein Runenbogen: zwei Richtungen, kostet zwei Schritte.|1 bis 5 Schritte, auch mit Wiederholungen.",13,22)+
+     text(240,214,"Dein bisheriger Plan bleibt bei einem Fehler erhalten.",12,INK,600)) for color in ("Blau","Rot")],
+ backdrop("DuellAuflösung",arena_backdrop("Die Zauber wirken","Beide Routen werden gleichzeitig ausgeführt.")),
+ backdrop("DuellErgebnis",arena_backdrop("Das Duell ist entschieden","Mehr Runen gewinnen. Bei Gleichstand hält der Verteidiger.")),
+ backdrop("DuellUebergabe",panel("Verdeckte Planung","Gib das Gerät an den anderen Spieler.|Die erste Route bleibt verborgen.")),
+ backdrop("Gans Übung",panel("Wegekunde lernen","Führe die Gans um den Felsen zum Ziel.|Im Editor: Paketgans – programmiere mich.")+
+      "".join(rect(51+x*58,114+y*45,57,44,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))+
+      path("M170 200L184 168L204 165L224 200Z","#929487",INK,2)+text(196,195,"X",15,"white",700)+path("M300 198V163L330 173L300 184Z","#e6be58",INK,2)+text(312,195,"Ziel",13,INK,700)),
  backdrop("Schmiede",panel("Geistschmiede","Tippe auf deinen Geist: Was passiert?|Wähle Üben oder einen Geisttyp.")+
     rect(53,232,374,34,"#e8d9af",8,INK)+text(240,253,"Antippen → Hallo sagen",16,INK,700)),
  backdrop("SchmiedeHallo",panel("1 · Begrüßen","Figur 01 Hallo deiner Farbe wählen.|Oben links: Begrüßen.")+
@@ -904,18 +1136,19 @@ SITE_DESCRIPTIONS=[
  ("Betritt das Wasserwerk","Hier geht es um Mengen und Formen.")]+[(title,desc) for title,desc,*_ in EXTRA_CONTENT]
 for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
     BACKS.append(backdrop("Brief "+str(i),panel(node[0],title+"|"+desc)+f'<g transform="translate(207 122)">{building(node[3],GOLD)}</g>'))
-    if i>2:
-        damage=REPAIR_DAMAGE[node[0]]
-        BACKS.append(backdrop("Brief E "+str(i),panel("Entgeistert: "+node[0],damage)+f'<g transform="translate(207 122)">{building(node[3],"#87728f")}</g>'))
+
+for task,(site,damage) in REPAIR_BRIEFS.items():
+    node=NODES[site-1]
+    BACKS.append(backdrop("Brief R "+str(task),panel("Entgeistert: "+node[0],damage)+f'<g transform="translate(207 122)">{building(node[3],"#87728f")}</g>'))
 for task,(puzzle,_) in LOGICALS.items():
     n=len(puzzle["labels"])
     body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)
-    title="Logik: "+puzzle["title"]
+    title=("Reparatur: " if task in REPAIR_CARD_TASKS else "Logik: ")+puzzle["title"]
     body+=text(198,45,title,min(21,345/max(1,len(title)*.57)),INK,700)
     for j,clue in enumerate(puzzle["clues"],1):
         label=f"{j}. {clue[0]}"
         body+=text(25,65+j*21,label,min(15,430/max(1,len(label)*.56)),INK,500,"start")
-    instruction="Von links nach rechts · Zwei Karten antippen" if puzzle["slots"][0].isdigit() else "Jede Figur hat eine Karte · Zwei Karten antippen"
+    instruction="Von links nach rechts · Zwei Karten antippen" if puzzle["slots"][0].isdigit() else "Je Feld eine Karte · Zwei Karten antippen"
     body+=text(240,166,instruction,13,INK,700)
     for j,label in enumerate(puzzle["slots"]):
         x=240+(j-(n-1)/2)*110
@@ -923,7 +1156,7 @@ for task,(puzzle,_) in LOGICALS.items():
     BACKS.append(backdrop("Logical "+str(task),body))
 for k,t in enumerate(TASKS,1):
     if k in LOGICALS: continue
-    BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_TASKS.values() and k not in (3,8) else "Die Herausforderung",t[0])))
+    BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_ALL and k not in (3,8) else "Die Herausforderung",t[0])))
     BACKS.append(backdrop("Richtig "+str(k),panel("Geschafft!",t[3])+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
     BACKS.append(backdrop("Falsch "+str(k),panel("Noch nicht gelöst",t[3])+circle(240,180,38,"#edcc76",INK,2)+text(240,193,"?",42,INK,700)))
 for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht."),("Logical","Alle Hinweise passen. Gut kombiniert!")]:
@@ -967,9 +1200,94 @@ def scores():
     return [setv("Blau",0),setv("Rot",0),setv("I",3),b.repeat(N-2,[
         b.iff(b.eq(item("Besitz",v("I")),1),[b.change("Blau",1)]),
         b.iff(b.eq(item("Besitz",v("I")),2),[b.change("Rot",1)]),b.change("I",1)])]
+@native_routine("Wirtschaft anzeigen")
+def economy_display():
+    return [setv("Funkenstand",item("Funken",v("Spieler"))),
+        *[setv(status,item(owned,v("Spieler"))) for status,owned in (("StiefelStand","Stiefel"),("SchildStand","Schild"),("StabStand","Stab"))],
+        *[b.iff(b.eq(item("Ausgeruestet",v("Spieler")),kind),[setv(status,2)]) for kind,status in ((1,"StiefelStand"),(2,"SchildStand"),(3,"StabStand"))],
+        setv("WegeStand",item("Wegekunde",v("Spieler"))),
+        setv("SchutzStand",item("Schutzmagie",v("Spieler"))),setv("RunenStand",item("Runenmagie",v("Spieler")))]
+@native_routine("Zugeinkommen buchen")
+def income():
+    # Same turn id is never paid twice, even on workshop return or map redraw.
+    return [b.iff(b.both(eq("Schulmission",0),b.neg(eq("WirtschaftsZug",v("Zug")))),[
+        setv("FunkenEinkommen",2),
+        b.iff(eq("Spieler",1),[setv("FunkenEinkommen",b.plus(2,b.rep("operator_round",NUM=b.div(v("Blau"),2))))],
+            [setv("FunkenEinkommen",b.plus(2,b.rep("operator_round",NUM=b.div(v("Rot"),2))))]),
+        b.replace("Funken",v("Spieler"),b.plus(item("Funken",v("Spieler")),v("FunkenEinkommen"))),
+        setv("WirtschaftsZug",v("Zug"))]),*economy_display()]
+def owns_here():
+    return b.eq(item("Besitz",item("Ort",v("Spieler"))),v("Spieler"))
+def boots_ready():
+    return travel_boots_ready(b,lambda:v("Spieler"))
+def purchase_boots():
+    return [b.iff(b.both(owns_here(),b.both(b.eq(item("Stiefel",v("Spieler")),0),b.gt(item("Funken",v("Spieler")),BOOT_PRICE-1))),[
+        b.replace("Funken",v("Spieler"),b.minus(item("Funken",v("Spieler")),BOOT_PRICE)),
+        b.replace("Stiefel",v("Spieler"),1),b.replace("Ausgeruestet",v("Spieler"),1),setv("WirtschaftMeldung","Stiefel gekauft und angelegt.")],
+        [setv("WirtschaftMeldung","Du brauchst 4 Funken und eine eigene Stätte.")]),*economy_display()]
+def open_equipment():
+    return [setv("WirtschaftMeldung",""),*economy_display(),*screen("Ausruestung")]
+def open_magic():
+    return [setv("WirtschaftMeldung",""),*economy_display(),*screen("AusruestungMagie")]
+def purchase_magic(kind):
+    owned="Schild" if kind==2 else "Stab"
+    return [b.iff(b.both(owns_here(),b.both(b.eq(item(owned,v("Spieler")),0),b.gt(item("Funken",v("Spieler")),MAGIC_PRICE-1))),[
+        b.replace("Funken",v("Spieler"),b.minus(item("Funken",v("Spieler")),MAGIC_PRICE)),
+        b.replace(owned,v("Spieler"),1),b.replace("Ausgeruestet",v("Spieler"),kind),setv("WirtschaftMeldung","Runenausrüstung gekauft und angelegt.")],
+        [setv("WirtschaftMeldung","Du brauchst 5 Funken und eine eigene Stätte.")]),*economy_display()]
+def toggle_item(kind,owned):
+    return [b.iff(b.both(owns_here(),b.eq(item(owned,v("Spieler")),1)),[
+        b.iff(b.eq(item("Ausgeruestet",v("Spieler")),kind),[b.replace("Ausgeruestet",v("Spieler"),0)],[b.replace("Ausgeruestet",v("Spieler"),kind)]),
+        setv("WirtschaftMeldung","Ausrüstung gewechselt.")],
+        [setv("WirtschaftMeldung","Wechsel nur auf eigenen Stätten.")]),*economy_display(),b.send("render")]
+@native_routine("Antibalds eigenes Zauberprogramm")
+def bot_spell_program():
+    # Separate native program; never execute the editable red human lesson
+    # or look up the expected output of the checker.
+    return [b.iff(eq("ZauberArt",2),[
+        setv("ZauberAntwort",0),
+        b.iff(b.gt(v("ZauberEingabe"),1),[setv("ZauberAntwort",1)])],[
+        setv("ZauberAntwort",v("ZauberEingabe")),
+        b.repeat(3,[b.change("ZauberAntwort",2),b.add("ZauberFolge",v("ZauberAntwort"))])])]
+def spell_test_program():
+    # Both use the same verifier. Only the solo bot on its own map turn
+    # may use its own program; the human workshop always sends the lesson.
+    return [b.iff(b.both(p("Karte"),b.both(eq("Hotseat",0),eq("Spieler",2))),
+                  bot_spell_program(),[b.send("zauber_test")])]
+@native_routine("Schutzregel prüfen")
+def verify_shield():
+    return [setv("ZauberEingabe",0),setv("ZauberFehler",0),b.repeat(4,[
+        setv("ZauberAntwort",-1),setv("ZauberSoll",0),
+        b.iff(b.gt(v("ZauberEingabe"),1),[setv("ZauberSoll",1)]),
+        *spell_test_program(),
+        b.iff(b.both(eq("ZauberFehler",0),b.neg(eq("ZauberAntwort",v("ZauberSoll")))),[setv("ZauberFehler",b.plus(v("ZauberEingabe"),1))]),
+        b.change("ZauberEingabe",1)]),
+        b.iff(eq("ZauberFehler",0),[b.replace("Schutzmagie",v("Spieler"),1)])]
+@native_routine("Runenfolge prüfen")
+def verify_staff():
+    return [setv("ZauberEingabe",2),setv("ZauberFehler",0),b.repeat(2,[
+        b.clear("ZauberFolge"),setv("ZauberAntwort",-1),*spell_test_program(),
+        b.iff(b.neg(b.both(b.eq(b.length("ZauberFolge"),3),
+            b.both(b.eq(item("ZauberFolge",1),b.plus(v("ZauberEingabe"),2)),
+                b.both(b.eq(item("ZauberFolge",2),b.plus(v("ZauberEingabe"),4)),
+                    b.eq(item("ZauberFolge",3),b.plus(v("ZauberEingabe"),6)))))),[
+            b.iff(eq("ZauberFehler",0),[setv("ZauberFehler",v("ZauberEingabe"))])]),
+        b.change("ZauberEingabe",2)]),
+        b.iff(eq("ZauberFehler",0),[b.replace("Runenmagie",v("Spieler"),1)])]
+def spell_training(kind):
+    return [setv("ZauberArt",kind),setv("ZauberMeldung",""),setv("ZauberFehler",0),
+        *screen("ZauberSchule","Zauber Schild" if kind==2 else "Zauber Stab")]
+def verify_spell():
+    return [b.iff(eq("ZauberArt",2),verify_shield(),verify_staff()),
+        b.iff(eq("ZauberFehler",0),[setv("ZauberMeldung","Gelernt! Alle Testfälle stimmen.")],[
+            b.iff(eq("ZauberArt",2),[setv("ZauberMeldung",b.join("Prüfe Gefahr ",b.minus(v("ZauberFehler"),1)))],
+                [setv("ZauberMeldung",b.join("Prüfe die Folge ab ",v("ZauberFehler")))])]),b.send("render")]
+def owned_unoccupied(node):
+    return b.both(b.eq(item("Besitz",node()),v("Spieler")),
+                  b.neg(b.eq(node(),item("Ort",b.minus(3,v("Spieler"))))))
 @native_routine("Erreichbare Wege berechnen")
 def paths():
-    # Exactly one edge from the current hero position, independent of ownership.
+    # Ordinary edges are free; trained boots or owned local stations extend only owned routes.
     return [setv("Startort",item("Ort",v("Spieler"))),setv("I",1),
         b.repeat(N,[b.replace("Eltern",v("I"),0),b.change("I",1)]),
         b.clear("Queue"),b.clear("Route"),setv("J",1),
@@ -978,21 +1296,39 @@ def paths():
                 [b.replace("Eltern",item("KanteB",v("J")),v("Startort"))]),
             b.iff(b.eq(item("KanteB",v("J")),v("Startort")),
                 [b.replace("Eltern",item("KanteA",v("J")),v("Startort"))]),
-            b.change("J",1)])]
+            b.change("J",1)]),
+        b.iff(b.either(boots_ready(),travel_station_ready(b,lambda:v("Spieler"))),[
+            setv("WegeZwischen",1),b.repeat(N,[
+                b.iff(b.both(b.eq(item("Eltern",v("WegeZwischen")),v("Startort")),
+                    owned_unoccupied(lambda:v("WegeZwischen"))),[
+                    setv("WegeKante",1),b.repeat(len(EDGES),[
+                        setv("WegeA",item("KanteA",v("WegeKante"))),
+                        setv("WegeB",item("KanteB",v("WegeKante"))),
+                        b.iff(eq("WegeB",v("WegeZwischen")),[
+                            setv("WegeB",v("WegeA")),setv("WegeA",v("WegeZwischen"))]),
+                        b.iff(b.both(eq("WegeA",v("WegeZwischen")),
+                            b.both(b.neg(eq("WegeB",v("Startort"))),
+                                b.both(b.eq(item("Eltern",v("WegeB")),0),
+                                    owned_unoccupied(lambda:v("WegeB"))))),
+                            [b.replace("Eltern",v("WegeB"),v("WegeZwischen"))]),
+                        b.change("WegeKante",1)])]),b.change("WegeZwischen",1)])])]
 def legal(target):
     # The origin itself is not a destination; school mode protects both castles.
-    return b.both(b.both(b.eq(item("Eltern",target()),v("Startort")),
+    return b.both(b.both(b.gt(item("Eltern",target()),0),
                          b.neg(b.eq(target(),v("Startort")))),
                   b.either(eq("Schulmission",0),b.either(b.gt(target(),2),
                          b.eq(item("Besitz",target()),v("Spieler")))))
 @native_routine("Karte anzeigen")
 def map_screen():
-    return [setv("Klick",0),*scores(),*paths(),setv("Honig",item("Honige",v("Spieler"))),
+    return [setv("Klick",0),*scores(),*income(),*paths(),setv("Honig",item("Honige",v("Spieler"))),
             setv("BlumenNr",item("Blumenwahl",v("Spieler"))),setv("Phase","Karte"),*show("Karte")]
 @native_routine("Muffins vorbereiten")
 def reset_muffins():
-    return [setv("MuffinVorrat",12),*[b.replace("Koerbe",i,0) for i in range(1,4)],
-        b.iff(entgeistert(b,lambda:v("Ziel")),[setv("MuffinVorrat",0),b.replace("Koerbe",1,12)])]
+
+    return [setv("MuffinSoll",4),setv("MuffinRest",0),setv("MuffinVorrat",12),*[b.replace("Koerbe",i,0) for i in range(1,4)],
+        b.iff(eq("Aufgabe",PACK_TASK),[
+            setv("MuffinSoll",3),setv("MuffinRest",2),setv("MuffinVorrat",0),b.replace("Koerbe",1,11)],
+            [b.iff(entgeistert(b,lambda:v("Ziel")),[setv("MuffinVorrat",0),b.replace("Koerbe",1,12)])])]
 @native_routine("Gans zurücksetzen")
 def reset_goose():
     return [setv("GansX",0),setv("GansY",1),setv("GansSchritte",0),setv("GansFehler",0),setv("GansMeldung","")]
@@ -1004,13 +1340,16 @@ def logical_reset():
 @native_routine("Aufgabenszene öffnen")
 def task_scene():
     return [b.iff(b.gt(item("LogikAnzahl",v("Aufgabe")),0),logical_reset(),[
-        b.iff(b.both(ishuman(b),eq("Aufgabe",3)),[*reset_muffins(),*screen("Muffins")],[
+        b.iff(b.both(ishuman(b),b.either(eq("Aufgabe",3),eq("Aufgabe",PACK_TASK))),[*reset_muffins(),b.iff(eq("Aufgabe",PACK_TASK),screen("Muffins",scene="Muffins Rest"),screen("Muffins"))],[
             b.iff(b.both(ishuman(b),eq("Aufgabe",8)),[*reset_goose(),*screen("Gans")],[
                 setv("Phase","Aufgabe"),*show(b.join("Aufgabe ",v("Aufgabe")))])])])]
 @native_routine("Zur Stätte reisen")
 def travel():
-    # The route contains one and only one node. No implicit traversal of owned sites.
+    # Route stored destination-first for the existing reverse-order glide.
     return [setv("Klick",0),b.clear("Route"),b.add("Route",v("Ziel")),
+        b.iff(b.neg(b.eq(item("Eltern",v("Ziel")),v("Startort"))),[
+            b.add("Route",item("Eltern",v("Ziel"))),
+            b.replace("Funken",v("Spieler"),b.minus(item("Funken",v("Spieler")),BOOT_TRAVEL_COST)),*economy_display()]),
         setv("Phase","Reise"),*show("Karte"),b.send("reise"),setv("Klick",0)]
 @native_routine("Eigene Stätte betreten")
 def move_owned():
@@ -1183,12 +1522,17 @@ def settle_body():
         b.iff(b.arg("Erfolg",True),[
             setv("Richtig",1),
             b.iff(b.both(eq("Hotseat",0),b.gt(v("Ziel"),2)),[
-                b.iff(eq("Spieler",2),[setv("WeltWandel","Entgeistert")],
+                b.iff(eq("Spieler",2),[
+                    # Select once, on successful capture (never on retry).
+                    b.replace("ReparaturAufgabe",v("Ziel"),
+                        item("ReparaturPool",b.plus(b.plus(b.times(b.minus(v("Ziel"),3),3),1),item("ReparaturNaechste",v("Ziel"))))),
+                    b.replace("ReparaturNaechste",v("Ziel"),b.rep("operator_mod",NUM1=b.plus(item("ReparaturNaechste",v("Ziel")),1),NUM2=3)),
+                    setv("WeltWandel","Entgeistert")],
                     [b.iff(entgeistert(b,lambda:v("Ziel")),[setv("WeltWandel","Begeistert")],clear_guard())])],
                 clear_guard()),
             b.replace("Besitz",v("Ziel"),v("Spieler")),b.replace("Ort",v("Spieler"),v("Ziel")),
-            # Capture never teleports the defender: both heroes may occupy the same site
-            # until its next ordinary one-edge move (or the castle victory).
+            # In the main game the encounter duel was resolved before capture.
+            # The simplified school mission retains its original co-location rule.
             b.iff(b.eq(v("Ziel"),v("Andere")),[setv("Sieg",v("Spieler"))])]),
         *scores(),setv("Phase","Feedback"),
         b.iff(eq("Richtig",1),show(b.arg("Erfolgsszene")),show(b.arg("Fehlerszene")))]
@@ -1265,22 +1609,9 @@ def next_turn():
         setv("Klick",0),setv("Spieler",b.minus(3,v("Spieler"))),b.change("Zug",1),setv("Wort",""),setv("Wortmeldung",""),
         b.iff(eq("Spieler",1),[b.change("Runde",1)]),
         b.iff(eq("Hotseat",1),screen("Uebergabe"),map_screen())])]
-def opponent():
-    # Strategy uses graph/ownership only. It never consults Loesung while choosing an answer.
-    return [setv("GegnerAnzeige",1),b.send("render"),b.wait(.55),setv("BesteWahl",0),setv("BesterWert",-1000),setv("I",1),b.repeat(N,[
-        b.iff(legal(lambda:v("I")),[
-            setv("Wert",b.minus(20,b.times(2,item("DistanzBlau",v("I"))))),
-            b.iff(b.eq(item("Besitz",v("I")),0),[b.change("Wert",2)]),
-            b.iff(b.eq(item("Besitz",v("I")),1),[b.change("Wert",3)]),
-            b.iff(b.eq(item("Besitz",v("I")),2),[b.change("Wert",-5)]),
-            b.iff(b.gt(item("GeistArtAmOrt",v("I")),0),[b.change("Wert",-2)]),
-            b.iff(b.eq(v("I"),v("GegnerLetztesZiel")),[b.change("Wert",-4)]),
-            b.iff(b.eq(v("I"),1),[b.change("Wert",30)]),
-            b.iff(b.gt(v("Wert"),v("BesterWert")),[setv("BesteWahl",v("I")),setv("BesterWert",v("Wert"))])]),
-        b.change("I",1)]),
-        b.iff(b.gt(v("BesteWahl"),0),[
-            setv("Ziel",v("BesteWahl")),setv("GegnerLetztesZiel",v("BesteWahl")),
-            b.iff(b.eq(item("Besitz",v("Ziel")),2),[setv("GegnerAnzeige",2),*move_owned()],[
+@native_routine("Antibald führt Zielaktion aus")
+def opponent_attack():
+    return [b.iff(b.eq(item("Besitz",v("Ziel")),2),[setv("GegnerAnzeige",2),*move_owned()],[
             setv("GegnerAnzeige",3),*begin_task(),b.wait(.6),b.iff(p("Logical"),logical_opponent(),[setv("Antwort",b.rand(1,3)),
             setv("GegnerKandidat",""),
             b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
@@ -1298,7 +1629,231 @@ def opponent():
                         *[b.iff(b.eq(v("GeistWahl"+str(i)),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)]])]),
                 *guard_answer(v("Antwort"))]),
             b.iff(eq("Richtig",1),[setv("GegnerAnzeige",4)],[setv("GegnerAnzeige",5)]),
-            setv("Phase","Reise"),*show("Karte"),b.wait(.9),*next_turn()])],
+            setv("Phase","Reise"),*show("Karte"),b.wait(.9),*next_turn()])]
+def encounter():
+    return b.both(eq("Schulmission",0),b.eq(v("Ziel"),item("Ort",b.minus(3,v("Spieler")))))
+@native_routine("Duellschritt berechnen")
+def duel_candidate():
+    # Compute from an immutable start position; invalid steps stay in place.
+    return [setv("DuellX",b.rep("operator_mod",NUM1=b.minus(v("DuellFeld"),1),NUM2=5)),
+        setv("DuellY",("rep",b.new("operator_mathop",{"NUM":b.div(b.minus(v("DuellFeld"),1),5)},{"OPERATOR":["floor",None]}))),
+        b.iff(eq("DuellRichtung",1),[b.change("DuellY",-1)]),
+        b.iff(eq("DuellRichtung",2),[b.change("DuellX",1)]),
+        b.iff(eq("DuellRichtung",3),[b.change("DuellY",1)]),
+        b.iff(eq("DuellRichtung",4),[b.change("DuellX",-1)]),
+        setv("DuellNeu",v("DuellFeld")),
+        b.iff(b.both(b.both(b.gt(v("DuellX"),-1),b.lt(v("DuellX"),5)),b.both(b.gt(v("DuellY"),-1),b.lt(v("DuellY"),3))),[
+            setv("DuellNeu",b.plus(b.plus(b.times(v("DuellY"),5),v("DuellX")),1)),
+            b.iff(b.both(eq("DuellSchutz",0),b.either(eq("DuellNeu",DUEL_CURSES[0]),eq("DuellNeu",DUEL_CURSES[1]))),[setv("DuellNeu",v("DuellFeld"))])])]
+def duel_plan_name(side):
+    return "DuellPlanBlau" if side==1 else "DuellPlanRot"
+def bot_spell_available():
+    return b.either(spell_available(b,lambda:2,2),spell_available(b,lambda:2,3))
+def bot_copy_plan(bank):
+    return [setv("DuellSchritt",1),b.repeat(DUEL_STEPS,[
+        b.add("DuellPlanRot",item(bank,b.plus(b.times(b.minus(v("DuellBotWahl"),1),DUEL_STEPS),v("DuellSchritt")))),
+        b.change("DuellSchritt",1)])]
+@native_routine("Antibald plant unabhängig")
+def duel_bot_plan():
+    # Only public arena, role, own equipment, skill and wallet. The human
+    # plan has not been entered; the ordinary hard-role bank stays intact.
+    return [b.clear("DuellPlanRot"),
+        b.iff(eq("GegnerStufe",1),[setv("DuellBotWahl",b.rand(1,4))],[
+            b.iff(eq("GegnerStufe",2),[setv("DuellBotWahl",b.rand(1,len(DUEL_BOT_PLANS)))],[
+                b.iff(bot_spell_available(),[setv("DuellBotWahl",b.rand(1,4))],
+                    [setv("DuellBotWahl",b.rand(1,3))])])]),
+        b.iff(b.both(eq("GegnerStufe",3),eq("DuellBotWahl",4)),[
+            setv("DuellBotWahl",1),
+            b.iff(spell_available(b,lambda:2,3),[b.change("DuellBotWahl",2)]),
+            b.iff(eq("DuellAngreifer",2),[b.change("DuellBotWahl",1)]),
+            *bot_copy_plan("DuellMagiePläne")],[
+            b.iff(b.both(eq("GegnerStufe",3),b.gt(v("DuellBotWahl"),1)),[
+                b.iff(eq("DuellAngreifer",1),[b.change("DuellBotWahl",3)],[b.change("DuellBotWahl",5)])]),
+            *bot_copy_plan("DuellBotPläne")])]
+@native_routine("Begegnungsduell eröffnen")
+def duel_start():
+    return [setv("GegnerAnzeige",0),setv("DuellAktiv",1),setv("DuellAngreifer",v("Spieler")),setv("DuellSieger",0),
+        setv("DuellSchritt",0),setv("DuellBlauPunkte",0),setv("DuellRotPunkte",0),setv("DuellZauberWahl",0),setv("DuellPlanZauber",0),
+        *[b.replace("DuellMagieGenutzt",side,0) for side in (1,2)],
+        b.clear("DuellPlanBlau"),b.clear("DuellPlanRot"),
+        b.replace("DuellOrt",1,6),b.replace("DuellOrt",2,10),
+        b.replace("DuellVorschlag",1,6),b.replace("DuellVorschlag",2,10),
+        *[b.replace("DuellRunen",i,0) for i in range(1,4)],
+        b.iff(eq("Hotseat",1),[setv("DuellPlaner",v("Spieler"))],[setv("DuellPlaner",1),*duel_bot_plan()]),
+        setv("DuellSchritt",0),*screen("DuellPlan")]
+def duel_edit(direction):
+    def append(side):
+        plan=duel_plan_name(side)
+        return [b.iff(b.lt(b.length(plan),DUEL_STEPS),[
+            setv("DuellBefehl",direction),
+            *[b.iff(b.both(b.lt(direction,5),
+                    b.both(eq("DuellZauberWahl",kind),b.both(eq("DuellPlanZauber",0),
+                        spell_available(b,lambda:side,kind)))),[
+                setv("DuellBefehl",direction+offset),setv("DuellPlanZauber",1)])
+              for kind,offset in ((2,5),(3,9))],
+            b.add(plan,v("DuellBefehl")),setv("DuellZauberWahl",0)])]
+    return [b.iff(eq("DuellPlaner",1),append(1),append(2)),b.send("render")]
+@native_routine("Eigenes Duellprogramm übernehmen")
+def duel_code_run():
+    # A finite draft transaction. The learner may write a forever loop;
+    # the shared stage must never wait indefinitely for that program.
+    def code():return item("DuellEntwurf",v("I"))
+    def valid_code():return b.either(b.both(b.both(b.gt(code(),0),b.lt(code(),14)),b.eq(code(),b.rep("operator_round",NUM=code()))),
+        b.both(bow_valid(b,code),b.both(b.gt(v("I"),1),b.eq(item("DuellEntwurf",b.minus(v("I"),1)),5))))
+    def copy_plan(side):
+        plan=duel_plan_name(side)
+        return [b.clear(plan),setv("I",1),b.repeat(b.length("DuellEntwurf"),[b.add(plan,code()),b.change("I",1)])]
+    checks=[b.iff(b.neg(valid_code()),[setv("DuellCodeMeldung","Unbekannter Befehl.")],[
+        b.iff(b.gt(code(),5),[
+            b.change("DuellCodeZauber",1),
+            b.iff(b.neg(b.both(eq("DuellCodeZauber",1),
+                b.either(b.both(b.lt(code(),10),spell_available(b,lambda:v("DuellPlaner"),2)),
+                         b.both(b.gt(code(),9),spell_available(b,lambda:v("DuellPlaner"),3))))),
+                [setv("DuellCodeMeldung","Nur ein verfügbarer Zauber.")])])]),b.change("I",1)]
+    return [b.clear("DuellEntwurf"),setv("DuellCodeFertig",0),setv("DuellCodeZauber",0),
+        setv("DuellCodeMeldung","Programm läuft ..."),b.send("render"),b.send("duell_code_run",wait=False),
+        b.repeat(30,[b.iff(eq("DuellCodeFertig",0),[b.wait(.1)])]),b.send("duell_code_stop"),
+        setv("DuellCodeMeldung",""),
+        b.iff(eq("DuellCodeFertig",0),[setv("DuellCodeMeldung","Programm nicht beendet.")],[
+            b.iff(b.both(b.gt(b.length("DuellEntwurf"),0),b.lt(b.length("DuellEntwurf"),DUEL_STEPS+1)),
+                [setv("I",1),b.repeat(b.length("DuellEntwurf"),checks)],
+                [setv("DuellCodeMeldung","Bitte 1 bis 5 Befehle.")])]),
+        b.iff(eq("DuellCodeMeldung",""),[
+            b.iff(eq("DuellPlaner",1),copy_plan(1),copy_plan(2)),
+            setv("DuellPlanZauber",v("DuellCodeZauber")),setv("DuellZauberWahl",0),
+            b.clear("DuellEntwurf"),setv("DuellCodeFertig",0),setv("DuellCodeZauber",0),*screen("DuellPlan")],[
+            b.clear("DuellEntwurf"),setv("DuellCodeFertig",0),setv("DuellCodeZauber",0),setv("Klick",0),b.send("render")])]
+def duel_undo():
+    def remove(side):
+        plan=duel_plan_name(side)
+        return [b.iff(b.gt(b.length(plan),0),[
+            b.iff(b.gt(item(plan,b.length(plan)),5),[setv("DuellPlanZauber",0)]),
+            b.new("data_deleteoflist",{"INDEX":b.length(plan)},{"LIST":[plan,LID[plan]]})])]
+    return [setv("DuellZauberWahl",0),b.iff(eq("DuellPlaner",1),remove(1),remove(2)),b.send("render")]
+@native_routine("Runen sichern")
+def duel_collect():
+    return [*[b.iff(b.eq(item("DuellRunen",i),0),[
+        b.iff(b.eq(item("DuellOrt",1),cell),[b.replace("DuellRunen",i,1),b.change("DuellBlauPunkte",1)]),
+        b.iff(b.eq(item("DuellOrt",2),cell),[b.replace("DuellRunen",i,2),b.change("DuellRotPunkte",1)])])
+        for i,cell in enumerate(DUEL_RUNES,1)],
+        # Physical arrival has priority. Simultaneous remote claims cancel.
+        *[b.iff(b.both(b.eq(item("DuellRunen",i),0),
+            b.neg(b.eq(item("DuellZauberZiel",1),item("DuellZauberZiel",2)))),[
+            b.iff(b.eq(item("DuellZauberZiel",1),cell),[b.replace("DuellRunen",i,1),b.change("DuellBlauPunkte",1)]),
+            b.iff(b.eq(item("DuellZauberZiel",2),cell),[b.replace("DuellRunen",i,2),b.change("DuellRotPunkte",1)])])
+          for i,cell in enumerate(DUEL_RUNES,1)]]
+def spell_step(side):
+    # The stage validates the actual gear, learned skill, wallet and once-per-duel
+    # allowance independently of every edited learning script and plan button.
+    result=[setv("DuellBefehl",v("DuellRichtung")),setv("DuellSchutz",0),b.replace("DuellZauberZiel",side,0)]
+    for kind,lo,hi,offset in ((2,6,9,5),(3,10,13,9)):
+        result.append(b.iff(b.both(b.gt(v("DuellBefehl"),lo-1),b.lt(v("DuellBefehl"),hi+1)),[
+            b.iff(b.both(b.eq(item("DuellMagieGenutzt",side),0),spell_available(b,lambda:side,kind)),[
+                b.replace("Funken",side,b.minus(item("Funken",side),MAGIC_COST)),b.replace("DuellMagieGenutzt",side,1),
+                setv("DuellRichtung",b.minus(v("DuellBefehl"),offset)),setv("DuellSchutz",1 if kind==2 else 0)],
+                [setv("DuellRichtung",5)])]))
+    ordinary=[*result[3:],*duel_candidate(),
+        b.iff(b.both(b.gt(v("DuellBefehl"),9),b.both(b.lt(v("DuellBefehl"),14),b.lt(v("DuellRichtung"),5))),[
+            b.replace("DuellZauberZiel",side,v("DuellNeu")),setv("DuellNeu",v("DuellFeld"))])]
+    code=lambda:v("DuellBefehl")
+    bow=[setv("DuellNeu",v("DuellFeld")),
+        b.iff(b.both(bow_valid(b,code),
+              b.both(b.both(b.gt(v("DuellSchritt"),1),b.eq(item(duel_plan_name(side),b.minus(v("DuellSchritt"),1)),5)),
+                     b.both(b.eq(item("DuellMagieGenutzt",side),0),spell_available(b,lambda:side,3)))),[
+            b.replace("Funken",side,b.minus(item("Funken",side),MAGIC_COST)),b.replace("DuellMagieGenutzt",side,1),
+            setv("DuellRichtung",bow_first(b,code)),*duel_candidate(),
+            b.iff(b.neg(b.eq(v("DuellNeu"),v("DuellFeld"))),[
+                setv("DuellFeld",v("DuellNeu")),setv("DuellRichtung",bow_second(b,code)),*duel_candidate(),
+                b.iff(b.neg(b.eq(v("DuellNeu"),v("DuellFeld"))),[b.replace("DuellZauberZiel",side,v("DuellNeu"))])]),
+            setv("DuellFeld",item("DuellOrt",side)),setv("DuellNeu",v("DuellFeld"))])]
+    return [*result[:3],b.iff(b.gt(code(),13),bow,ordinary),b.replace("DuellVorschlag",side,v("DuellNeu"))]
+@native_routine("Gleichzeitige Duellroute ausführen")
+def duel_resolve():
+    # A proposal phase and a simultaneous commit phase per step.
+    steps=[]
+    for side in (1,2):
+        plan=duel_plan_name(side)
+        steps += [setv("DuellFeld",item("DuellOrt",side)),setv("DuellRichtung",5),
+            b.iff(b.gt(b.length(plan),b.minus(v("DuellSchritt"),1)),[setv("DuellRichtung",item(plan,v("DuellSchritt")))]),
+            *spell_step(side)]
+    steps += [b.iff(b.neg(b.either(b.eq(item("DuellVorschlag",1),item("DuellVorschlag",2)),
+        b.both(b.eq(item("DuellVorschlag",1),item("DuellOrt",2)),b.eq(item("DuellVorschlag",2),item("DuellOrt",1))))),
+        [b.replace("DuellOrt",1,item("DuellVorschlag",1)),b.replace("DuellOrt",2,item("DuellVorschlag",2))]),
+        *duel_collect(),b.send("render"),b.wait(.45),b.change("DuellSchritt",1)]
+    return [*screen("DuellAuflösung"),setv("DuellSchritt",1),b.repeat(DUEL_STEPS,steps),
+        setv("DuellSieger",b.minus(3,v("DuellAngreifer"))),
+        b.iff(b.gt(v("DuellBlauPunkte"),v("DuellRotPunkte")),[setv("DuellSieger",1)]),
+        b.iff(b.gt(v("DuellRotPunkte"),v("DuellBlauPunkte")),[setv("DuellSieger",2)]),
+        *screen("DuellErgebnis")]
+def duel_lock():
+    return [setv("DuellZauberWahl",0),setv("DuellPlanZauber",0),b.iff(b.both(eq("Hotseat",1),eq("DuellPlaner",v("DuellAngreifer"))),
+        [setv("DuellPlaner",b.minus(3,v("DuellPlaner"))),*screen("DuellUebergabe")],duel_resolve())]
+@native_routine("Unterlegenen Held zurückziehen")
+def duel_retreat():
+    # Prefer nearest own site, then neutral, then a non-castle fallback.
+    return [setv("Andere",b.minus(3,v("Spieler"))),setv("DuellRückzug",0),setv("DuellDistanz",999),setv("DuellSuche",1),
+        b.repeat(N,[
+            b.iff(b.both(b.neg(eq("DuellSuche",v("Ziel"))),b.both(b.neg(eq("DuellSuche",item("Ort",v("Spieler")))),
+                b.either(b.gt(v("DuellSuche"),2),eq("DuellSuche",v("Andere"))))),[
+                setv("DuellDistanzKandidat",item("Kartendistanzen",b.plus(b.times(b.minus(v("Ziel"),1),N),v("DuellSuche")))),
+                b.iff(b.neg(b.eq(item("Besitz",v("DuellSuche")),v("Andere"))),[
+                    b.change("DuellDistanzKandidat",100),
+                    b.iff(b.neg(b.eq(item("Besitz",v("DuellSuche")),0)),[b.change("DuellDistanzKandidat",100)])]),
+                b.iff(b.lt(v("DuellDistanzKandidat"),v("DuellDistanz")),[
+                    setv("DuellDistanz",v("DuellDistanzKandidat")),setv("DuellRückzug",v("DuellSuche"))])]),b.change("DuellSuche",1)]),
+        b.iff(b.gt(v("DuellRückzug"),0),[b.replace("Ort",v("Andere"),v("DuellRückzug"))])]
+@native_routine("Duell abschließen")
+def duel_finish():
+    return [setv("DuellAktiv",0),
+        b.iff(eq("DuellSieger",v("Spieler")),[
+            *duel_retreat(),
+            b.iff(ishuman(b),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),begin_task())],opponent_attack())],
+            next_turn())]
+def bot_boots():
+    return [b.iff(b.both(b.gt(v("Rot"),1),b.gt(item("Funken",2),BOOT_PRICE-1)),[
+        b.iff(b.eq(item("Stiefel",2),0),purchase_boots()),
+        b.iff(b.eq(item("Wegekunde",2),0),[
+            *reset_goose(),b.send("gans_bot_wege"),
+            b.iff(goose_ok(),[b.replace("Wegekunde",2,1)])])]),
+        b.iff(b.both(b.eq(item("Stiefel",2),1),b.neg(b.eq(item("Ausgeruestet",2),1))),
+              toggle_item(1,"Stiefel"))]
+def bot_magic(kind):
+    owned,skill=("Schild","Schutzmagie") if kind==2 else ("Stab","Runenmagie")
+    return [b.iff(b.eq(item(owned,2),0),purchase_magic(kind)),
+        b.iff(b.eq(item(owned,2),1),[
+            setv("ZauberArt",kind),
+            b.iff(b.eq(item(skill,2),0),verify_shield() if kind==2 else verify_staff()),
+            b.iff(b.both(b.eq(item(skill,2),1),b.neg(b.eq(item("Ausgeruestet",2),kind))),
+                  toggle_item(kind,owned))])]
+@native_routine("Antibald bereitet Ausrüstung vor")
+def bot_prepare():
+    # At short public graph distance, a hard opponent saves for magic
+    # rather than always buying boots. Far away, travel gear is useful.
+    near=b.lt(item("Kartendistanzen",b.plus(b.times(b.minus(item("Ort",2),1),N),item("Ort",1))),3)
+    return [b.iff(b.both(eq("Schulmission",0),b.both(b.gt(v("GegnerStufe"),1),owns_here())),[
+        b.iff(b.both(eq("GegnerStufe",3),near),[
+            b.iff(b.eq(item("Stab",2),1),bot_magic(3),[
+                b.iff(b.eq(item("Schild",2),1),bot_magic(2),[
+                    b.iff(b.gt(item("Funken",2),MAGIC_PRICE+MAGIC_COST-1),[
+                        b.iff(b.eq(b.rand(1,2),1),bot_magic(2),bot_magic(3))])])])],
+            [b.iff(b.neg(travel_station_ready(b,lambda:2)),bot_boots())]),
+        *economy_display(),*paths()])]
+def opponent():
+    # Strategy uses graph/ownership only. It never consults Loesung while choosing an answer.
+    return [setv("GegnerAnzeige",1),b.send("render"),b.wait(.55),*bot_prepare(),setv("BesteWahl",0),setv("BesterWert",-1000),setv("I",1),b.repeat(N,[
+        b.iff(legal(lambda:v("I")),[
+            setv("Wert",b.minus(20,b.times(2,item("DistanzBlau",v("I"))))),
+            b.iff(b.eq(item("Besitz",v("I")),0),[b.change("Wert",2)]),
+            b.iff(b.eq(item("Besitz",v("I")),1),[b.change("Wert",3)]),
+            b.iff(b.eq(item("Besitz",v("I")),2),[b.change("Wert",-5)]),
+            b.iff(b.gt(item("GeistArtAmOrt",v("I")),0),[b.change("Wert",-2)]),
+            b.iff(b.eq(v("I"),v("GegnerLetztesZiel")),[b.change("Wert",-4)]),
+            b.iff(b.eq(v("I"),1),[b.change("Wert",30)]),
+            b.iff(b.gt(v("Wert"),v("BesterWert")),[setv("BesteWahl",v("I")),setv("BesterWert",v("Wert"))])]),
+        b.change("I",1)]),
+        b.iff(b.gt(v("BesteWahl"),0),[
+            setv("Ziel",v("BesteWahl")),setv("GegnerLetztesZiel",v("BesteWahl")),
+            b.iff(encounter(),duel_start(),opponent_attack())],
             [setv("GegnerAnzeige",7),b.send("render"),b.wait(.9),*next_turn()])]
 @native_routine("Buchstabiene öffnen")
 def open_flower():
@@ -1320,7 +1875,7 @@ def flower_check():
 @native_routine("Buchstabiene schließen")
 def close_flower():
     return [setv("Phase",v("RueckPhase")),
-            b.iff(p("Karte","Muffins","Gans"),show(v("Phase")),[b.iff(p("Logical"),show(b.join("Logical ",v("Aufgabe"))),show(b.join("Aufgabe ",v("Aufgabe"))))])]
+            b.iff(b.both(p("Muffins"),eq("Aufgabe",PACK_TASK)),show("Muffins Rest"),[b.iff(p("Karte","Muffins","Gans"),show(v("Phase")),[b.iff(p("Logical"),show(b.join("Logical ",v("Aufgabe"))),show(b.join("Aufgabe ",v("Aufgabe"))))])])]
 # Dispatch click exactly once; actions are globally disjoint except context-specific answers.
 actions=[]
 action_groups=[]
@@ -1352,20 +1907,23 @@ when(b.both(eq("Aktion",14),p("Brief")),[
 when(b.both(eq("Aktion",15),p("Brief")),map_screen())
 when(b.both(eq("Aktion",16),p("Karte")),next_turn())
 when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
-    b.iff(b.both(eq("HinweisGenutzt",0),b.gt(item("Honige",v("Spieler")),0)),[
+
+    b.iff(entgeistert(b,lambda:v("Ziel")),[
+        setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],
+        [b.iff(b.both(eq("HinweisGenutzt",0),b.gt(item("Honige",v("Spieler")),0)),[
         b.replace("Honige",v("Spieler"),b.minus(item("Honige",v("Spieler")),1)),setv("Honig",item("Honige",v("Spieler"))),setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],
-        [b.iff(eq("HinweisGenutzt",0),[setv("Hinweis","Honig in der Blume sammeln.")])])])
+        [b.iff(eq("HinweisGenutzt",0),[setv("Hinweis","Honig in der Blume sammeln.")])])])])
 group("04 Muffinbank")
 for i in range(1,4):
     when(b.both(eq("Aktion",60+i),p("Muffins")),[
-        b.iff(b.gt(v("MuffinVorrat"),0),[b.change("MuffinVorrat",-1),b.replace("Koerbe",i,b.plus(item("Koerbe",i),1)),b.iff(eq("Hinweis","Noch nicht gleichmäßig verteilt."),[setv("Hinweis","")]),b.send("render")])])
+        b.iff(b.gt(v("MuffinVorrat"),0),[b.change("MuffinVorrat",-1),b.replace("Koerbe",i,b.plus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Noch nicht gleichmäßig verteilt."),eq("Hinweis","Je 3 in jede Box. Prüfe auch den Rest.")),[setv("Hinweis","")]),b.send("render")])])
     when(b.both(eq("Aktion",63+i),p("Muffins")),[
-        b.iff(b.gt(item("Koerbe",i),0),[b.change("MuffinVorrat",1),b.replace("Koerbe",i,b.minus(item("Koerbe",i),1)),b.iff(eq("Hinweis","Noch nicht gleichmäßig verteilt."),[setv("Hinweis","")]),b.send("render")])])
+        b.iff(b.gt(item("Koerbe",i),0),[b.change("MuffinVorrat",1),b.replace("Koerbe",i,b.minus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Noch nicht gleichmäßig verteilt."),eq("Hinweis","Je 3 in jede Box. Prüfe auch den Rest.")),[setv("Hinweis","")]),b.send("render")])])
 def muffins_ok():
-    return b.both(b.both(eq("MuffinVorrat",0),b.eq(item("Koerbe",1),item("Koerbe",2))),b.eq(item("Koerbe",2),item("Koerbe",3)))
+    return b.both(b.eq(v("MuffinVorrat"),v("MuffinRest")),b.both(b.eq(item("Koerbe",1),v("MuffinSoll")),b.both(b.eq(item("Koerbe",2),v("MuffinSoll")),b.eq(item("Koerbe",3),v("MuffinSoll")))))
 when(b.both(eq("Aktion",67),p("Muffins")),[
     b.iff(muffins_ok(),answer(muffins_ok(),"Muffins"),[
-        *learning_check(False),setv("Hinweis","Noch nicht gleichmäßig verteilt.")])])
+        *learning_check(False),b.iff(eq("Aufgabe",PACK_TASK),[setv("Hinweis","Je 3 in jede Box. Prüfe auch den Rest.")],[setv("Hinweis","Noch nicht gleichmäßig verteilt.")])])])
 group("05 Gansenpost")
 for i in range(1,5):
     when(b.both(eq("Aktion",70+i),p("Gans")),[
@@ -1374,9 +1932,14 @@ when(b.both(eq("Aktion",75),p("Gans")),[*reset_goose(),b.send("render")])
 when(b.both(eq("Aktion",76),p("Gans")),[*reset_goose(),b.send("render"),b.send("gans_programm")])
 def goose_ok():return b.both(b.both(eq("GansX",4),eq("GansY",1)),eq("GansFehler",0))
 when(b.both(eq("Aktion",77),p("Gans")),[
-    b.iff(goose_ok(),answer(goose_ok(),"Gans"),[
-        *learning_check(False),setv("GansMeldung","Die Gans ist noch nicht am Ziel.")])])
-when(b.both(eq("Aktion",78),p("Muffins","Gans")),[b.iff(eq("Phase","Muffins"),answer(b.eq(1,0),"Muffins",record=False),answer(b.eq(1,0),"Gans",record=False))])
+    b.iff(eq("WegeTraining",1),[
+        b.iff(goose_ok(),[b.replace("Wegekunde",v("Spieler"),1),setv("WegeTraining",0),*open_equipment(),setv("WirtschaftMeldung","Wegekunde gelernt!"),b.send("render")],
+            [setv("GansMeldung","Die Gans ist noch nicht am Ziel.")])],
+        [b.iff(goose_ok(),answer(goose_ok(),"Gans"),[
+            *learning_check(False),setv("GansMeldung","Die Gans ist noch nicht am Ziel.")])])])
+when(b.both(eq("Aktion",78),p("Muffins","Gans")),[
+    b.iff(eq("WegeTraining",1),[setv("WegeTraining",0),*open_equipment()],
+        [b.iff(eq("Phase","Muffins"),answer(b.eq(1,0),"Muffins",record=False),answer(b.eq(1,0),"Gans",record=False))])])
 group("06 Logicals und Antworten")
 for i in range(1,5):
     when(b.both(eq("Aktion",200+i),b.both(p("Logical"),ishuman(b))),logical_select(i))
@@ -1419,6 +1982,35 @@ when(b.both(eq("Aktion",141),b.both(p("Karte","Schmiede"),ishuman(b))),[
     b.iff(eq("Spieler",1),screen("Heldenwerkstatt","Heldenwerkstatt Blau"),screen("Heldenwerkstatt","Heldenwerkstatt Rot"))])
 when(b.both(eq("Aktion",142),b.both(p("Heldenwerkstatt"),ishuman(b))),[b.send("held_test",wait=False)])
 when(b.both(eq("Aktion",143),b.both(p("Heldenwerkstatt"),ishuman(b))),[b.send("held_stop"),*map_screen()])
+when(b.both(eq("Aktion",144),b.both(p("Heldenwerkstatt"),eq("Schulmission",0))),[b.send("held_stop"),*open_equipment()])
+when(b.both(eq("Aktion",145),b.both(p("Ausruestung"),eq("Schulmission",0))),[*purchase_boots(),b.send("render")])
+when(b.both(eq("Aktion",146),b.both(p("Ausruestung"),eq("Schulmission",0))),toggle_item(1,"Stiefel"))
+when(b.both(eq("Aktion",147),b.both(p("Ausruestung"),eq("Schulmission",0))),[
+    setv("WegeTraining",1),setv("Ziel",0),setv("Aufgabe",8),setv("Hinweis",""),*reset_goose(),*screen("Gans","Gans Übung")])
+when(b.both(eq("Aktion",148),p("Ausruestung")),[
+    b.iff(eq("Spieler",1),screen("Heldenwerkstatt","Heldenwerkstatt Blau"),screen("Heldenwerkstatt","Heldenwerkstatt Rot"))])
+when(b.both(eq("Aktion",149),p("Ausruestung")),open_magic())
+when(b.both(eq("Aktion",150),p("AusruestungMagie")),open_equipment())
+for kind in (2,3):
+    when(b.both(eq("Aktion",151+(kind-2)*3),p("AusruestungMagie")),[*purchase_magic(kind),b.send("render")])
+    when(b.both(eq("Aktion",152+(kind-2)*3),p("AusruestungMagie")),toggle_item(kind,"Schild" if kind==2 else "Stab"))
+    when(b.both(eq("Aktion",153+(kind-2)*3),p("AusruestungMagie")),spell_training(kind))
+when(b.both(eq("Aktion",157),p("ZauberSchule")),verify_spell())
+when(b.both(eq("Aktion",158),p("ZauberSchule")),open_magic())
+group("08c Begegnungsduelle")
+for direction in range(1,6):
+    when(b.both(eq("Aktion",220+direction),p("DuellPlan")),duel_edit(direction))
+when(b.both(eq("Aktion",226),p("DuellPlan")),duel_undo())
+when(b.both(eq("Aktion",227),p("DuellPlan")),duel_lock())
+when(b.both(eq("Aktion",228),p("DuellUebergabe")),screen("DuellPlan"))
+when(b.both(eq("Aktion",229),p("DuellErgebnis")),duel_finish())
+for kind in (2,3):
+    when(b.both(eq("Aktion",228+kind),b.both(p("DuellPlan"),spell_plan_button(b,kind))),[setv("DuellZauberWahl",kind),b.send("render")])
+when(b.both(eq("Aktion",232),p("DuellPlan")),[setv("DuellZauberWahl",0),b.send("render")])
+when(b.both(eq("Aktion",233),p("DuellPlan")),[b.clear("DuellEntwurf"),setv("DuellCodeMeldung",""),
+    b.iff(eq("DuellPlaner",1),screen("DuellCode","Duell Code Blau"),screen("DuellCode","Duell Code Rot"))])
+when(b.both(eq("Aktion",234),p("DuellCode")),duel_code_run())
+when(b.both(eq("Aktion",235),p("DuellCode")),[b.clear("DuellEntwurf"),setv("DuellCodeMeldung",""),*screen("DuellPlan")])
 group("09 Ungeist reparieren")
 for i in (1,2):
     when(b.both(eq("Aktion",132+i),b.both(p("Ungeist"),ishuman(b))),[setv("UngeistWahl",i),*repair_run(),b.send("render")])
@@ -1437,7 +2029,7 @@ def clicked_site():return b.minus(v("Aktion"),100)
 def site_click():return b.both(b.gt(v("Aktion"),100),b.lt(v("Aktion"),101+N))
 when(b.both(site_click(),b.both(p("GeistPlatz"),ishuman(b))),place_guard(clicked_site))
 when(b.both(site_click(),b.both(p("Karte"),ishuman(b))),[
-    b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),[b.iff(entgeistert(b,clicked_site),screen("Brief",scene=b.join("Brief E ",v("Ziel"))),screen("Brief",scene=b.join("Brief ",v("Ziel"))))])])])
+    b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),b.iff(encounter(),duel_start(),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),[b.iff(entgeistert(b,clicked_site),screen("Brief",scene=b.join("Brief R ",item("ReparaturAufgabe",v("Ziel")))),screen("Brief",scene=b.join("Brief ",v("Ziel"))))])])])])
 action_groups[-1][1].extend(actions); actions.clear()
 # Variables remain fully editable in Scratch, but developer monitors never cover the game.
 b.recv("render",[*[b.monitor(n,False) for n in ("Runde","Spieler","Blau","Rot","Sieg","Wort","Wortmeldung","Honig","Hinweis","Ziel","MuffinVorrat","GansMeldung","GeistFrage","GeistMeldung")]])
@@ -1446,7 +2038,7 @@ def reset_list(name):
     if values and all(value==values[0] for value in values):
         return [b.clear(name),b.repeat(len(values),[b.add(name,values[0])])]
     return [b.clear(name),*[b.add(name,value) for value in values]]
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen") for x in reset_list(name)],*screen("Modus")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Funken","Stiefel","Wegekunde","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schild","Stab","Schutzmagie","Runenmagie","ZauberFolge","DuellMagieGenutzt","DuellZauberZiel","DuellEntwurf") for x in reset_list(name)],*screen("Modus")]
 stage_sections=[]
 stage_sections.append(b.procedure("Spiel vorbereiten",init,24,24))
 stage_sections.append(b.procedure("Antibald spielt",opponent(),24,24))
@@ -1510,7 +2102,7 @@ stage_layout()
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments=b.comments,currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),goose(),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),*[spirit_choice(i) for i in range(1,4)]]
+targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),*[spirit_choice(i) for i in range(1,4)]]
 targets += [
  button("Einzelspieler","Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
@@ -1535,6 +2127,31 @@ targets += [
  button("Heldenwerkstatt öffnen","Held gestalten",141,118,-12,["Schmiede"],154,36,ishuman),
  button("Heldenwerkstatt testen","Testen",142,111,-50,["Heldenwerkstatt"],140,34,ishuman),
  button("Heldenwerkstatt zurück","Zur Karte",143,0,-150,["Heldenwerkstatt"],150,36,ishuman),
+ button("Heldenwerkstatt Ausrüstung","Ausrüstung",144,110,-109,["Heldenwerkstatt"],148,32,lambda q:q.eq(q.v("Schulmission"),0)),
+ button("Stiefel kaufen","Kaufen (4)",145,-112,-38,["Ausruestung"],150,36,lambda q:q.eq(q.v("StiefelStand"),0)),
+ button("Stiefel wechseln","An-/Ablegen",146,-112,-38,["Ausruestung"],150,36,lambda q:q.gt(q.v("StiefelStand"),0)),
+ button("Wegekunde üben","Weg üben",147,112,-38,["Ausruestung"],150,36),
+ button("Ausrüstung zurück","Zum Helden",148,-105,-150,["Ausruestung"],150,36),
+ button("Ausrüstung Magie","Runenausrüstung",149,105,-150,["Ausruestung"],180,36),
+ button("Magie zurück","Zu den Stiefeln",150,0,-150,["AusruestungMagie"],170,36),
+ *[button(("Schild" if kind==2 else "Stab")+" kaufen","Kaufen (5)",151+(kind-2)*3,-112+(kind-2)*224,-52,["AusruestungMagie"],150,32,lambda q,kind=kind:q.eq(q.v("SchildStand" if kind==2 else "StabStand"),0)) for kind in (2,3)],
+ *[button(("Schild" if kind==2 else "Stab")+" wechseln","An-/Ablegen",152+(kind-2)*3,-112+(kind-2)*224,-52,["AusruestungMagie"],150,32,lambda q,kind=kind:q.gt(q.v("SchildStand" if kind==2 else "StabStand"),0)) for kind in (2,3)],
+ *[button(("Schild" if kind==2 else "Stab")+" lernen","Magie lernen",153+(kind-2)*3,-112+(kind-2)*224,-90,["AusruestungMagie"],150,32) for kind in (2,3)],
+ button("Zauber prüfen","Programm prüfen",157,105,-135,["ZauberSchule"],180,36),
+ button("Zauber zurück","Zur Ausrüstung",158,-105,-135,["ZauberSchule"],170,36),
+ *[button("Duell Richtung "+str(i),label,220+i,-196+(i-1)*55,-146,["DuellPlan"],49,32,duel=True) for i,label in enumerate(("↑","→","↓","←","Warten"),1)],
+ button("Duell löschen","←",226,78,-146,["DuellPlan"],42,32,duel=True),
+ button("Duell planen","Fertig",227,166,-146,["DuellPlan"],120,32,duel=True),
+ button("Duell Übergabe","Bereit",228,0,-105,["DuellUebergabe"],140,40,duel=True),
+ button("Duell weiter","Weiter",229,0,-150,["DuellErgebnis"],150,36,duel=True),
+ button("Duell Schild","Schild · 1",230,198,0,["DuellPlan"],76,36,lambda q:spell_plan_button(q,2),duel=True),
+ button("Duell Stab","Stab · 1",231,198,0,["DuellPlan"],76,36,lambda q:spell_plan_button(q,3),duel=True),
+ button("Duell Code","Code",233,198,49,["DuellPlan"],76,32,duel=True),
+ button("Duell Code übernehmen","Plan ersetzen",234,105,-135,["DuellCode"],180,36,lambda q:q.neg(q.eq(q.v("DuellCodeMeldung"),"Programm läuft ...")),duel=True),
+ button("Duell Code zurück","Zurück",235,-105,-135,["DuellCode"],170,36,lambda q:q.neg(q.eq(q.v("DuellCodeMeldung"),"Programm läuft ...")),duel=True),
+ hud_display("Duell Code Meldung","DuellCodeMeldung",["","Programm läuft ...","Programm nicht beendet.","Unbekannter Befehl.","Nur ein verfügbarer Zauber.","Bitte 1 bis 5 Befehle."],["DuellCode"],0,-79,400,34),
+ button("Duell Zauber abbrechen","Normal",232,198,0,["DuellPlan"],76,36,lambda q:q.gt(q.v("DuellZauberWahl"),0),duel=True),
+ hud_display("Duell Zauberwahl","DuellZauberWahl",[0,2,3],["DuellPlan"],198,-41,76,37,lambda n:"Schild|Richtung!" if n==2 else "Stab|Richtung!" if n==3 else "",when=lambda q:q.gt(q.v("DuellZauberWahl"),0)),
  button("Zur Werkstatt","Werkstatt",137,-162,-150,["SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeMuster","SchmiedeText","GeistTextProbe","GeistProbe"],120,30,ishuman),
  button("Geist Platz zurück","Zur Karte",80,-162,-164,["GeistPlatz"],120,30,ishuman),
  button("Schmiede weiter","Rechnen schnell",81,150,-150,["Schmiede"],130,30,lambda q:q.eq(q.v("GeistErweckt"),1)),
@@ -1566,13 +2183,15 @@ targets += [
  button("Geist erzeugen","Ausprobieren",82,146,-150,["SchmiedeCode"],150,30,ishuman),
  button("Geist ändern","Code ändern",83,-8,-150,["GeistProbe"],140,30,ishuman),
  button("Geist stationieren","Stationieren",84,155,-150,["GeistProbe","GeistTextProbe"],140,30,lambda q:q.both(q.eq(q.v("GeistTestRichtig"),1),q.eq(q.v("GeistTestFalsch"),1))),
- button("Tipp","Honig-Tipp",17,160,-135,["Aufgabe"],112,36,ishuman),
+ button("Tipp","Honig-Tipp",17,160,-135,["Aufgabe"],112,36,lambda q:q.both(ishuman(q),q.neg(entgeistert(q,lambda:q.v("Ziel"))))),
+ button("Reparatur Tipp","Tipp (gratis)",17,160,-135,["Aufgabe"],112,36,lambda q:q.both(ishuman(q),entgeistert(q,lambda:q.v("Ziel")))),
  button("Gegner leicht","Leicht",31,-140,-38,["Gegnerwahl"],110,44),
  button("Gegner normal","Normal",32,0,-38,["Gegnerwahl"],110,44),
  button("Gegner schwer","Knifflig",33,140,-38,["Gegnerwahl"],110,44),
  button("Muffin prüfen","Prüfen",67,0,-146,["Muffins"],116,34),
  button("Muffin Blume","Blume",8,-161,-146,["Muffins"],88,34),
- button("Muffin Tipp","Honig-Tipp",17,163,-146,["Muffins"],111,34),
+ button("Muffin Tipp","Honig-Tipp",17,163,-146,["Muffins"],111,34,lambda q:q.neg(entgeistert(q,lambda:q.v("Ziel")))),
+ button("Muffin Reparatur Tipp","Tipp (gratis)",17,163,-146,["Muffins"],111,34,lambda q:entgeistert(q,lambda:q.v("Ziel"))),
  button("Muffin aufgeben","Aufgeben",78,-181,137,["Muffins"],84,32),
  button("Gans Norden","↑",71,-158,-135,["Gans"],50,38),
  button("Gans Osten","→",72,-100,-135,["Gans"],50,38),
@@ -1582,8 +2201,9 @@ targets += [
  button("Gans Programm","Programm",76,162,17,["Gans"],95,32),
  button("Gans prüfen","Prüfen",77,162,-21,["Gans"],90,32),
  button("Gans aufgeben","Aufgeben",78,-181,137,["Gans"],84,32),
- button("Gans Blume","Blume",8,162,-135,["Gans"],96,32),
- button("Gans Tipp","Honig-Tipp",17,162,-98,["Gans"],96,30)]
+ button("Gans Blume","Blume",8,162,-135,["Gans"],96,32,lambda q:q.eq(q.v("WegeTraining"),0)),
+ button("Gans Tipp","Honig-Tipp",17,162,-98,["Gans"],96,30,lambda q:q.both(q.eq(q.v("WegeTraining"),0),q.neg(entgeistert(q,lambda:q.v("Ziel"))))),
+ button("Gans Reparatur Tipp","Tipp (gratis)",17,162,-98,["Gans"],96,30,lambda q:q.both(q.eq(q.v("WegeTraining"),0),entgeistert(q,lambda:q.v("Ziel"))))]
 targets += [basket(i) for i in range(1,4)]
 targets += [button("Korb minus "+str(i),"−",63+i,-136+(i-1)*136-30,-59,["Muffins"],48,30) for i in range(1,4)]
 targets += [button("Korb plus "+str(i),"+",60+i,-136+(i-1)*136+30,-59,["Muffins"],48,30) for i in range(1,4)]
@@ -1602,8 +2222,26 @@ targets += [
     lambda n:("Antibald ist am Zug","Antibald zieht","Antibald greift an",
               "Ort erobert","Angriff abgewehrt","Stätte erreicht","Kein Zug möglich")[n-1],
     when=lambda q:q.gt(q.v("GegnerAnzeige"),0)),
- hud_display("Rundenanzeige","Runde",range(1,17),["Karte","Reise"],-198,167,76,22,lambda n:"Runde "+str(n)),
- hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-106,167,96,22,lambda n:"Blau: 1 Feld" if n==1 else "Rot: 1 Feld"),
+ hud_display("Rundenanzeige","Runde",range(1,33),["Karte","Reise"],-198,167,76,22,lambda n:"Runde "+str(n)),
+ public_gear("Gegner Ausrüstung Karte","Karte",207,167,60,22),
+ public_gear("Gegner Ausrüstung Duell","Duell",-198,-25,76,34),
+  *funken_display(),
+  *[arena_rune(i,cell) for i,cell in enumerate(DUEL_RUNES,1)],
+  *[arena_plan_slot(i) for i in range(1,DUEL_STEPS+1)],
+  hud_display("Duell Planer","DuellPlaner",[1,2],["DuellPlan","DuellUebergabe"],176,-103,84,25,lambda n:"Blau plant" if n==1 else "Rot plant"),
+  hud_display("Duell Punkte Blau","DuellBlauPunkte",range(4),["DuellAuflösung","DuellErgebnis"],-153,-105,110,28,lambda n:"Blau: "+str(n)),
+  hud_display("Duell Punkte Rot","DuellRotPunkte",range(4),["DuellAuflösung","DuellErgebnis"],153,-105,110,28,lambda n:"Rot: "+str(n)),
+  hud_display("Duell Gewinner","DuellSieger",[1,2],["DuellErgebnis"],0,-105,182,28,lambda n:("Blau" if n==1 else "Rot")+" gewinnt"),
+  hud_display("Schildstatus","SchildStand",range(3),["AusruestungMagie"],-112,8,200,32,lambda n:["Runenschild|Noch nicht gekauft","Runenschild|Im Gepäck","Runenschild|Angelegt"][n]),
+  hud_display("Stabstatus","StabStand",range(3),["AusruestungMagie"],112,8,200,32,lambda n:["Runenstab|Noch nicht gekauft","Runenstab|Im Gepäck","Runenstab|Angelegt"][n]),
+  hud_display("Schutzstatus","SchutzStand",range(2),["AusruestungMagie"],-112,-20,180,20,lambda n:"Schutzmagie "+("gelernt" if n else "offen")),
+  hud_display("Runenstatus","RunenStand",range(2),["AusruestungMagie"],112,-20,180,20,lambda n:"Runenmagie "+("gelernt" if n else "offen")),
+  hud_display("Zaubertest","ZauberMeldung",["","Gelernt! Alle Testfälle stimmen.",*[f"Prüfe Gefahr {i}" for i in range(4)],"Prüfe die Folge ab 2","Prüfe die Folge ab 4"],["ZauberSchule"],0,-79,400,34),
+  hud_display("Magie Rückmeldung","WirtschaftMeldung",["","Runenausrüstung gekauft und angelegt.","Du brauchst 5 Funken und eine eigene Stätte.","Ausrüstung gewechselt.","Wechsel nur auf eigenen Stätten."],["AusruestungMagie"],0,-118,410,22),
+  hud_display("Stiefelstatus","StiefelStand",range(3),["Ausruestung"],-112,3,200,40,lambda n:["Gansenstiefel|Noch nicht gekauft","Gansenstiefel|Im Gepäck","Gansenstiefel|Angelegt"][n]),
+  hud_display("Wegekundestatus","WegeStand",range(2),["Ausruestung"],112,3,200,40,lambda n:"Wegekunde|"+("Gelernt" if n else "Noch nicht gelernt")),
+  hud_display("Wirtschaft Rückmeldung","WirtschaftMeldung",["","Stiefel gekauft und angelegt.","Du brauchst 4 Funken und eine eigene Stätte.","Ausrüstung gewechselt.","Wechsel nur auf eigenen Stätten.","Wegekunde gelernt!"],["Ausruestung"],0,-94,410,40),
+ hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-106,167,96,22,lambda n:"Blau am Zug" if n==1 else "Rot am Zug"),
  hud_display("Reiseanzeige","Spieler",[1,2],["Reise"],-106,167,96,22,lambda n:"Blau zieht" if n==1 else "Rot zieht"),
  hud_display("Blauer Besitz","Blau",range(N-1),["Karte","Reise"],69,167,64,22,lambda n:"Blau "+str(n)),
  hud_display("Roter Besitz","Rot",range(N-1),["Karte","Reise"],139,167,64,22,lambda n:"Rot "+str(n)),
@@ -1613,7 +2251,7 @@ targets += [
  hud_display("Blumenname","BlumenNr",range(1,len(FLOWERS)+1),["Blume"],0,111,220,34,lambda n:FLOWER_NAMES[n-1]+" · "+str(n)+"/"+str(len(FLOWERS))+"|Mitte ist Pflicht"),
  hud_display("Blumen-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Blume"],0,-98,200,22),
  hud_display("Aufgabenhinweis","Hinweis",["","Honig in der Blume sammeln.","Noch nicht gleichmäßig verteilt.",*[t[4] for t in TASKS]],["Aufgabe"],0,-91,420,39),
- hud_display("Muffin-Hinweis","Hinweis",["","Honig in der Blume sammeln.","Noch nicht gleichmäßig verteilt.",*[t[4] for t in TASKS]],["Muffins"],0,-101,420,40),
+ hud_display("Muffin-Hinweis","Hinweis",["","Honig in der Blume sammeln.","Noch nicht gleichmäßig verteilt.","Je 3 in jede Box. Prüfe auch den Rest.",*[t[4] for t in TASKS]],["Muffins"],0,-101,420,40),
  hud_display("Gans-Hinweis","Hinweis",["","Honig in der Blume sammeln.",*[t[4] for t in TASKS]],["Gans"],-54,-99,300,28,when=lambda q:q.eq(q.v("GansMeldung"),"")),
  hud_display("Gans-Rückmeldung","GansMeldung",["","Die Gans ist noch nicht am Ziel.","Weg gesperrt!"],["Gans"],-54,-99,300,28),
  hud_display("Weltwandel","WeltWandel",["","Entgeistert","Begeistert"],["Feedback"],0,-72,340,25,
@@ -1658,6 +2296,8 @@ def arrange_other_targets():
         if t["name"]=="Paketgans – programmiere mich":
             preferred=["Meine Gansenroute","Antibalds Gansenroute"]
             roots.sort(key=lambda k:preferred.index(name(k)) if name(k) in preferred else 2)
+        if t["name"].startswith("11 Duell "):
+            roots.sort(key=lambda k:0 if name(k)=="Mein Duellprogramm" else 1 if name(k)=="Mein Runenbogen" else 2)
         y=24
         for i,k in enumerate(roots):
             blocks[k].update(x=24,y=y)
@@ -1680,8 +2320,11 @@ for t in targets:
     for k,node in ids.items():
         for key in ("next","parent"):
             assert node[key] is None or node[key] in ids,(t["name"],k,key,node[key])
+        if node["next"]:assert ids[node["next"]]["parent"]==k,(t["name"],k,"next parent")
         for inp in node["inputs"].values():
-            if isinstance(inp[1],str):assert inp[1] in ids,(t["name"],k,inp)
+            if isinstance(inp[1],str):
+                assert inp[1] in ids,(t["name"],k,inp)
+                assert ids[inp[1]]["parent"]==k,(t["name"],k,"input parent",inp)
     for c in t["costumes"]+t["sounds"]:assert c["md5ext"] in ASSETS
 outfile=ROOT/"Geistreiche.sb3"
 with zipfile.ZipFile(outfile,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
