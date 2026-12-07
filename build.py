@@ -269,7 +269,6 @@ VARS.update({"SchildStand":0,"StabStand":0,"SchutzStand":0,"RunenStand":0,
     "DuellBefehl":0,"DuellSchutz":0})
 LISTS.update({"Schild":[0,0],"Stab":[0,0],"Schutzmagie":[0,0],"Runenmagie":[0,0],
     "ZauberFolge":[],"DuellMagieGenutzt":[0,0],"DuellZauberZiel":[0,0]})
-VARS.update({"Burgwarnung":0,"EigeneBurgwege":0,"GegnerBurgwege":0,"GegnerBurgFruehestens":0})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
 MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","held_test","held_stop","gans_bot_wege","zauber_test")}
@@ -909,10 +908,10 @@ def funken_display():
         q=Blocks()
         digit=q.rep("operator_mod",NUM1=("rep",q.new("operator_mathop",{"NUM":q.div(q.v("Funkenstand"),place)},{"OPERATOR":["floor",None]})),NUM2=10)
         visible=q.both(phase(q,"Karte","Reise","Ausruestung","AusruestungMagie"),q.eq(q.v("Schulmission"),0))
-        q.recv("render",[q.iff(visible,[q.costume(q.join("V",digit)),q.iff(phase(q,"Ausruestung","AusruestungMagie"),[q.go(25+i*14,49)],[q.go(-37+i*12,167)]),q.show()],[q.show(False)])])
+        q.recv("render",[q.iff(visible,[q.costume(q.join("V",digit)),q.iff(phase(q,"Ausruestung","AusruestungMagie"),[q.go(25+i*14,49)],[q.go(5+i*12,167)]),q.show()],[q.show(False)])])
         result.append(sprite("Funkenziffer "+str(i),q,[costume("V"+str(n),14,20,text(7,15,str(n),14,"#fff4cd",700)) for n in range(10)],layer=68))
     q=Blocks()
-    q.recv("render",[q.iff(q.both(phase(q,"Karte","Reise","Ausruestung","AusruestungMagie"),q.eq(q.v("Schulmission"),0)),[q.iff(phase(q,"Ausruestung","AusruestungMagie"),[q.go(-29,49)],[q.go(-73,167)]),q.show()],[q.show(False)])])
+    q.recv("render",[q.iff(q.both(phase(q,"Karte","Reise","Ausruestung","AusruestungMagie"),q.eq(q.v("Schulmission"),0)),[q.iff(phase(q,"Ausruestung","AusruestungMagie"),[q.go(-29,49)],[q.go(-31,167)]),q.show()],[q.show(False)])])
     result.append(sprite("Funkenzeichen",q,[costume("Funken",58,22,rect(1,1,56,20,"#294b40",4)+path("M10 3L13 8L19 11L13 14L10 19L7 14L1 11L7 8Z","#e8ca6c",INK,.7)+text(39,15,"Funken",10,"#fff4cd",700))],layer=67))
     return result
 def arena_backdrop(title,subtitle):
@@ -950,7 +949,7 @@ def public_gear(name,context,x,y,w,h):
         visible=phase(q,"DuellPlan")
     else:
         side=lambda:q.minus(3,q.v("Spieler"))
-        visible=phase(q,*("Karte",) if context=="Karte" else ("Lage",))
+        visible=phase(q,"Karte")
     q.recv("render",[q.iff(q.both(visible,q.eq(q.v("Schulmission"),0)),
         [*gear_status(q,side),q.show()],[q.show(False)])])
     cs=[]
@@ -966,20 +965,8 @@ def public_gear(name,context,x,y,w,h):
             body+=text(w/2,11,"Gegner",10,INK,600)
             body+=text(w/2,22,short,11,INK,700)
             body+=text(w/2,31,"kein Zauber" if short in ("ohne","Stiefel") else "bereit" if ready else "inaktiv",9,INK,700)
-        else:
-            body+=text(w/2,h/2-3,"Gegner",min(11,w/7),INK,600)
-            body+=text(w/2,h/2+10,short+(" bereit" if ready else " inaktiv" if short!="ohne" else ""),min(12,(w-5)/(.56*(len(short)+8))),INK,700)
         cs.append(costume(label,w,h,body))
     return sprite(name,q,cs,x,y,layer=65)
-def castle_alert():
-    q=Blocks()
-    def visible():return q.both(phase(q,"Karte"),q.eq(q.v("Schulmission"),0))
-    q.recv("render",[q.iff(visible(),[q.costume(q.join("V",q.v("Burgwarnung"))),q.show()],[q.show(False)])])
-    q.hat("event_whenthisspriteclicked",[q.iff(q.both(visible(),q.both(ishuman(q),q.eq(q.v("Klick"),0))),[q.set("Klick",210)])],y=160)
-    cs=[]
-    for i,(label,bg,fg) in enumerate((("Burg: ruhig","#d7e8ba",INK),("Burg: Achtung","#f7df92",INK),("Burg: Gefahr","#a2443e","#fff7dc"))):
-        cs.append(costume("V"+str(i),72,22,rect(1,1,70,20,bg,4,INK,.8)+text(36,15,label,10,fg,700)))
-    return sprite("Burgwarnung",q,cs,139,167,layer=65)
 def spell_plan_button(q,kind):
     return q.both(q.both(q.eq(q.v("DuellPlanZauber"),0),q.eq(q.v("DuellZauberWahl"),0)),
         spell_available(q,lambda:q.v("DuellPlaner"),kind))
@@ -1000,8 +987,6 @@ BACKS=[
  backdrop("Modus",panel("Geistreiche – wider die Entgeisterung","Antibald der Drölfte hält sich für drölfmal wichtiger.|Erobere Stätten, erschaffe Schutzgeister|und begeistere die Welt wieder.")),
  backdrop("Schulstart",panel("Vier Runden gegen Antibald","Erobere möglichst viele Lernstätten.|Die Burgen bleiben geschützt.")+text(240,177,"4 Züge · 4 Gegenzüge",20,INK,700)+lines(240,207,"Löse Aufgaben und entdecke die Buchstabiene.|Am Ende zählt der Besitz.",14)) ,
  backdrop("Karte",terrain()),
- backdrop("Lage",panel("Wie sicher ist deine Burg?","Vergleiche die Wege beider Helden.|Stiefel können den Gegner schneller machen.")+
-    lines(240,219,"Die Warnung ist eine Schätzung, kein Zugplan.|Bei Gefahr: Rückweg oder Abfangpunkt suchen.",13,20)),
  backdrop("GeistPlatz",terrain()+rect(0,308,480,22,"#e8dcb0")+text(240,323,"Wähle eine freie eigene Stätte",13,INK,700)),
  backdrop("Uebergabe",panel("Spielerwechsel","Gib das Gerät an den anderen Spieler.")),
  backdrop("Blume",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,42,"Buchstabiene",24,INK,700)+circle(240,173,94,"#dbe5b5","#c0c78a",2)+rect(134,290,212,23,"#f7edcf",7,"#b5ac86",1)) ,
@@ -1274,25 +1259,9 @@ def legal(target):
                          b.neg(b.eq(target(),v("Startort")))),
                   b.either(eq("Schulmission",0),b.either(b.gt(target(),2),
                          b.eq(item("Besitz",target()),v("Spieler")))))
-@native_routine("Burggefahr einschätzen")
-def castle_risk():
-    # Graph distances are public and symmetric. The opponent's theoretical
-    # lower bound assumes all preceding edges usable in pairs; the last
-    # foreign castle edge is always single. Not a forecast of the actual route.
-    other=lambda:b.minus(3,v("Spieler"))
-    dist=lambda side:item("Kartendistanzen",b.plus(b.times(b.minus(item("Ort",side()),1),N),v("Spieler")))
-    return [setv("EigeneBurgwege",dist(lambda:v("Spieler"))),
-        setv("GegnerBurgwege",dist(other)),setv("GegnerBurgFruehestens",v("GegnerBurgwege")),
-        b.iff(b.both(travel_boots_ready(b,other),b.gt(v("GegnerBurgwege"),1)),[
-            setv("GegnerBurgFruehestens",b.plus(1,b.rep("operator_round",NUM=b.div(b.minus(v("GegnerBurgwege"),1),2))))]),
-        setv("Burgwarnung",0),
-        b.iff(b.either(b.lt(v("GegnerBurgFruehestens"),4),b.lt(v("GegnerBurgFruehestens"),b.plus(v("EigeneBurgwege"),2))),[
-            setv("Burgwarnung",1)]),
-        b.iff(b.either(b.lt(v("GegnerBurgFruehestens"),2),b.lt(v("GegnerBurgFruehestens"),v("EigeneBurgwege"))),[
-            setv("Burgwarnung",2)])]
 @native_routine("Karte anzeigen")
 def map_screen():
-    return [setv("Klick",0),*scores(),*income(),*paths(),*castle_risk(),setv("Honig",item("Honige",v("Spieler"))),
+    return [setv("Klick",0),*scores(),*income(),*paths(),setv("Honig",item("Honige",v("Spieler"))),
             setv("BlumenNr",item("Blumenwahl",v("Spieler"))),setv("Phase","Karte"),*show("Karte")]
 @native_routine("Muffins vorbereiten")
 def reset_muffins():
@@ -1837,8 +1806,6 @@ when(b.both(eq("Aktion",14),p("Brief")),[
     b.iff(legal(lambda:v("Ziel")),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),begin_task())],map_screen())])
 when(b.both(eq("Aktion",15),p("Brief")),map_screen())
 when(b.both(eq("Aktion",16),p("Karte")),next_turn())
-when(b.both(eq("Aktion",210),b.both(p("Karte"),b.both(ishuman(b),eq("Schulmission",0)))),[*castle_risk(),*screen("Lage")])
-when(b.both(eq("Aktion",211),p("Lage")),map_screen())
 when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
 
     b.iff(entgeistert(b,lambda:v("Ziel")),[
@@ -2147,15 +2114,9 @@ targets += [
     lambda n:("Antibald ist am Zug","Antibald zieht","Antibald greift an",
               "Ort erobert","Angriff abgewehrt","Stätte erreicht","Kein Zug möglich")[n-1],
     when=lambda q:q.gt(q.v("GegnerAnzeige"),0)),
- hud_display("Rundenanzeige","Runde",range(1,33),["Karte","Reise"],-206,167,64,22,lambda n:"Runde "+str(n)),
- castle_alert(),public_gear("Gegner Ausrüstung Karte","Karte",207,167,60,22),
+ hud_display("Rundenanzeige","Runde",range(1,33),["Karte","Reise"],-198,167,76,22,lambda n:"Runde "+str(n)),
+ public_gear("Gegner Ausrüstung Karte","Karte",207,167,60,22),
  public_gear("Gegner Ausrüstung Duell","Duell",-198,-25,76,34),
- public_gear("Gegner Ausrüstung Lage","Lage",132,-3,180,40),
- hud_display("Eigene Burgwege","EigeneBurgwege",range(N),["Lage"],-112,49,202,36,lambda n:"Du: "+str(n)+" Wege zur Burg"),
- hud_display("Gegner Burgwege","GegnerBurgwege",range(N),["Lage"],112,49,202,36,lambda n:"Gegner: "+str(n)+" Wege"),
- hud_display("Gegner früheste Züge","GegnerBurgFruehestens",range(N),["Lage"],-112,-3,202,40,lambda n:"Mit aktueller Ausrüstung|mind. "+str(n)+(" Zug" if n==1 else " Züge")),
- hud_display("Burggefahr erklärt","Burgwarnung",range(3),["Lage"],0,-79,410,30,lambda n:("Burg: noch Zeit","Achtung: Rückweg einplanen","Gefahr: sofort an die Burg denken")[n]),
- button("Lage zurück","Zur Karte",211,0,-150,["Lage"],160,32),
   *funken_display(),
   *[arena_rune(i,cell) for i,cell in enumerate(DUEL_RUNES,1)],
   *[arena_plan_slot(i) for i in range(1,DUEL_STEPS+1)],
@@ -2172,10 +2133,10 @@ targets += [
   hud_display("Stiefelstatus","StiefelStand",range(3),["Ausruestung"],-112,3,200,40,lambda n:["Gansenstiefel|Noch nicht gekauft","Gansenstiefel|Im Gepäck","Gansenstiefel|Angelegt"][n]),
   hud_display("Wegekundestatus","WegeStand",range(2),["Ausruestung"],112,3,200,40,lambda n:"Wegekunde|"+("Gelernt" if n else "Noch nicht gelernt")),
   hud_display("Wirtschaft Rückmeldung","WirtschaftMeldung",["","Stiefel gekauft und angelegt.","Du brauchst 4 Funken und eine eigene Stätte.","Ausrüstung gewechselt.","Wechsel nur auf eigenen Stätten.","Wegekunde gelernt!"],["Ausruestung"],0,-94,410,40),
- hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-136,167,68,22,lambda n:"Blau am Zug" if n==1 else "Rot am Zug"),
- hud_display("Reiseanzeige","Spieler",[1,2],["Reise"],-136,167,68,22,lambda n:"Blau zieht" if n==1 else "Rot zieht"),
- hud_display("Blauer Besitz","Blau",range(N-1),["Karte","Reise"],21,167,50,22,lambda n:"Blau "+str(n)),
- hud_display("Roter Besitz","Rot",range(N-1),["Karte","Reise"],75,167,50,22,lambda n:"Rot "+str(n)),
+ hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-106,167,96,22,lambda n:"Blau am Zug" if n==1 else "Rot am Zug"),
+ hud_display("Reiseanzeige","Spieler",[1,2],["Reise"],-106,167,96,22,lambda n:"Blau zieht" if n==1 else "Rot zieht"),
+ hud_display("Blauer Besitz","Blau",range(N-1),["Karte","Reise"],69,167,64,22,lambda n:"Blau "+str(n)),
+ hud_display("Roter Besitz","Rot",range(N-1),["Karte","Reise"],139,167,64,22,lambda n:"Rot "+str(n)),
  hud_display("Endergebnis Blau","Blau",range(N-1),["Ende"],-85,-78,134,30,lambda n:"Blau: "+str(n)+" Orte"),
  hud_display("Endergebnis Rot","Rot",range(N-1),["Ende"],85,-78,134,30,lambda n:"Rot: "+str(n)+" Orte"),
  hud_display("Wort-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Karte"],45,-139,168,21),

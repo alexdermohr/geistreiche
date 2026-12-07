@@ -76,6 +76,9 @@ async function game(hotseat,school=false){
   const stage=rt.getTargetForStage(),vars=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
   const get=n=>vars[n].value;
   assert(!vars.Leser&&!vars.Audio);
+  for(const name of ['Burgwarnung','EigeneBurgwege','GegnerBurgwege','GegnerBurgFruehestens'])assert(!vars[name],'No automated strategic assessment: '+name);
+  assert(!stage.getCostumes().some(c=>c.name==='Lage'));
+  assert(!rt.targets.some(t=>/^(Burgwarnung|Eigene Burgwege|Gegner Burgwege|Gegner früheste Züge|Burggefahr erklärt|Lage zurück|Gegner Ausrüstung Lage)$/.test(t.getName())));
   for(const name of ['Audio','Ja','Noch nicht','Hören','Karte hören','Laut weiter'])assert(!rt.targets.some(t=>t.getName()===name));
   assert(rt.targets.every(t=>!t.sprite.sounds.length));
   const lessons=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Logik','07 Muster'];
@@ -219,44 +222,42 @@ async function game(hotseat,school=false){
       await planDuel(probe?.policy==='adaptive'?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
     }
   };
-  if(school==='castle-alert'){
+  if(school==='public-gear'){
     const target=n=>rt.targets.find(t=>t.getName()===n);
     const costume=n=>target(n).getCostumes()[target(n).currentCostume].name;
-    const alert=()=>Number(get('Burgwarnung'));
-    const snapshot=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Funken'),get('Zug'),get('Runde'),get('Spieler'),get('Eltern')]);
-    assert.equal(alert(),0);assert.equal(Number(get('EigeneBurgwege')),0);assert.equal(Number(get('GegnerBurgwege')),9);
-    assert(target('Burgwarnung').visible);assert.equal(costume('Gegner Ausrüstung Karte'),'Ohne Ausrüstung');
-    vars.Ort.value=[27,13];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[26]=1;vars.Besitz.value[12]=2;
-    await refresh();assert.equal(Number(get('EigeneBurgwege')),4);assert.equal(Number(get('GegnerBurgwege')),4);assert.equal(alert(),1);
-    vars.Ort.value=[23,13];vars.Besitz.value[22]=1;await refresh();assert.equal(alert(),2);
-    assert.equal(costume('Burgwarnung'),'V2');
-    vars.Ausgeruestet.value[1]=1;vars.Stiefel.value[1]=1;vars.Wegekunde.value[1]=1;vars.Funken.value[1]=3;
-    await refresh();assert.equal(Number(get('GegnerBurgFruehestens')),3);assert.equal(costume('Gegner Ausrüstung Karte'),'Stiefel bereit');
-    const before=snapshot();await click('Burgwarnung');await phase('Lage');
-    assert.equal(costume('Eigene Burgwege'),'V5');assert.equal(costume('Gegner Burgwege'),'V4');
-    assert.equal(costume('Gegner früheste Züge'),'V3');assert.equal(costume('Gegner Ausrüstung Lage'),'Stiefel bereit');
-    await click('Lage zurück');await phase('Karte');assert.equal(snapshot(),before);
+    await wait(()=>target('Gegner Ausrüstung Karte').visible);
+    assert.equal(costume('Gegner Ausrüstung Karte'),'Ohne Ausrüstung');
+    vars.Ausgeruestet.value[1]=1;vars.Stiefel.value[1]=1;vars.Wegekunde.value[1]=0;vars.Funken.value[1]=3;
+    await refresh();assert.equal(costume('Gegner Ausrüstung Karte'),'Stiefel inaktiv');
+    vars.Wegekunde.value[1]=1;
+    await refresh();assert.equal(costume('Gegner Ausrüstung Karte'),'Stiefel bereit');
     for(const [kind,skill,owned,label] of [[2,'Schutzmagie','Schild','Schild'],[3,'Runenmagie','Stab','Stab']]){
       vars.Ausgeruestet.value[1]=kind;vars[owned].value[1]=1;vars[skill].value[1]=0;
       await refresh();assert.equal(costume('Gegner Ausrüstung Karte'),label+' inaktiv');
       vars[skill].value[1]=1;vars.Funken.value[1]=0;await refresh();assert.equal(costume('Gegner Ausrüstung Karte'),label+' inaktiv');
       vars.Funken.value[1]=1;await refresh();assert.equal(costume('Gegner Ausrüstung Karte'),label+' bereit');
     }
+    const before=JSON.stringify([get('Ort'),get('Besitz'),get('Funken'),get('Zug'),get('Runde'),get('Spieler')]);
+    await click('Gegner Ausrüstung Karte');await sleep(100);
+    assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Funken'),get('Zug'),get('Runde'),get('Spieler')]),before);
+    assert.equal(get('Phase'),'Karte');
     vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
     await refresh();await click(dest(5));await phase('DuellPlan');
+    await wait(()=>!target('Gegner Ausrüstung Karte').visible&&target('Gegner Ausrüstung Duell').visible);
     assert.equal(costume('Gegner Ausrüstung Duell'),'Stab bereit');
     assert.equal(get('DuellPlanBlau').length,0);assert.equal(get('DuellPlanRot').length,5);
-    await wait(()=>!target('Burgwarnung').visible&&!target('Gegner Ausrüstung Karte').visible&&target('Gegner Ausrüstung Duell').visible);
-    console.log('PASS public castle warning, relative graph distances, boot lower bound, real spell readiness, read-only view and private duel');return;
+    console.log('PASS public equipment readiness only, no strategic prediction, read-only HUD and private duel');return;
   }
-  if(school==='castle-alert-hotseat'){
-    const costume=n=>{const t=rt.targets.find(t=>t.getName()===n);return t.getCostumes()[t.currentCostume].name};
-    vars.Ort.value=[7,5];vars.Besitz.value[6]=1;vars.Besitz.value[4]=2;await refresh();
-    assert.equal(Number(get('EigeneBurgwege')),7);assert.equal(Number(get('GegnerBurgwege')),2);assert.equal(Number(get('Burgwarnung')),2);
-    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
-    assert.equal(Number(get('Spieler')),2);assert.equal(Number(get('EigeneBurgwege')),7);assert.equal(Number(get('GegnerBurgwege')),2);assert.equal(Number(get('Burgwarnung')),2);
-    assert.equal(costume('Gegner Ausrüstung Karte'),'Ohne Ausrüstung');
-    console.log('PASS mirrored hotseat castle warning');return;
+  if(school==='public-gear-hotseat'){
+    const target=n=>rt.targets.find(t=>t.getName()===n);
+    const costume=n=>target(n).getCostumes()[target(n).currentCostume].name;
+    vars.Ausgeruestet.value=[2,3];vars.Schild.value[0]=1;vars.Schutzmagie.value[0]=1;
+    vars.Stab.value[1]=1;vars.Runenmagie.value[1]=1;vars.Funken.value=[3,3];
+    await refresh();assert.equal(costume('Gegner Ausrüstung Karte'),'Stab bereit');
+    await click('Passen');await phase('Uebergabe');await wait(()=>!target('Gegner Ausrüstung Karte').visible);
+    await click('Übergabe');await phase('Karte');await wait(()=>target('Gegner Ausrüstung Karte').visible);
+    assert.equal(Number(get('Spieler')),2);assert.equal(costume('Gegner Ausrüstung Karte'),'Schild bereit');
+    console.log('PASS mirrored hotseat public equipment');return;
   }
   if(school==='duel-balance'){
     // Independent exhaustive test oracle over native arena plan data.
@@ -1130,7 +1131,7 @@ async function game(hotseat,school=false){
   if(school===true){
     assert.equal(Number(get('Rundenlimit')),4);assert.equal(Number(get('Schulmission')),1);
     await wait(()=>rt.targets.find(t=>t.getName()==='Passen').visible);
-    for(const n of ['Burgwarnung','Gegner Ausrüstung Karte','Gegner Ausrüstung Duell','Lage zurück'])
+    for(const n of ['Gegner Ausrüstung Karte','Gegner Ausrüstung Duell'])
       assert(!rt.targets.find(t=>t.getName()===n).visible,'No strategy overlay in school mode: '+n);
     // Deliberately fail the first task, then revisit the same site and check
     // the alternative ID. Complete exactly four actual expeditions.
@@ -1242,5 +1243,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'castle-alert':()=>game(false,'castle-alert'),'castle-alert-hotseat':()=>game(true,'castle-alert-hotseat'),magic:()=>game(true,'magic'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
