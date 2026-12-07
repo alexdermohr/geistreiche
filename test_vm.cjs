@@ -215,7 +215,9 @@ async function game(hotseat,school=false){
       }
       await click('Muffin prüfen');
     }else if(get('Phase')==='Gans'){
-      for(const [name,x,y] of [['Norden',0,0],['Osten',1,0],['Osten',2,0],['Osten',3,0],['Osten',4,0],['Süden',4,1]]){
+      const cursed=!Number(get('Hotseat'))&&Number(get('Besitz')[Number(get('Ziel'))-1])===2;
+      const row=cursed?2:0;
+      for(const [name,x,y] of [[cursed?'Süden':'Norden',0,row],['Osten',1,row],['Osten',2,row],['Osten',3,row],['Osten',4,row],[cursed?'Norden':'Süden',4,1]]){
         await click('Gans '+name);await wait(()=>Number(get('GansX'))===x&&Number(get('GansY'))===y);
       }
       await click('Gans prüfen');
@@ -620,15 +622,39 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('Stiefel')[0]),0);
     console.log('PASS Antibald: same paid equipment and native route skill');return;
   }
+  if(hotseat&&school==='goose-timeout'){
+    const before=JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Funken')]);
+    await click('08 Held Blau');await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
+    await click('Wegekunde üben');await phase('Gans');
+    const t=rt.targets.find(x=>x.getName()==='12 Gans Blau'),bs=t.blocks._blocks;
+    const def=Object.values(bs).find(x=>x.opcode==='procedures_definition'&&bs[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
+    const first=bs[def.next],value=bs[Object.values(first.inputs)[0].block].fields.TEXT;
+    value.value='Norden';t.blocks.resetCache();
+    let tail=first;while(tail.next)tail=bs[tail.next];
+    const id='test-goose-forever';
+    t.blocks.createBlock({id,opcode:'control_forever',inputs:{},fields:{},next:null,parent:tail.id,topLevel:false,shadow:false});tail.next=id;t.blocks.resetCache();
+    await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1);
+    await wait(()=>get('GansMeldung')==='Programm gestoppt. Prüfe Schleifen.',12000);
+    assert.equal(Number(get('GansFehler')),1);
+    assert.equal(Number(get('Wegekunde')[0]),0);
+    assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Funken')]),before);
+    await wait(()=>!rt.threads.some(x=>x.target===t&&x.status!==4));
+    await click('Gans prüfen');await wait(()=>get('GansMeldung').includes('noch nicht'));
+    tail.next=null;delete bs[id];t.blocks.resetCache();
+    await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1&&Number(get('LernCodeFertig'))===1);
+    await click('Gans prüfen');await phase('Ausruestung');assert.equal(Number(get('Wegekunde')[0]),1);
+    assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Funken')]),before);
+    console.log('PASS native goose forever after reaching goal cannot learn skill; corrected code recovers without restart');return;
+  }
   if(hotseat&&school==='transport'){
     const balance=()=>get('Funken').map(Number),parents=()=>get('Eltern').map(Number);
     const handoff=async()=>{await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
     const train=async color=>{
       await click('08 Held '+color);await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
       await click('Wegekunde üben');await phase('Gans');
-      const target=rt.targets.find(t=>t.getName().startsWith('Paketgans')),blocks=target.blocks._blocks;
+      const target=rt.targets.find(t=>t.getName()==='12 Gans '+(Number(get('Spieler'))===1?'Blau':'Rot')),blocks=target.blocks._blocks;
       const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
-      let id=def.next;for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){assert(id);blocks[id].mutation.proccode=name;id=blocks[id].next}
+      let id=def.next;for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){assert(id);blocks[Object.values(blocks[id].inputs)[0].block].fields.TEXT.value=name.replace('nach ','');id=blocks[id].next}
       target.blocks.resetCache();await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1);
       await click('Gans prüfen');await phase('Ausruestung');await click('Ausrüstung zurück');await phase('Heldenwerkstatt');await click('Heldenwerkstatt zurück');await phase('Karte');
     };
@@ -659,10 +685,10 @@ async function game(hotseat,school=false){
     await click('Stiefel kaufen');await wait(()=>get('WirtschaftMeldung').includes('brauchst'));assert.deepEqual(balance(),[2,0]);
     await click('Wegekunde üben');await phase('Gans');
     await click('Gans prüfen');await wait(()=>get('GansMeldung').includes('noch nicht'));assert.equal(Number(get('Wegekunde')[0]),0);
-    const target=rt.targets.find(t=>t.getName().startsWith('Paketgans'));
+    const target=rt.targets.find(t=>t.getName()==='12 Gans '+(Number(get('Spieler'))===1?'Blau':'Rot'));
     const blocks=target.blocks._blocks;
     const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
-    let id=def.next;for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){assert(id);blocks[id].mutation.proccode=name;id=blocks[id].next}
+    let id=def.next;for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){assert(id);blocks[Object.values(blocks[id].inputs)[0].block].fields.TEXT.value=name.replace('nach ','');id=blocks[id].next}
     if(typeof target.blocks.resetCache==='function')target.blocks.resetCache();
     await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1);await click('Gans prüfen');await phase('Ausruestung');
     assert.deepEqual(get('Wegekunde').map(Number),[1,0]);assert.deepEqual(balance(),[2,0]);await back();await refresh();assert.deepEqual(balance(),[2,0]);
@@ -939,12 +965,12 @@ async function game(hotseat,school=false){
     }else if(n===8){
       await phase('Gans');await click('Gans Programm');await wait(()=>Number(get('GansFehler'))===1);
       // Correct the actual corrupted procedure in the native editor model.
-      const goose=rt.targets.find(t=>t.getName().startsWith('Paketgans'));
+      const goose=rt.targets.find(t=>t.getName()==='12 Gans '+(Number(get('Spieler'))===1?'Blau':'Rot'));
       const blocks=goose.blocks._blocks;
       const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Antibalds Gansenroute');
       assert(def);let id=def.next;
-      for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){
-        assert(id);blocks[id].mutation.proccode=name;id=blocks[id].next;
+      for(const name of ['nach Süden','nach Osten','nach Osten','nach Osten','nach Osten','nach Norden']){
+        assert(id);blocks[Object.values(blocks[id].inputs)[0].block].fields.TEXT.value=name.replace('nach ','');id=blocks[id].next;
       }
       goose.blocks.resetCache();await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1&&Number(get('GansFehler'))===0);
       await click('Gans prüfen');await phase('Feedback');
@@ -1440,17 +1466,21 @@ async function game(hotseat,school=false){
    await click(dest(8));await phase('Brief');await click('Herausforderung beginnen');await phase('Gans');
    await click('Gans Programm');await wait(()=>Number(get('GansFehler'))===1);assert.equal(Number(get('GansX')),1);
    await click('Gans prüfen');await wait(()=>String(get('GansMeldung')).includes('noch nicht'));assert.equal(Number(get('Besitz')[7]),0);
-   const target=rt.targets.find(t=>t.getName().startsWith('Paketgans'));
+   const target=rt.targets.find(t=>t.getName()==='12 Gans '+(Number(get('Spieler'))===1?'Blau':'Rot'));
    const blocks=target.blocks._blocks;
    const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
    assert(def,'Native editable Scratch procedure missing');
+   const blueGoose=rt.targets.find(x=>x.getName()==='12 Gans Blau');
+   const blueCode=JSON.stringify(blueGoose.blocks._blocks);
+   assert.equal(target.getName(),'12 Gans Rot');
+
    let id=def.next;
    for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){
-      assert(id);blocks[id].mutation.proccode=name;id=blocks[id].next;
+      assert(id);blocks[Object.values(blocks[id].inputs)[0].block].fields.TEXT.value=name.replace('nach ','');id=blocks[id].next;
    }
    if(typeof target.blocks.resetCache==='function')target.blocks.resetCache();
    await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1);assert.equal(Number(get('GansFehler')),0);
-   await click('Gans prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[7]),2);
+   await click('Gans prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[7]),2);assert.equal(JSON.stringify(blueGoose.blocks._blocks),blueCode,'Red edit must not change blue route');
    await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
    for(let turns=0;turns<32;turns++){await click('Passen');await wait(()=>['Uebergabe','Ende'].includes(get('Phase')));if(get('Phase')==='Ende')break;await click('Übergabe');await phase('Karte')}
    await phase('Ende');assert.equal(Number(get('Sieg')),2);
@@ -1477,9 +1507,9 @@ async function game(hotseat,school=false){
       if(!learned){
         if(kind===1){
           await click('Wegekunde üben');await phase('Gans');
-          const t=rt.targets.find(x=>x.getName().startsWith('Paketgans')),blocks=t.blocks._blocks;
+          const t=rt.targets.find(x=>x.getName()==='12 Gans '+(Number(get('Spieler'))===1?'Blau':'Rot')),blocks=t.blocks._blocks;
           const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
-          let id=def.next;for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){assert(id);blocks[id].mutation.proccode=name;id=blocks[id].next}
+          let id=def.next;for(const name of ['nach Norden','nach Osten','nach Osten','nach Osten','nach Osten','nach Süden']){assert(id);blocks[Object.values(blocks[id].inputs)[0].block].fields.TEXT.value=name.replace('nach ','');id=blocks[id].next}
           t.blocks.resetCache();await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1&&Number(get('GansFehler'))===0);
           await click('Gans prüfen');await phase('Ausruestung');
         }else{
@@ -1547,5 +1577,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),transport:()=>game(true,'transport'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),economy:()=>game(true,'economy'),'economy-solo':()=>game(false,'economy-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

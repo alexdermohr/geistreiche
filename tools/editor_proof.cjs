@@ -31,9 +31,20 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert.deepEqual(names.slice(2*labels.length+heroNames.length,2*labels.length+heroNames.length+magicNames.length),magicNames);
   const duelNames=['11 Duell Blau','11 Duell Rot'];
   assert.deepEqual(names.slice(2*labels.length+heroNames.length+magicNames.length,2*labels.length+heroNames.length+magicNames.length+2),duelNames);
-  const learnerCount=2*labels.length+heroNames.length+magicNames.length+duelNames.length;
-  const transportOnly=process.argv.includes('--transport-only'),duelOnly=process.argv.includes('--duell-only'),learnerNames=transportOnly?[]:duelOnly?duelNames:names.slice(0,learnerCount);
+  const gooseNames=['12 Gans Blau','12 Gans Rot'];
+  assert.deepEqual(names.slice(22,24),gooseNames);
+  const learnerCount=2*labels.length+heroNames.length+magicNames.length+duelNames.length+gooseNames.length;
+  const transportOnly=process.argv.includes('--transport-only'),duelOnly=process.argv.includes('--duell-only'),gooseOnly=process.argv.includes('--goose-only'),learnerNames=transportOnly?[]:duelOnly?duelNames:gooseOnly?gooseNames:names.slice(0,learnerCount);
   const audited=[];
+  const gooseRepairVisible=async(name,width,height)=>{
+    if(!gooseNames.includes(name))return;
+    const target=project.targets.find(t=>t.name===name);
+    const [id]=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&target.blocks[b.inputs.custom_block[1]].mutation.proccode==='Antibalds Gansenroute');
+    const bounds=await page.locator('.blocklyBlockCanvas [data-id="'+id+'"]').first().boundingBox();
+    const viewport=await page.locator('.blocklySvg').first().boundingBox();
+    console.log('GOOSE REPAIR EDITOR',name,width,height,JSON.stringify({bounds,viewport}));
+    assert(bounds&&viewport&&bounds.x>=Math.max(0,viewport.x)-2&&bounds.y>=Math.max(0,viewport.y)-2&&bounds.x+bounds.width<=Math.min(width,viewport.x+viewport.width)+2&&bounds.y+bounds.height<=Math.min(height,viewport.y+viewport.height)+2,'Repair stack not directly visible: '+name);
+  };
   const auditTarget=async target=>{
     const roots=Object.entries(target.blocks).filter(([,b])=>b.topLevel).map(([id,b])=>({
       id,name:b.opcode==='procedures_definition'?target.blocks[b.inputs.custom_block[1]].mutation.proccode:b.opcode
@@ -83,6 +94,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     const viewport=await page.locator('.blocklySvg').first().boundingBox();
     console.log('EDITOR',name,JSON.stringify({elapsedMs:Date.now()-start,bounds,viewport}));
     assert(bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2,'Main stack not in visible workspace: '+name);
+    await gooseRepairVisible(name,1280,900);
     await auditTarget(target);
     selected.push(name);
     if(name.endsWith('Blau'))await page.screenshot({path:path.join(output,name.replaceAll(' ','-')+'.png')});
@@ -98,10 +110,11 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const bounds=await block.boundingBox(), viewport=await page.locator('.blocklySvg').first().boundingBox();
       console.log('SMALL EDITOR',width,height,name,JSON.stringify({bounds,viewport}));
       assert(bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2,'Main stack clipped: '+name+' '+width+'x'+height);
+      await gooseRepairVisible(name,width,height);
     }
   }
   await page.setViewportSize({width:1280,height:900});
-  const others=transportOnly?['Ort 5 Runenwerk','Ort 8 Gansenpost']:duelOnly?[]:process.argv.includes('--all-targets')?names.slice(learnerCount):names.slice(learnerCount,learnerCount+2);
+  const others=transportOnly?['Ort 5 Runenwerk','Ort 8 Gansenpost']:duelOnly||gooseOnly?[]:process.argv.includes('--all-targets')?names.slice(learnerCount):names.slice(learnerCount,learnerCount+2);
   for(const name of others){
     const target=project.targets.find(t=>t.name===name);
     await tile(name).click({timeout:30000});
@@ -136,7 +149,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});}
   }
-  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')){
+  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly){
     // No project/VM mutation via automation: only real flag, stage taps,
     // sprite selection and Blockly field edits. VM reads observe the result.
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -189,6 +202,23 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     };
     await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
     await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
+    if(gooseOnly){
+      await tap('08 Held Blau');await phase('Heldenwerkstatt');await tap('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
+      await tap('Wegekunde üben');await phase('Gans');
+      await tap('Gans Programm');await until(s=>Number(s.vars.GansFehler)===1&&Number(s.vars.LernCodeFertig)===1,'old route blocked');
+      const target=project.targets.find(t=>t.name==='12 Gans Blau');
+      const def=Object.values(target.blocks).find(b=>b.opcode==='procedures_definition'&&b.x===24&&b.y===24);
+      const call=page.locator('.blocklyBlockCanvas [data-id="'+def.next+'"]').first();
+      await tile(target.name).click();await call.waitFor({state:'visible',timeout:30000});
+      await call.locator('.blocklyEditableField').filter({hasText:/^Osten$/}).first().click();
+      const input=page.locator('.blocklyHtmlInput').first();
+      await input.fill('Norden');await input.press('Enter');
+      await tap('Gans Programm');await until(s=>Number(s.vars.GansX)===4&&Number(s.vars.GansY)===1&&Number(s.vars.LernCodeFertig)===1,'native route reaches goal');
+      await tap('Gans prüfen');await phase('Ausruestung');
+      await until(s=>Number(s.vars.Wegekunde[0])===1,'actual learned route');
+      await page.screenshot({path:path.join(output,'goose-learned.png')});
+      console.log('PASS official Scratch GUI: visible route, actual text parameter edit, movement and learned skill');
+    }
     if(process.argv.includes('--heroes')||process.argv.includes('--heroes-only')){
       const before=await observe();
       await tap('Geistschmiede');await phase('Schmiede');

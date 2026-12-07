@@ -121,6 +121,35 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       throw Error('missing visible target '+name);
     };
     if(process.argv.includes('--strategie')){
+      if(process.argv.includes('--goose-repair')){
+        await target('Einzelspieler');await until(v=>v.Phase==='Gegnerwahl');await target('Gegner leicht');await until(v=>v.Phase==='Karte');
+        // Fixture establishes only the already-entgeisterte map position.
+        await page.evaluate(()=>{
+          const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+          v.Ort.value[0]=10;v.Besitz.value[9]=1;v.Besitz.value[7]=2;
+        });
+        await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
+        await tapSite(8);await until(v=>v.Phase==='Brief');await target('Herausforderung beginnen');await until(v=>v.Phase==='Gans');
+        const scene=()=>page.evaluate(()=>{
+          const t=window.__geistreicheVM.runtime.getTargetForStage();
+          return t.getCostumes()[t.currentCostume].name;
+        });
+        assert.equal(await scene(),'Gans Reparatur Blau');
+        await snap('gans-reparatur');await geometry('Gans Reparatur');
+        await target('Gans Blume');await until(v=>v.Phase==='Blume');await target('Zurück');await until(v=>v.Phase==='Gans');
+        assert.equal(await scene(),'Gans Reparatur Blau','correct altered board restored after flower');
+        await target('Gans Programm');await until(v=>Number(v.GansFehler)===1&&Number(v.LernCodeFertig)===1);
+        assert.equal(Number((await state()).GansX),1);assert.equal(Number((await state()).GansY),0);
+        await snap('gans-nordweg-blockiert');await geometry('Gans Nordweg blockiert');
+        await target('Gans Neustart');await until(v=>Number(v.GansX)===0&&Number(v.GansY)===1);
+        await target('Gans Süden');for(let i=0;i<4;i++)await target('Gans Osten');await target('Gans Norden');
+        await until(v=>Number(v.GansX)===4&&Number(v.GansY)===1&&Number(v.GansFehler)===0);
+        await snap('gans-suedweg');await geometry('Gans Ziel');
+        await target('Gans prüfen');await until(v=>v.Phase==='Feedback');
+        assert.equal(Number((await state()).Besitz[7]),1);
+        assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));
+        console.log('PASS actual touch: changed visible obstacle board, preserved after flower, north fails, south restores Gansenpost');return;
+      }
       if(process.argv.includes('--transport')){
         await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
         await page.evaluate(()=>{
