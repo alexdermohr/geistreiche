@@ -414,7 +414,7 @@ def entgeistert(b,index):
     # No separate persistent curse flag: a non-castle site owned by Antibald
     # is cursed in solo mode, never merely because a human plays red.
     return b.both(b.eq(b.v("Hotseat"),0),b.both(b.gt(index(),2),b.eq(b.item("Besitz",index()),2)))
-def button(name,label,action,x,y,phases,w=116,h=40,cond=None,duel=False):
+def button(name,label,action,x,y,phases,w=116,h=40,cond=None,duel=False,icon_path=None):
     b=Blocks()
     visible=phase(b,*phases)
     if cond:visible=b.both(visible,cond(b))
@@ -427,7 +427,10 @@ def button(name,label,action,x,y,phases,w=116,h=40,cond=None,duel=False):
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),clickable),[b.set("Klick",action)])],y=160)
     primary=name in ("Herausforderung beginnen","Nächster Zug","Muffin prüfen","Gans prüfen","Wort prüfen","Übergabe")
     body=rect(1,1,w-2,h-2,"#41694d" if primary else PAPER,8,INK,1.5)
-    body+=text(w/2,h/2+5,label,min(15,(w-10)/max(1,len(label)*.57)),"#fff9e6" if primary else INK,700)
+    if icon_path:
+        body+=f'<g transform="translate({w/2-12} {h/2-12})">'+path(icon_path,"none","#fff9e6" if primary else INK,2.7)+"</g>"
+    else:
+        body+=text(w/2,h/2+5,label,min(15,(w-10)/max(1,len(label)*.57)),"#fff9e6" if primary else INK,700)
     c=costume(name,w,h,body)
     return sprite(name,b,[c],x,y,layer=30)
 def building(kind,color):
@@ -1932,7 +1935,7 @@ when(b.both(eq("Aktion",9),p("Blume")),close_flower())
 when(b.both(eq("Aktion",10),b.both(p("Blume","Karte"),ishuman(b))),flower_check())
 when(b.both(eq("Aktion",11),b.both(p("Blume","Karte"),ishuman(b))),[setv("Wort",""),setv("Wortmeldung","")])
 for action,delta in ((208,-1),(209,1)):
-    when(b.both(eq("Aktion",action),b.both(p("Blume"),ishuman(b))),flower_change(delta))
+    when(b.both(eq("Aktion",action),b.both(p("Blume","Karte"),ishuman(b))),flower_change(delta))
 when(b.both(eq("Aktion",12),b.both(p("Blume","Karte"),ishuman(b))),[b.iff(b.gt(b.strlen(v("Wort")),0),[
     setv("Temp",""),setv("I",1),b.repeat(b.minus(b.strlen(v("Wort")),1),[setv("Temp",b.join(v("Temp"),b.letter(v("I"),v("Wort")))),b.change("I",1)]),setv("Wort",v("Temp"))])])
 group("03 Herausforderung und Hinweise")
@@ -2150,10 +2153,10 @@ targets += [
  button("Löschen","←",12,-165,-150,["Blume"],76,30),
  button("Herausforderung beginnen","Start",14,-76,-75,["Brief"]),button("Abbrechen","Zurück",15,76,-75,["Brief"]),
  button("Passen","Passen",16,185,-164,["Karte"],85,28,ishuman),
- button("Karte prüfen","Prüfen",10,-35,-164,["Karte"],76,28,ishuman),
- button("Karte neu","Neu",11,43,-164,["Karte"],66,28,ishuman),
- button("Karte löschen","←",12,-103,-164,["Karte"],48,28,ishuman),
- button("Karte Blume","Blume",8,111,-164,["Karte"],67,28,ishuman),
+ # Local flower controls: 28px targets, clear of the petals and adjacent sites.
+ button("Karte Blüte wechseln","↻",209,0,57,["Karte"],28,28,ishuman,icon_path="M19 7A8 8 0 1 0 20 16M19 2V8H13"),
+ button("Karte neu","×",11,-16,-57,["Karte"],28,28,ishuman,icon_path="M6 6L18 18M18 6L6 18"),
+ button("Karte prüfen","✓",10,16,-57,["Karte"],28,28,ishuman,icon_path="M4 12L9 17L20 6"),
  button("Geistschmiede","Schmiede",79,-190,-164,["Karte"],88,28,ishuman),
  button("Schmiede zurück","Zur Karte",80,-162,-150,["Schmiede"],120,30,ishuman),
  button("Heldenwerkstatt öffnen","Held gestalten",141,118,-12,["Schmiede"],154,36,ishuman),
