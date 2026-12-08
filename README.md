@@ -76,7 +76,7 @@ Geistreiche.sb3 in Scratch 3 öffnen (Datei → Von deinem Computer laden), grü
 
 ```sh
 python3 build.py
-python3 -m unittest test_schutzgeister test_logicals test_flower_bank test_duellarenen test_korrumpierung test_raetsel
+python3 -m unittest test_schutzgeister test_logicals test_flower_bank test_duellarenen test_korrumpierung test_raetsel test_ladeumfang
 npm ci --ignore-scripts --no-audit --no-fund
 npm test
 ```

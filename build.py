@@ -193,6 +193,7 @@ for site,(name,*_) in enumerate(NODES,1):
 from korrumpierung import REPAIR_LOGICALS, add_quizzes, pack_pools
 REPAIR_QUIZ_IDS=add_quizzes(TASKS,question)
 PACK_TASK=REPAIR_QUIZ_IDS[3]
+GOOSE_TASK=8  # the only task that opens the goose scene
 from logicals import append_tasks as append_logicals, native_condition
 LOGICALS=append_logicals(TASKS, TASK_POOLS, question)
 REPAIR_TASKS.update({3:3,8:8,5:next(t for t in TASK_POOLS[4] if t in LOGICALS)})
@@ -297,7 +298,7 @@ LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
 MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","lern_stop","held_test","held_stop","zauber_test","duell_code_run","duell_code_stop")}
 SERIAL=0
 class Blocks:
-    def __init__(self):self.d={};self.comments={};self.parameters={}
+    def __init__(self):self.d={};self.comments={};self.parameters={};self.warps={}
     def new(self,op,inputs=None,fields=None,shadow=False):
         global SERIAL
         SERIAL+=1; k="b"+str(SERIAL)
@@ -375,7 +376,7 @@ class Blocks:
     def arg(self,name,boolean=False):
         k=self.new("argument_reporter_boolean" if boolean else "argument_reporter_string_number",fields={"VALUE":[name,None]})
         return ("bool" if boolean else "rep",k)
-    def procedure(self,name,items,x=40,y=40,params=()):
+    def procedure(self,name,items,x=40,y=40,params=(),warp=False):
         d=self.new("procedures_definition")
         proto=self.new("procedures_prototype",shadow=True)
         self.d[proto]["parent"]=d
@@ -386,7 +387,8 @@ class Blocks:
             arg=self.new("argument_reporter_boolean" if boolean else "argument_reporter_string_number",fields={"VALUE":[label,None]},shadow=True)
             self.d[arg]["parent"]=proto
             self.d[proto]["inputs"][aid]=[1,arg]
-        self.d[proto]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":json.dumps(ids),"argumentnames":json.dumps([label for label,_ in params],ensure_ascii=False),"argumentdefaults":json.dumps([False if boolean else "" for _,boolean in params]),"warp":"false"}
+        self.d[proto]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":json.dumps(ids),"argumentnames":json.dumps([label for label,_ in params],ensure_ascii=False),"argumentdefaults":json.dumps([False if boolean else "" for _,boolean in params]),"warp":"true" if warp else "false"}
+        self.warps[name]=warp
         self.d[d]["inputs"]={"custom_block":[1,proto]}
         self.d[d].update(topLevel=True,x=x,y=y)
         first=self.seq(*items)
@@ -396,10 +398,25 @@ class Blocks:
         ids=self.parameters.get(name,[])
         assert len(ids)==len(values),(name,values)
         k=self.new("procedures_call",dict(zip(ids,values)))
-        self.d[k]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":json.dumps(ids),"warp":"false"}
+        self.d[k]["mutation"]={"tagName":"mutation","children":[],"proccode":name,"argumentids":json.dumps(ids),"warp":"true" if self.warps.get(name) else "false"}
         return k
 def sprite(name,blocks,cs,x=0,y=0,visible=False,sounds=None,layer=1):
     return dict(isStage=False,name=name,variables={},lists={},broadcasts={},blocks=blocks.d,comments=blocks.comments,currentCostume=0,costumes=cs,sounds=sounds or [],volume=100,layerOrder=layer,visible=visible,x=x,y=y,size=100,direction=90,draggable=False,rotationStyle="don't rotate")
+def clone_group(name,count,cs,var,layer,body,x=0,y=0,note=""):
+    """One editable sprite whose `count` native members share one costume set.
+    The original is member 1; each clone keeps its own local number, so the
+    editor loads every costume only once (same pattern as `Wachen`)."""
+    b=Blocks();vid="nr_"+"".join(c if c.isalnum() else "_" for c in name)
+    nr=lambda:("rep",b.new("data_variable",fields={"VARIABLE":[var,vid]}))
+    body(b,nr)
+    first=b.procedure("Mitglieder anlegen",[b.new("data_setvariableto",{"VALUE":count},{"VARIABLE":[var,vid]}),
+        b.repeat(count-1,[b.new("control_create_clone_of",{"CLONE_OPTION":b.menu("control_create_clone_of_menu","CLONE_OPTION","_myself_")}),
+            b.new("data_changevariableby",{"VALUE":-1},{"VARIABLE":[var,vid]})])],x=40,y=420,warp=True)
+    b.note(first,note or f"{count} gleichartige Anzeigen teilen sich diese Kostüme: Die Figur selbst ist Nummer 1, jeder Klon merkt sich in „{var}“ seine eigene Nummer.",420,420,260,86)
+    b.hat("event_whenflagclicked",[b.show(False),b.call("Mitglieder anlegen")],x=40,y=320)
+    t=sprite(name,b,cs,x,y,layer=layer)
+    t["variables"]={vid:[var,1]}
+    return t
 def phase(b,*names,internal=False):
     result=b.eq(b.v("Phase"),names[0])
     for n in names[1:]:result=b.either(result,b.eq(b.v("Phase"),n))
@@ -807,7 +824,7 @@ def petal(i,letter):
     b.recv("render",[b.iff(cond,[b.costume(b.letter(i+1,b.item("BlumenBuchstaben",b.v("BlumenNr")))),b.iff(phase(b,"Blume"),[b.go(x,y+7),b.new("looks_setsizeto",{"SIZE":100})],[b.go(x*.42,y*.42),b.new("looks_setsizeto",{"SIZE":48})]),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),b.both(phase(b,"Blume","Karte"),ishuman(b))),[b.set("Klick",50+i)])],y=160)
     return sprite("Blütenblatt "+str(i),b,cs,x,y,layer=46+i)
-def hud_display(name,var,values,phases,x,y,w,h,format_value=None,when=None):
+def hud_display(name,var,values,phases,x,y,w,h,format_value=None,when=None,places=None):
     """Native costume-based information display; no Scratch developer monitors."""
     b=Blocks();cs=[]
     for val in dict.fromkeys(values):
@@ -821,7 +838,10 @@ def hud_display(name,var,values,phases,x,y,w,h,format_value=None,when=None):
     visible=phase(b,*phases)
     if when:visible=b.both(visible,when(b))
     if "" in values:visible=b.both(visible,b.rep("operator_not",OPERAND=b.eq(b.v(var),"")))
-    b.recv("render",[b.iff(visible,[b.costume(b.join("V",b.v(var))),b.show()],[b.show(False)])])
+    # One display may serve several scenes at different places, so its text
+    # costumes are loaded only once.
+    moves=[b.iff(phase(b,ph),[b.go(px,py)]) for ph,px,py in places or ()]
+    b.recv("render",[b.iff(visible,[*moves,b.costume(b.join("V",b.v(var))),b.show()],[b.show(False)])])
     return sprite(name,b,cs,x,y,layer=65)
 
 def map_honey():
@@ -831,20 +851,25 @@ def map_honey():
         b.iff(phase(b,"Karte"),[b.go(190,-139)],[b.iff(phase(b,"Muffins"),[b.go(-179,69)],[b.iff(phase(b,"Gans"),[b.go(-179,81)],[b.go(-179,136)])])]),b.show()],[b.show(False)])])
     return sprite("Spielhonig",b,[costume("H"+str(i),78,23,rect(1,1,76,21,"#f5e5ad",5,"#a98c53")+circle(12,11,7,"#d4a84e",INK,.6)+text(46,15,"Honig "+str(i),12,INK,700)) for i in range(4)],190,-139,layer=65)
 
+FUNDE_MAX=99
 def flower_collection():
     q=Blocks()
-    cs=[costume("F"+str(n),100,29,rect(1,1,98,27,PAPER,5,INK,.8)+text(50,19,str(n)+" Funde",13,INK,700))
-        for n in range(len(FLOWER_WORDS)+1)]
+    # Every text costume costs editor load time; a realistic game stays far
+    # below 99 finds, so larger counts share one "99+" costume.
+    cs=[costume("F"+str(n),100,29,rect(1,1,98,27,PAPER,5,INK,.8)+text(50,19,(str(n) if n<FUNDE_MAX else str(FUNDE_MAX)+"+")+" Funde",13,INK,700))
+        for n in range(FUNDE_MAX+1)]
+    def shown(name):
+        return q.iff(q.gt(q.length(name),FUNDE_MAX-1),[q.costume("F"+str(FUNDE_MAX))],[q.costume(q.join("F",q.length(name)))])
     q.recv("render",[q.iff(phase(q,"Blume"),[
-        q.iff(q.eq(q.v("Spieler"),1),[q.costume(q.join("F",q.length("Funde1")))],[q.costume(q.join("F",q.length("Funde2")))]),q.show()],[q.show(False)])])
+        q.iff(q.eq(q.v("Spieler"),1),[shown("Funde1")],[shown("Funde2")]),q.show()],[q.show(False)])])
     return sprite("Wortsammlung",q,cs,-174,55,layer=65)
-def word_glyph(i):
-    b=Blocks()
+def word_glyphs():
     cs=[costume("V"+l,10,17,text(5,13,l,13,INK,700)) for l in ["",*FLOWER_ALPHABET]]
-    b.recv("render",[b.iff(phase(b,"Karte","Blume"),[
-        b.costume(b.join("V",b.letter(i,b.v("Wort")))),
-        b.iff(phase(b,"Karte"),[b.go(-187+(i-1)*10,-139)],[b.go(-70+(i-1)*10,-121)]),b.show()],[b.show(False)])])
-    return sprite("Wortzeichen "+str(i),b,cs,layer=66)
+    def body(b,nr):
+        b.recv("render",[b.iff(phase(b,"Karte","Blume"),[
+            b.costume(b.join("V",b.letter(nr(),b.v("Wort")))),
+            b.iff(phase(b,"Karte"),[b.go(b.plus(-197,b.times(nr(),10)),-139)],[b.go(b.plus(-80,b.times(nr(),10)),-121)]),b.show()],[b.show(False)])])
+    return clone_group("Wortzeichen",15,cs,"Zeichen",66,body)
 
 def muffin_stock():
     b=Blocks();cs=[]
@@ -884,8 +909,8 @@ def option_art(value):
         size=min(14, 176/max(len(p) for p in parts))
         return lines(56,44-9*(len(parts)-1),"|".join(parts),size,18)
     return text(56,47,value,25 if len(value)<6 else min(15,176/len(value)),INK,700)
-def logical_card(i):
-    q=Blocks();cs=[]
+def logical_cards():
+    cs=[]
     for task,(puzzle,_) in LOGICALS.items():
         for j,label in enumerate(puzzle["labels"],1):
             for selected in (0,1):
@@ -900,20 +925,24 @@ def logical_card(i):
                     body+=path("M46 18l3 3 6 -6","none",INK,1.4)
                 body+=text(50,53,label,min(16,86/max(1,len(label)*.57)),INK,700)
                 cs.append(costume(f"L{task}-{j}-{selected}",100,64,body))
-    def card_name(selected):
-        return q.join("L",q.join(q.v("Aufgabe"),q.join("-",q.join(q.item("LogikReihe",i),"-"+str(selected)))))
-    def visible():
-        return q.both(phase(q,"Logical"),q.gt(q.v("LogikN"),i-1))
-    q.recv("render",[q.iff(visible(),[
-        q.go(q.minus((i-1)*110,q.times(q.minus(q.v("LogikN"),1),55)),-45),
-        q.iff(q.eq(q.v("LogikAuswahl"),i),[q.costume(card_name(1))],[q.costume(card_name(0))]),q.show()
-    ],[q.show(False)])])
-    q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(visible(),ishuman(q))),[q.set("Klick",200+i)])],y=160)
-    return sprite("Logik Karte "+str(i),q,cs,0,-45,layer=44)
+    def body(q,nr):
+        def card_name(selected):
+            return q.join("L",q.join(q.v("Aufgabe"),q.join("-",q.join(q.item("LogikReihe",nr()),"-"+str(selected)))))
+        def visible():
+            return q.both(phase(q,"Logical"),q.gt(q.v("LogikN"),q.minus(nr(),1)))
+        q.recv("render",[q.iff(visible(),[
+            q.go(q.minus(q.times(q.minus(nr(),1),110),q.times(q.minus(q.v("LogikN"),1),55)),-45),
+            q.iff(q.eq(q.v("LogikAuswahl"),nr()),[q.costume(card_name(1))],[q.costume(card_name(0))]),q.show()
+        ],[q.show(False)])])
+        q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(visible(),ishuman(q))),[q.set("Klick",q.plus(200,nr()))])],y=160)
+    return clone_group("Logik Karten",4,cs,"Kartennr",44,body,0,-45,
+        "Bis zu vier Logikkarten teilen sich diese Kostüme: Die Figur selbst ist Karte 1, jeder Klon merkt sich in „Kartennr“ seinen Platz in der Reihe.")
 
 def answer_sprite(i):
     b=Blocks();cs=[]
     for k,t in enumerate(TASKS,1):
+        # Logicals never enter the answer phase; their cards have own costumes.
+        if k in LOGICALS:continue
         cs.append(costume("A"+str(k),114,90,rect(1,1,112,88,"#fff3d4",11,INK,2)+option_art(t[1][i-1])))
     b.recv("render",[b.iff(phase(b,"Aufgabe"),[b.costume(b.join("A",b.v("Aufgabe"))),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),b.both(phase(b,"Aufgabe"),ishuman(b))),[b.set("Klick",20+i)])],y=160)
@@ -1048,20 +1077,21 @@ def plan_costumes(w,h,big,small):
     arrows="↑→↓←"
     cs += [costume("V"+str(14+4*a+c),w,h,rect(1,1,w-2,h-2,PAPER,5,INK,.7)+text(w/2,h/2+small/3,"Z"+arrows[a]+arrows[c],small,INK,700)) for a in range(4) for c in range(4) if (a-c)%4!=2]
     return cs
-def arena_plan_slot(slot):
-    q=Blocks()
-    q.recv("render",[q.iff(phase(q,"DuellPlan"),[
-        q.iff(q.eq(q.v("DuellPlaner"),1),[q.costume(q.join("V",q.item("DuellPlanBlau",slot)))],[q.costume(q.join("V",q.item("DuellPlanRot",slot)))]),
-        q.show()],[q.show(False)])])
-    return sprite("Duellbefehl "+str(slot),q,plan_costumes(44,27,15,12),-110+(slot-1)*55,-103,layer=65)
-def arena_review_slot(side,slot):
+def arena_plan_slots():
+    def body(q,nr):
+        q.recv("render",[q.iff(phase(q,"DuellPlan"),[q.go(q.plus(-165,q.times(nr(),55)),-103),
+            q.iff(q.eq(q.v("DuellPlaner"),1),[q.costume(q.join("V",q.item("DuellPlanBlau",nr())))],[q.costume(q.join("V",q.item("DuellPlanRot",nr())))]),
+            q.show()],[q.show(False)])])
+    return clone_group("Duellbefehle",DUEL_STEPS,plan_costumes(44,27,15,12),"Schritt",65,body,-110,-103)
+def arena_review_slots():
     """After locking, both plans are public: compare them while the routes run."""
-    q=Blocks()
-    plan="DuellPlanBlau" if side==1 else "DuellPlanRot"
-    q.recv("render",[q.iff(phase(q,"DuellAuflösung","DuellErgebnis"),[
-        q.costume(q.join("V",q.item(plan,slot))),q.show()],[q.show(False)])])
-    x=(-206+(slot-1)*32) if side==1 else (78+(slot-1)*32)
-    return sprite("Duellrückblick "+("Blau " if side==1 else "Rot ")+str(slot),q,plan_costumes(30,22,12,8),x,-135,layer=65)
+    def body(q,nr):
+        q.recv("render",[q.iff(phase(q,"DuellAuflösung","DuellErgebnis"),[
+            q.iff(q.lt(nr(),DUEL_STEPS+1),[q.go(q.plus(-238,q.times(nr(),32)),-135),q.costume(q.join("V",q.item("DuellPlanBlau",nr())))],
+                [q.go(q.plus(78-32*(DUEL_STEPS+1),q.times(nr(),32)),-135),q.costume(q.join("V",q.item("DuellPlanRot",q.minus(nr(),DUEL_STEPS))))]),
+            q.show()],[q.show(False)])])
+    return clone_group("Duellrückblick",2*DUEL_STEPS,plan_costumes(30,22,12,8),"Feld",65,body,-206,-135,
+        f"Zehn Rückblickfelder teilen sich diese Kostüme: Felder 1–{DUEL_STEPS} zeigen den blauen Plan, Felder {DUEL_STEPS+1}–{2*DUEL_STEPS} den roten.")
 def terrain():
     s=landscape(NODES,EDGES)
     s+=rect(0,308,480,52,"#294b40")+rect(0,308,480,22,"#e8dcb0")
@@ -1357,7 +1387,7 @@ def logical_reset():
 def task_scene():
     return [b.iff(b.gt(item("LogikAnzahl",v("Aufgabe")),0),logical_reset(),[
         b.iff(b.both(ishuman(b),b.either(eq("Aufgabe",3),eq("Aufgabe",PACK_TASK))),[*reset_muffins(),b.iff(eq("Aufgabe",PACK_TASK),screen("Muffins",scene="Muffins Rest"),screen("Muffins"))],[
-            b.iff(b.both(ishuman(b),eq("Aufgabe",8)),[*reset_goose(),*goose_screen()],[
+            b.iff(b.both(ishuman(b),eq("Aufgabe",GOOSE_TASK)),[*reset_goose(),*goose_screen()],[
                 setv("Phase","Aufgabe"),*show(b.join("Aufgabe ",v("Aufgabe")))])])])]
 @native_routine("Zur Stätte reisen")
 def travel():
@@ -2021,7 +2051,7 @@ when(b.both(eq("Aktion",142),b.both(p("Heldenwerkstatt"),ishuman(b))),[b.send("h
 when(b.both(eq("Aktion",143),b.both(p("Heldenwerkstatt"),ishuman(b))),[b.send("held_stop"),*map_screen()])
 when(b.both(eq("Aktion",144),b.both(p("Heldenwerkstatt"),eq("Schulmission",0))),[b.send("held_stop"),*open_equipment()])
 when(b.both(eq("Aktion",147),b.both(p("Ausruestung"),eq("Schulmission",0))),[
-    setv("WegeTraining",1),setv("Ziel",0),setv("Aufgabe",8),setv("Hinweis",""),*reset_goose(),*goose_screen()])
+    setv("WegeTraining",1),setv("Ziel",0),setv("Aufgabe",GOOSE_TASK),setv("Hinweis",""),*reset_goose(),*goose_screen()])
 when(b.both(eq("Aktion",148),p("Ausruestung")),[
     b.iff(eq("Spieler",1),screen("Heldenwerkstatt","Heldenwerkstatt Blau"),screen("Heldenwerkstatt","Heldenwerkstatt Rot"))])
 for kind in (2,3):
@@ -2235,7 +2265,7 @@ targets += [basket(i) for i in range(1,4)]
 targets += [button("Korb minus "+str(i),"−",63+i,-136+(i-1)*136-30,-59,["Muffins"],48,30) for i in range(1,4)]
 targets += [button("Korb plus "+str(i),"+",60+i,-136+(i-1)*136+30,-59,["Muffins"],48,30) for i in range(1,4)]
 targets += [answer_sprite(i) for i in range(1,4)]
-targets += [logical_card(i) for i in range(1,5)]
+targets += [logical_cards()]
 targets += [
     button("Logik prüfen","Prüfen",205,-153,-151,["Logical"],96,36,ishuman),
     button("Logik Tipp","Tipp",206,-51,-151,["Logical"],96,36,ishuman),
@@ -2254,8 +2284,7 @@ targets += [
  public_gear("Gegner Ausrüstung Duell","Duell",-198,-25,76,34),
   *[arena_rune(i,cell) for i,cell in enumerate(DUEL_RUNES,1)],
   *[arena_curse(i) for i in range(1,MAX_FLUECHE+1)],
-  *[arena_plan_slot(i) for i in range(1,DUEL_STEPS+1)],
-  *[arena_review_slot(side,i) for side in (1,2) for i in range(1,DUEL_STEPS+1)],
+  arena_plan_slots(),arena_review_slots(),
   hud_display("Duell Arena","DuellArena",range(1,len(ARENEN)+1),["DuellPlan","DuellAuflösung","DuellErgebnis"],-198,40,76,34,lambda n:ARENEN[n-1][0].replace(" ","|")),
   hud_display("Duell Planer","DuellPlaner",[1,2],["DuellPlan","DuellUebergabe"],176,-103,84,25,lambda n:"Blau plant" if n==1 else "Rot plant"),
   hud_display("Duell Punkte Blau","DuellBlauPunkte",range(4),["DuellAuflösung","DuellErgebnis"],-153,-105,110,28,lambda n:"Blau: "+str(n)),
@@ -2274,9 +2303,11 @@ targets += [
  hud_display("Wort-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Karte"],45,-139,168,21),
  hud_display("Blumenname","BlumenNr",range(1,len(FLOWERS)+1),["Blume"],0,111,220,34,lambda n:FLOWER_NAMES[n-1]+" · "+str(n)+"/"+str(len(FLOWERS))+"|Mitte ist Pflicht"),
  hud_display("Blumen-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Blume"],0,-98,200,22),
- hud_display("Aufgabenhinweis","Hinweis",["","Honig in der Blume sammeln.","Noch nicht gleichmäßig verteilt.",*[t[4] for t in TASKS]],["Aufgabe"],0,-91,420,39),
- hud_display("Muffin-Hinweis","Hinweis",["","Honig in der Blume sammeln.","Noch nicht gleichmäßig verteilt.","Je 3 in jede Box. Prüfe auch den Rest.",*[t[4] for t in TASKS]],["Muffins"],0,-101,420,40),
- hud_display("Gans-Hinweis","Hinweis",["","Honig in der Blume sammeln.",*[t[4] for t in TASKS]],["Gans"],-54,-99,300,28,when=lambda q:q.eq(q.v("GansMeldung"),"")),
+ hud_display("Aufgabenhinweis","Hinweis",["","Honig in der Blume sammeln.","Noch nicht gleichmäßig verteilt.","Je 3 in jede Box. Prüfe auch den Rest.",*[t[4] for k,t in enumerate(TASKS,1) if k not in LOGICALS]],["Aufgabe","Muffins"],0,-91,420,39,
+     places=[("Aufgabe",0,-91),("Muffins",0,-101)]),
+ # Only task 8 opens the goose scene (task_scene, Wegekunde), so only its
+ # hint can be shown here.
+ hud_display("Gans-Hinweis","Hinweis",["","Honig in der Blume sammeln.",TASKS[GOOSE_TASK-1][4]],["Gans"],-54,-99,300,28,when=lambda q:q.eq(q.v("GansMeldung"),"")),
  hud_display("Gans-Rückmeldung","GansMeldung",["","Die Gans ist noch nicht am Ziel.","Weg gesperrt!","Richtung unbekannt.","Programm gestoppt. Prüfe Schleifen."],["Gans"],-54,-99,300,28),
  hud_display("Weltwandel","WeltWandel",["","Entgeistert","Begeistert"],["Feedback"],0,-72,340,25,
     lambda x:("Antibald entgeistert die Stätte." if x=="Entgeistert" else "Begeistert! Die Stätte lebt wieder." if x=="Begeistert" else "")),
@@ -2299,7 +2330,7 @@ targets += [
  hud_display("Geist-Text-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte.","Programm gestoppt. Prüfe deine Schleifen."],["GeistTextProbe"],0,-122,420,30),
  hud_display("Geist-Code-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte.","Programm gestoppt. Prüfe deine Schleifen."],["SchmiedeCode","SchmiedeLogik","SchmiedeMuster"],0,-86,420,24),
  hud_display("Geist-Frage-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte.","Programm gestoppt. Prüfe deine Schleifen."],["SchmiedeText"],0,-113,420,28),
- muffin_stock(),flower_collection(),*[word_glyph(i) for i in range(1,16)]]
+ muffin_stock(),flower_collection(),word_glyphs()]
 targets += [petal(i,l) for i,l in enumerate("EKARTNS")]
 def monitor(n,x,y):
     return dict(id=VID[n],mode="default",opcode="data_variable",params={"VARIABLE":n},spriteName=None,value=VARS[n],width=0,height=0,x=x,y=y,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True)
