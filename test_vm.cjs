@@ -3,12 +3,14 @@ const fs=require('fs'),assert=require('assert/strict');
 // Optional reproducible strategy experiment; not part of the ordinary CI suite.
 const probe=process.argv.includes('strategy-probe')?{
   policy:process.env.BALANCE_POLICY||'adaptive',limit:Number(process.env.BALANCE_LIMIT||16),seed:Number(process.env.BALANCE_SEED||431),
+  level:Number(process.env.BALANCE_LEVEL||3),
   gear:process.env.BALANCE_GEAR||'none',guard:process.env.BALANCE_GUARD||'none'
 }:null;
 if(probe){
   assert.deepEqual(process.argv.slice(2),['strategy-probe'],'Run strategy-probe on its own');
   assert(['rush','expand','intercept','adaptive','defend','counter'].includes(probe.policy));
   assert([16,24,32].includes(probe.limit));
+  assert([1,2,3].includes(probe.level));
   assert(['none','shield','staff','mixed'].includes(probe.gear));
   assert(['none','home','home-all','front'].includes(probe.guard));
   assert(Number.isInteger(probe.seed)&&probe.seed>=0&&probe.seed<=0xffffffff);
@@ -214,7 +216,7 @@ async function game(hotseat,school=false){
   const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.025)},u);
   vm.setTurboMode(true);vm.start();vm.greenFlag();await phase('Modus');await click(school===true?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
   if(school===true){await phase('Schulstart');await click('Schule beginnen')}
-  if(!hotseat){await phase('Gegnerwahl');await click(probe?'Gegner schwer':'Gegner leicht')}
+  if(!hotseat){await phase('Gegnerwahl');await click(probe?['Gegner leicht','Gegner normal','Gegner schwer'][probe.level-1]:'Gegner leicht')}
   await phase('Karte');
   if(probe)vars.Rundenlimit.value=probe.limit;
   assert.equal(Number(get('Spieler')),1);
@@ -298,7 +300,7 @@ async function game(hotseat,school=false){
       await wait(()=>predicate()||get('Phase')==='DuellPlan',25000);
       if(predicate())return;
       assert(!hotseat&&Number(get('DuellPlaner'))===1);
-      await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');recordProbeDuel();await click('Duell weiter');
+      await planDuel(probe?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');recordProbeDuel();await click('Duell weiter');
     }
   };
   if(school==='public-gear'){
@@ -1568,7 +1570,8 @@ async function game(hotseat,school=false){
       await click(dest(target));
       let won=true;
       if(encounter){
-        await phase('DuellPlan');await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');
+        // Every probe policy plans honestly against the public bank, never against the locked plan.
+        await phase('DuellPlan');await planDuel(probe?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');
         won=Number(get('DuellSieger'))===1;recordProbeDuel();await click('Duell weiter');
       }
       if(!own&&won){
