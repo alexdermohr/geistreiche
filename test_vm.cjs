@@ -2,7 +2,7 @@
 const fs=require('fs'),assert=require('assert/strict');
 // Clone groups share one sprite; each member is identified by its local number.
 const MEMBER_GROUPS=[[/^Logik Karte (\d+)$/,'Logik Karten','Kartennr',0],[/^Duellbefehl (\d+)$/,'Duellbefehle','Schritt',0],
-  [/^Duellrückblick Blau (\d+)$/,'Duellrückblick','Feld',0],[/^Duellrückblick Rot (\d+)$/,'Duellrückblick','Feld',5],[/^Wortzeichen (\d+)$/,'Wortzeichen','Zeichen',0]];
+  [/^Duellrückblick Blau (\d+)$/,'Duellrückblick','Feld',0],[/^Duellrückblick Rot (\d+)$/,'Duellrückblick','Feld',5],[/^Wortzeichen (\d+)$/,'Wortzeichen','Zeichen',0],[/^Muffinportion (\d+)$/,'Muffinportionen','Portionsnr',0],[/^Muffinduell Korbbesitz (\d+)$/,'Muffinduell Korbbesitz','Korbnr',0]];
 const memberNumber=(t,local)=>Number(Object.values(t.variables).find(v=>v.name===local)?.value);
 const findTarget=(rt,n)=>{
   for(const [re,sprite,local,off] of MEMBER_GROUPS){const m=re.exec(n);
@@ -694,7 +694,7 @@ async function game(hotseat,school=false){
     const rnd=rt._primitives.operator_random;let forced=0;
     rt._primitives.operator_random=(a,u)=>forced&&Number(a.FROM)===1&&Number(a.TO)===2&&Number(get('DuellAktiv'))===1&&get('Phase')!=='MuffinDuell'?forced:rnd(a,u);
     const layouts=[[7,6,1],[6,3,1]],restOf=l=>layouts[l-1].map(f=>10-f);
-    const target=n=>rt.targets.find(t=>t.getName()===n);
+    const target=n=>findTarget(rt,n);
     const setup=(blue,red,owners)=>{vars.Ort.value=[blue,red];vars.Besitz.value=[1,2,...Array(28).fill(0)];for(const [n,o] of owners)vars.Besitz.value[n-1]=o};
     if(school==='muffin-duel'){
       assert(hotseat);forced=1;setup(1,3,[]);await refresh();
@@ -738,10 +738,11 @@ async function game(hotseat,school=false){
     let botMoves=0;
     for(const lage of [1,2]){
       forced=lage;setup(3,11,[[3,1],[11,2]]);await refresh();await click('Passen');
-      await wait(()=>get('Phase')==='MuffinDuell'&&(Number(get('MuffinDuellAnzeige'))===5||Number(get('MuffinDuellEnde'))===1));
+      // Antibald opens as attacker; wait until the native display has settled on the human turn.
+      await wait(()=>get('Phase')==='MuffinDuell'&&muffinUsed()===1&&Number(get('MuffinDuellAnzeige'))===5);
       assert.equal(Number(get('DuellAngreifer')),2);assert.equal(Number(get('MuffinDuellLage')),lage);
       assert.equal(muffinUsed(),1,'Antibald opens as attacker');checkBot(restOf(lage),MUFFIN_PORTIONS);botMoves++;
-      assert.equal(Number(get('MuffinDuellAnzeige')),5);
+      assert.equal(Number(get('MuffinDuellAmZug')),1);
       while(Number(get('MuffinDuellEnde'))===0){
         const [rest,por]=muffinState(),m=muffinBest(rest,por),[r,v]=muffinApply(rest,por,m),used=muffinUsed();
         await muffinTap(m);

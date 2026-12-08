@@ -990,26 +990,32 @@ def muffin_duel_clickable(q):
     # Open duel: the side to move acts; in solo only the human (blue) taps.
     return q.both(phase(q,"MuffinDuell"),q.both(q.eq(q.v("MuffinDuellEnde"),0),
         q.either(q.eq(q.v("Hotseat"),1),q.eq(q.v("MuffinDuellAmZug"),1))))
-def muffin_duel_owner(i):
-    q=Blocks()
+def muffin_duel_owners():
+    # Three owner badges share two costumes as native clones (local Korbnr).
     cs=[costume("V"+str(side),84,22,rect(1,1,82,20,color,6,INK,1)+text(42,15,name+" ✓",12,"#fff9e6",700))
         for side,name,color in ((1,"Blau",BLUE),(2,"Rot",RED))]
-    q.recv("render",[q.iff(q.both(phase(q,"MuffinDuell"),q.gt(q.item("MuffinDuellBesitz",i),0)),
-        [q.costume(q.join("V",q.item("MuffinDuellBesitz",i))),q.show()],[q.show(False)])])
-    return sprite("Muffinduell Korbbesitz "+str(i),q,cs,-136+(i-1)*136,-70,layer=66)
-def muffin_portion(k):
-    q=Blocks();n=MUFFIN_PORTIONS[k-1];cs=[]
-    for chosen in (0,1):
-        body=rect(1,1,58,38,"#ead18d" if chosen else PAPER,8,"#a76c2b" if chosen else INK,3 if chosen else 1.5)
-        body+=text(17,26,str(n),18,INK,700)
-        for j in range(n):
-            x=34+(j%3)*8;y=12+(j//3)*12
-            body+=circle(x,y,3.4,"#edb974",INK,.6)
-        cs.append(costume("V"+("true" if chosen else "false"),60,40,body))
-    visible=lambda:q.both(phase(q,"MuffinDuell"),q.both(q.eq(q.v("MuffinDuellEnde"),0),q.gt(q.item("MuffinDuellPortionen",k),0)))
-    q.recv("render",[q.iff(visible(),[q.costume(q.join("V",q.eq(q.v("MuffinDuellWahl"),k))),q.show()],[q.show(False)])])
-    q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(visible(),muffin_duel_clickable(q))),[q.set("Klick",240+k)])],y=160)
-    return sprite("Muffinportion "+str(k),q,cs,-175+(k-1)*70,-128,layer=40)
+    def body(q,nr):
+        q.recv("render",[q.iff(q.both(phase(q,"MuffinDuell"),q.gt(q.item("MuffinDuellBesitz",nr()),0)),
+            [q.go(q.plus(-272,q.times(nr(),136)),-70),q.costume(q.join("V",q.item("MuffinDuellBesitz",nr()))),q.show()],[q.show(False)])])
+    return clone_group("Muffinduell Korbbesitz",3,cs,"Korbnr",66,body,-136,-70,
+        "Drei Besitzschilder unter den Körben teilen sich diese Kostüme; „Korbnr“ ist der eigene Korb.")
+def muffin_portions():
+    # Six portion buttons as native clones (local Portionsnr); equal values share costumes.
+    cs=[]
+    for n in sorted(set(MUFFIN_PORTIONS)):
+        for chosen in (0,1):
+            body=rect(1,1,58,38,"#ead18d" if chosen else PAPER,8,"#a76c2b" if chosen else INK,3 if chosen else 1.5)
+            body+=text(17,26,str(n),18,INK,700)
+            for j in range(n):
+                body+=circle(34+(j%3)*8,12+(j//3)*12,3.4,"#edb974",INK,.6)
+            cs.append(costume(f"V{n}-{'true' if chosen else 'false'}",60,40,body))
+    def body(q,nr):
+        visible=lambda:q.both(phase(q,"MuffinDuell"),q.both(q.eq(q.v("MuffinDuellEnde"),0),q.gt(q.item("MuffinDuellPortionen",nr()),0)))
+        q.recv("render",[q.iff(visible(),[q.go(q.plus(-245,q.times(nr(),70)),-128),
+            q.costume(q.join("V",q.join(q.item("MuffinDuellPortionen",nr()),q.join("-",q.eq(q.v("MuffinDuellWahl"),nr()))))),q.show()],[q.show(False)])])
+        q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(visible(),muffin_duel_clickable(q))),[q.set("Klick",q.plus(240,nr()))])],y=160)
+    return clone_group("Muffinportionen",len(MUFFIN_PORTIONS),cs,"Portionsnr",40,body,-175,-128,
+        "Sechs Portionen des Vorrats teilen sich diese Kostüme; „Portionsnr“ ist der eigene Platz im Vorrat.")
 def goose(side):
     b=Blocks()
     color="Blau" if side==1 else "Rot"
@@ -2402,7 +2408,7 @@ targets += [
  button("Gans Tipp","Honig-Tipp",17,162,-98,["Gans"],96,30,lambda q:q.both(q.eq(q.v("WegeTraining"),0),q.neg(entgeistert(q,lambda:q.v("Ziel"))))),
  button("Gans Reparatur Tipp","Tipp (gratis)",17,162,-98,["Gans"],96,30,lambda q:q.both(q.eq(q.v("WegeTraining"),0),entgeistert(q,lambda:q.v("Ziel"))))]
 targets += [basket(i) for i in range(1,4)]
-targets += [muffin_duel_owner(i) for i in range(1,4)]+[muffin_portion(k) for k in range(1,len(MUFFIN_PORTIONS)+1)]
+targets += [muffin_duel_owners(),muffin_portions()]
 _who=lambda side,solo:("Blau" if side==1 else "Antibald" if solo else "Rot")
 targets += [
  hud_display("Muffinduell Anzeige","MuffinDuellAnzeige",range(1,9),["MuffinDuell"],0,58,250,24,
