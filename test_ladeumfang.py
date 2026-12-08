@@ -46,7 +46,9 @@ class Ladeumfang(unittest.TestCase):
     def test_gleichartige_anzeigen_sind_klone(self):
         groups = {"Logik Karten": "Kartennr", "Duellbefehle": "Schritt",
                   "Duellrückblick": "Feld", "Wortzeichen": "Zeichen",
-                  "Muffinportionen": "Portionsnr", "Muffinduell Korbbesitz": "Korbnr"}
+                  "Muffinportionen": "Portionsnr", "Muffinduell Korbbesitz": "Korbnr",
+                  "Gansenduell Richtungen": "Richtungsnr", "Gansenduell Gänse": "Gansnr",
+                  "Gansenduell Briefe": "Briefnr"}
         for name, local in groups.items():
             target = self.targets[name]
             self.assertEqual([v[0] for v in target["variables"].values()], [local], name)
