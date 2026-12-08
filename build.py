@@ -89,7 +89,7 @@ TO_BLUE=distances(1)
 TASKS=[
  ("12 + 15 = ?",["25","27","29"],2,"12 + 15 = 27.","12 + 10 + 5"),
  ("36 : 4 = ?",["8","9","6"],2,"36 geteilt durch 4 ist 9.","4 mal 9"),
- ("12 Muffins, 3 gleich volle Körbe.|Wie viele je Korb?",["3","4","5"],2,"12 : 3 = 4.","3 mal 4"),
+ ("12 Muffins, 3 gleich volle Körbe.|Wie viele je Korb?",["3","4","5"],2,"12 : 3 = 4.","Verteile die 12 Muffins reihum auf 3 Körbe."),
  ("Welche Schreibweise stimmt?",["Wasser","Was ser","Waser"],1,"Wasser schreibt man mit ss.","Der kurze Vokal ist ein Hinweis."),
  ("3-mal 4 Schritte.|Wie viele Schritte?",["7","12","9"],2,"3 mal 4 = 12.","4 + 4 + 4"),
  ("Aus Maus wird Haus.|Welcher Buchstabe ändert sich?",["H","A","S"],1,"M wird durch H ersetzt.","Schau auf den Anfang."),
@@ -132,20 +132,20 @@ def question(prompt,options,k,feedback,hint):
 # the same public arithmetic rule, not read from the Loesung list.
 EXTRA_CONTENT=[
  ("Mahlen und rechnen","Mengen und Malaufgaben.",*math_task(7,"×",6,2)),
- ("Das Zahlentor öffnen","Plus und Mengen.",*math_task(37,"+",28,1)),
+ ("Das Zahlentor öffnen","Rechnen, Vergleichen und Runden.",*math_task(37,"+",28,1)),
  ("Den Wachplan lesen","Muster und Orientierung.",question("Was folgt?|2, 4, 6, 8, ...",["9","10","12"],2,"Die Folge wächst um 2.","Addiere immer 2."),"10"),
  ("Eis erforschen","Wasser und Temperatur.",question("Was geschieht mit Eis|an einem warmen Ort?",["Es schmilzt","Es wird Holz","Es wird Salz"],1,"Eis schmilzt zu Wasser.","Eis ist gefrorenes Wasser."),"Es schmilzt"),
  ("Den Mond beobachten","Sonne, Mond und Erde.",question("Was umkreist der Mond?",["Die Erde","Den Mars","Die Sonne direkt"],1,"Der Mond umkreist die Erde.","Denk an unseren Begleiter."),"Die Erde"),
  ("Glocken zählen","Rechnen mit Gruppen.",*math_task(8,"×",5,3)),
- ("Silben verbinden","Laute und Schrift.",question("Welche Silbe ergänzt LA zu LAMA?",["MO","MA","MI"],2,"LA und MA ergeben LAMA.","Lies beide Silben langsam."),"MA"),
+ ("Wörter untersuchen","Silben und Wortarten.",question("Welche Silbe ergänzt LA zu LAMA?",["MO","MA","MI"],2,"LA und MA ergeben LAMA.","Lies beide Silben langsam."),"MA"),
  ("Rechensteine ordnen","Rechnen mit größeren Zahlen.",*math_task(63,"−",27,3)),
- ("Wörter verändern","Anlaute und Wortbedeutung.",question("Aus Tanne wird Kanne.|Welcher Buchstabe ist neu?",["K","T","A"],1,"T wird durch K ersetzt.","Schau auf den Anfang."),"K"),
+ ("Wörter verändern","Mehrzahl und Wortfamilien.",question("Aus Tanne wird Kanne.|Welcher Buchstabe ist neu?",["K","T","A"],1,"T wird durch K ersetzt.","Schau auf den Anfang."),"K"),
  ("Ein Muster entschlüsseln","Logik und Zahlenfolgen.",question("Was folgt?|3, 6, 9, 12, ...",["13","14","15"],3,"Die Folge wächst um 3.","Addiere immer 3."),"15"),
- ("Wörter hören","Laute, Silben und Schrift.",question("Welches Wort hat zwei Silben?",["Baum","Lama","Elefant"],2,"La-ma hat zwei Silben.","Klatsche die Silben."),"Lama"),
+ ("Sätze bauen","Zeitformen, Mehrzahl und Reime.",question("Welches Wort hat zwei Silben?",["Baum","Lama","Elefant"],2,"La-ma hat zwei Silben.","Klatsche die Silben."),"Lama"),
  ("Pflanzen beobachten","Licht und Wachstum.",question("Welcher Pflanzenteil nimmt|meist Licht auf?",["Wurzel","Blatt","Samen"],2,"Blätter nutzen Licht.","Schau auf die grünen Teile."),"Blatt"),
- ("Runen entziffern","Wörter und Buchstaben.",question("Welches Wort ist ein Tier?",["Tanne","Nase","Hase"],3,"Ein Hase ist ein Tier.","Lies alle Wörter."),"Hase"),
+ ("Runen entziffern","Großschreibung und Englisch.",question("Welches Wort ist ein Tier?",["Tanne","Nase","Hase"],3,"Ein Hase ist ein Tier.","Lies alle Wörter."),"Hase"),
  ("Den Kartenweg finden","Orientierung und Richtungen.",question("Du blickst nach Norden.|Wo liegt Osten?",["Rechts","Links","Hinter dir"],1,"Osten liegt rechts von Norden.","Denke an eine Karte."),"Rechts"),
- ("Ein Wort zum Bild finden","Lesen und Bedeutung.",question("Welches Wort bezeichnet|eine Person?",["Fisch","Oma","Mond"],2,"Oma bezeichnet eine Person.","Lies die Wörter."),"Oma"),
+ ("Genau lesen","Lesen und logisch schließen.",question("Welches Wort bezeichnet|eine Person?",["Fisch","Oma","Mond"],2,"Oma bezeichnet eine Person.","Lies die Wörter."),"Oma"),
  ("Buchstaben entdecken","Anlaute und Rechtschreibung.",question("Welche Schreibweise stimmt?",["Blume","Blumme","Bluhme"],1,"Blume schreibt man mit einem m.","Das u klingt lang."),"Blume"),
  ("Silberstücke zählen","Plus und Malaufgaben.",*math_task(9,"×",7,1)),
  ("Kristalle berechnen","Zahlen und Rechenwege.",*math_task(84,"−",39,2)),
@@ -169,9 +169,10 @@ import textwrap
 def wrap_riddle(text):
     return "|".join(textwrap.wrap(text, width=40, break_long_words=False, break_on_hyphens=False))
 TASK_POOLS=[[a,c] if a!=c else [a] for a,c in zip(SITE_TASKS,ALT_TASK)]
-for site,prompt,options,correct,feedback in HUMOR_VARIANTS:
+for site,prompt,options,correct,feedback,hint in HUMOR_VARIANTS:
     assert 3<=site<=N and site not in (3,8)
-    TASKS.append(question(wrap_riddle(prompt),options,correct,wrap_riddle(feedback),"Überlege, welche Antwort zur Frage passt."))
+    assert len(set(options))==3 and 1<=correct<=3 and hint and not hint.startswith("Überlege")
+    TASKS.append(question(wrap_riddle(prompt),options,correct,wrap_riddle(feedback),hint))
     TASK_POOLS[site-1].append(len(TASKS))
     AI_VARIANTS[len(TASKS)]=options[correct-1]
 from raetselvielfalt import expand as expand_site_riddles
@@ -1154,13 +1155,13 @@ SITE_DESCRIPTIONS=[
  ("Die Burg der blauen Seite","Stelle dich einer Rechenaufgabe."),
  ("Die Burg der roten Seite","Stelle dich einer Rechenaufgabe."),
  ("Verteile gerecht","Hier geht es um Mengen und Rechnen."),
- ("Entdecke die Schrift","Hier geht es um Laute und Wörter."),
- ("Entschlüssele die Runen","Hier geht es um Muster und Rechnen."),
- ("Verändere Wörter","Hier geht es um Buchstaben und Bedeutung."),
+ ("Entdecke die Schrift","Hier geht es um Rechtschreibung und Logik."),
+ ("Entschlüssele die Runen","Hier geht es um Rechnen, Technik und Logik."),
+ ("Verändere Wörter","Hier geht es um Wörter, Sätze und Logik."),
  ("Erforsche den Himmel","Hier geht es um die Natur und den Weltraum."),
  ("Hilf der Paketgans","Hier geht es um Wege und Programmieren."),
  ("Pflege den Zaubergarten","Hier geht es um Pflanzen und Natur."),
- ("Betritt das Wasserwerk","Hier geht es um Mengen und Formen.")]+[(title,desc) for title,desc,*_ in EXTRA_CONTENT]
+ ("Betritt das Wasserwerk","Hier geht es um Liter und Milliliter.")]+[(title,desc) for title,desc,*_ in EXTRA_CONTENT]
 for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
     BACKS.append(backdrop("Brief "+str(i),panel(node[0],title+"|"+desc)+f'<g transform="translate(207 122)">{building(node[3],GOLD)}</g>'))
 
@@ -1185,7 +1186,7 @@ for k,t in enumerate(TASKS,1):
     if k in LOGICALS: continue
     BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_ALL and k not in (3,8) else "Die Herausforderung",t[0])))
     BACKS.append(backdrop("Richtig "+str(k),panel("Geschafft!",t[3])+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
-    BACKS.append(backdrop("Falsch "+str(k),panel("Noch nicht gelöst",t[3])+circle(240,180,38,"#edcc76",INK,2)+text(240,193,"?",42,INK,700)))
+    BACKS.append(backdrop("Falsch "+str(k),panel("Noch nicht gelöst","Tipp: "+t[4])+circle(240,180,38,"#edcc76",INK,2)+text(240,193,"?",42,INK,700)))
 for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht."),("Logical","Alle Hinweise passen. Gut kombiniert!")]:
     BACKS.append(backdrop(name+" Erfolg",panel("Geschafft!",desc)+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
     BACKS.append(backdrop(name+" Abbruch",panel("Später noch einmal","Die Stätte bleibt unverändert.|Du kannst in einem späteren Zug zurückkehren.")))

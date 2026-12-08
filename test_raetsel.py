@@ -1,0 +1,81 @@
+"""Inhaltliche Regression für die Rätseldaten (ohne SB3-Neubau).
+
+Geprüft wird, was beim Lektorat wiederholt auffiel: Tipps, die die Lösung
+verraten oder nichts sagen, doppelte Fragen und Rückmeldungen, die nach
+einem Fehler die richtige Antwort zeigen.
+"""
+import re
+import unittest
+from pathlib import Path
+
+import entgeisterung
+import korrumpierung
+import raetselvielfalt
+import raetselwerkstatt
+
+GENERIC_HINTS = ("Überlege, welche Antwort", "Suche das Wort nur", "Lies die Wörter.")
+
+
+def items():
+    """(Herkunft, Stätte oder Name, Frage, Optionen, richtig, Rückmeldung, Tipp)."""
+    w = raetselwerkstatt
+    for name, rows in (("BASE", w.BASE), ("ALT", w.ALT), ("EXTRA", w.EXTRA),
+                       ("RIDDLES", raetselvielfalt.RIDDLES), ("REPAIR", korrumpierung.REPAIR_QUIZZES)):
+        for row in rows:
+            yield (name, *row[:6])
+    for row in w.HUMOR_VARIANTS:
+        yield ("HUMOR", *row)
+    for place, (_damage, task) in entgeisterung.REPAIR_ENCOUNTERS.items():
+        yield ("ENTGEISTERUNG", place, *task)
+
+
+def words(text):
+    return set(re.findall(r"\w+", str(text).lower()))
+
+
+class RaetselInhaltTest(unittest.TestCase):
+    def test_form(self):
+        for origin, site, prompt, options, correct, feedback, hint in items():
+            with self.subTest(origin=origin, prompt=prompt[:50]):
+                self.assertEqual(len(options), 3)
+                self.assertEqual(len(set(map(str, options))), 3, "Optionen doppelt")
+                self.assertIn(correct, (1, 2, 3))
+                self.assertTrue(feedback.strip())
+                self.assertTrue(hint.strip())
+
+    def test_tipps_sind_konkret(self):
+        for origin, site, prompt, *_rest, hint in items():
+            with self.subTest(origin=origin, prompt=prompt[:50]):
+                self.assertFalse(any(g in hint for g in GENERIC_HINTS), hint)
+
+    def test_tipp_verraet_keine_loesung(self):
+        # Ein Tipp öffnet einen Lösungsweg; er nennt die richtige Option nicht,
+        # es sei denn, die Frage selbst nennt sie schon (z. B. Wortartfragen).
+        for origin, site, prompt, options, correct, _feedback, hint in items():
+            answer = words(options[correct - 1])
+            with self.subTest(origin=origin, prompt=prompt[:50]):
+                if answer and answer <= words(hint):
+                    self.assertTrue(answer <= words(prompt), f"Tipp verrät {options[correct-1]!r}: {hint}")
+
+    def test_keine_doppelten_fragen(self):
+        seen = {}
+        for origin, site, prompt, *_ in items():
+            key = re.sub(r"\W+", " ", prompt.lower()).strip()
+            with self.subTest(prompt=prompt[:50]):
+                self.assertNotIn(key, seen, f"auch in {seen.get(key)}")
+            seen[key] = (origin, site)
+
+    def test_humor_varianten_ohne_doppeltes_thema(self):
+        # Diese Paare standen früher doppelt in derselben Stätte.
+        prompts = " ".join(p for _s, p, *_ in raetselwerkstatt.HUMOR_VARIANTS)
+        for old in ("Tag und Nacht", "Pfütze", "Wauwau", "Klingel"):
+            self.assertNotIn(old, prompts)
+
+    def test_fehlerbild_zeigt_tipp_statt_loesung(self):
+        source = Path(__file__).with_name("build.py").read_text(encoding="utf-8")
+        self.assertIn('panel("Noch nicht gelöst","Tipp: "+t[4])', source)
+        self.assertNotIn('panel("Noch nicht gelöst",t[3])', source)
+
+
+if __name__ == "__main__":
+    unittest.main()
