@@ -94,7 +94,9 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     audited.push(target.name);
   };
   if(!process.argv.includes('--heroes-only')){
-  if(!duelOnly){await page.locator('[class*="stage-selector_stage-selector"]').first().click();
+  if(!duelOnly){// The click completes, but the German editor sometimes leaves a pending
+  // navigation (seen in CI); waiting for it timed out after a finished click.
+  await page.locator('[class*="stage-selector_stage-selector"]').first().click({noWaitAfter:true});
   await auditTarget(project.targets[0]);
   await page.screenshot({path:path.join(output,'stage-code.png')});}
   const selected=[];
