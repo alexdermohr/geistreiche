@@ -132,12 +132,12 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
         // these two lessons tells children to switch to the small stage; the
         // stack must then fit completely. Every other stack must fit as is.
         if(lang==='de'&&smallStageLessons.some(l=>name.startsWith(l))){
-          await page.locator('[class*="stage-header_stage-size-toggle-group"] [class*="stage-header_stage-button"]').first().click();
+          await page.getByRole('button',{name:/kleine Bühne|small stage/i}).first().click();
           await page.waitForTimeout(500);
           const b2=await block.boundingBox(),v2=await page.locator('.blocklySvg').first().boundingBox();
           console.log('SMALL STAGE',width,height,name,JSON.stringify({bounds:b2,viewport:v2}),b2&&v2?'RIGHT MARGIN '+Math.round(v2.x+v2.width-b2.x-b2.width):'');
           if(!fits(b2,v2))clipped.push(name+' '+width+'x'+height+' (kleine Bühne)');
-          await page.locator('[class*="stage-header_stage-size-toggle-group"] [class*="stage-header_stage-button"]').nth(1).click();
+          await page.getByRole('button',{name:/große Bühne|large stage/i}).first().click();
           await page.waitForTimeout(500);
         }else{
           clipped.push(name+' '+width+'x'+height);
