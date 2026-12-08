@@ -15,12 +15,13 @@ import zipfile
 from pathlib import Path
 
 SB3 = Path(__file__).with_name("Geistreiche.sb3")
-# Stand Dezember 2026: 3716 Textbilder, 3979 Kostüme (vorher 4416: gleiche
+# Stand Dezember 2026: 3110 Textbilder, 3366 Kostüme (vorher 4416: gleiche
 # Kostümsätze in Geist Antwort 1–3, Ungeist Testzahl 1–3 und Blütenblatt 1–6
-# wurden je Figur erneut geladen). Neue Inhalte dürfen wachsen, aber nicht
-# unbemerkt wieder um Hunderte Bilder.
-TEXT_ASSET_BUDGET = 3900
-COSTUME_BUDGET = 4250
+# wurden je Figur erneut geladen; Rückmeldetexte sind Sprechblasen statt 624
+# Bühnenbilder). Neue Inhalte dürfen wachsen, aber nicht unbemerkt wieder um
+# Hunderte Bilder.
+TEXT_ASSET_BUDGET = 3310
+COSTUME_BUDGET = 3600
 # Der Editor lädt jedes Kostüm einzeln, auch wenn dasselbe Bild schon in einer
 # anderen Figur steckt. Gleichartige Anzeigen deshalb als Klone führen.
 DUPLICATE_COSTUME_BUDGET = 260
@@ -47,6 +48,13 @@ class Ladeumfang(unittest.TestCase):
                     text_assets += 1
         self.assertLessEqual(text_assets, TEXT_ASSET_BUDGET)
         self.assertLessEqual(sum(len(t["costumes"]) for t in self.project["targets"]), COSTUME_BUDGET)
+
+    def test_rueckmeldung_als_sprechblase(self):
+        stage = self.costume_names("Stage")
+        for kind in ("Richtig", "Falsch", "Aufloesung"):
+            self.assertIn(kind, stage)
+            self.assertFalse([n for n in stage if n.startswith(kind + " ")], kind)
+        self.assertEqual(self.costume_names("Rückmeldung"), ["Richtig", "Falsch", "Aufloesung"])
 
     def test_kaum_doppelt_geladene_kostueme(self):
         seen, duplicates = set(), 0

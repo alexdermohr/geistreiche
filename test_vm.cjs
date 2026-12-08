@@ -1602,7 +1602,11 @@ async function game(hotseat,school=false){
           const honey=get('Honige')[0];await click('Tipp');await wait(()=>get('Hinweis')===get('Tipp')[id-1]);
           assert.equal(get('Honige')[0],honey);
         }
-        await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');scenes.push(scene());}
+        await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');scenes.push(scene());
+        // Generic feedback backdrop; the task-specific text is the native speech bubble.
+        const speaker=findTarget(rt,'Rückmeldung'),bubble=()=>speaker.getCustomState('Scratch.looks')?.text;
+        const said={Falsch:'Tipp: '+get('Tipp')[id-1],Aufloesung:get('Aufloesungstext')[id-1]}[scene()];
+        if(said){await wait(()=>speaker.visible&&bubble()===said);assert(said.length>8)}}
       assert.equal(Number(get('Richtig')),0);
       await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
       await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
@@ -1610,9 +1614,9 @@ async function game(hotseat,school=false){
     const want=[],wantScenes=[];
     for(const id of expected){
       if(scenes[ids.indexOf(id)]==='Logical'){want.push(id);wantScenes.push('Logical');}
-      else{want.push(id,id);wantScenes.push('Falsch '+id,'Aufloesung '+id);}
+      else{want.push(id,id);wantScenes.push('Falsch','Aufloesung');}
     }
-    want.push(expected[0]);wantScenes.push(wantScenes[0]==='Logical'?'Logical':'Aufloesung '+expected[0]);
+    want.push(expected[0]);wantScenes.push(wantScenes[0]==='Logical'?'Logical':'Aufloesung');
     assert.deepEqual(ids,want);assert.deepEqual(scenes,wantScenes);
     assert.deepEqual(expected.map(id=>[get('Option1')[id-1],get('Option2')[id-1],get('Option3')[id-1]]).filter(o=>o[1]==='Biene'),[['Bine','Biene','Bihne']]);
     console.log('PASS complete native library rotation with authored riddles and per-player cycle');return;

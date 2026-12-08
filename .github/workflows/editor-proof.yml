@@ -64,3 +64,27 @@ jobs:
           cp Geistreiche.sb3 branch.sb3
           python3 tools/ladevarianten.py branch.sb3 varianten
           node tools/editor_load_time.cjs 3 base.sb3 branch.sb3 varianten/ohne_rueckmeldebilder.sb3 varianten/ein_kostuem.sb3
+  feedback-preview:
+    name: feedback-preview (layout screenshots)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install browser harness
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+      - name: Feedback scenes in the official editor
+        run: node tools/feedback_preview.cjs
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: feedback-preview
+          path: gui-evidence/
+          if-no-files-found: ignore

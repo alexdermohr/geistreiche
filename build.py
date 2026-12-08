@@ -222,15 +222,21 @@ assert all(str(c) in t[1] for i,t in enumerate(TASKS,1) if (c:=AI_VARIANTS.get(i
 WORDS=["KARTE","KARTEN","STERN","STERNE","ERNTE","TANTE","KANTE","KANTEN","RASTE","RASTEN","RATEN","RATTE","RATTEN","NASE","NASEN","RAKETE","RAKETEN","KASSE","KASSEN","TEE","TEES","SEE","SEEN","ARTEN","ERSTE","ASTERN","TASSE","TASSEN","TASTE","TASTEN","KETTE","KETTEN"]
 from flower_bank import FLOWERS, LETTERS as FLOWER_LETTERS, NAMES as FLOWER_NAMES, ALPHABET as FLOWER_ALPHABET, KEYS as FLOWER_KEYS, ALL_WORDS as FLOWER_WORDS
 assert all(set(w)<=set("EKARTNS") and "E" in w and len(w)>=3 for w in WORDS)
-VARS={"Phase":"Modus","Klick":0,"Aktion":0,"AktionPhase":"Modus","Spieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":16,"BasisAufgabe":0,"VersuchIndex":0,"Fehlerbild":"Falsch ","Expeditionen":0,"LernCodeFertig":0,"LernCodeAbbruch":0,"LernCodeWartezeit":0,"GeistMission":0,"GeistA":0,"GeistB":0,"GeistArt":0,"GeistErwartet":0,"GeistSoll":0,"GeistAntwortZahl":0,"GeistProgramOK":0,"GeistTestRichtig":0,"GeistTestFalsch":0,"GeistFrage":"","GeistMeldung":"","GeistWahl1":0,"GeistWahl2":0,"GeistWahl3":0,"GeistRichtig":0,"GeistTextfrage":"","GeistTextloesung":"","GeistUebung":0,"GeistUebungOK":0,"GeistSpruenge":0,"GeistOben":0,"GeistPruefwert":0,"GeistPruefOK":0,"Grenze":0,"Parität":0,"Zahl":0,"Rest":0}
+VARS={"Phase":"Modus","Klick":0,"Aktion":0,"AktionPhase":"Modus","Spieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":16,"BasisAufgabe":0,"VersuchIndex":0,"Fehlerbild":"Falsch","Expeditionen":0,"LernCodeFertig":0,"LernCodeAbbruch":0,"LernCodeWartezeit":0,"GeistMission":0,"GeistA":0,"GeistB":0,"GeistArt":0,"GeistErwartet":0,"GeistSoll":0,"GeistAntwortZahl":0,"GeistProgramOK":0,"GeistTestRichtig":0,"GeistTestFalsch":0,"GeistFrage":"","GeistMeldung":"","GeistWahl1":0,"GeistWahl2":0,"GeistWahl3":0,"GeistRichtig":0,"GeistTextfrage":"","GeistTextloesung":"","GeistUebung":0,"GeistUebungOK":0,"GeistSpruenge":0,"GeistOben":0,"GeistPruefwert":0,"GeistPruefOK":0,"Grenze":0,"Parität":0,"Zahl":0,"Rest":0}
 # Antibald's public answer candidate per task ("" = none, he then guesses).
 # One native list instead of one comparison block per task.
 _BASE_CANDIDATES={1:27,2:9,3:4,4:"Wasser",5:12,6:"H",7:"Erde dreht sich",8:"3 durch 4 ersetzen",9:"Licht + Wasser",10:"3500 ml"}
 GEGNER_KANDIDATEN=[str(AI_VARIANTS.get(k,_BASE_CANDIDATES.get(k,""))) for k in range(1,len(TASKS)+1)]
 assert all(c=="" or c in map(str,TASKS[k][1]) for k,c in enumerate(GEGNER_KANDIDATEN))
+def bubble_text(text):
+    # "|" marks manual line breaks on backdrops; a speech bubble wraps itself.
+    return " ".join(str(text).replace("|"," ").split())
+def resolution_text(t):
+    answer=str(t[1][t[2]-1])
+    return bubble_text("Richtig ist: „"+answer+"“"+("" if answer[-1:] in ".!?" else ".")+" "+t[3])
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
-       "Loesung":[t[2] for t in TASKS],"GegnerKandidaten":GEGNER_KANDIDATEN,"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
+       "Loesung":[t[2] for t in TASKS],"GegnerKandidaten":GEGNER_KANDIDATEN,"Tipp":[t[4] for t in TASKS],"Erklaerung":[bubble_text(t[3]) for t in TASKS],"Aufloesungstext":[resolution_text(t) for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
 VARS.update({"MuffinSoll":4,"MuffinRest":0})
 VARS.update({"LogikN":0,"LogikAuswahl":0,"LogikTausch":0,"LogikFehler":0,"LogikBotI":0,"LogikBotJ":0})
 LISTS.update({"LogikAnzahl":[len(LOGICALS[i][0]["labels"]) if i in LOGICALS else 0 for i in range(1,len(TASKS)+1)],"LogikReihe":[]})
@@ -886,6 +892,16 @@ def ungeist_testzahlen():
             *[b.iff(b.eq(nr(),i),[b.costume(b.join("V",b.v("GeistWahl"+str(i))))]) for i in (1,2,3)],b.show()],[b.show(False)])])
     return clone_group("Ungeist Testzahlen",3,cs,"Testzahlnr",65,body,-75,9,
         "Drei Testzahlen teilen sich diese Kostüme; „Testzahlnr“ wählt GeistWahl1–3.")
+def feedback_speaker():
+    """Generic feedback icon that says the task-specific explanation."""
+    b=Blocks()
+    scene=lambda:("rep",b.new("looks_backdropnumbername",fields={"NUMBER_NAME":["name",None]}))
+    texts={"Richtig":"Erklaerung","Falsch":"Tipp","Aufloesung":"Aufloesungstext"}
+    shown=[b.iff(b.eq(scene(),kind),[b.costume(kind),b.say(b.join("Tipp: ",b.item(lst,b.v("Aufgabe"))) if kind=="Falsch" else b.item(lst,b.v("Aufgabe")))]) for kind,lst in texts.items()]
+    known=b.either(b.either(b.eq(scene(),"Richtig"),b.eq(scene(),"Falsch")),b.eq(scene(),"Aufloesung"))
+    b.recv("render",[b.iff(b.both(phase(b,"Feedback"),known),[*shown,b.show()],[b.say(""),b.show(False)])])
+    return sprite("Rückmeldung",b,[costume(k,56,56,art) for k,art in FEEDBACK_ICONS.items()],-185,30,layer=60)
+
 def map_honey():
     b=Blocks()
     b.recv("render",[b.iff(phase(b,"Karte","Blume","Aufgabe","Muffins","Gans"),[
@@ -1312,9 +1328,15 @@ for task,(puzzle,_) in LOGICALS.items():
 for k,t in enumerate(TASKS,1):
     if k in LOGICALS: continue
     BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_ALL and k not in (3,8) else "Die Herausforderung",t[0])))
-    BACKS.append(backdrop("Richtig "+str(k),panel("Geschafft!",t[3])+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
-    BACKS.append(backdrop("Falsch "+str(k),panel("Noch nicht gelöst","Tipp: "+t[4]+"|Du kannst es hier noch einmal versuchen.")+circle(240,180,38,"#edcc76",INK,2)+text(240,193,"?",42,INK,700)))
-    BACKS.append(backdrop("Aufloesung "+str(k),panel("Auflösung","Richtig ist: „"+str(t[1][t[2]-1])+"“.|"+t[3])+circle(240,180,38,"#a9c7e8",INK,2)+text(240,193,"!",42,INK,700)))
+# One generic backdrop per feedback kind. The task-specific explanation is a
+# native speech bubble of the "Rückmeldung" sprite (lists Erklaerung, Tipp,
+# Aufloesungstext): 624 text backdrops made up a third of the editor load time.
+FEEDBACK_ICONS={"Richtig":circle(28,28,26,"#84b57f",INK,2)+path("M13 29l10 10 20 -22","none","white",6),
+    "Falsch":circle(28,28,26,"#edcc76",INK,2)+text(28,38,"?",30,INK,700),
+    "Aufloesung":circle(28,28,26,"#a9c7e8",INK,2)+text(28,38,"!",30,INK,700)}
+BACKS.append(backdrop("Richtig",panel("Geschafft!")))
+BACKS.append(backdrop("Falsch",panel("Noch nicht gelöst","Du kannst es hier noch einmal versuchen.")))
+BACKS.append(backdrop("Aufloesung",panel("Auflösung")))
 for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht."),("Logical","Alle Hinweise passen. Gut kombiniert!")]:
     BACKS.append(backdrop(name+" Erfolg",panel("Geschafft!",desc)+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
     BACKS.append(backdrop(name+" Abbruch",panel("Später noch einmal","Die Stätte bleibt unverändert.|Du kannst in einem späteren Zug zurückkehren.")))
@@ -1725,16 +1747,16 @@ def retry_or_resolve():
     # Repair tasks (VersuchIndex 0) never rotate and only get the scene choice.
     failures=b.minus(item("LernPruefungen",learning_index()),item("LernErfolge",learning_index()))
     count=lambda:item("Aufgabenzahl",v("BasisAufgabe"))
-    return [setv("Fehlerbild","Falsch "),
+    return [setv("Fehlerbild","Falsch"),
         b.iff(b.both(ishuman(b),b.neg(b.eq(v("Antwort"),item("Loesung",v("Aufgabe"))))),[
-            b.iff(b.gt(failures,0),[setv("Fehlerbild","Aufloesung ")],[
+            b.iff(b.gt(failures,0),[setv("Fehlerbild","Aufloesung")],[
                 b.iff(b.gt(v("VersuchIndex"),0),[b.replace("Versuche",v("VersuchIndex"),
                     b.rep("operator_mod",NUM1=b.plus(item("Versuche",v("VersuchIndex")),b.minus(count(),1)),NUM2=count()))])])])]
 def answer(ok=None,action_name=None,record=True):
     plain=ok is None and not action_name
     if ok is None:ok=b.eq(v("Antwort"),item("Loesung",v("Aufgabe")))
-    success=action_name+" Erfolg" if action_name else b.join("Richtig ",v("Aufgabe"))
-    failure=action_name+" Abbruch" if action_name else b.join(v("Fehlerbild") if plain else "Falsch ",v("Aufgabe"))
+    success=action_name+" Erfolg" if action_name else "Richtig"
+    failure=action_name+" Abbruch" if action_name else (v("Fehlerbild") if plain else "Falsch")
     return [*(retry_or_resolve() if plain else []),b.call(ANSWER,ok,success,failure,b.eq(1,1 if record else 0))]
 
 @native_routine("Logical prüfen")
@@ -2374,7 +2396,7 @@ stage_layout()
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments=b.comments,currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(1),goose(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),spirit_choices()]
+targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(1),goose(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),spirit_choices(),feedback_speaker()]
 targets += [
  button("Einzelspieler","Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
