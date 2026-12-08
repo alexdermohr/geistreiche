@@ -1,0 +1,43 @@
+name: Editor proof
+# Loads Geistreiche.sb3 into the official Scratch editor (scratch.mit.edu),
+# reports EDITOR LOAD MS and checks that the learner stacks are not clipped
+# at 1280x900, 1024x768 and 820x1180 – in English and in the German editor
+# that children use. Depends on scratch.mit.edu being reachable, therefore a
+# separate workflow next to the required scratch-validation job.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  editor-proof:
+    name: editor-proof (${{ matrix.lang }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [de, en]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install browser harness
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright@1 jszip@3
+          npx playwright install --with-deps chromium
+      - name: Official editor import, layout and load time
+        env:
+          GUI_EVIDENCE: gui-evidence/editor-${{ matrix.lang }}
+        run: node tools/editor_proof.cjs --lang=${{ matrix.lang }}
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-proof-${{ matrix.lang }}
+          path: gui-evidence/
+          if-no-files-found: ignore
