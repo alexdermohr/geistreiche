@@ -1,81 +1,78 @@
-"""Fachliche Datenprüfung des Muffin-Duells (Issue #42) und seiner Antibald-Bank.
-
-Die native Regel- und Bankauswertung prüft test_vm.cjs (muffin-duel, muffin-duel-solo).
-"""
+"""Exakte Regel-, Balance- und Bankprüfung für das Muffin-Duell 3.1."""
 import unittest
 from fractions import Fraction as F
-
-from muffinduell import (PORTIONEN, STARTLAGEN, STUFEN, bank, best_response, bot_zuege,
-                         erreichbar, perfekt, rest_von, schluessel, schritt, sieger, zuege)
+from muffinduell import (PORTIONEN, STARTLAGEN, SPIELLAGEN, STUFEN, bank, bot_zuege,
+                         erreichbar, folgezustaende, nachschub, perfekt, schluessel,
+                         schritt, startzustaende, strategie, zuege)
 
 
 class RegelTest(unittest.TestCase):
-    def test_ueberfuellen_und_verbrauch(self):
-        rest = rest_von((7, 6, 1))
-        self.assertNotIn((0, 4), zuege(rest, PORTIONEN))          # 4 > Rest 3
+    def test_illegal_und_doppelte_portion(self):
+        r, a = (2, 6, 9), (4, 4)
         with self.assertRaises(ValueError):
-            schritt(rest, PORTIONEN, (0, 6))
-        r, v, punkt = schritt(rest, PORTIONEN, (0, 3))
-        self.assertEqual((r, v, punkt), ((0, 4, 9), (1, 2, 4, 4, 6), 1))
-        self.assertNotIn(0, {i for i, _ in zuege(r, v)}, "gesicherter Korb ist voll")
-        r, v, _ = schritt(r, v, (2, 4))
-        self.assertEqual(v, (1, 2, 4, 6), "genau eine von zwei gleichen Portionen")
+            schritt(r, a, (2, 4))
+        self.assertEqual(schritt(r, a, (6, 4)), ((2, 2, 9), (4,), 0))
+        self.assertEqual(schritt((2, 4, 9), a, (4, 4)), ((0, 2, 9), (4,), 1))
+        self.assertEqual(nachschub((0, 1, 2), (4,), (1, 2, 3, 6)), (((1, 2), (), F(1)),))
 
-    def test_gleichstand_verteidiger(self):
-        self.assertEqual(sieger(1, 1), 2)
-        self.assertEqual(sieger(0, 0), 2)
-        self.assertEqual(sieger(2, 1), 1)
+    def test_alle_uebergaenge(self):
+        for s in erreichbar():
+            r, a, v, diff, att = s
+            self.assertLessEqual(len(a), 2)
+            self.assertTrue(all(0 < p <= max(r) for p in (*a, *v)))
+            self.assertTrue(len(a) == 2 or not v)
+            self.assertLessEqual(abs(diff), r.count(0))
+            for z in zuege(r, a):
+                folgen = tuple(folgezustaende(s, z))
+                self.assertEqual(sum(w for _, w in folgen), 1)
+                for t, w in folgen:
+                    self.assertGreater(w, 0)
+                    self.assertEqual(sum(t[0]), sum(r) - z[1])
+                    self.assertLess(len(t[1]) + len(t[2]), len(a) + len(v))
+                    self.assertEqual(t[3], diff + int(z[0] == z[1]) * (1 if att else -1))
+                    self.assertEqual(t[4], not att)
 
-    def test_referenzwerte_issue_42(self):
-        # Unabhängig nachgerechnet: (6,3,4) Remis, (2,5,7) +1 mit genau zwei Gewinneröffnungen.
-        self.assertEqual(perfekt(rest_von((6, 3, 4)), PORTIONEN), 0)
-        r = rest_von((2, 5, 7))
-        self.assertEqual(perfekt(r, PORTIONEN), 1)
-        self.assertEqual(len(zuege(r, PORTIONEN)), 12)
-        gewinn = [z for z in zuege(r, PORTIONEN)
-                  for rr, v, p in (schritt(r, PORTIONEN, z),) if p - perfekt(rr, v) > 0]
-        self.assertEqual(gewinn, [(0, 6), (2, 3)])
-        self.assertEqual(len(erreichbar(r)), 222)
-        self.assertEqual(len(erreichbar(rest_von((6, 3, 4)))), 332)
-        # Alte Lage: Mensch als Verteidiger gegen Schwer chancenlos.
-        self.assertEqual(best_response(r, PORTIONEN, False, 0, False, 3), 0)
+    def test_startlagen_und_strategie(self):
+        expected = (F(179,360), F(35,72), F(31,60), F(17,36), F(9,20), F(17,30))
+        self.assertEqual(len(set(SPIELLAGEN)), 36)
+        for lage, ziel in zip(STARTLAGEN, expected):
+            ss = startzustaende(lage)
+            self.assertEqual(sum(w for _, w in ss), 1)
+            self.assertEqual(sum(w * perfekt(s) for s, w in ss), ziel)
+            self.assertTrue(all(0 < perfekt(s) < 1 for s, _ in ss))
+        def mittel(a, v):
+            return sum(w * strategie(s, a, v) for l in STARTLAGEN for s, w in startzustaende(l)) / len(STARTLAGEN)
+        optimal = mittel(3,3)
+        self.assertEqual(optimal, sum(expected)/len(expected))
+        self.assertTrue(F(45,100) <= optimal <= F(55,100))
+        self.assertGreater(mittel(3,1), mittel(3,2))
+        self.assertGreater(mittel(3,2), optimal)
+        self.assertLess(mittel(1,3), mittel(2,3))
+        self.assertLess(mittel(2,3), optimal)
 
-    def test_startlagen_beide_rollen_gewinnbar(self):
-        erwartet = {((7, 6, 1), True): (1, 1, 1), ((7, 6, 1), False): (F(3, 4), F(3, 4), F(2, 3)),
-                    ((6, 3, 1), True): (F(9, 10), F(3, 4), F(1, 3)), ((6, 3, 1), False): (1, 1, 1)}
-        for lage in STARTLAGEN:
-            for angriff in (True, False):
-                werte = tuple(best_response(rest_von(lage), PORTIONEN, angriff, 0, angriff, s) for s in STUFEN)
-                self.assertEqual(werte, erwartet[lage, angriff])
-                self.assertTrue(all(w > 0 for w in werte), (lage, angriff))
-                self.assertEqual(werte, tuple(sorted(werte, reverse=True)), "stärkere Stufe nicht leichter")
+    def test_terminal_gleichstand(self):
+        self.assertEqual(perfekt(((0,0,1), (), (), 0, False)), 0)
+        self.assertEqual(perfekt(((0,0,1), (), (), 1, False)), 1)
 
 
 class BankTest(unittest.TestCase):
-    def test_bank_deckt_alle_erreichbaren_zustaende(self):
+    def test_bank(self):
         keys, starts, counts, codes = bank()
+        self.assertEqual(len(keys), 4088)
         self.assertEqual(len(keys), len(set(keys)))
-        self.assertTrue(all(len(k) == 9 for k in keys))
         self.assertEqual(len(starts), 3 * len(keys))
+        self.assertEqual(len(codes), 21026)
         index = {k: i for i, k in enumerate(keys)}
-        for lage in STARTLAGEN:
-            for rest, portionen in erreichbar(rest_von(lage)):
-                if not zuege(rest, portionen):
-                    continue
-                i = index[schluessel(rest, portionen)]
-                for stufe in STUFEN:
-                    j = 3 * i + stufe - 1
-                    auswahl = codes[starts[j] - 1:starts[j] - 1 + counts[j]]
-                    self.assertGreater(len(auswahl), 0)
-                    erwartet = {(z // 10 - 1, z % 10) for z in auswahl}
-                    self.assertEqual(erwartet, set(bot_zuege(rest, portionen, stufe)))
-                    self.assertTrue(erwartet <= set(zuege(rest, portionen)))
-
-    def test_schluessel_kanonisch(self):
-        # Gleiche Portionen: der vordere Platz gilt zuerst als verbraucht (wie in Scratch).
-        self.assertEqual(schluessel((3, 4, 9), PORTIONEN), "349123446")
-        self.assertEqual(schluessel((3, 4, 5), (1, 2, 3, 4, 6)), "345123046")
-        self.assertEqual(schluessel((3, 0, 5), (1, 2, 3, 6)), "305123006")
+        for s in erreichbar():
+            if not zuege(*s[:2]):
+                continue
+            i = index[schluessel(s)]
+            for stufe in STUFEN:
+                j = 3*i+stufe-1
+                actual = codes[starts[j]-1:starts[j]-1+counts[j]]
+                self.assertGreater(len(actual), 0)
+                self.assertEqual({(z//10,z%10) for z in actual}, set(bot_zuege(s,stufe)))
+                self.assertTrue(set(bot_zuege(s,stufe)) <= set(zuege(*s[:2])))
 
 
 if __name__ == "__main__":
