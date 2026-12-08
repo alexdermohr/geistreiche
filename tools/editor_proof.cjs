@@ -19,9 +19,14 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   await page.goto('https://scratch.mit.edu/projects/editor/',{waitUntil:'domcontentloaded',timeout:60000});
   await page.getByRole('button',{name:'File menu'}).click();
   const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Load from your computer',{exact:true}).click()]);
+  // Loading time depends heavily on the machine (software WebGL in CI
+  // containers is slow); it is measured and reported, not hidden.
+  const loadTimeout=Number(process.env.EDITOR_LOAD_TIMEOUT_MS||600000);
+  const loadStart=Date.now();
   await chooser.setFiles(file);
   const tile=name=>page.locator('[class*="sprite-selector-item_sprite-name"]').and(page.getByText(name,{exact:true})).first();
-  await tile('01 Hallo Blau').waitFor({state:'attached',timeout:120000});
+  await tile('01 Hallo Blau').waitFor({state:'attached',timeout:loadTimeout});
+  console.log('EDITOR LOAD MS',Date.now()-loadStart);
   const names=await page.evaluate(()=>[...document.querySelectorAll('[class*="sprite-selector-item_sprite-name"]')].map(e=>e.textContent));
   console.log('SPRITE ORDER',JSON.stringify(names.slice(0,2*labels.length+1)));
   assert.deepEqual(names.slice(0,2*labels.length),['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)));
@@ -281,8 +286,8 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       // Tiles can still belong to the previous project while Scratch imports
       // thousands of assets. Wait for the native loader, then the actual saved
       // hero in the newly loaded VM, not merely an already attached tile.
-      await page.locator('[class*="loader_background"]').waitFor({state:'hidden',timeout:120000});
-      await tile(hero).waitFor({state:'attached',timeout:120000});
+      await page.locator('[class*="loader_background"]').waitFor({state:'hidden',timeout:loadTimeout});
+      await tile(hero).waitFor({state:'attached',timeout:loadTimeout});
       await page.waitForFunction(()=> {
         const h=window.__editorProofVM?.runtime?.targets.find(t=>t.getName()==='08 Held Blau');
         return h?.getCostumes().some(c=>c.name==='Mein Drachenmantel');
