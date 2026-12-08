@@ -1079,7 +1079,7 @@ async function game(hotseat,school=false){
         assert.equal(board(),'Karte');
         if(!attemptedInput){
           attemptedInput=true;
-          for(const name of ['Passen','Antwort 1','Geist Antwort 1','Logik Karte 1','Blütenblatt 0','Karte Blüte wechseln','Karte neu','Karte prüfen',dest(Number(get('Ort')[1]))]){
+          for(const name of ['Passen','Antwort 1','Geist Antwort 1','Logik Karte 1','Blütenblatt 0','Karte Blüte wechseln','Karte neu','Karte löschen','Karte prüfen',dest(Number(get('Ort')[1]))]){
             const t=findTarget(rt,name);assert(t,name);
             rt.startHats('event_whenthisspriteclicked',null,t);
           }
@@ -1147,8 +1147,8 @@ async function game(hotseat,school=false){
     const enter=async(word)=>{for(const l of word){const idx=letters[Number(get('BlumenNr'))-1].indexOf(l);assert(idx>=0);const old=String(get('Wort'));await click('Blütenblatt '+idx);await wait(()=>get('Wort')===old+l)}};
     const before=JSON.stringify([get('Zug'),get('Ort'),get('Besitz')]);
     await phase('Karte');
-    for(const name of ['Karte Blüte wechseln','Karte neu','Karte prüfen']){const t=rt.targets.find(t=>t.getName()===name);assert(t,name);await wait(()=>t.visible)}
-    for(const name of ['Karte Blume','Karte löschen'])assert(!rt.targets.some(t=>t.getName()===name),name);
+    for(const name of ['Karte Blüte wechseln','Karte neu','Karte löschen','Karte prüfen']){const t=rt.targets.find(t=>t.getName()===name);assert(t,name);await wait(()=>t.visible)}
+    for(const name of ['Karte Blume'])assert(!rt.targets.some(t=>t.getName()===name),name);
     await enter('ENTE');await click('Karte prüfen');await wait(()=>get('Funde1').includes('ENTE')&&get('Wort')==='');
     assert.equal(Number(get('Honig')),1);
     await enter('ENTE');await click('Karte prüfen');await wait(()=>get('Wortmeldung')==='Schon gefunden'&&get('Wort')==='');assert.equal(Number(get('Honig')),1);
@@ -1156,6 +1156,7 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('Blumenwahl')[0]),2);
     await enter('WALD');await click('Karte prüfen');await wait(()=>get('Funde1').includes('WALD')&&get('Wort')==='');assert.equal(Number(get('Honig')),2);
     await enter('WELT');await click('Karte prüfen');await wait(()=>get('Wortmeldung')==='Mitte fehlt');assert.equal(get('Wort'),'WELT');
+    await click('Karte löschen');await wait(()=>get('Wort')==='WEL');
     await click('Karte neu');await wait(()=>get('Wort')===''&&get('Wortmeldung')==='');
     await phase('Karte');assert.equal(Number(get('BlumenNr')),2);assert.equal(JSON.stringify([get('Zug'),get('Ort'),get('Besitz')]),before);
     await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
