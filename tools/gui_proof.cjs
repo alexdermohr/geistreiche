@@ -17,7 +17,11 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const context=await browser.newContext({viewport:{width:980,height:740},deviceScaleFactor:1,hasTouch:true,locale:'de-DE'});
   const page=await context.newPage();
   const errors=[];
-  page.on('pageerror',e=>{errors.push(String(e));console.log('PAGE ERROR',String(e))});
+  // TurboWarp loads its own addon translations lazily from turbowarp.org. A
+  // timeout of exactly that chunk is an external network fault, not a game
+  // error; it is reported but not counted. Every other page error counts.
+  const external=e=>/^ChunkLoadError: Loading chunk \d+ failed\.\n\(timeout: https:\/\/turbowarp\.org\/js\/[^)]*addon-l10n-[\w.-]+\.js\)$/.test(e);
+  page.on('pageerror',e=>{const text=String(e);if(external(text)){console.log('EXTERNAL PAGE ERROR (not counted)',text);return}errors.push(text);console.log('PAGE ERROR',text)});
   await page.route(uri,r=>r.fulfill({path:file,contentType:'application/octet-stream',headers:{'Access-Control-Allow-Origin':'*'}}));
   const box=async()=>{
    for(let i=0;i<120;i++){
@@ -96,8 +100,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     for(let i=0;i<3;i++){if(!(await close.count()))break;await close.first().click({timeout:3000});await sleep(250)}
     const overlay=page.locator('[class*="stage_green-flag-overlay-wrapper"]').filter({visible:true}).first();
     if(await overlay.count()){
-      // The visible stage flag is the actual player-mode start control.
-      await overlay.tap({timeout:10000});
+      // The visible stage flag is the actual player-mode start control. On a
+      // busy software renderer the tap can time out; then the equally real
+      // green-flag button of the player starts the project.
+      try{await overlay.tap({timeout:20000})}catch(e){console.log('Stage flag tap timed out; using the green-flag button');await flag.click({timeout:20000})}
       await overlay.waitFor({state:'hidden',timeout:10000});
     }else{
       await flag.click({timeout:10000});

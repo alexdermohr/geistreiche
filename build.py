@@ -89,12 +89,12 @@ TO_BLUE=distances(1)
 TASKS=[
  ("12 + 15 = ?",["25","27","29"],2,"12 + 15 = 27.","12 + 10 + 5"),
  ("36 : 4 = ?",["8","9","6"],2,"36 geteilt durch 4 ist 9.","4 mal 9"),
- ("12 Muffins, 3 gleich volle Körbe.|Wie viele je Korb?",["3","4","5"],2,"12 : 3 = 4.","Verteile die 12 Muffins reihum auf 3 Körbe."),
+ ("Antibald verteilt 12 Muffins gleichmäßig|auf 3 Körbe. Wie viele Muffins liegen|in jedem Korb?",["3","4","5"],2,"12 : 3 = 4, denn 3 × 4 = 12.","Verteile die 12 Muffins reihum auf 3 Körbe."),
  ("Welche Schreibweise stimmt?",["Wasser","Was ser","Waser"],1,"Wasser schreibt man mit ss.","Der kurze Vokal ist ein Hinweis."),
  ("3-mal 4 Schritte.|Wie viele Schritte?",["7","12","9"],2,"3 mal 4 = 12.","4 + 4 + 4"),
  ("Aus Maus wird Haus.|Welcher Buchstabe ändert sich?",["H","A","S"],1,"M wird durch H ersetzt.","Schau auf den Anfang."),
  ("Warum gibt es Tag und Nacht?",["Mond dreht sich","Erde dreht sich","Sonne erlischt"],2,"Die Erde dreht sich.","Denk an die Erdrotation."),
- ("3 Schritte vor, 2 zurück.|Wie weit vom Start?",["1","5","3"],1,"3 minus 2 ergibt 1.","Zeichne den Weg."),
+ ("Die Paketgans soll 4 Felder vorgehen.|Ihr Programm: wiederhole 3-mal „gehe 1 Feld“.|Was musst du ändern?",["3 durch 4 ersetzen","1 durch 0 ersetzen","nichts ändern"],1,"Mit 4 Wiederholungen geht sie 4 Felder.","Wie viele Felder geht sie mit dem Programm?"),
  ("Was braucht eine Pflanze?|Wähle die passende Antwort.",["Licht + Wasser","Nur Steine","Kein Wasser"],1,"Pflanzen brauchen Licht und Wasser.","Pflanzen sind lebendig."),
  ("3 Liter + 500 Milliliter = ?",["350 ml","3500 ml","3005 ml"],2,"3 Liter = 3000 ml; + 500 = 3500 ml.","1 Liter = 1000 ml"),
 ]
@@ -133,7 +133,7 @@ def question(prompt,options,k,feedback,hint):
 EXTRA_CONTENT=[
  ("Mahlen und rechnen","Mengen und Malaufgaben.",*math_task(7,"×",6,2)),
  ("Das Zahlentor öffnen","Rechnen, Vergleichen und Runden.",*math_task(37,"+",28,1)),
- ("Den Wachplan lesen","Muster und Orientierung.",question("Was folgt?|2, 4, 6, 8, ...",["9","10","12"],2,"Die Folge wächst um 2.","Addiere immer 2."),"10"),
+ ("Den Wachplan lesen","Zahlenmuster, Uhrzeit und Vergleiche.",question("Was folgt?|2, 4, 6, 8, ...",["9","10","12"],2,"Die Folge wächst um 2.","Addiere immer 2."),"10"),
  ("Eis erforschen","Wasser und Temperatur.",question("Was geschieht mit Eis|an einem warmen Ort?",["Es schmilzt","Es wird Holz","Es wird Salz"],1,"Eis schmilzt zu Wasser.","Eis ist gefrorenes Wasser."),"Es schmilzt"),
  ("Den Mond beobachten","Sonne, Mond und Erde.",question("Was umkreist der Mond?",["Die Erde","Den Mars","Die Sonne direkt"],1,"Der Mond umkreist die Erde.","Denk an unseren Begleiter."),"Die Erde"),
  ("Glocken zählen","Rechnen mit Gruppen.",*math_task(8,"×",5,3)),
@@ -170,7 +170,7 @@ def wrap_riddle(text):
     return "|".join(textwrap.wrap(text, width=40, break_long_words=False, break_on_hyphens=False))
 TASK_POOLS=[[a,c] if a!=c else [a] for a,c in zip(SITE_TASKS,ALT_TASK)]
 for site,prompt,options,correct,feedback,hint in HUMOR_VARIANTS:
-    assert 3<=site<=N and site not in (3,8)
+    assert 3<=site<=N
     assert len(set(options))==3 and 1<=correct<=3 and hint and not hint.startswith("Überlege")
     TASKS.append(question(wrap_riddle(prompt),options,correct,wrap_riddle(feedback),hint))
     TASK_POOLS[site-1].append(len(TASKS))
@@ -1662,7 +1662,7 @@ def opponent_attack():
             b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
                 *[b.iff(eq("Aufgabe",k),[setv("GegnerKandidat",val)]) for k,val in [
                     (1,b.plus(12,15)),(2,b.div(36,4)),(3,b.div(12,3)),(4,"Wasser"),(5,b.times(3,4)),
-                    (6,"H"),(7,"Erde dreht sich"),(8,b.minus(3,2)),(9,"Licht + Wasser"),(10,b.join(b.plus(b.times(3,1000),500)," ml"))]+list(AI_VARIANTS.items())],
+                    (6,"H"),(7,"Erde dreht sich"),(8,"3 durch 4 ersetzen"),(9,"Licht + Wasser"),(10,b.join(b.plus(b.times(3,1000),500)," ml"))]+list(AI_VARIANTS.items())],
                 *[b.iff(b.eq(item("Option"+str(i),v("Aufgabe")),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)] ]),
             *answer()]),b.iff(p("GeistDuell"),[
                 b.wait(.6),setv("Antwort",b.rand(1,3)),setv("GegnerKandidat",-1),
@@ -1938,8 +1938,9 @@ when(b.both(eq("Aktion",14),p("Brief")),[
 when(b.both(eq("Aktion",15),p("Brief")),map_screen())
 when(b.both(eq("Aktion",16),p("Karte")),next_turn())
 when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
-
-    b.iff(entgeistert(b,lambda:v("Ziel")),[
+    # Free hint at repairs and at a task this person already failed: the
+    # failure scene showed this hint, so selling it again for honey is unfair.
+    b.iff(b.either(entgeistert(b,lambda:v("Ziel")),b.both(p("Aufgabe"),b.gt(b.minus(item("LernPruefungen",learning_index()),item("LernErfolge",learning_index())),0))),[
         setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],
         [b.iff(b.both(eq("HinweisGenutzt",0),b.gt(item("Honige",v("Spieler")),0)),[
         b.replace("Honige",v("Spieler"),b.minus(item("Honige",v("Spieler")),1)),setv("Honig",item("Honige",v("Spieler"))),setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],

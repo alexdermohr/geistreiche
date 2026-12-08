@@ -65,6 +65,18 @@ class RaetselInhaltTest(unittest.TestCase):
                 self.assertNotIn(key, seen, f"auch in {seen.get(key)}")
             seen[key] = (origin, site)
 
+    def test_keine_monotonen_loesungen_je_staette(self):
+        # Höchstens zwei Aufgaben einer Stätte mit derselben richtigen Antwort
+        # (früher viermal „Wasser“ in Stätte 9, dreimal „Osten“ in Stätte 24).
+        from collections import Counter
+        answers = {}
+        for origin, site, _prompt, options, correct, *_ in items():
+            if origin != "ENTGEISTERUNG":
+                answers.setdefault(site, Counter())[str(options[correct - 1]).lower()] += 1
+        for site, counter in answers.items():
+            with self.subTest(site=site):
+                self.assertLessEqual(counter.most_common(1)[0][1], 2, counter.most_common(3))
+
     def test_humor_varianten_ohne_doppeltes_thema(self):
         # Diese Paare standen früher doppelt in derselben Stätte.
         prompts = " ".join(p for _s, p, *_ in raetselwerkstatt.HUMOR_VARIANTS)
