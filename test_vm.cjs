@@ -1416,7 +1416,13 @@ async function game(hotseat,school=false){
       await wait(()=>['Aufgabe','Logical'].includes(get('Phase')));
       const id=Number(get('Aufgabe'));ids.push(id);
       if(get('Phase')==='Logical'){await click('Logik aufgeben');await phase('Feedback');scenes.push('Logical');}
-      else{await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');scenes.push(scene());}
+      else{
+        if(ids.slice(0,-1).includes(id)){
+          // A retried failed task: its hint is free, it was already shown.
+          const honey=get('Honige')[0];await click('Tipp');await wait(()=>get('Hinweis')===get('Tipp')[id-1]);
+          assert.equal(get('Honige')[0],honey);
+        }
+        await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');scenes.push(scene());}
       assert.equal(Number(get('Richtig')),0);
       await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
       await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
