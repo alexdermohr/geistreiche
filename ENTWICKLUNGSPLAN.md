@@ -16,7 +16,18 @@ Kritische Grenzen dieser Zahlen:
 - Höchstens sechs Züge; Dauer, Verständlichkeit für Klasse 4 und erlebte Fairness sind ungeprüft.
 - Korbreihenfolge wird noch nicht variiert (die Bank würde von 637 auf 2.119 Zustände wachsen). Kampfart ist vor der Begegnung nur am Ortsnamen erkennbar.
 
-Nächste Schritte: echte Touch-/Editorabnahme der neuen Bühne, Kampagnenproben, Kindererprobung; danach P2 Gansenpost.
+Nächste Schritte: echte Touch-/Editorabnahme der neuen Bühne, Kampagnenproben, Kindererprobung.
+
+**P2 Gansenpost – umgesetzt (nativ, nicht kindererprobt):** Regeln und Bank in `gansenduell.py`, native Regie Gruppe `08e Gansen-Duell`, Prüfungen `test_gansenduell.py`, VM `gans-duel`/`gans-duel-solo`. Die Regeln aus #42 wurden vorher mit eigenem Solver geprüft: Auf 5×3 und 7×3 mit kurzen Zuglimits gewann in fast allen 720 bzw. 4.131 Lagen der Verteidiger, und ein vorausschauender Antibald war als Verteidiger nicht zu schlagen. Erst drei Briefe und 12 Züge je Seite ergaben spielbare Lagen; Diese Variante ist Nutzerentscheidung vom 8. Dezember 2026.
+
+Werte (Mensch gegen Antibald, Leicht/Normal/Schwer, beste Antwort als Obergrenze):
+- Lage 1, perfekt gewinnt der Angreifer. Mensch greift an: 1/1/1. Mensch verteidigt: 1 · 27/32 · 97/128.
+- Lage 2, perfekt gewinnt der Verteidiger. Mensch greift an: 1/2 · 1/2 · 1/2. Mensch verteidigt: 1/1/1.
+- Gierprobe (Mensch läuft nur zum nächsten Brief und heim): Lage 1 Angriff 3/4 auf allen Stufen; Lage 2 Verteidigung 1/2 · 185/256 · 217/256.
+
+Kritische Grenzen: Es ist überwiegend ein Wettlauf; in Lage 1 reicht als Angreifer schon gieriges Laufen meist zum Sieg. In Lage 2 unterscheiden sich die Stufen kaum. Jede Lage hat wie beim Muffin-Duell einen festen Sieger bei perfektem Spiel. Dauer (bis 24 Halbzüge) und Verständlichkeit sind ungeprüft.
+
+Nächste Schritte: Touch-/Editorabnahme, Kindererprobung beider Ortsduelle; danach P3 Runenwerk.
 
 ## Aktuelle Entwicklungsrichtung – kritische Neubewertung vom 7. Dezember 2026
 
