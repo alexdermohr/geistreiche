@@ -75,17 +75,40 @@ function beatPlan(get){
   assert(plan,'An ordinary answer to the locked bot route exists');
   return plan;
 }
-// Muffin-Duell test oracle (independent of the native bank): full negamax over
-// the public state. Only used to steer tests, never shown in the game.
+// Independent public-state oracle for the stochastic Muffin-Duell.
+// Signed physical slots: positive=offered, negative=reserve, zero=gone.
 const MUFFIN_PORTIONS=[1,2,3,4,4,6];
-const muffinMoves=(rest,por)=>{const m=[];for(let i=0;i<3;i++)for(const p of [...new Set(por.filter(Boolean))].sort((a,b)=>a-b))if(rest[i]>0&&p<=rest[i])m.push([i,p]);return m};
-const muffinApply=(rest,por,[i,p])=>{const r=rest.slice(),v=por.slice();r[i]-=p;v[v.indexOf(p)]=0;return [r,v,r[i]===0?1:0]};
+const muffinMoves=(rest,por)=>{const m=[];for(let i=0;i<3;i++)for(const p of [...new Set(por.filter(x=>x>0))].sort((a,b)=>a-b))if(p<=rest[i])m.push([i,p]);return m};
+const muffinApply=(rest,por,[i,p],slot)=>{const r=rest.slice(),v=por.slice();r[i]-=p;v[slot===undefined?v.indexOf(p):slot]=0;return [r,v,r[i]===0?1:0]};
+const muffinPrune=(rest,por)=>por.map(x=>Math.abs(x)>Math.max(...rest)?0:x);
+const muffinRefills=(rest,por)=>{
+  const v=muffinPrune(rest,por),ids=v.map((x,j)=>x<0?j:-1).filter(j=>j>=0);
+  if(v.filter(x=>x>0).length>=2||!ids.length)return [[v,1]];
+  return ids.flatMap(j=>{const p=v.slice();p[j]=-p[j];return muffinRefills(rest,p).map(([q,w])=>[q,w/ids.length])});
+};
+const muffinLastRefill=(rest,por)=>{
+  const v=muffinPrune(rest,por);
+  while(v.filter(x=>x>0).length<2&&v.some(x=>x<0)){const j=v.findLastIndex(x=>x<0);v[j]=-v[j]}
+  return v;
+};
+const muffinKey=(rest,por,diff,att)=>'M'+rest.slice().sort((a,b)=>a-b).join('')+
+  [1,2,3,4,6].map(p=>por.filter(x=>x===p).length+3*por.filter(x=>x===-p).length).join('')+(diff+3)+Number(att);
 const muffinMemo=new Map();
-const muffinValue=(rest,por)=>{const k=rest.join()+'|'+por.slice().sort().join();if(muffinMemo.has(k))return muffinMemo.get(k);const ms=muffinMoves(rest,por);let best=ms.length?-9:0;for(const m of ms){const [r,v,pt]=muffinApply(rest,por,m);best=Math.max(best,pt-muffinValue(r,v))}muffinMemo.set(k,best);return best};
-const muffinBest=(rest,por)=>{let best=null,val=-9;for(const m of muffinMoves(rest,por)){const [r,v,pt]=muffinApply(rest,por,m);const x=pt-muffinValue(r,v);if(x>val){val=x;best=m}}return best};
-// A move sequence from the public state reaching a terminal state whose
-// final blue/red points satisfy want(blue,red); null if none exists.
-const muffinPath=(rest,por,side,blue,red,want)=>{const ms=muffinMoves(rest,por);if(!ms.length)return want(blue,red)?[]:null;for(const m of ms){const [r,v,pt]=muffinApply(rest,por,m);const tail=muffinPath(r,v,3-side,blue+(side===1?pt:0),red+(side===2?pt:0),want);if(tail)return [m,...tail]}return null};
+const muffinScore=(rest,por,diff,att,m)=>{
+  const [r,v,pt]=muffinApply(rest,por,m);
+  return muffinRefills(r,v).reduce((a,[q,w])=>a+w*muffinValue(r,q,diff+(att?pt:-pt),!att),0)
+};
+const muffinValue=(rest,por,diff,att)=>{
+  const k=muffinKey(rest,por,diff,att);if(muffinMemo.has(k))return muffinMemo.get(k);
+  const ms=muffinMoves(rest,por);
+  const v=ms.length?(att?Math.max:Math.min)(...ms.map(m=>muffinScore(rest,por,diff,att,m))):Number(diff>0);
+  muffinMemo.set(k,v);return v;
+};
+const muffinBest=(rest,por,diff,att)=>{
+  let best=null,value=att?-Infinity:Infinity;
+  for(const m of muffinMoves(rest,por)){const x=muffinScore(rest,por,diff,att,m);if(att?x>value:x<value){value=x;best=m}}
+  return best;
+};
 // Gansenpost-Duell test oracle (independent of the native bank): public rules
 // and a simple greedy walker (nearest free letter, then home). Tests only.
 const GANS_LAGEN=[{rocks:[[0,0],[4,2],[2,0],[2,2]],letters:[[1,0],[3,2],[2,1]]},{rocks:[[1,1],[3,1]],letters:[[2,0],[2,2],[2,1]]}];
@@ -326,12 +349,21 @@ async function game(hotseat,school=false){
   // The native routine updates the display last; wait for it before reading the turn.
   const muffinSettled=()=>wait(()=>{const a=Number(get('OrtsduellAnzeige')),solo=Number(get('Hotseat'))===0?4:0;
     return Number(get('MuffinDuellEnde'))===1?a===2+Number(get('DuellSieger'))+solo:a===Number(get('MuffinDuellAmZug'))+solo});
-  const muffinUsed=()=>get('MuffinDuellPortionen').filter(x=>Number(x)===0).length;
+  const muffinUsed=()=>Number(get('MuffinDuellZuege'));
+  const muffinDiff=()=> (Number(get('DuellBlauPunkte'))-Number(get('DuellRotPunkte')))*(Number(get('DuellAngreifer'))===1?1:-1);
+  const muffinIsAttacker=()=>Number(get('MuffinDuellAmZug'))===Number(get('DuellAngreifer'));
+  const muffinInvariant=()=>{
+    const [r,p]=muffinState(),a=p.filter(x=>x>0),v=p.filter(x=>x<0);
+    assert(a.length<=2);assert(v.length===0||a.length===2);
+    assert(p.every(x=>Math.abs(x)<=Math.max(...r)));
+    assert(muffinUsed()<=6);
+    return [r,p];
+  };
   // Taps one portion (first slot of that value unless a slot is given) and one basket.
   const muffinTap=async([i,p],slot)=>{
     const j=slot||get('MuffinDuellPortionen').map(Number).indexOf(p)+1;assert(j>0,'portion available');
     const used=muffinUsed();
-    await click('Muffinportion '+j);await wait(()=>Number(get('MuffinDuellWahl'))===j);
+    if(Number(get('MuffinDuellWahl'))!==j){await click('Muffinportion '+j);await wait(()=>Number(get('MuffinDuellWahl'))===j)}
     await click('Korb '+(i+1));await wait(()=>muffinUsed()>used);await muffinSettled();
   };
   // Plays the human side(s) until the Muffin-Duell is over; returns Antibald's observed moves.
@@ -340,7 +372,7 @@ async function game(hotseat,school=false){
     while(true){
       await wait(()=>get('Phase')==='MuffinDuell'&&(Number(get('MuffinDuellEnde'))===1||Number(get('Hotseat'))===1||Number(get('MuffinDuellAmZug'))===1));await muffinSettled();
       if(Number(get('MuffinDuellEnde'))===1)break;
-      const [rest,por]=muffinState();await muffinTap(choose?choose(rest,por):muffinBest(rest,por));
+      const [rest,por]=muffinInvariant();await muffinTap(choose?choose(rest,por):muffinBest(rest,por,muffinDiff(),muffinIsAttacker()));
     }
     const [rest,por]=muffinState();assert.equal(muffinMoves(rest,por).length,0,'Duel ends only without legal move');
     const blue=Number(get('DuellBlauPunkte')),red=Number(get('DuellRotPunkte')),att=Number(get('DuellAngreifer'));
@@ -755,71 +787,95 @@ async function game(hotseat,school=false){
     console.log('PASS site-bound public arena: native curse list, curse sprites, changed outcome, both plans reviewed after locking');return;
   }
   if(school==='muffin-duel'||school==='muffin-duel-solo'){
-    // Kampfmechanik 3.0, first site-bound duel kind (Issue #42).
+    // Force only this fixture's public layout and physical draw indices.
+    // Taking the last reserve item lets us check the exact native transitions.
     const rnd=rt._primitives.operator_random;let forced=0;
-    rt._primitives.operator_random=(a,u)=>forced&&Number(a.FROM)===1&&Number(a.TO)===2&&Number(get('DuellAktiv'))===1&&get('Phase')!=='MuffinDuell'?forced:rnd(a,u);
-    const layouts=[[7,6,1],[6,3,1]],restOf=l=>layouts[l-1].map(f=>10-f);
+    rt._primitives.operator_random=(a,u)=>forced&&Number(get('DuellAktiv'))===1&&Number(a.FROM)===1?
+      (Number(a.TO)===36?forced:Number(a.TO)):rnd(a,u);
+    const layoutData=get('MuffinDuellLagen').map(Number);
+    const restOf=l=>layoutData.slice((l-1)*3,l*3).map(f=>10-f);
     const target=n=>findTarget(rt,n);
     const setup=(blue,red,owners)=>{vars.Ort.value=[blue,red];vars.Besitz.value=[1,2,...Array(28).fill(0)];for(const [n,o] of owners)vars.Besitz.value[n-1]=o};
+    const initial=l=>[restOf(l),muffinLastRefill(restOf(l),MUFFIN_PORTIONS.map(n=>-n))];
     if(school==='muffin-duel'){
       assert(hotseat);forced=1;setup(1,3,[]);await refresh();
-      await click(dest(3));await phase('MuffinDuell');
-      assert.equal(Number(get('DuellAngreifer')),1);assert.equal(Number(get('MuffinDuellAmZug')),1);assert.equal(Number(get('MuffinDuellLage')),1);
-      assert.deepEqual(muffinState(),[restOf(1),MUFFIN_PORTIONS]);assert.equal(Number(get('OrtsduellAnzeige')),1);
+      await click(dest(3));await phase('MuffinDuell');await muffinSettled();
+      assert.equal(Number(get('DuellAngreifer')),1);assert.equal(Number(get('MuffinDuellAmZug')),1);
+      assert.equal(Number(get('MuffinDuellLage')),1);assert.deepEqual(muffinInvariant(),initial(1));
       assert(!target('Duellrune 1').visible&&!target('Duell planen').visible,'No rune arena at the Muffinbank');
-      const snapshot=()=>JSON.stringify([muffinState(),get('MuffinDuellBesitz'),get('MuffinDuellAmZug'),get('DuellBlauPunkte'),get('DuellRotPunkte')]);
+      const snapshot=()=>JSON.stringify([muffinState(),get('MuffinDuellBesitz'),get('MuffinDuellAmZug'),get('DuellBlauPunkte'),get('DuellRotPunkte'),muffinUsed()]);
       const before=snapshot();
       await click('Korb 1');await wait(()=>get('MuffinDuellMeldung')==='Wähle zuerst eine Portion.');assert.equal(snapshot(),before);
+      await click('Muffinportion 1');await sleep(100);assert.equal(Number(get('MuffinDuellWahl')),0,'Reserve token cannot be selected');
       await click('Muffinportion 6');await wait(()=>Number(get('MuffinDuellWahl'))===6);
-      await click('Korb 1');await wait(()=>get('MuffinDuellMeldung')==='Diese Portion passt nicht in diesen Korb.');
-      assert.equal(snapshot(),before,'Overfilling is rejected without penalty');
-      // Equal portions are interchangeable: the second 4 consumes the first free 4.
-      await muffinTap([2,4],5);
-      assert.deepEqual(muffinState(),[[3,4,5],[1,2,3,0,4,6]]);assert.equal(Number(get('MuffinDuellLetzter')),34);
-      assert.equal(Number(get('MuffinDuellAmZug')),2);assert(!target('Muffinportion 4').visible&&target('Muffinportion 5').visible);
-      // Hotseat: red taps next. Play into a tie; the defender (red) wins it.
-      const tie=muffinPath(...muffinState(),2,0,0,(b,r)=>b===r);assert(tie,'A tie is reachable');
-      for(const m of tie){const side=Number(get('MuffinDuellAmZug'));await muffinTap(m);assert(Number(get('MuffinDuellEnde'))===1||Number(get('MuffinDuellAmZug'))===3-side)}
+      await click('Korb 3');await wait(()=>get('MuffinDuellMeldung')==='Diese Portion passt nicht in diesen Korb.');
+      assert.equal(snapshot(),before,'Overfill rejected without penalty');
+      await muffinTap([1,6],6);
+      assert.deepEqual(muffinInvariant(),[[9,0,2],[-1,-2,-3,4,4,0]]);
+      assert.equal(Number(get('MuffinDuellLetzter')),26);
+      assert.equal(Number(get('MuffinDuellAmZug')),2);
+      assert.equal(Number(get('DuellBlauPunkte')),1);
+      // Selecting the second 4 leaves the other 4 offered; no hidden order.
+      await muffinTap([0,4],5);
+      assert.deepEqual(muffinInvariant(),[[5,0,2],[-1,-2,3,4,0,0]]);
+      assert.equal(Number(get('MuffinDuellAmZug')),1);
+      for(const m of [[0,3],[0,2],[2,1]])await muffinTap(m);
       await playMuffin();assert.equal(Number(get('DuellBlauPunkte')),Number(get('DuellRotPunkte')));assert.equal(Number(get('DuellSieger')),2);
-      assert.equal(Number(get('OrtsduellAnzeige')),4);assert(target('Muffinduell weiter').visible);
-      await click('Muffinduell weiter');await wait(()=>get('Phase')!=='MuffinDuell');await phase('Uebergabe');
-      assert.deepEqual(get('Ort').map(Number),[1,3],'Lost attacker stays');assert.equal(Number(get('Besitz')[2]),0,'No capture by duel');
+      assert.equal(Number(get('OrtsduellAnzeige')),4);
+      await click('Muffinduell weiter');await phase('Uebergabe');
+      assert.deepEqual(get('Ort').map(Number),[1,3],'Lost attacker stays');assert.equal(Number(get('Besitz')[2]),0);
       await click('Übergabe');await phase('Karte');assert.equal(Number(get('Spieler')),2);
       forced=2;setup(3,11,[]);vars.Spieler.value=2;await refresh();
-      await click(dest(3));await phase('MuffinDuell');
-      assert.equal(Number(get('DuellAngreifer')),2);assert.equal(Number(get('MuffinDuellAmZug')),2);assert.deepEqual(muffinState(),[restOf(2),MUFFIN_PORTIONS]);
-      const win=muffinPath(...muffinState(),2,0,0,(b,r)=>r>b);assert(win,'Red attacker can win');
-      for(const m of win)await muffinTap(m);
+      await click(dest(3));await phase('MuffinDuell');await muffinSettled();
+      assert.equal(Number(get('DuellAngreifer')),2);assert.equal(Number(get('MuffinDuellAmZug')),2);
+      assert.deepEqual(muffinInvariant(),initial(2));assert.equal(muffinUsed(),0,'New duel resets move count');
+      for(const m of [[0,4],[0,4],[2,3],[2,1],[1,2]])await muffinTap(m);
       await playMuffin();assert.equal(Number(get('DuellSieger')),2);
-      await click('Muffinduell weiter');await wait(()=>get('Phase')!=='MuffinDuell');await phase('Muffins');
-      assert.deepEqual(get('Ort').map(Number),[1,11],'Defeated defender retreats to own castle; attacker continues with the regular site task');
-      assert.equal(Number(get('Besitz')[2]),0,'Capture still needs the site task');
-      console.log('PASS Muffin-Duell hotseat: public layout, no-selection and overfill rejected without penalty, duplicate portion, alternating colours, tie to defender, red attacker win, retreat, no capture by duel');return;
+      await click('Muffinduell weiter');await phase('Muffins');
+      assert.deepEqual(get('Ort').map(Number),[1,11],'Defender retreats; regular task still follows');
+      assert.equal(Number(get('Besitz')[2]),0,'No capture by duel alone');
+      console.log('PASS Muffin-Duell hotseat: reserve visibility and rejection, no penalty, duplicate offer retained, random refill, tie, both colours, reset, retreat, normal site task');return;
     }
     vars.GegnerStufe.value=3;
     const bank=()=>({keys:get('MuffinBankSchlüssel').map(String),start:get('MuffinBankStart').map(Number),count:get('MuffinBankAnzahl').map(Number),moves:get('MuffinBankZug').map(Number)});
-    const candidates=(rest,por)=>{const B=bank(),k=B.keys.indexOf(rest.join('')+por.join(''));assert(k>=0,'state in public bank');const i=k*3+2;return B.moves.slice(B.start[i]-1,B.start[i]-1+B.count[i])};
-    const checkBot=(rest,por)=>{const code=Number(get('MuffinDuellLetzter'));assert(candidates(rest,por).includes(code),'Antibald chose a public hard-bank move');assert(muffinMoves(rest,por).some(([i,p])=>i===Math.floor(code/10)-1&&p===code%10))};
-    let botMoves=0;
-    for(const lage of [1,2]){
-      forced=lage;setup(3,11,[[3,1],[11,2]]);await refresh();await click('Passen');
-      // Antibald opens as attacker; wait until the native display has settled on the human turn.
-      await wait(()=>get('Phase')==='MuffinDuell'&&muffinUsed()===1&&Number(get('OrtsduellAnzeige'))===5);
-      assert.equal(Number(get('DuellAngreifer')),2);assert.equal(Number(get('MuffinDuellLage')),lage);
-      assert.equal(muffinUsed(),1,'Antibald opens as attacker');checkBot(restOf(lage),MUFFIN_PORTIONS);botMoves++;
-      assert.equal(Number(get('MuffinDuellAmZug')),1);
-      while(Number(get('MuffinDuellEnde'))===0){
-        const [rest,por]=muffinState(),m=muffinBest(rest,por),[r,v]=muffinApply(rest,por,m),used=muffinUsed();
-        await muffinTap(m);
-        await wait(()=>Number(get('MuffinDuellEnde'))===1||(Number(get('MuffinDuellAmZug'))===1&&muffinUsed()===used+2));
-        if(muffinUsed()===used+2){checkBot(r,v);botMoves++}
+    const B=bank();let botMoves=0;
+    const checkBot=(rest,por,diff,att)=>{
+      const key=muffinKey(rest,por,diff,att),k=B.keys.indexOf(key);assert(k>=0,'Public state in bank: '+key);
+      assert.equal(get('MuffinDuellSchlüssel'),key,'Native key uses exactly public state');
+      assert.equal(Number(get('MuffinDuellIndex')),k+1,'No fallback for reachable public states');
+      const index=k*3+2,candidates=B.moves.slice(B.start[index]-1,B.start[index]-1+B.count[index]);
+      const code=Number(get('MuffinDuellLetzter')),i=Math.floor(code/10)-1,p=code%10;
+      assert(muffinMoves(rest,por).some(([j,n])=>j===i&&n===p));
+      assert(candidates.includes(rest[i]*10+p),'Antibald picked hard-bank move');
+      assert(Math.abs(muffinScore(rest,por,diff,att,[i,p])-muffinValue(rest,por,diff,att))<1e-8,'Independent expectiminimax confirms hard move');
+      const [r,v]=muffinApply(rest,por,[i,p]);assert.deepEqual(muffinInvariant(),[r,muffinLastRefill(r,v)]);
+      botMoves++;
+    };
+    for(const [lage,botAttacks] of [[1,true],[8,true],[17,false],[36,false]]){
+      forced=lage;
+      if(botAttacks){setup(3,11,[[3,1],[11,2]]);await refresh();await click('Passen');await wait(()=>get('Phase')==='MuffinDuell'&&muffinUsed()===1&&Number(get('OrtsduellAnzeige'))===5);
+        assert.equal(Number(get('DuellAngreifer')),2);checkBot(...initial(lage),0,true);
+      }else{setup(1,3,[]);await refresh();await click(dest(3));await phase('MuffinDuell');await muffinSettled();
+        assert.equal(Number(get('DuellAngreifer')),1);assert.deepEqual(muffinInvariant(),initial(lage));
       }
-      await playMuffin();
+      assert.equal(Number(get('MuffinDuellLage')),lage);
+      while(Number(get('MuffinDuellEnde'))===0){
+        assert.equal(Number(get('MuffinDuellAmZug')),1);
+        const [rest,por]=muffinInvariant(),diff=muffinDiff(),att=muffinIsAttacker(),m=muffinBest(rest,por,diff,att);
+        const [r,v,pt]=muffinApply(rest,por,m),q=muffinLastRefill(r,v),used=muffinUsed();
+        await muffinTap(m);
+        if(muffinMoves(r,q).length){
+          await wait(()=>muffinUsed()===used+2);await muffinSettled();
+          checkBot(r,q,diff+pt*(att?1:-1),!att);
+        }else assert.equal(muffinUsed(),used+1);
+      }
+      await playMuffin();const win=Number(get('DuellSieger'));
       await click('Muffinduell weiter');await wait(()=>get('Phase')!=='MuffinDuell');
+      if(!botAttacks&&win===1){await wait(()=>['Muffins','Aufgabe'].includes(get('Phase')));await solveScene();await solveSpirit();await click('Nächster Zug')}
       await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1);
     }
-    assert(botMoves>=4);
-    console.log('PASS Muffin-Duell solo: Antibald attacks on both public layouts, opens, every reply is a legal public hard-bank move, result and continuation');return;
+    assert(botMoves>=6);
+    console.log('PASS Muffin-Duell solo: both roles, permuted layouts, public key, independent expectiminimax, legal refill, no hidden future, result and continuation');return;
   }
   if(school==='gans-duel'||school==='gans-duel-solo'){
     // Kampfmechanik 3.0, second site-bound duel kind (Issue #42, P2).

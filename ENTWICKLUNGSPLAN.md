@@ -6,26 +6,31 @@ Die [Spielbeschreibung](README.md) beschreibt den implementierten Spielkern; [SP
 
 Aktuelle Richtung für Begegnungen: kurze, offene, fachlich unterschiedliche Kämpfe je Stättengruppe statt einer Runenarena überall. Reihenfolge verbindlich: **erst Muffinbank vollständig, dann Gansenpost (Transport), dann Runenwerk (Veränderung)**. Weltweite Zuordnung, Sprach-/Naturvarianten und Burgen bleiben Hypothesen aus Issue #42.
 
-**P0/P1 Muffinbank – umgesetzt (nativ, nicht kindererprobt):** Regeln und Antibald-Bank in `muffinduell.py`, native Regie in `build.py` (Gruppe `08d Muffin-Duell`), Prüfungen `test_muffinduell.py` und VM-Szenarien `muffin-duel`/`muffin-duel-solo`. Startlage je Duell zufällig aus (7,6,1) und (6,3,1), Korbreihenfolge fest.
+**P0/P1 Muffinbank – 3.1 Zufallsnachschub:** Die deterministische Erstfassung aus PR #45 war bei perfektem Spiel je Startlage bereits entschieden. Erhalten bleiben drei Körbe, sechs Portionen, exaktes Auffüllen, Verteidiger bei Gleichstand und gemeinsame Duellabschlussregie. Neu: zwei angebotene Portionen, offener Restvorrat, zufällige Ziehung ohne Zurücklegen, automatische Entfernung nicht mehr passender Portionen. Kein Vorwissen über die nächste Ziehung. Sechs geprüfte Startlagen und 36 Korbpermutationen.
 
-Unabhängig nachgerechnet (eigener Solver, Ergebnisse der Vorabanalyse bestätigt): (6,3,4) Remis bei perfektem Spiel, 332 Zustände; (2,5,7) +1 für den Beginnenden, genau 2 von 12 Eröffnungen gewinnen (6 in Korb 1, 3 in Korb 3), 222 Zustände, Mensch als Verteidiger gegen Schwer chancenlos. Best-Response-Obergrenzen gegen Antibald (Leicht/Normal/Schwer): (7,6,1) Angriff 1/1/1, Verteidigung 3/4·3/4·2/3; (6,3,1) Angriff 9/10·3/4·1/3, Verteidigung 1/1/1.
+| Füllstände | Angriffssieg bei optimalem Spiel |
+|---|---:|
+| 1,4,8 | 179/360 |
+| 1,3,6 | 35/72 |
+| 1,3,7 | 31/60 |
+| 2,4,6 | 17/36 |
+| 2,4,5 | 9/20 |
+| 4,5,7 | 17/30 |
 
-Kritische Grenzen dieser Zahlen:
-- Jede Startlage hat bei perfektem Spiel einen festen Sieger: (7,6,1) gewinnt der Angreifer, (6,3,1) der Verteidiger. Gewinnbar sind die jeweils anderen Rollen nur, weil Antibald begrenzt vorausschaut und unter gleichwertigen Zügen zufällig wählt. Ein Kind, das die Lage durchschaut, gewinnt die gute Rolle immer.
-- Grobe Gierprobe (Mensch spielt wie Leicht gegen Schwer): (7,6,1) Angriff 1/4, Verteidigung 7/27; (6,3,1) Angriff 0, Verteidigung 1/10. Unüberlegtes Sofort-Sichern reicht also nicht; das spricht für echten Denkanteil, ist aber keine Kinderbeobachtung.
-- Höchstens sechs Züge; Dauer, Verständlichkeit für Klasse 4 und erlebte Fairness sind ungeprüft.
-- Korbreihenfolge wird noch nicht variiert (die Bank würde von 637 auf 2.119 Zustände wachsen). Kampfart ist vor der Begegnung nur am Ortsnamen erkennbar.
+Mittel 49,8148 %. Jede mögliche erste Ziehung in diesen Lagen lässt beiden Rollen bei optimalem Spiel eine positive Gewinnchance. Exakte Strategieprobe mit gleichverteilten optimalen Alternativen: Schwer gegen Leicht gewinnt als Angreifer 64,17 %, Leicht gegen Schwer 37,97 %, Schwer gegen Normal 57,94 %, Normal gegen Schwer 42,63 %. Das sind Modellwerte, keine Kinder-Erfolgsquoten. Nicht mit einem deterministischen Gewinnplan verwechseln. 4.088 kanonische Entscheidungszustände, 21.026 Zugcodes; Schlüssel enthält nur öffentliche Lage, Punktedifferenz und Rolle. Native Ziehung unmittelbar vor dem nächsten Zug. Keine zweite Engine oder vorab geheime Ziehungsfolge.
+
+Abnahme: vollständige Daten-/VM-Regressionsprüfung, reale Touch- und Editorprüfung, reproduzierbarer Build, CI und Installation. Danach Gansenpost als zweite Kampfart. Kindererprobung bleibt eine eigene, reale Produktprüfung. Keine Behauptung empirischer Lernwirkung aus den Modellwerten.
 
 Nächste Schritte: echte Touch-/Editorabnahme der neuen Bühne, Kampagnenproben, Kindererprobung.
 
-**P2 Gansenpost – umgesetzt (nativ, nicht kindererprobt):** Regeln und Bank in `gansenduell.py`, native Regie Gruppe `08e Gansen-Duell`, Prüfungen `test_gansenduell.py`, VM `gans-duel`/`gans-duel-solo`. Die Regeln aus #42 wurden vorher mit eigenem Solver geprüft: Auf 5×3 und 7×3 mit kurzen Zuglimits gewann in fast allen 720 bzw. 4.131 Lagen der Verteidiger, und ein vorausschauender Antibald war als Verteidiger nicht zu schlagen. Erst drei Briefe und 12 Züge je Seite ergaben spielbare Lagen; Diese Variante ist Nutzerentscheidung vom 8. Dezember 2026.
+**P2 Gansenpost – umgesetzt (nativ, nicht kindererprobt):** Regeln und Bank in `gansenduell.py`, native Regie Gruppe `08e Gansen-Duell`, Prüfungen `test_gansenduell.py`, VM `gans-duel`/`gans-duel-solo`. Die Regeln aus #42 wurden vorher mit eigenem Solver geprüft: Auf 5×3 und 7×3 mit kurzen Zuglimits gewann in fast allen 720 bzw. 4.131 Lagen der Verteidiger, und ein vorausschauender Antibald war als Verteidiger nicht zu schlagen. Erst drei Briefe und 12 Züge je Seite ergaben spielbare Lagen. Diese Variante ist Nutzerentscheidung vom 8. Dezember 2026.
 
 Werte (Mensch gegen Antibald, Leicht/Normal/Schwer, beste Antwort als Obergrenze):
 - Lage 1, perfekt gewinnt der Angreifer. Mensch greift an: 1/1/1. Mensch verteidigt: 1 · 27/32 · 97/128.
 - Lage 2, perfekt gewinnt der Verteidiger. Mensch greift an: 1/2 · 1/2 · 1/2. Mensch verteidigt: 1/1/1.
 - Gierprobe (Mensch läuft nur zum nächsten Brief und heim): Lage 1 Angriff 3/4 auf allen Stufen; Lage 2 Verteidigung 1/2 · 185/256 · 217/256.
 
-Kritische Grenzen: Es ist überwiegend ein Wettlauf; in Lage 1 reicht als Angreifer schon gieriges Laufen meist zum Sieg. In Lage 2 unterscheiden sich die Stufen kaum. Jede Lage hat wie beim Muffin-Duell einen festen Sieger bei perfektem Spiel. Dauer (bis 24 Halbzüge) und Verständlichkeit sind ungeprüft.
+Kritische Grenzen: Es ist überwiegend ein Wettlauf; in Lage 1 reicht als Angreifer schon gieriges Laufen meist zum Sieg. In Lage 2 unterscheiden sich die Stufen kaum. Jede Lage hat bei perfektem Spiel einen festen Sieger; anders als das Muffin-Duell 3.1 gibt es keinen Zufallsnachschub, der das aufbricht. Dauer (bis 24 Halbzüge) und Verständlichkeit sind ungeprüft.
 
 Nächste Schritte: Touch-/Editorabnahme, Kindererprobung beider Ortsduelle; danach P3 Runenwerk.
 

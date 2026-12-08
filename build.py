@@ -295,15 +295,17 @@ LISTS.update({"Schutzmagie":[0,0],"Runenmagie":[0,0],
     "ZauberFolge":[],"DuellMagieGenutzt":[0,0],"DuellZauberZiel":[0,0],"DuellEntwurf":[]})
 # Muffin-Duell an der Muffinbank (Issue #42): open, alternating distribution
 # duel with public baskets and portions. Antibald reads only the public state
-# (remaining capacities and portions) from a precomputed bank (muffinduell.py).
-from muffinduell import PORTIONEN as MUFFIN_PORTIONS, STARTLAGEN as MUFFIN_LAYOUTS, bank as muffin_bank
+# (capacities, offered/reserve portions, score and role) from a build-time bank.
+from muffinduell import PORTIONEN as MUFFIN_PORTIONS, SPIELLAGEN as MUFFIN_LAYOUTS, bank as muffin_bank
 MUFFIN_SITE=[n[0] for n in NODES].index("Muffinbank")+1
 _mk,_ms,_mc,_mz=muffin_bank()
 VARS.update({"MuffinDuellLage":1,"MuffinDuellAmZug":1,"MuffinDuellWahl":0,"MuffinDuellKorb":0,
     "MuffinDuellLetzter":0,"MuffinDuellMeldung":"","MuffinDuellEnde":0,"MuffinDuellOK":0,
     "MuffinDuellSchlüssel":"","MuffinDuellIndex":0,
-    "MuffinDuellPortion":0,"MuffinDuellI":0,"MuffinDuellJ":0,"MuffinDuellLegal":0})
-LISTS.update({"MuffinDuellRest":[0,0,0],"MuffinDuellBesitz":[0,0,0],"MuffinDuellPortionen":list(MUFFIN_PORTIONS),
+     "MuffinDuellPortion":0,"MuffinDuellI":0,"MuffinDuellJ":0,
+    "MuffinDuellMax":0,"MuffinDuellMin":0,"MuffinDuellAngebot":0,"MuffinDuellVorrat":0,
+    "MuffinDuellZufall":0,"MuffinDuellZuege":0})
+LISTS.update({"MuffinDuellRest":[0,0,0],"MuffinDuellBesitz":[0,0,0],"MuffinDuellPortionen":[-n for n in MUFFIN_PORTIONS],
     "MuffinDuellLagen":[f for lage in MUFFIN_LAYOUTS for f in lage],
     "MuffinBankSchlüssel":_mk,"MuffinBankStart":_ms,"MuffinBankAnzahl":_mc,"MuffinBankZug":_mz})
 # Gansenpost-Duell (Issue #42, P2): open, alternating transport duel on the
@@ -1012,11 +1014,12 @@ def muffin_duel_owners():
         for side,name,color in ((1,"Blau",BLUE),(2,"Rot",RED))]
     def body(q,nr):
         q.recv("render",[q.iff(q.both(phase(q,"MuffinDuell"),q.gt(q.item("MuffinDuellBesitz",nr()),0)),
-            [q.go(q.plus(-272,q.times(nr(),136)),-70),q.costume(q.join("V",q.item("MuffinDuellBesitz",nr()))),q.show()],[q.show(False)])])
-    return clone_group("Muffinduell Korbbesitz",3,cs,"Korbnr",66,body,-136,-70,
+            [q.go(q.plus(-272,q.times(nr(),136)),-73),q.costume(q.join("V",q.item("MuffinDuellBesitz",nr()))),q.show()],[q.show(False)])])
+    return clone_group("Muffinduell Korbbesitz",3,cs,"Korbnr",66,body,-136,-73,
         "Drei Besitzschilder unter den Körben teilen sich diese Kostüme; „Korbnr“ ist der eigene Korb.")
 def muffin_portions():
-    # Six portion buttons as native clones (local Portionsnr); equal values share costumes.
+    # One native clone per original portion. Only the two large offer buttons
+    # can be selected; the small reserve tokens are public information.
     cs=[]
     for n in sorted(set(MUFFIN_PORTIONS)):
         for chosen in (0,1):
@@ -1025,13 +1028,23 @@ def muffin_portions():
             for j in range(n):
                 body+=circle(34+(j%3)*8,12+(j//3)*12,3.4,"#edb974",INK,.6)
             cs.append(costume(f"V{n}-{'true' if chosen else 'false'}",60,40,body))
+        cs.append(costume(f"R{n}",28,18,rect(1,1,26,16,"#d9d3bb",5,"#95896a",1)+text(14,13,str(n),12,INK,700)))
     def body(q,nr):
-        visible=lambda:q.both(phase(q,"MuffinDuell"),q.both(q.eq(q.v("MuffinDuellEnde"),0),q.gt(q.item("MuffinDuellPortionen",nr()),0)))
-        q.recv("render",[q.iff(visible(),[q.go(q.plus(-245,q.times(nr(),70)),-128),
-            q.costume(q.join("V",q.join(q.item("MuffinDuellPortionen",nr()),q.join("-",q.eq(q.v("MuffinDuellWahl"),nr()))))),q.show()],[q.show(False)])])
-        q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(visible(),muffin_duel_clickable(q))),[q.set("Klick",q.plus(240,nr()))])],y=160)
-    return clone_group("Muffinportionen",len(MUFFIN_PORTIONS),cs,"Portionsnr",40,body,-175,-128,
-        "Sechs Portionen des Vorrats teilen sich diese Kostüme; „Portionsnr“ ist der eigene Platz im Vorrat.")
+        slot=lambda:q.item("MuffinDuellPortionen",nr())
+        offered=lambda:q.gt(slot(),0)
+        visible=lambda:q.both(phase(q,"MuffinDuell"),q.both(q.eq(q.v("MuffinDuellEnde"),0),q.neg(q.eq(slot(),0))))
+        def rank():
+            value=0
+            for j in range(1,len(MUFFIN_PORTIONS)+1):
+                value=q.plus(value,q.both(q.lt(j,nr()),q.gt(q.item("MuffinDuellPortionen",j),0)))
+            return value
+        q.recv("render",[q.iff(visible(),[
+            q.iff(offered(),[q.go(q.plus(-40,q.times(rank(),80)),-127),
+                q.costume(q.join("V",q.join(slot(),q.join("-",q.eq(q.v("MuffinDuellWahl"),nr())))))],
+                [q.go(q.plus(-97,q.times(nr(),42)),-157),q.costume(q.join("R",q.minus(0,slot())))]),q.show()],[q.show(False)])])
+        q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(q.both(visible(),offered()),muffin_duel_clickable(q))),[q.set("Klick",q.plus(240,nr()))])],y=160)
+    return clone_group("Muffinportionen",len(MUFFIN_PORTIONS),cs,"Portionsnr",40,body,-40,-127,
+        "Positive Portionen sind im Angebot; negative im öffentlichen Nachschub, 0 ist verbraucht oder passt nirgends. Nur Angebot anklickbar.")
 GOOSE_ART=circle(20,25,15,"#fdf7df",INK,1.5)+path("M12 28Q24 35 31 24","none","#c4c6b5",2)+path("M26 26Q25 13 30 10L32 16","#fdf7df",INK,2)+circle(31,9,7,"#fdf7df",INK)+circle(33,8,1.5,INK)+path("M37 9L46 13L37 15Z","#e5a84b",INK)
 # Gansenpost-Duell board: 5x3 cells of 58x45 stage pixels.
 def gans_cell_x(q,x):return q.plus(-116,q.times(x,58))
@@ -1246,7 +1259,7 @@ BACKS=[
  backdrop("Ende 3",panel("Unentschieden","Beide Reiche teilen sich die Wissenskrone.")+circle(218,190,36,BLUE,INK,2)+circle(262,190,36,RED,INK,2)+path("M218 206L214 172L230 187L240 166L250 187L266 172L262 206Z",GOLD,INK,2)),
  backdrop("Brief",panel("Eine Lernstätte ruft","Starte die Herausforderung oder kehre zurück.")),
  backdrop("Muffins",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Muffinbank · Gänsefest",20,INK,700)+text(240,70,"Verteile 12 Muffins gerecht auf drei Körbe.",15,INK)+text(240,88,"Tippe auf einen Korb oder benutze + und −.",15,INK)),
- backdrop("MuffinDuell",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,40,"Muffin-Duell an der Muffinbank",20,INK,700)+text(240,62,"Ein Korb fasst 10. Abwechselnd eine Portion in einen Korb legen.",13,INK)+text(240,80,"Genau voll: Korb gesichert. Überfüllen geht nicht. Mehr Körbe gewinnen.",13,INK)+text(240,98,"Schild und Stab ruhen in diesem Duell.",12,"#6a6a55")),
+ backdrop("MuffinDuell",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,40,"Muffin-Duell an der Muffinbank",20,INK,700)+text(240,62,"Wähle eine angebotene Portion und einen Korb.",14,INK)+text(240,80,"Genau 10: Korb gesichert. Mehr Körbe gewinnen.",13,INK)+text(240,98,"Zufälliger Nachschub · Schild und Stab ruhen.",12,"#6a6a55")+text(83,341,"Nachschub:",13,INK,700)),
  *[gans_duel_backdrop(lage) for lage in range(1,len(gansenduell.LAGEN)+1)],
  backdrop("Muffins Rest",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Antibalds Paket-Murks",20,INK,700)+text(240,70,"Packe 11 Muffins: je 3 in jeden Korb.",15,INK)+text(240,88,"Übrige Muffins bleiben im Vorrat. Nutze + und −.",14,INK)),
  *[goose_backdrop(color,mode) for color in ("Blau","Rot") for mode in ("","Übung","Reparatur")],
@@ -1883,20 +1896,37 @@ def muffin_show():
         setv("OrtsduellAnzeige",v("MuffinDuellAmZug")),
         b.iff(eq("MuffinDuellEnde",1),[setv("OrtsduellAnzeige",b.plus(2,v("DuellSieger")))]),
         b.iff(eq("Hotseat",0),[b.change("OrtsduellAnzeige",4)])]
+@native_routine("Muffin-Nachschub ziehen")
+def muffin_refill():
+    # No hidden pre-shuffled deck; every draw uses Scratch random on the
+    # remaining eligible physical slots (two equal portions count twice).
+    j=lambda:v("MuffinDuellJ")
+    slot=lambda:muffin_slot(j())
+    return [setv("MuffinDuellMax",0),
+        *[b.iff(b.gt(muffin_rest(i),v("MuffinDuellMax")),[setv("MuffinDuellMax",muffin_rest(i))]) for i in range(1,4)],
+        setv("MuffinDuellAngebot",0),setv("MuffinDuellVorrat",0),setv("MuffinDuellJ",1),
+        b.repeat(len(MUFFIN_PORTIONS),[
+            b.iff(b.either(b.gt(slot(),v("MuffinDuellMax")),b.lt(slot(),b.minus(0,v("MuffinDuellMax")))),[
+                b.replace("MuffinDuellPortionen",j(),0)]),
+            b.iff(b.gt(slot(),0),[b.change("MuffinDuellAngebot",1)]),
+            b.iff(b.lt(slot(),0),[b.change("MuffinDuellVorrat",1)]),b.change("MuffinDuellJ",1)]),
+        b.repeat(2,[b.iff(b.both(b.lt(v("MuffinDuellAngebot"),2),b.gt(v("MuffinDuellVorrat"),0)),[
+            setv("MuffinDuellZufall",b.rand(1,v("MuffinDuellVorrat"))),setv("MuffinDuellJ",1),
+            b.repeat(len(MUFFIN_PORTIONS),[b.iff(b.lt(slot(),0),[
+                b.change("MuffinDuellZufall",-1),
+                b.iff(eq("MuffinDuellZufall",0),[b.replace("MuffinDuellPortionen",j(),b.minus(0,slot())),
+                    b.change("MuffinDuellAngebot",1),b.change("MuffinDuellVorrat",-1)])]),
+                b.change("MuffinDuellJ",1)])])])]
 @native_routine("Muffinduell Ende prüfen")
 def muffin_check_end():
-    # The duel ends as soon as no available portion fits into any open basket.
-    # Scan into a separate flag first: the loop may yield, and the public end
-    # state must never flicker to "over" while legal moves remain.
-    return [setv("MuffinDuellLegal",0),setv("MuffinDuellJ",1),b.repeat(len(MUFFIN_PORTIONS),[
-        *[b.iff(b.both(b.gt(muffin_slot(v("MuffinDuellJ")),0),b.neg(b.gt(muffin_slot(v("MuffinDuellJ")),muffin_rest(i)))),[setv("MuffinDuellLegal",1)]) for i in range(1,4)],
-        b.change("MuffinDuellJ",1)]),
-        setv("MuffinDuellEnde",b.minus(1,v("MuffinDuellLegal"))),
-        b.iff(eq("MuffinDuellEnde",1),[setv("MuffinDuellWahl",0),setv("DuellPlaner",1),
-            setv("DuellSieger",b.minus(3,v("DuellAngreifer"))),
-            b.iff(b.gt(v("DuellBlauPunkte"),v("DuellRotPunkte")),[setv("DuellSieger",1)]),
-            b.iff(b.gt(v("DuellRotPunkte"),v("DuellBlauPunkte")),[setv("DuellSieger",2)])])]
-@native_routine("Muffinzug prüfen und ausführen")
+    # Refill first. Only publish the terminal flag after computing the winner.
+    return [b.iff(eq("MuffinDuellAngebot",0),[
+        setv("MuffinDuellWahl",0),setv("DuellPlaner",1),
+        setv("DuellSieger",b.minus(3,v("DuellAngreifer"))),
+        b.iff(b.gt(v("DuellBlauPunkte"),v("DuellRotPunkte")),[setv("DuellSieger",1)]),
+        b.iff(b.gt(v("DuellRotPunkte"),v("DuellBlauPunkte")),[setv("DuellSieger",2)]),
+        setv("MuffinDuellEnde",1)],[setv("MuffinDuellEnde",0)])]
+@native_routine("Muffinzug prüfen und ausführen",warp=True)
 def muffin_move():
     # Sole rule authority for human taps and Antibald alike. Invalid taps
     # change nothing and cost nothing (no penalty moves).
@@ -1908,34 +1938,40 @@ def muffin_move():
                 [setv("MuffinDuellOK",1)],[setv("MuffinDuellMeldung","Diese Portion passt nicht in diesen Korb.")])]),
         b.iff(eq("MuffinDuellOK",1),[
             b.replace("MuffinDuellRest",korb(),b.minus(muffin_rest(korb()),v("MuffinDuellPortion"))),
-            # Equal portions are interchangeable: always use the first free one.
-            setv("MuffinDuellJ",1),setv("MuffinDuellI",0),b.repeat(len(MUFFIN_PORTIONS),[
-                b.iff(b.both(eq("MuffinDuellI",0),b.eq(muffin_slot(v("MuffinDuellJ")),v("MuffinDuellPortion"))),[
-                    b.replace("MuffinDuellPortionen",v("MuffinDuellJ"),0),setv("MuffinDuellI",1)]),
-                b.change("MuffinDuellJ",1)]),
+            b.replace("MuffinDuellPortionen",v("MuffinDuellWahl"),0),
             setv("MuffinDuellLetzter",b.plus(b.times(korb(),10),v("MuffinDuellPortion"))),
             b.iff(b.eq(muffin_rest(korb()),0),[b.replace("MuffinDuellBesitz",korb(),v("MuffinDuellAmZug")),
                 b.iff(eq("MuffinDuellAmZug",1),[b.change("DuellBlauPunkte",1)],[b.change("DuellRotPunkte",1)])]),
             setv("MuffinDuellMeldung",""),setv("MuffinDuellWahl",0),
-            setv("MuffinDuellAmZug",b.minus(3,v("MuffinDuellAmZug"))),*muffin_check_end()]),
-        *muffin_show()]
+            *muffin_refill(),setv("MuffinDuellAmZug",b.minus(3,v("MuffinDuellAmZug"))),*muffin_check_end()]),
+        *muffin_show(),b.iff(eq("MuffinDuellOK",1),[b.change("MuffinDuellZuege",1)])]
 @native_routine("Antibald legt Muffins")
 def muffin_bot():
-    # Only the public state: remaining capacities and portions, plus the level.
-    # Never a human plan or a suggestion shown to a human.
     lookup=("rep",b.new("data_itemnumoflist",{"ITEM":v("MuffinDuellSchlüssel")},{"LIST":["MuffinBankSchlüssel",LID["MuffinBankSchlüssel"]]}))
     floor=lambda x:("rep",b.new("operator_mathop",{"NUM":x},{"OPERATOR":["floor",None]}))
-    return [setv("MuffinDuellSchlüssel",""),
-        *[setv("MuffinDuellSchlüssel",b.join(v("MuffinDuellSchlüssel"),muffin_rest(i))) for i in range(1,4)],
-        *[setv("MuffinDuellSchlüssel",b.join(v("MuffinDuellSchlüssel"),muffin_slot(j))) for j in range(1,len(MUFFIN_PORTIONS)+1)],
+    key=lambda x:setv("MuffinDuellSchlüssel",b.join(v("MuffinDuellSchlüssel"),x))
+    mid=lambda:b.minus(b.plus(b.plus(muffin_rest(1),muffin_rest(2)),muffin_rest(3)),b.plus(v("MuffinDuellMin"),v("MuffinDuellMax")))
+    def digit(slots):
+        return [setv("MuffinDuellI",0),*[x for j in slots for x in [
+            b.iff(b.gt(muffin_slot(j),0),[b.change("MuffinDuellI",1)]),
+            b.iff(b.lt(muffin_slot(j),0),[b.change("MuffinDuellI",3)])]],key(v("MuffinDuellI"))]
+    return [setv("MuffinDuellMin",muffin_rest(1)),
+        *[b.iff(b.lt(muffin_rest(i),v("MuffinDuellMin")),[setv("MuffinDuellMin",muffin_rest(i))]) for i in (2,3)],
+        setv("MuffinDuellSchlüssel","M"),key(v("MuffinDuellMin")),key(mid()),key(v("MuffinDuellMax")),
+        *[x for slots in ((1,),(2,),(3,),(4,5),(6,)) for x in digit(slots)],
+        b.iff(eq("DuellAngreifer",1),[key(b.plus(3,b.minus(v("DuellBlauPunkte"),v("DuellRotPunkte"))))],
+            [key(b.plus(3,b.minus(v("DuellRotPunkte"),v("DuellBlauPunkte"))))]),
+        b.iff(b.eq(v("MuffinDuellAmZug"),v("DuellAngreifer")),[key(1)],[key(0)]),
         setv("MuffinDuellIndex",lookup),setv("MuffinDuellKorb",0),
         b.iff(b.gt(v("MuffinDuellIndex"),0),[
             setv("MuffinDuellI",b.plus(b.times(b.minus(v("MuffinDuellIndex"),1),3),v("GegnerStufe"))),
             setv("MuffinDuellPortion",item("MuffinBankZug",b.plus(item("MuffinBankStart",v("MuffinDuellI")),
                 b.minus(b.rand(1,item("MuffinBankAnzahl",v("MuffinDuellI"))),1)))),
-            setv("MuffinDuellKorb",floor(b.div(v("MuffinDuellPortion"),10))),
-            setv("MuffinDuellPortion",b.rep("operator_mod",NUM1=v("MuffinDuellPortion"),NUM2=10))],[
-            # Not in the bank (e.g. edited start data): first legal move.
+            setv("MuffinDuellI",floor(b.div(v("MuffinDuellPortion"),10))),
+            setv("MuffinDuellPortion",b.rep("operator_mod",NUM1=v("MuffinDuellPortion"),NUM2=10)),
+            *[b.iff(b.both(eq("MuffinDuellKorb",0),b.eq(muffin_rest(i),v("MuffinDuellI"))),[setv("MuffinDuellKorb",i)]) for i in range(1,4)]]),
+        b.iff(eq("MuffinDuellKorb",0),[
+            # Edited game data outside the bank: only a legal offered move.
             setv("MuffinDuellJ",1),b.repeat(len(MUFFIN_PORTIONS),[
                 *[b.iff(b.both(eq("MuffinDuellKorb",0),b.both(b.gt(muffin_slot(v("MuffinDuellJ")),0),b.neg(b.gt(muffin_slot(v("MuffinDuellJ")),muffin_rest(i))))),
                     [setv("MuffinDuellKorb",i),setv("MuffinDuellPortion",muffin_slot(v("MuffinDuellJ")))]) for i in range(1,4)],
@@ -1953,10 +1989,10 @@ def muffin_start():
     return [setv("MuffinDuellLage",b.rand(1,len(MUFFIN_LAYOUTS))),
         *[b.replace("MuffinDuellRest",i,b.minus(10,item("MuffinDuellLagen",b.plus(b.times(b.minus(v("MuffinDuellLage"),1),3),i)))) for i in range(1,4)],
         *[b.replace("MuffinDuellBesitz",i,0) for i in range(1,4)],
-        *[b.replace("MuffinDuellPortionen",j,n) for j,n in enumerate(MUFFIN_PORTIONS,1)],
+        *[b.replace("MuffinDuellPortionen",j,-n) for j,n in enumerate(MUFFIN_PORTIONS,1)],
         setv("MuffinDuellWahl",0),setv("MuffinDuellLetzter",0),setv("MuffinDuellMeldung",""),setv("MuffinDuellEnde",0),
-        setv("MuffinDuellAmZug",v("DuellAngreifer")),setv("DuellPlaner",1),
-        *muffin_show(),*screen("MuffinDuell"),*muffin_continue()]
+        setv("MuffinDuellAmZug",v("DuellAngreifer")),setv("DuellPlaner",1),setv("MuffinDuellZuege",0),
+        *muffin_refill(),*muffin_check_end(),*muffin_show(),*screen("MuffinDuell"),*muffin_continue()]
 assert gansenduell.STATIONEN==((0,1),(4,1)) and (gansenduell.BREITE,gansenduell.HOEHE)==(5,3)
 def gans_pos(side,axis):return item("GansDuellPos",b.plus(b.times(b.minus(side,1),2),axis))
 def gans_letter(j,axis):return item("GansDuellBriefFelder",b.plus(b.times(b.minus(v("GansDuellLage"),1),6),b.plus(b.times(b.minus(j,1),2),axis)))
@@ -2574,15 +2610,15 @@ targets += [muffin_duel_owners(),muffin_portions()]
 _who=lambda side,solo:("Blau" if side==1 else "Antibald" if solo else "Rot")
 targets += [
  # Shared by the site duels (Muffinbank, Gansenpost); only the place differs.
- hud_display("Ortsduell Anzeige","OrtsduellAnzeige",range(1,9),["MuffinDuell","GansenDuell"],0,58,250,24,
+ hud_display("Ortsduell Anzeige","OrtsduellAnzeige",range(1,9),["MuffinDuell","GansenDuell"],0,58,236,24,
     lambda n:(_who(1+(n-1)%2,n>4)+(" ist am Zug" if (n-1)%4<2 else " gewinnt das Duell")),places=[("GansenDuell",0,72)]),
  hud_display("Ortsduell Rolle","DuellAngreifer",[1,2],["MuffinDuell","GansenDuell"],-172,58,100,32,
     lambda n:("Blau" if n==1 else "Rot")+" greift an|Gleichstand: "+("Rot" if n==1 else "Blau"),places=[("MuffinDuell",-172,58),("GansenDuell",-172,72)]),
  hud_display("Ortsduell Stand","OrtsduellStand",[a*10+c for a in range(4) for c in range(4) if a+c<=3],["MuffinDuell","GansenDuell"],172,58,100,24,
     lambda n:f"Blau {n//10} : {n%10} Rot",places=[("MuffinDuell",172,58),("GansenDuell",172,72)]),
- hud_display("Muffinduell Letzter Zug","MuffinDuellLetzter",[i*10+n for i in range(1,4) for n in sorted(set(MUFFIN_PORTIONS))],["MuffinDuell"],0,-97,300,22,
+ hud_display("Muffinduell Letzter Zug","MuffinDuellLetzter",[i*10+n for i in range(1,4) for n in sorted(set(MUFFIN_PORTIONS))],["MuffinDuell"],0,-95,300,22,
     lambda n:f"Letzter Zug: {n%10} in Korb {n//10}",when=lambda q:q.both(q.gt(q.v("MuffinDuellLetzter"),0),q.eq(q.v("MuffinDuellMeldung"),""))),
- hud_display("Muffinduell Meldung","MuffinDuellMeldung",["","Wähle zuerst eine Portion.","Diese Portion passt nicht in diesen Korb."],["MuffinDuell"],0,-97,300,22),
+ hud_display("Muffinduell Meldung","MuffinDuellMeldung",["","Wähle zuerst eine Portion.","Diese Portion passt nicht in diesen Korb."],["MuffinDuell"],0,-95,300,22),
  button("Muffinduell weiter","Weiter",259,0,-128,["MuffinDuell"],116,36,lambda q:q.eq(q.v("MuffinDuellEnde"),1),duel=True)]
 targets += [gans_duel_letters(),gans_duel_geese(),gans_duel_buttons(),
  hud_display("Gansenduell Letzter Zug","GansDuellLetzter",[side*10+d for side in (1,2) for d in range(1,6)],["GansenDuell"],0,-93,300,22,
