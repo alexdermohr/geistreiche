@@ -45,7 +45,7 @@ jobs:
     name: editor-load-time (main vs. branch)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -62,4 +62,5 @@ jobs:
         run: |
           git show ${{ github.event.pull_request.base.sha }}:Geistreiche.sb3 > base.sb3
           cp Geistreiche.sb3 branch.sb3
-          node tools/editor_load_time.cjs 3 base.sb3 branch.sb3
+          python3 tools/ladevarianten.py branch.sb3 varianten
+          node tools/editor_load_time.cjs 3 base.sb3 branch.sb3 varianten/ohne_rueckmeldebilder.sb3 varianten/ein_kostuem.sb3
