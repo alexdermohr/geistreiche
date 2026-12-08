@@ -19,7 +19,7 @@ jobs:
           node-version: '24'
       - name: Rebuild Geistreiche
         run: |
-          python3 -m unittest test_schutzgeister test_logicals test_flower_bank test_duellarenen test_korrumpierung test_raetsel
+          python3 -m unittest test_schutzgeister test_logicals test_flower_bank test_duellarenen test_korrumpierung test_raetsel test_muffinduell
           python3 build.py
           git diff --exit-code -- Geistreiche.sb3
       - name: Install locked test dependencies
