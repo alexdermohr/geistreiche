@@ -2629,9 +2629,28 @@ for t in targets:
                 assert inp[1] in ids,(t["name"],k,inp)
                 assert ids[inp[1]]["parent"]==k,(t["name"],k,"input parent",inp)
     for c in t["costumes"]+t["sounds"]:assert c["md5ext"] in ASSETS
+def compact_variable_inputs(target):
+    """Serialize nested variable reporters as the native SB3 primitive
+    [12, name, id] – the form Scratch itself saves. Keeps project.json below
+    Scratch's 5 MB online limit; the block graph is validated above first."""
+    blocks=target["blocks"];removed=set()
+    for parent,node in blocks.items():
+        for inp in node["inputs"].values():
+            ref=inp[1]
+            if not isinstance(ref,str) or blocks[ref]["opcode"]!="data_variable":continue
+            reporter=blocks[ref]
+            assert inp[0]==3 and reporter["parent"]==parent,(target["name"],parent)
+            assert not reporter["topLevel"] and reporter["next"] is None and not reporter["inputs"] and not reporter.get("comment")
+            assert ref not in removed
+            name,vid=reporter["fields"]["VARIABLE"]
+            assert vid in target["variables"] or vid in targets[0]["variables"],(target["name"],name)
+            inp[1]=[12,name,vid];removed.add(ref)
+    for ref in removed:del blocks[ref]
+    return len(removed)
+COMPACTED=sum(compact_variable_inputs(t) for t in targets)
 outfile=ROOT/"Geistreiche.sb3"
 with zipfile.ZipFile(outfile,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for name,data in [("project.json",json.dumps(project,ensure_ascii=False,separators=(",",":")).encode()),*sorted(ASSETS.items())]:
         zi=zipfile.ZipInfo(name,(1980,1,1,0,0,0));zi.compress_type=zipfile.ZIP_DEFLATED;zi.external_attr=0o644<<16
         z.writestr(zi,data,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
-print(f"{outfile.name}: {len(targets)} targets, {sum(len(t['blocks']) for t in targets)} native blocks, {len(ASSETS)} assets, sha256={hashlib.sha256(outfile.read_bytes()).hexdigest()}")
+print(f"{outfile.name}: {len(targets)} targets, {sum(len(t['blocks']) for t in targets)} native blocks (+{COMPACTED} variable inputs), {len(ASSETS)} assets, sha256={hashlib.sha256(outfile.read_bytes()).hexdigest()}")

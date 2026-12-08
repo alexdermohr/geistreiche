@@ -49,6 +49,14 @@ class Ladeumfang(unittest.TestCase):
         self.assertLessEqual(text_assets, TEXT_ASSET_BUDGET)
         self.assertLessEqual(sum(len(t["costumes"]) for t in self.project["targets"]), COSTUME_BUDGET)
 
+    def test_projektdatei_unter_scratch_online_grenze(self):
+        # Scratch speichert online nur project.json bis 5 MB. Variablen-Reporter
+        # stehen deshalb in der nativen Kurzform [12, Name, ID] in den Eingaben.
+        self.assertLess(self.zip.getinfo("project.json").file_size, 5_000_000)
+        for target in self.project["targets"]:
+            ops = {b["opcode"] for b in target["blocks"].values() if isinstance(b, dict)}
+            self.assertNotIn("data_variable", ops, target["name"])
+
     def test_rueckmeldung_als_sprechblase(self):
         stage = self.costume_names("Stage")
         for kind in ("Richtig", "Falsch", "Aufloesung"):
