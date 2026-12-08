@@ -292,7 +292,7 @@ VARS.update({"SchildStand":0,"StabStand":0,
     "DuellBefehl":0,"DuellSchutz":0,
     "DuellCodeFertig":0,"DuellCodeMeldung":"","DuellCodeZauber":0})
 LISTS.update({"Schutzmagie":[0,0],"Runenmagie":[0,0],
-    "ZauberFolge":[],"DuellMagieGenutzt":[0,0],"DuellZauberZiel":[0,0],"DuellEntwurf":[]})
+    "Folge":[],"DuellMagieGenutzt":[0,0],"DuellZauberZiel":[0,0],"DuellEntwurf":[]})
 # Muffin-Duell an der Muffinbank (Issue #42): open, alternating distribution
 # duel with public baskets and portions. Antibald reads only the public state
 # (remaining capacities and portions) from a precomputed bank (muffinduell.py).
@@ -577,7 +577,7 @@ def spirit_workshop(side,lesson):
         body=[b.set("GeistA",b.rand(1,3)),b.set("GeistB",b.rand(1,3)),b.set("GeistArt",1)]
         hint="Zahlenbereiche 1–9. GeistArt 1 = Plus, 2 = Mal. Teste richtige und falsche Antworten."
     elif lesson==5:
-        body=[b.set("GeistTextfrage","Wer baut Dämme?"),b.set("GeistTextloesung","Biber")]
+        body=[b.set("GeistTextfrage","Wer quakt?"),b.set("GeistTextloesung","Frosch")]
         hint="Erfinde Frage und eindeutige Antwort. Eigene Textfragen nur im Hotseat."
     elif lesson==6:
         rule=logic_workshop(b)
@@ -652,12 +652,17 @@ def spirit_explanations():
         for step in PATTERN_VALUES:
             values[f"Tanz: {a}, {a+step}, {a+2*step}, ?"]=f"Richtig: {a+3*step}. Immer {step} weiter."
     return values
-def spirit_choice(i):
-    b=Blocks()
-    # Numeric cards use costumes, not monitor inputs or a new interpreter.
-    b.recv("render",[b.iff(b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b)),[b.costume(b.join("Z",b.v("GeistWahl"+str(i)))),b.show()],[b.show(False)])])
-    b.hat("event_whenthisspriteclicked",[b.iff(b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b)),[b.set("Klick",85+i)])],y=180)
-    return sprite("Geist Antwort "+str(i),b,[costume("Z"+str(z),114,86,rect(1,1,112,84,PAPER,10,INK,2)+text(57,55,str(z),32,INK,700)) for z in range(1,84)],-136+(i-1)*136,-14,layer=36)
+def spirit_choices():
+    cs=[costume("Z"+str(z),114,86,rect(1,1,112,84,PAPER,10,INK,2)+text(57,55,str(z),32,INK,700)) for z in range(1,84)]
+    def body(b,nr):
+        # Numeric cards use costumes, not monitor inputs or a new interpreter.
+        # Three native clones share the 83 number costumes (one load, not three).
+        visible=lambda:b.both(phase(b,"GeistProbe","GeistDuell"),ishuman(b))
+        b.recv("render",[b.iff(visible(),[b.go(b.plus(-272,b.times(nr(),136)),-14),
+            *[b.iff(b.eq(nr(),i),[b.costume(b.join("Z",b.v("GeistWahl"+str(i))))]) for i in (1,2,3)],b.show()],[b.show(False)])])
+        b.hat("event_whenthisspriteclicked",[b.iff(visible(),[b.set("Klick",b.plus(85,nr()))])],y=180)
+    return clone_group("Geist Antworten",3,cs,"Antwortnr",36,body,-136,-14,
+        "Drei Antwortkarten teilen sich diese Zahlenkostüme; „Antwortnr“ ist die eigene Karte (GeistWahl1–3).")
 def spell_lesson(side,kind):
     q=Blocks()
     color="Blau" if side==1 else "Rot"
@@ -670,7 +675,7 @@ def spell_lesson(side,kind):
         art=path("M8 5H56V34Q51 49 32 59Q13 49 8 34Z",BLUE if side==1 else RED,INK,2)+text(32,34,"S",24,"white",700)
     else:
         lesson=q.procedure("Meine Runenfolge",[q.set("ZauberAntwort",q.v("ZauberEingabe")),
-            q.repeat(2,[q.change("ZauberAntwort",2),q.add("ZauberFolge",q.v("ZauberAntwort"))])],24,24)
+            q.repeat(2,[q.change("ZauberAntwort",2),q.add("Folge",q.v("ZauberAntwort"))])],24,24)
         q.note(lesson,"Erzeuge drei nächste Zahlen im Abstand 2. Der Test startet bei 2 und bei 4. Ändere die Wiederholungszahl.",390,24,225,96)
         art=path("M23 58L43 9","none",INK,6)+circle(43,9,7,GOLD,INK,2)+path("M22 18L25 5L29 18L42 21L29 25L25 38L22 25L9 21Z","#d2b7e5",INK,1)
     active=lambda:q.both(phase(q,"ZauberSchule"),q.both(q.eq(q.v("Spieler"),side),q.eq(q.v("ZauberArt"),kind)))
@@ -829,17 +834,26 @@ def flower_button():
     # The neutral flower itself is decorative on the map. All seven petals are
     # directly interactive above it; the task overlay remains optional.
     return sprite("Zentrale Buchstabiene",b,[costume("Blume",80,80,flower_graphic(80,80))],0,0,layer=45)
-def petal(i,letter):
-    b=Blocks();cs=[]
-    for l in FLOWER_ALPHABET:
-        cs.append(costume(l,56,56,circle(28,28,26,"#eabf51" if i==0 else "#f5d477","#a67c33",2)+text(28,38,l,29,INK,700)))
-    cs.append(costume("leer",56,56,""))
+def petal_art(center):
+    return [costume(l,56,56,circle(28,28,26,"#eabf51" if center else "#f5d477","#a67c33",2)+text(28,38,l,29,INK,700)) for l in FLOWER_ALPHABET]+[costume("leer",56,56,"")]
+def petal_body(b,i,x,y):
+    """i, x, y: callables giving petal number 0–6 and its place on the flower
+    (literal numbers or fresh native reporter blocks)."""
     cond=phase(b,"Blume","Karte","Reise","GeistPlatz")
-    a=(i-1)*math.pi/3
-    x,y=(0,0) if i==0 else (math.sin(a)*64,math.cos(a)*64)
-    b.recv("render",[b.iff(cond,[b.costume(b.letter(i+1,b.item("BlumenBuchstaben",b.v("BlumenNr")))),b.iff(phase(b,"Blume"),[b.go(x,y+7),b.new("looks_setsizeto",{"SIZE":100})],[b.go(x*.42,y*.42),b.new("looks_setsizeto",{"SIZE":48})]),b.show()],[b.show(False)])])
-    b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),b.both(phase(b,"Blume","Karte"),ishuman(b))),[b.set("Klick",50+i)])],y=160)
-    return sprite("Blütenblatt "+str(i),b,cs,x,y,layer=46+i)
+    b.recv("render",[b.iff(cond,[b.costume(b.letter(b.plus(i(),1),b.item("BlumenBuchstaben",b.v("BlumenNr")))),b.iff(phase(b,"Blume"),[b.go(x(),b.plus(y(),7)),b.new("looks_setsizeto",{"SIZE":100})],[b.go(b.times(x(),.42),b.times(y(),.42)),b.new("looks_setsizeto",{"SIZE":48})]),b.show()],[b.show(False)])])
+    b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),b.both(phase(b,"Blume","Karte"),ishuman(b))),[b.set("Klick",b.plus(50,i()))])],y=160)
+def petal_center():
+    b=Blocks();petal_body(b,lambda:0,lambda:0,lambda:0)
+    return sprite("Blütenblatt 0",b,petal_art(True),0,0,layer=46)
+def petals():
+    # The six outer petals are native clones (local Blattnr) sharing one
+    # costume set; the centre letter keeps its own colour.
+    def body(b,nr):
+        angle=lambda:b.times(b.plus(nr(),-1),60)
+        trig=lambda fn:b.times(("rep",b.new("operator_mathop",{"NUM":angle()},{"OPERATOR":[fn,None]})),64)
+        petal_body(b,nr,lambda:trig("sin"),lambda:trig("cos"))
+    return clone_group("Blütenblätter",6,petal_art(False),"Blattnr",47,body,0,64,
+        "Sechs Blütenblätter teilen sich diese Buchstabenkostüme; „Blattnr“ ist das eigene Blatt (im Uhrzeigersinn ab oben).")
 def hud_display(name,var,values,phases,x,y,w,h,format_value=None,when=None,places=None):
     """Native costume-based information display; no Scratch developer monitors."""
     b=Blocks();cs=[]
@@ -860,6 +874,16 @@ def hud_display(name,var,values,phases,x,y,w,h,format_value=None,when=None,place
     b.recv("render",[b.iff(visible,[*moves,b.costume(b.join("V",b.v(var))),b.show()],[b.show(False)])])
     return sprite(name,b,cs,x,y,layer=65)
 
+def ungeist_testzahlen():
+    # Three test numbers as native clones sharing one costume set (same look
+    # as hud_display); "Testzahlnr" selects GeistWahl1–3.
+    cs=hud_display("_","GeistWahl1",range(1,84),["Ungeist"],0,0,65,28)["costumes"]
+    def body(b,nr):
+        visible=b.both(phase(b,"Ungeist"),b.eq(b.v("GeistArt"),LOGIC_KIND))
+        b.recv("render",[b.iff(visible,[b.go(b.plus(-150,b.times(nr(),75)),9),
+            *[b.iff(b.eq(nr(),i),[b.costume(b.join("V",b.v("GeistWahl"+str(i))))]) for i in (1,2,3)],b.show()],[b.show(False)])])
+    return clone_group("Ungeist Testzahlen",3,cs,"Testzahlnr",65,body,-75,9,
+        "Drei Testzahlen teilen sich diese Kostüme; „Testzahlnr“ wählt GeistWahl1–3.")
 def map_honey():
     b=Blocks()
     b.recv("render",[b.iff(phase(b,"Karte","Blume","Aufgabe","Muffins","Gans"),[
@@ -1061,6 +1085,7 @@ def goose(side):
     return s
 def backdrop(name,body):
     return costume(name,480,360,body)
+SMALL_STAGE_HINT="Stapel rechts abgeschnitten? Kleine Bühne wählen (Knopf über der Bühne)."
 def panel(title,subtitle=""):
     rows=[row for part in subtitle.split("|") for row in (textwrap.wrap(part, width=50, break_long_words=True, break_on_hyphens=False) or [""])]
     # At most 60 stage pixels for all subtitle lines, ahead of the interaction area.
@@ -1204,8 +1229,8 @@ BACKS=[
  backdrop("SchmiedeTanz",panel("3 · Der Geist tanzt","Figur 03 Tanz deiner Farbe wählen.|Tippe auf den Geist und zähle.")+
     rect(95,245,290,36,"#e8ad29",7)+text(240,268,"wiederhole 3 mal",17,"white",700)+text(240,302,"Ändere 3 in 5. Teste und zähle!",14,INK,700)),
  backdrop("SchmiedeText",panel("5 · Dein eigenes Rätsel","Figur 05 Frage deiner Farbe wählen.|Erfinde Frage und Antwort.")+
-    rect(40,132,400,40,"#e58d31",7)+text(240,157,"setze GeistTextfrage auf Wer baut Dämme?",12,"white",700)+
-    rect(40,178,400,40,"#e58d31",7)+text(240,203,"setze GeistTextloesung auf Biber",15,"white",700)+
+    rect(40,132,400,40,"#e58d31",7)+text(240,157,"setze GeistTextfrage auf Wer quakt?",12,"white",700)+
+    rect(40,178,400,40,"#e58d31",7)+text(240,203,"setze GeistTextloesung auf Frosch",15,"white",700)+
     text(240,248,"Nur zu zweit im Hotseat.",14,INK)+text(240,270,"Eindeutige, faire Fragen vereinbaren.",14,INK,700)),
  backdrop("GeistTextProbe",panel("Fragegeist prüfen","Dein Geist hat eine falsche Antwort getestet.|Gib nun die richtige Antwort ein.")),
  backdrop("GeistTextDuell",panel("Der Fragegeist fordert dich heraus","Die erste Aufgabe ist geschafft.|Gib die Antwort auf sein Rätsel ein.")),
@@ -1213,15 +1238,18 @@ BACKS=[
     rect(91,132,298,42,"#e58d31",7)+text(240,159,"setze GeistArt auf 2",17,"white",700)+
     text(240,194,"Mission: Der Geist soll multiplizieren.",16,INK,700)+
     text(240,218,"Sage das Ergebnis voraus und teste es.",14,INK)+
-    text(240,240,"Oder schmiede frei mit eigenen Werten.",12,INK)),
+    text(240,240,"Oder schmiede frei mit eigenen Werten.",12,INK)+
+    text(240,264,SMALL_STAGE_HINT,11,INK)),
  backdrop("SchmiedeCodeFrei",panel("4 · Rechengeist frei schmieden","Figur 04 Rechnen deiner Farbe wählen.|Wähle Plus (1) oder Mal (2).")+
     rect(91,132,298,42,"#e58d31",7)+text(240,159,"setze GeistArt auf 1 oder 2",16,"white",700)+
     text(240,194,"Erfinde eigene Zahlen und Regeln.",16,INK,700)+
-    text(240,218,"Sage das Ergebnis voraus und teste es.",14,INK)),
+    text(240,218,"Sage das Ergebnis voraus und teste es.",14,INK)+
+    text(240,264,SMALL_STAGE_HINT,11,INK)),
  backdrop("SchmiedeLogik",panel("6 · Professor Wennundsonst","Figur 06 Logik deiner Farbe wählen.|Nur Zahlen mit beiden Regeln kommen durch.")+
     rect(38,135,404,58,"#e6d9af",8,INK)+text(240,158,"Größer als 8 UND gerade",19,INK,700)+text(240,180,"8 ✗    9 ✗    10 ✓",16,INK)+
     text(240,233,"Ändere die Zufallsgrenzen oder die Zahl für gerade/ungerade.",12,INK)+
-    text(240,259,"Die Schleife sucht eine Zahl, die beide Regeln erfüllt.",13,INK)),
+    text(240,259,"Die Schleife sucht eine Zahl, die beide Regeln erfüllt.",13,INK)+
+    text(240,282,SMALL_STAGE_HINT,11,INK)),
  backdrop("SchmiedeMuster",panel("7 · Tanzmuster schmieden","Figur 07 Muster deiner Farbe wählen.|Start und Schrittweite (1 bis 5) ändern.")+
     rect(60,125,360,47,"#e8ad29",8)+text(240,155,"2 → 5 → 8 → ?",23,INK,700)+
     text(240,207,"Sage voraus, welche Zahl als Nächstes kommt.",14,INK)+
@@ -1338,7 +1366,7 @@ def bot_spell_program():
         setv("ZauberAntwort",0),
         b.iff(b.gt(v("ZauberEingabe"),1),[setv("ZauberAntwort",1)])],[
         setv("ZauberAntwort",v("ZauberEingabe")),
-        b.repeat(3,[b.change("ZauberAntwort",2),b.add("ZauberFolge",v("ZauberAntwort"))])])]
+        b.repeat(3,[b.change("ZauberAntwort",2),b.add("Folge",v("ZauberAntwort"))])])]
 def spell_test_program():
     # Both use the same verifier. Only the solo bot on its own map turn
     # may use its own program; the human workshop always sends the lesson.
@@ -1356,11 +1384,11 @@ def verify_shield():
 @native_routine("Runenfolge prüfen")
 def verify_staff():
     return [setv("ZauberEingabe",2),setv("ZauberFehler",0),b.repeat(2,[
-        b.clear("ZauberFolge"),setv("ZauberAntwort",-1),*spell_test_program(),
-        b.iff(b.neg(b.both(b.eq(b.length("ZauberFolge"),3),
-            b.both(b.eq(item("ZauberFolge",1),b.plus(v("ZauberEingabe"),2)),
-                b.both(b.eq(item("ZauberFolge",2),b.plus(v("ZauberEingabe"),4)),
-                    b.eq(item("ZauberFolge",3),b.plus(v("ZauberEingabe"),6)))))),[
+        b.clear("Folge"),setv("ZauberAntwort",-1),*spell_test_program(),
+        b.iff(b.neg(b.both(b.eq(b.length("Folge"),3),
+            b.both(b.eq(item("Folge",1),b.plus(v("ZauberEingabe"),2)),
+                b.both(b.eq(item("Folge",2),b.plus(v("ZauberEingabe"),4)),
+                    b.eq(item("Folge",3),b.plus(v("ZauberEingabe"),6)))))),[
             b.iff(eq("ZauberFehler",0),[setv("ZauberFehler",v("ZauberEingabe"))])]),
         b.change("ZauberEingabe",2)]),
         b.iff(eq("ZauberFehler",0),[b.replace("Runenmagie",v("Spieler"),1)])]
@@ -2246,7 +2274,7 @@ def reset_list(name):
     if values and all(value==values[0] for value in values):
         return [b.clear(name),b.repeat(len(values),[b.add(name,values[0])])]
     return [b.clear(name),*[b.add(name,value) for value in values]]
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Wegekunde","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schutzmagie","Runenmagie","ZauberFolge","DuellMagieGenutzt","DuellZauberZiel","DuellEntwurf","MuffinDuellRest","MuffinDuellBesitz","MuffinDuellPortionen") for x in reset_list(name)],*screen("Modus")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Wegekunde","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schutzmagie","Runenmagie","Folge","DuellMagieGenutzt","DuellZauberZiel","DuellEntwurf","MuffinDuellRest","MuffinDuellBesitz","MuffinDuellPortionen") for x in reset_list(name)],*screen("Modus")]
 stage_sections=[]
 stage_sections.append(b.procedure("Spiel vorbereiten",init,24,24))
 stage_sections.append(b.procedure("Antibald spielt",opponent(),24,24))
@@ -2310,7 +2338,7 @@ stage_layout()
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments=b.comments,currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(1),goose(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),*[spirit_choice(i) for i in range(1,4)]]
+targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(1),goose(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),spirit_choices()]
 targets += [
  button("Einzelspieler","Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
@@ -2478,7 +2506,7 @@ targets += [
  hud_display("Ungeist Musteroperator","UngeistWahl",[1,2],["Ungeist"],0,9,180,25,lambda n:"Schritt: "+("+" if n==1 else "−"),when=lambda q:q.eq(q.v("GeistArt"),PATTERN_KIND)),
  hud_display("Ungeist Musterergebnis","UngeistIst",range(-14,21),["Ungeist"],0,-76,240,28,lambda n:"Programm endet bei "+str(n),when=lambda q:q.eq(q.v("GeistArt"),PATTERN_KIND)),
  hud_display("Ungeist Logikauftrag","GeistFrage",list(LOGIC_PROMPTS),["Ungeist"],0,44,350,28,lambda x:x.replace(" UND "," ? "),when=lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)),
- *[hud_display("Ungeist Testzahl "+str(i),"GeistWahl"+str(i),range(1,84),["Ungeist"],-75+(i-1)*75,9,65,28,when=lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)) for i in (1,2,3)],
+ ungeist_testzahlen(),
  hud_display("Ungeist Rechenoperator","UngeistWahl",[1,2],["Ungeist"],0,9,130,26,lambda n:"Programm: "+("+" if n==1 else "×"),when=lambda q:q.lt(q.v("GeistArt"),3)),
  hud_display("Ungeist Logikoperator","UngeistWahl",[1,2],["Ungeist"],0,-63,180,25,lambda n:"Programm: "+("UND" if n==1 else "ODER"),when=lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)),
  hud_display("Ungeist Rechenergebnis","UngeistIst",[5,6],["Ungeist"],0,-76,240,28,lambda n:"Test ergibt "+str(n),when=lambda q:q.lt(q.v("GeistArt"),3)),
@@ -2493,7 +2521,7 @@ targets += [
  hud_display("Geist-Code-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte.","Programm gestoppt. Prüfe deine Schleifen."],["SchmiedeCode","SchmiedeLogik","SchmiedeMuster"],0,-86,420,24),
  hud_display("Geist-Frage-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte.","Programm gestoppt. Prüfe deine Schleifen."],["SchmiedeText"],0,-113,420,28),
  muffin_stock(),flower_collection(),word_glyphs()]
-targets += [petal(i,l) for i,l in enumerate("EKARTNS")]
+targets += [petal_center(),petals()]
 def monitor(n,x,y):
     return dict(id=VID[n],mode="default",opcode="data_variable",params={"VARIABLE":n},spriteName=None,value=VARS[n],width=0,height=0,x=x,y=y,visible=False,sliderMin=0,sliderMax=100,isDiscrete=True)
 monitors=[monitor(n,x,y) for n,x,y in [("Runde",4,29),("Spieler",100,29),("Blau",330,29),("Rot",402,29),("Sieg",165,180),("Wort",42,308),("Wortmeldung",205,308),("Honig",20,74),("Hinweis",95,275),("Ziel",190,135),("MuffinVorrat",180,102),("GansMeldung",55,266),("GeistFrage",155,125),("GeistMeldung",30,280)]]

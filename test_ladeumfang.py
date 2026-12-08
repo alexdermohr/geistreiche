@@ -15,10 +15,15 @@ import zipfile
 from pathlib import Path
 
 SB3 = Path(__file__).with_name("Geistreiche.sb3")
-# Stand nach der Kürzung: 3672 Textbilder, 4364 Kostüme. Neue Inhalte dürfen
-# wachsen, aber nicht unbemerkt wieder um Hunderte erreichbarer Bilder.
+# Stand Dezember 2026: 3716 Textbilder, 3979 Kostüme (vorher 4416: gleiche
+# Kostümsätze in Geist Antwort 1–3, Ungeist Testzahl 1–3 und Blütenblatt 1–6
+# wurden je Figur erneut geladen). Neue Inhalte dürfen wachsen, aber nicht
+# unbemerkt wieder um Hunderte Bilder.
 TEXT_ASSET_BUDGET = 3900
-COSTUME_BUDGET = 4700
+COSTUME_BUDGET = 4250
+# Der Editor lädt jedes Kostüm einzeln, auch wenn dasselbe Bild schon in einer
+# anderen Figur steckt. Gleichartige Anzeigen deshalb als Klone führen.
+DUPLICATE_COSTUME_BUDGET = 260
 
 
 class Ladeumfang(unittest.TestCase):
@@ -43,16 +48,25 @@ class Ladeumfang(unittest.TestCase):
         self.assertLessEqual(text_assets, TEXT_ASSET_BUDGET)
         self.assertLessEqual(sum(len(t["costumes"]) for t in self.project["targets"]), COSTUME_BUDGET)
 
+    def test_kaum_doppelt_geladene_kostueme(self):
+        seen, duplicates = set(), 0
+        for target in self.project["targets"]:
+            for c in target["costumes"]:
+                duplicates += c["md5ext"] in seen
+                seen.add(c["md5ext"])
+        self.assertLessEqual(duplicates, DUPLICATE_COSTUME_BUDGET)
+
     def test_gleichartige_anzeigen_sind_klone(self):
         groups = {"Logik Karten": "Kartennr", "Duellbefehle": "Schritt",
                   "Duellrückblick": "Feld", "Wortzeichen": "Zeichen",
-                  "Muffinportionen": "Portionsnr", "Muffinduell Korbbesitz": "Korbnr"}
+                  "Muffinportionen": "Portionsnr", "Muffinduell Korbbesitz": "Korbnr",
+                  "Geist Antworten": "Antwortnr", "Ungeist Testzahlen": "Testzahlnr", "Blütenblätter": "Blattnr"}
         for name, local in groups.items():
             target = self.targets[name]
             self.assertEqual([v[0] for v in target["variables"].values()], [local], name)
             ops = [b["opcode"] for b in target["blocks"].values() if isinstance(b, dict)]
             self.assertIn("control_create_clone_of", ops, name)
-        for old in ("Logik Karte 1", "Duellbefehl 1", "Duellrückblick Blau 1", "Wortzeichen 1", "Muffinportion 1", "Muffinduell Korbbesitz 1"):
+        for old in ("Logik Karte 1", "Duellbefehl 1", "Duellrückblick Blau 1", "Wortzeichen 1", "Muffinportion 1", "Muffinduell Korbbesitz 1", "Geist Antwort 1", "Ungeist Testzahl 1", "Blütenblatt 1"):
             self.assertNotIn(old, self.targets)
 
     def test_antwortkarten_nur_fuer_antwortaufgaben(self):

@@ -2,7 +2,8 @@
 const fs=require('fs'),assert=require('assert/strict');
 // Clone groups share one sprite; each member is identified by its local number.
 const MEMBER_GROUPS=[[/^Logik Karte (\d+)$/,'Logik Karten','Kartennr',0],[/^Duellbefehl (\d+)$/,'Duellbefehle','Schritt',0],
-  [/^Duellrückblick Blau (\d+)$/,'Duellrückblick','Feld',0],[/^Duellrückblick Rot (\d+)$/,'Duellrückblick','Feld',5],[/^Wortzeichen (\d+)$/,'Wortzeichen','Zeichen',0],[/^Muffinportion (\d+)$/,'Muffinportionen','Portionsnr',0],[/^Muffinduell Korbbesitz (\d+)$/,'Muffinduell Korbbesitz','Korbnr',0]];
+  [/^Duellrückblick Blau (\d+)$/,'Duellrückblick','Feld',0],[/^Duellrückblick Rot (\d+)$/,'Duellrückblick','Feld',5],[/^Wortzeichen (\d+)$/,'Wortzeichen','Zeichen',0],[/^Muffinportion (\d+)$/,'Muffinportionen','Portionsnr',0],[/^Muffinduell Korbbesitz (\d+)$/,'Muffinduell Korbbesitz','Korbnr',0],
+  [/^Geist Antwort (\d+)$/,'Geist Antworten','Antwortnr',0],[/^Ungeist Testzahl (\d+)$/,'Ungeist Testzahlen','Testzahlnr',0],[/^Blütenblatt ([1-6])$/,'Blütenblätter','Blattnr',0]];
 const memberNumber=(t,local)=>Number(Object.values(t.variables).find(v=>v.name===local)?.value);
 const findTarget=(rt,n)=>{
   for(const [re,sprite,local,off] of MEMBER_GROUPS){const m=re.exec(n);
@@ -1135,7 +1136,7 @@ async function game(hotseat,school=false){
     const marker=rt.targets.find(t=>t.getName()==='Gegner-Ziel');
     const status=rt.targets.find(t=>t.getName()==='Gegner-Zugmeldung');
     assert(marker&&status);
-    const publicSprite=n=>/^(Ort \d+ |08 Held (Blau|Rot)$|Antibald$|Heldenzeichen (Blau|Rot)$|Wachen$|Zentrale Buchstabiene$|Blütenblatt \d+$|Rundenanzeige$|Reiseanzeige$|Blauer Besitz$|Roter Besitz$|Gegner-Ziel$|Gegner-Zugmeldung$)/.test(n);
+    const publicSprite=n=>/^(Ort \d+ |08 Held (Blau|Rot)$|Antibald$|Heldenzeichen (Blau|Rot)$|Wachen$|Zentrale Buchstabiene$|Blütenblatt 0$|Blütenblätter$|Rundenanzeige$|Reiseanzeige$|Blauer Besitz$|Roter Besitz$|Gegner-Ziel$|Gegner-Zugmeldung$)/.test(n);
     const active=()=>Number(get('GegnerAnzeige'))>0;
     const board=()=>stage.sprite.costumes[stage.currentCostume].name;
     let phases=[],publicFrames=[],caseName='',wantSuccess=true,wantGuardSuccess=true,attemptedInput=false;
@@ -1237,7 +1238,7 @@ async function game(hotseat,school=false){
       assert(attemptedInput);
       if(logical)assert(phases.includes('Logical'));
       if(guard)assert(phases.includes('GeistDuell'));
-      assert(!rt.targets.some(t=>t.visible&&/^Antwort \d+$|^Logik Karten$|^Geist Antwort /.test(t.getName())));
+      assert(!rt.targets.some(t=>t.visible&&/^Antwort \d+$|^Logik Karten$|^Geist Antworten$/.test(t.getName())));
       console.log('PASS private opponent '+name);
     };
     await run('owned movement',{owner:2});

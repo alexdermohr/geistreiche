@@ -167,7 +167,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
           v.Ausgeruestet.value=[3,0];v.Runenmagie.value=[1,0];
         });
         await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte'&&Number(v.Eltern[0])===3);
-        await geometry('Reisestation',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blütenblatt ","Schutzgeist ","Geistmarker ","Wortzeichen"]);await snap('T01-reisestation');
+        await geometry('Reisestation',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blüten","Schutzgeist ","Geistmarker ","Wortzeichen"]);await snap('T01-reisestation');
         await target('08 Held Blau');await until(v=>v.Phase==='Heldenwerkstatt');
         await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Ausruestung');await geometry('Ausrüstung');await snap('T02-ausruestung');
         await target('Ausrüstung zurück');await target('Heldenwerkstatt zurück');await until(v=>v.Phase==='Karte');
@@ -203,7 +203,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
           v.Ausgeruestet.value[1]=2;v.Schutzmagie.value[1]=1;
         });
         await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
-        await geometry('Öffentliche Ausrüstung auf Karte',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blütenblatt ","Schutzgeist ","Geistmarker ","Wortzeichen"]);
+        await geometry('Öffentliche Ausrüstung auf Karte',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blüten","Schutzgeist ","Geistmarker ","Wortzeichen"]);
         const ready=async name=>page.evaluate(name=>{const t=window.__geistreicheVM.runtime.targets.find(t=>t.getName()===name);return t.visible&&t.getCostumes()[t.currentCostume].name},name);
         assert.equal(await ready('Gegner Ausrüstung Karte'),'Schild bereit');await snap('G01-karte');
         const before=await state();
@@ -217,7 +217,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         console.log('PASS actual touch: public equipment only, no strategic evaluation, private plan');return;
       }
       await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
-      await geometry('Strategiekarte',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blütenblatt ","Schutzgeist ","Geistmarker ","Wortzeichen"]);
+      await geometry('Strategiekarte',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blüten","Schutzgeist ","Geistmarker ","Wortzeichen"]);
       await target('08 Held Blau');await until(v=>v.Phase==='Heldenwerkstatt');
       await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Ausruestung');await snap('S01-ausruestung');await geometry('Ausrüstung');
 
@@ -289,7 +289,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));return;
   }
 
-  await tap(322,205);await waitText('Runde');await snap('05-karte');await geometry("Karte",["Ort ", "08 Held ", "Antibald", "Heldenzeichen ", "Zentrale ", "Blütenblatt ", "Schutzgeist ", "Geistmarker ", "Wortzeichen"]);
+  await tap(322,205);await waitText('Runde');await snap('05-karte');await geometry("Karte",["Ort ", "08 Held ", "Antibald", "Heldenzeichen ", "Zentrale ", "Blüten", "Schutzgeist ", "Geistmarker ", "Wortzeichen"]);
   const beforeFlower=await state();
   await tap(240,153);await tap(263,167);assert.equal((await state()).Wort,'KA');
   await tap(224,237);assert.equal((await state()).Wort,'K');
@@ -301,7 +301,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   assert.equal(afterFlower.Phase,'Karte');assert.equal(afterFlower.Zug,beforeFlower.Zug);assert.deepEqual(afterFlower.Ort,beforeFlower.Ort);assert.deepEqual(afterFlower.Besitz,beforeFlower.Besitz);assert.equal(Number(afterFlower.Honig),1);await snap('07a-bluetenwechsel');
   await waitText('Runde');await tapSite(3);await snap('08-brief');
   await tap(164,255,1700);await waitText('MuffinVorrat');await snap('09-aufgabe');await geometry();
-  await tap(79,326);assert.equal((await state()).Phase,'Blume');await snap('09a-buchstabenblume');await geometry('Blume',['Blütenblatt ','Wortzeichen']);await tap(414,330);await waitText('MuffinVorrat');
+  await tap(79,326);assert.equal((await state()).Phase,'Blume');await snap('09a-buchstabenblume');await geometry('Blume',['Blüten','Wortzeichen']);await tap(414,330);await waitText('MuffinVorrat');
   await tap(400,325);await snap('10-tipp');
   for(let i=0;i<4;i++){for(const x of [104,240,376])await tap(x,193,250)}
   await tap(240,325);await snap('11-feedback');

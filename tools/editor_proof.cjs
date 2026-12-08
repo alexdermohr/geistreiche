@@ -114,7 +114,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     selected.push(name);
     if(name.endsWith('Blau'))await page.screenshot({path:path.join(output,name.replaceAll(' ','-')+'.png')});
   }
-  const clipped=[];
+  const clipped=[],smallStageLessons=['04 Rechnen','06 Logik'];
   for(const [width,height] of [[1024,768],[820,1180]]){
     await page.setViewportSize({width,height});
     for(const name of learnerNames){
@@ -125,9 +125,24 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await block.waitFor({state:'visible',timeout:30000});
       const bounds=await block.boundingBox(), viewport=await page.locator('.blocklySvg').first().boundingBox();
       console.log('SMALL EDITOR',width,height,name,JSON.stringify({bounds,viewport}),bounds&&viewport?'RIGHT MARGIN '+Math.round(viewport.x+viewport.width-bounds.x-bounds.width):'');
-      if(!(bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2)){
-        clipped.push(name+' '+width+'x'+height);
-        await page.screenshot({path:path.join(output,'clipped-'+lang+'-'+width+'-'+name.replaceAll(' ','-')+'.png')});
+      const fits=(bounds,viewport)=>bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2;
+      if(!fits(bounds,viewport)){
+        // Decision Alex, 8 Dec 2026: in German, "setze GeistA auf Zufallszahl
+        // von … bis …" is too wide beside the large stage. The stage panel of
+        // these two lessons tells children to switch to the small stage; the
+        // stack must then fit completely. Every other stack must fit as is.
+        if(lang==='de'&&smallStageLessons.some(l=>name.startsWith(l))){
+          await page.locator('[class*="stage-header_stage-size-toggle-group"] [class*="stage-header_stage-button"]').first().click();
+          await page.waitForTimeout(500);
+          const b2=await block.boundingBox(),v2=await page.locator('.blocklySvg').first().boundingBox();
+          console.log('SMALL STAGE',width,height,name,JSON.stringify({bounds:b2,viewport:v2}),b2&&v2?'RIGHT MARGIN '+Math.round(v2.x+v2.width-b2.x-b2.width):'');
+          if(!fits(b2,v2))clipped.push(name+' '+width+'x'+height+' (kleine Bühne)');
+          await page.locator('[class*="stage-header_stage-size-toggle-group"] [class*="stage-header_stage-button"]').nth(1).click();
+          await page.waitForTimeout(500);
+        }else{
+          clipped.push(name+' '+width+'x'+height);
+          await page.screenshot({path:path.join(output,'clipped-'+lang+'-'+width+'-'+name.replaceAll(' ','-')+'.png')});
+        }
       }
       await gooseRepairVisible(name,width,height);
     }
@@ -192,7 +207,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const stage=vm?.runtime?.getTargetForStage();
       if(!stage)return null;
       return {vars:Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])),
-        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,
+        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,
           costumes:t.getCostumes().map(c=>({name:c.name,asset:c.assetId||c.md5||c.asset?.assetId}))}))};
     });
     const until=async(test,label)=>{
