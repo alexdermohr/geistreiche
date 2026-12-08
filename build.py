@@ -8,6 +8,8 @@ import hashlib, html, json, math, zipfile
 from pathlib import Path
 import textwrap
 from world_map import landscape, landmark
+from duellarenen import ARENEN, RUNEN as DUEL_RUNES, MAX_FLUECHE, SCHRITTE as DUEL_STEPS, START as DUEL_START
+from duellbanken import BANKEN
 from schutzgeister import (LOGIC_KIND, LOGIC_PROMPTS, logic_rule, logic_workshop,
     logic_solution, logic_parameters_valid, logic_question,
     PATTERN_KIND, PATTERN_VALUES, PATTERN_PROMPTS, pattern_workshop, pattern_solution,
@@ -237,25 +239,44 @@ LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerte
 VARS.update({"WegeStand":0,"WegeTraining":0,"WerkstattMeldung":"",
     "WegeZwischen":0,"WegeA":0,"WegeB":0,"WegeKante":0})
 LISTS.update({"Wegekunde":[0,0],"Ausgeruestet":[0,0]})
-# A fixed, public 5x3 arena. Plans are private until both are locked.
-DUEL_RUNES=(3,8,13)
-DUEL_CURSES=(2,14)
-DUEL_STEPS=5
-# Easy: accessible original four routes. Normal: all eight routes.
-# Hard: uniform role-specific counterplay bank; no human plan is inspected.
-DUEL_BOT_PLANS=((1,4,4,3,3),(4,4,1,3,3),(4,3,4,1,1),(1,4,4,3,5),
-                (4,4,3,4,4),(4,4,4,4,4),(4,4,3,4,1),(4,4,4,3,4))
-# One extra route per equipped spell and role (defender, attacker).
-# Keep all three existing hard-role routes: no fixed universal counter.
-DUEL_MAGIC_BOT_PLANS=((4,8,4,1,1),(3,9,4,1,1),
-                      (4,13,4,1,1),(4,4,10,3,1))
+# Public 5x3 arenas (duellarenen.py). Each map site has one fixed arena;
+# curses differ, the three runes always stand in the middle column.
+# Antibald's routes are precomputed public banks per arena, role and level
+# (tools/duell_analyse.py); no human plan is ever inspected.
+DUEL_SITE_ARENA=[0]*30
+_cycle=[a for a in range(2,len(ARENEN)+1)]+[1]
+_k=0
+for _site in range(1,31):
+    if _site in (1,2,3,5):DUEL_SITE_ARENA[_site-1]=1   # castles and the two starting fronts: classic arena
+    else:DUEL_SITE_ARENA[_site-1]=_cycle[_k%len(_cycle)];_k+=1
+DUEL_BANK=[];DUEL_BANK_START=[];DUEL_BANK_COUNT=[]
+DUEL_BANKS_PER_ARENA=9
+for _nr in range(1,len(ARENEN)+1):
+    _data=BANKEN[_nr]
+    assert tuple(_data["flueche"])==tuple(ARENEN[_nr-1][1])
+    _z=_data["zauber"]
+    _banks=((_data["leicht"],0),                                     # 1 leicht
+            (_data["schwer_verteidigung"]+_data["leicht"]*2,0),          # 2 normal, Antibald verteidigt
+            (_data["schwer_angriff"]+_data["leicht"]*2,0),               # 3 normal, Antibald greift an
+            (_data["schwer_verteidigung"],0),(_data["schwer_angriff"],0), # 4/5 schwer
+            # 6-9 schwer mit eigenem gelernten und angelegten Schild (2) oder Stab (3)
+            (_z["verteidigung_2"],2),(_z["verteidigung_3"],3),(_z["angriff_2"],2),(_z["angriff_3"],3))
+    assert len(_banks)==DUEL_BANKS_PER_ARENA
+    for _bank,_kind in _banks:
+        DUEL_BANK_START.append(len(DUEL_BANK)+1);DUEL_BANK_COUNT.append(len(_bank))
+        for _route in _bank:
+            assert len(_route)==DUEL_STEPS and all(1<=c<=5 or (_kind==2 and 6<=c<=9) or (_kind==3 and 10<=c<=13) for c in _route)
+            assert sum(1 for c in _route if c>5)<=1;DUEL_BANK.extend(_route)
 VARS.update({"DuellAktiv":0,"DuellPlaner":1,"DuellAngreifer":0,"DuellSieger":0,
     "DuellSchritt":0,"DuellSeite":0,"DuellRichtung":5,"DuellFeld":0,"DuellNeu":0,
     "DuellX":0,"DuellY":0,"DuellBlauPunkte":0,"DuellRotPunkte":0,
     "DuellBotWahl":0,"DuellRückzug":0,"DuellDistanz":999,"DuellSuche":0,"DuellDistanzKandidat":0})
-LISTS.update({"DuellPlanBlau":[],"DuellPlanRot":[],"DuellOrt":[6,10],"DuellVorschlag":[6,10],
-    "DuellRunen":[0,0,0],"DuellBotPläne":[n for plan in DUEL_BOT_PLANS for n in plan],
-    "DuellMagiePläne":[n for plan in DUEL_MAGIC_BOT_PLANS for n in plan],
+VARS.update({"DuellArena":1,"DuellBankSchlüssel":0,"DuellBotStart":0,"DuellCodeRichtung":0,"DuellCodeErste":0})
+LISTS.update({"DuellPlanBlau":[],"DuellPlanRot":[],"DuellOrt":list(DUEL_START),"DuellVorschlag":list(DUEL_START),
+    "DuellRunen":[0,0,0],"DuellFluchFeld":[0]*MAX_FLUECHE,
+    "DuellArenaFlüche":[c for _,curses in ARENEN for c in (list(curses)+[0]*MAX_FLUECHE)[:MAX_FLUECHE]],
+    "DuellOrtArena":DUEL_SITE_ARENA,"DuellBank":DUEL_BANK,"DuellBankStart":DUEL_BANK_START,
+    "DuellBankAnzahl":DUEL_BANK_COUNT,
     "Kartendistanzen":[n for i in range(1,N+1) for n in distances(i)]})
 # Equipment slot: 0 none, 2 shield, 3 staff; learned spells only.
 VARS.update({"SchildStand":0,"StabStand":0,
@@ -631,23 +652,32 @@ def duel_lesson(side):
     color="Blau" if side==1 else "Rot"
     def append(value):
         return q.iff(q.lt(q.length("DuellEntwurf"),DUEL_STEPS+1),[q.add("DuellEntwurf",value)])
+    # Readable words or the numbers 1–5; both reach the same native draft.
+    words=(("hoch",1),("rechts",2),("runter",3),("links",4),("warten",5))
+    def number_ok(value):
+        return q.both(q.both(q.gt(value(),0),q.lt(value(),6)),q.eq(value(),q.rep("operator_round",NUM=value())))
+    q.procedure("Richtung %s übersetzen",[q.set("DuellCodeRichtung",0),
+        q.iff(number_ok(lambda:q.arg("Richtung")),[q.set("DuellCodeRichtung",q.arg("Richtung"))]),
+        *[q.iff(q.eq(q.arg("Richtung"),word),[q.set("DuellCodeRichtung",n)]) for word,n in words]],
+        24,560,params=(("Richtung",False),))
+    def code():return q.v("DuellCodeRichtung")
     for name,offset,limit in (("Schritt %s",0,5),("Schild %s",5,4),("Stab %s",9,4)):
-        def direction():return q.arg("Richtung")
-        valid=q.both(q.both(q.gt(direction(),0),q.lt(direction(),limit+1)),
-            q.eq(direction(),q.rep("operator_round",NUM=direction())))
-        q.procedure(name,[q.iff(valid,[append(q.plus(direction(),offset))],[append(0)])],
+        q.procedure(name,[q.call("Richtung %s übersetzen",q.arg("Richtung")),
+            q.iff(q.both(q.gt(code(),0),q.lt(code(),limit+1)),[append(q.plus(code(),offset))],[append(0)])],
             params=(("Richtung",False),))
-    def first():return q.arg("Erste Richtung")
-    def second():return q.arg("Zweite Richtung")
-    def encoded():return q.plus(14,q.plus(q.times(q.minus(first(),1),4),q.minus(second(),1)))
-    def direction_ok(d):return q.both(q.both(q.gt(d(),0),q.lt(d(),5)),q.eq(d(),q.rep("operator_round",NUM=d())))
-    not_reverse=q.neg(q.eq(q.rep("operator_mod",NUM1=q.minus(first(),second()),NUM2=4),2))
-    q.procedure("Runenbogen %s dann %s",[q.iff(direction_ok(first),[
-        q.iff(direction_ok(second),[q.iff(not_reverse,[append(5),append(encoded())],[append(0)])],[append(0)])],[append(0)])],
+    def first():return q.v("DuellCodeErste")
+    def encoded():return q.plus(14,q.plus(q.times(q.minus(first(),1),4),q.minus(code(),1)))
+    def direction_ok(d):return q.both(q.gt(d(),0),q.lt(d(),5))
+    not_reverse=q.neg(q.eq(q.rep("operator_mod",NUM1=q.minus(first(),code()),NUM2=4),2))
+    q.procedure("Runenbogen %s dann %s",[
+        q.call("Richtung %s übersetzen",q.arg("Erste Richtung")),q.set("DuellCodeErste",code()),
+        q.call("Richtung %s übersetzen",q.arg("Zweite Richtung")),
+        q.iff(direction_ok(first),[
+        q.iff(direction_ok(code),[q.iff(not_reverse,[append(5),append(encoded())],[append(0)])],[append(0)])],[append(0)])],
         params=(("Erste Richtung",False),("Zweite Richtung",False)))
-    lesson=q.procedure("Mein Duellprogramm",[q.repeat(2,[q.call("Schritt %s",5)])],24,24)
-    q.note(lesson,"Schritt: 1 ↑, 2 →, 3 ↓, 4 ←, 5 warten. Schild/Stab: Richtung 1–4. Eigene Blöcke: Mein Runenbogen lädt und zaubert in zwei Schritten. Nur mit gelerntem Stab, einmal je Duell. Höchstens 5 Schritte. Dein Code entscheidet.",390,24,245,140)
-    form=q.procedure("Mein Runenbogen",[q.call("Runenbogen %s dann %s",1,1)],24,200)
+    lesson=q.procedure("Mein Duellprogramm",[q.repeat(2,[q.call("Schritt %s","warten")])],24,24)
+    q.note(lesson,"Schritt (hoch), (rechts), (runter), (links) oder (warten) – oder 1 bis 5. Schild/Stab: eine Richtung. Mein Runenbogen lädt und zaubert in zwei Schritten (nur mit gelerntem Stab). Höchstens 5 Schritte, ein Zauber. Dein Code entscheidet.",390,24,245,140)
+    form=q.procedure("Mein Runenbogen",[q.call("Runenbogen %s dann %s","rechts","rechts")],24,200)
     q.note(form,"Wähle zwei Richtungen, gerade oder um eine Ecke, nicht zurück. Setze Mein Runenbogen in dein Duellprogramm ein. Beide Felder müssen frei von Flüchen und innerhalb der Arena sein.",390,200,245,120)
     def active():
         return q.both(phase(q,"DuellCode"),q.both(q.eq(q.v("DuellPlaner"),side),
@@ -953,14 +983,21 @@ def panel(title,subtitle=""):
     size=min(15,step/.95,422/max(1,max(len(row)*.56 for row in rows)))
     return rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,51,title,min(24,280/max(1,len(title)*.55)),INK,700)+"".join(text(240,78+i*step,row,size,INK) for i,row in enumerate(rows))
 def arena_backdrop(title,subtitle):
+    # Curses differ per arena and are separate native sprites (Duellfluch 1–4).
     return panel(title,subtitle)+"".join(
-        rect(82+64*((i-1)%5),110+51*((i-1)//5),60,47,
-             "#957487" if i in DUEL_CURSES else "#d2ddba",5,INK,.7)+
-        (text(112+64*((i-1)%5),139+51*((i-1)//5),"×",25,"#fff4cd",700) if i in DUEL_CURSES else "")
-        for i in range(1,16))
+        rect(82+64*((i-1)%5),110+51*((i-1)//5),60,47,"#d2ddba",5,INK,.7) for i in range(1,16))
+def duel_phase(q):
+    return phase(q,"DuellPlan","DuellAuflösung","DuellErgebnis")
+def arena_curse(slot):
+    q=Blocks()
+    cell=lambda:q.item("DuellFluchFeld",slot)
+    q.recv("render",[q.iff(q.both(duel_phase(q),q.gt(cell(),0)),
+        [q.go(arena_x(q,cell()),arena_y(q,cell())),q.show()],[q.show(False)])])
+    art=rect(1,1,60,47,"#957487",5,INK,.7)+text(31,32,"×",25,"#fff4cd",700)
+    return sprite("Duellfluch "+str(slot),q,[costume("Fluch",62,49,art)],layer=30)
 def arena_rune(slot,cell):
     q=Blocks()
-    q.recv("render",[q.iff(phase(q,"DuellPlan","DuellAuflösung","DuellErgebnis"),
+    q.recv("render",[q.iff(duel_phase(q),
         [q.costume(q.join("V",q.item("DuellRunen",slot))),q.show()],[q.show(False)])])
     cs=[costume("V"+str(owner),36,36,path("M18 1L35 18L18 35L1 18Z",color,INK,2)+text(18,23,"✦" if owner==0 else "✓",14,INK,700)) for owner,color in enumerate((GOLD,BLUE,RED))]
     return sprite("Duellrune "+str(slot),q,cs,-128+64*((cell-1)%5),45-51*((cell-1)//5),layer=31)
@@ -1000,15 +1037,25 @@ def public_gear(name,context,x,y,w,h):
 def spell_plan_button(q,kind):
     return q.both(q.both(q.eq(q.v("DuellPlanZauber"),0),q.eq(q.v("DuellZauberWahl"),0)),
         spell_available(q,lambda:q.v("DuellPlaner"),kind))
+def plan_costumes(w,h,big,small):
+    cs=[costume("V"+str(i) if i else "V",w,h,rect(1,1,w-2,h-2,PAPER,5,INK,.7)+text(w/2,h/2+big/3,s,big,INK,700)) for i,s in enumerate(("·","↑","→","↓","←","–","S↑","S→","S↓","S←","Z↑","Z→","Z↓","Z←"))]
+    arrows="↑→↓←"
+    cs += [costume("V"+str(14+4*a+c),w,h,rect(1,1,w-2,h-2,PAPER,5,INK,.7)+text(w/2,h/2+small/3,"Z"+arrows[a]+arrows[c],small,INK,700)) for a in range(4) for c in range(4) if (a-c)%4!=2]
+    return cs
 def arena_plan_slot(slot):
     q=Blocks()
     q.recv("render",[q.iff(phase(q,"DuellPlan"),[
         q.iff(q.eq(q.v("DuellPlaner"),1),[q.costume(q.join("V",q.item("DuellPlanBlau",slot)))],[q.costume(q.join("V",q.item("DuellPlanRot",slot)))]),
         q.show()],[q.show(False)])])
-    cs=[costume("V"+str(i) if i else "V",44,27,rect(1,1,42,25,PAPER,5,INK,.7)+text(22,18,s,15,INK,700)) for i,s in enumerate(("·","↑","→","↓","←","–","S↑","S→","S↓","S←","Z↑","Z→","Z↓","Z←"))]
-    arrows="↑→↓←"
-    cs += [costume("V"+str(14+4*a+c),44,27,rect(1,1,42,25,PAPER,5,INK,.7)+text(22,18,"Z"+arrows[a]+arrows[c],12,INK,700)) for a in range(4) for c in range(4) if (a-c)%4!=2]
-    return sprite("Duellbefehl "+str(slot),q,cs,-110+(slot-1)*55,-103,layer=65)
+    return sprite("Duellbefehl "+str(slot),q,plan_costumes(44,27,15,12),-110+(slot-1)*55,-103,layer=65)
+def arena_review_slot(side,slot):
+    """After locking, both plans are public: compare them while the routes run."""
+    q=Blocks()
+    plan="DuellPlanBlau" if side==1 else "DuellPlanRot"
+    q.recv("render",[q.iff(phase(q,"DuellAuflösung","DuellErgebnis"),[
+        q.costume(q.join("V",q.item(plan,slot))),q.show()],[q.show(False)])])
+    x=(-206+(slot-1)*32) if side==1 else (78+(slot-1)*32)
+    return sprite("Duellrückblick "+("Blau " if side==1 else "Rot ")+str(slot),q,plan_costumes(30,22,12,8),x,-135,layer=65)
 def terrain():
     s=landscape(NODES,EDGES)
     s+=rect(0,308,480,52,"#294b40")+rect(0,308,480,22,"#e8dcb0")
@@ -1053,10 +1100,10 @@ BACKS=[
      text(280,142,"2 → 4, 6, 8",18,INK,700)+text(280,175,"4 → 6, 8, 10",18,INK,700)+text(280,215,"Teste deine echte Wiederholung.",12,INK)),
  backdrop("DuellPlan",arena_backdrop("Bann-Duell","Plane bis zu 5 Schritte. Goldene Runen sammeln.|Lila Flüche und Kollisionen stoppen den Schritt.")),
  *[backdrop("Duell Code "+color,panel("11 · Mein Duellprogramm","Wähle 11 Duell "+color+" in der Figurenliste.|Ändere Mein Duellprogramm, dann übernimm den Entwurf.")+
-     lines(240,128,"Schritt: 1 ↑   2 →   3 ↓   4 ←   5 warten|Schild/Stab: einmal, Richtung 1 bis 4|Mein Runenbogen: zwei Richtungen, kostet zwei Schritte.|1 bis 5 Schritte, auch mit Wiederholungen.",13,22)+
+     lines(240,128,"Schritt (hoch/rechts/runter/links/warten)|Schild/Stab: einmal, mit einer Richtung|Mein Runenbogen: zwei Richtungen, kostet zwei Schritte.|1 bis 5 Schritte, auch mit Wiederholungen.",13,22)+
      text(240,214,"Dein bisheriger Plan bleibt bei einem Fehler erhalten.",12,INK,600)) for color in ("Blau","Rot")],
- backdrop("DuellAuflösung",arena_backdrop("Die Zauber wirken","Beide Routen werden gleichzeitig ausgeführt.")),
- backdrop("DuellErgebnis",arena_backdrop("Das Duell ist entschieden","Mehr Runen gewinnen. Bei Gleichstand hält der Verteidiger.")),
+ backdrop("DuellAuflösung",arena_backdrop("Die Zauber wirken","Beide Pläne laufen gleichzeitig.|Unten stehen beide Pläne zum Vergleichen.")),
+ backdrop("DuellErgebnis",arena_backdrop("Das Duell ist entschieden","Mehr Runen gewinnen; Gleichstand: Verteidiger.|Unten: Plan Blau links, Plan Rot rechts.")),
  backdrop("DuellUebergabe",panel("Verdeckte Planung","Gib das Gerät an den anderen Spieler.|Die erste Route bleibt verborgen.")),
  backdrop("Schmiede",panel("Geistschmiede","Übe oder erschaffe einen eigenen Geist.|Tippe auf den Geist, wenn du ihn begrüßen willst.")+
     rect(53,232,374,34,"#e8d9af",8,INK)+text(240,253,"Hallo sagen (freiwillig)",16,INK,700)),
@@ -1626,41 +1673,44 @@ def duel_candidate():
         setv("DuellNeu",v("DuellFeld")),
         b.iff(b.both(b.both(b.gt(v("DuellX"),-1),b.lt(v("DuellX"),5)),b.both(b.gt(v("DuellY"),-1),b.lt(v("DuellY"),3))),[
             setv("DuellNeu",b.plus(b.plus(b.times(v("DuellY"),5),v("DuellX")),1)),
-            b.iff(b.both(eq("DuellSchutz",0),b.either(eq("DuellNeu",DUEL_CURSES[0]),eq("DuellNeu",DUEL_CURSES[1]))),[setv("DuellNeu",v("DuellFeld"))])])]
+            b.iff(b.both(eq("DuellSchutz",0),b.has("DuellFluchFeld",v("DuellNeu"))),[setv("DuellNeu",v("DuellFeld"))])])]
 def duel_plan_name(side):
     return "DuellPlanBlau" if side==1 else "DuellPlanRot"
 def bot_spell_available():
     return b.either(spell_available(b,lambda:2,2),spell_available(b,lambda:2,3))
-def bot_copy_plan(bank):
-    return [setv("DuellSchritt",1),b.repeat(DUEL_STEPS,[
-        b.add("DuellPlanRot",item(bank,b.plus(b.times(b.minus(v("DuellBotWahl"),1),DUEL_STEPS),v("DuellSchritt")))),
+def bot_copy_plan():
+    return [setv("DuellSchritt",0),b.repeat(DUEL_STEPS,[
+        b.add("DuellPlanRot",item("DuellBank",b.plus(v("DuellBotStart"),v("DuellSchritt")))),
         b.change("DuellSchritt",1)])]
 @native_routine("Antibald plant unabhängig")
 def duel_bot_plan():
-    # Only public arena, role, own equipment, skill and wallet. The human
-    # plan has not been entered; the ordinary hard-role bank stays intact.
+    # Only the public arena, role, level and own learned equipment. The human
+    # plan has not been entered. Banks per arena: 1 leicht, 2/3 normal, 4/5 schwer
+    # (Antibald verteidigt / greift an), 6-9 schwer mit eigenem Schild/Stab,
+    # precomputed equilibrium banks in duellbanken.py.
+    role=lambda:b.minus(v("DuellAngreifer"),1)
     return [b.clear("DuellPlanRot"),
-        b.iff(eq("GegnerStufe",1),[setv("DuellBotWahl",b.rand(1,4))],[
-            b.iff(eq("GegnerStufe",2),[setv("DuellBotWahl",b.rand(1,len(DUEL_BOT_PLANS)))],[
-                b.iff(bot_spell_available(),[setv("DuellBotWahl",b.rand(1,4))],
-                    [setv("DuellBotWahl",b.rand(1,3))])])]),
-        b.iff(b.both(eq("GegnerStufe",3),eq("DuellBotWahl",4)),[
-            setv("DuellBotWahl",1),
-            b.iff(spell_available(b,lambda:2,3),[b.change("DuellBotWahl",2)]),
-            b.iff(eq("DuellAngreifer",2),[b.change("DuellBotWahl",1)]),
-            *bot_copy_plan("DuellMagiePläne")],[
-            b.iff(b.both(eq("GegnerStufe",3),b.gt(v("DuellBotWahl"),1)),[
-                b.iff(eq("DuellAngreifer",1),[b.change("DuellBotWahl",3)],[b.change("DuellBotWahl",5)])]),
-            *bot_copy_plan("DuellBotPläne")])]
+        setv("DuellBankSchlüssel",b.plus(b.times(b.minus(v("DuellArena"),1),DUEL_BANKS_PER_ARENA),1)),
+        b.iff(eq("GegnerStufe",2),[b.change("DuellBankSchlüssel",b.plus(1,role()))]),
+        b.iff(eq("GegnerStufe",3),[
+            b.iff(bot_spell_available(),
+                [b.change("DuellBankSchlüssel",b.plus(b.plus(5,b.times(role(),2)),b.minus(item("Ausgeruestet",2),2)))],
+                [b.change("DuellBankSchlüssel",b.plus(3,role()))])]),
+        setv("DuellBotWahl",b.rand(1,item("DuellBankAnzahl",v("DuellBankSchlüssel")))),
+        setv("DuellBotStart",b.plus(item("DuellBankStart",v("DuellBankSchlüssel")),b.times(b.minus(v("DuellBotWahl"),1),DUEL_STEPS))),
+        *bot_copy_plan()]
 @native_routine("Begegnungsduell eröffnen")
 def duel_start():
     return [setv("GegnerAnzeige",0),setv("DuellAktiv",1),setv("DuellAngreifer",v("Spieler")),setv("DuellSieger",0),
         setv("DuellSchritt",0),setv("DuellBlauPunkte",0),setv("DuellRotPunkte",0),setv("DuellZauberWahl",0),setv("DuellPlanZauber",0),
         *[b.replace("DuellMagieGenutzt",side,0) for side in (1,2)],
         b.clear("DuellPlanBlau"),b.clear("DuellPlanRot"),
-        b.replace("DuellOrt",1,6),b.replace("DuellOrt",2,10),
-        b.replace("DuellVorschlag",1,6),b.replace("DuellVorschlag",2,10),
+        b.replace("DuellOrt",1,DUEL_START[0]),b.replace("DuellOrt",2,DUEL_START[1]),
+        b.replace("DuellVorschlag",1,DUEL_START[0]),b.replace("DuellVorschlag",2,DUEL_START[1]),
         *[b.replace("DuellRunen",i,0) for i in range(1,4)],
+        # Every site has its own public arena; castles use the classic one.
+        setv("DuellArena",item("DuellOrtArena",v("Ziel"))),
+        *[b.replace("DuellFluchFeld",i,item("DuellArenaFlüche",b.plus(b.times(b.minus(v("DuellArena"),1),MAX_FLUECHE),i))) for i in range(1,MAX_FLUECHE+1)],
         b.iff(eq("Hotseat",1),[setv("DuellPlaner",v("Spieler"))],[setv("DuellPlaner",1),*duel_bot_plan()]),
         setv("DuellSchritt",0),*screen("DuellPlan")]
 def duel_edit(direction):
@@ -2097,10 +2147,10 @@ targets += [
  button("Zauber prüfen","Programm prüfen",157,105,-135,["ZauberSchule"],180,36),
  button("Zauber zurück","Zur Ausrüstung",158,-105,-135,["ZauberSchule"],170,36),
  *[button("Duell Richtung "+str(i),label,220+i,-196+(i-1)*55,-146,["DuellPlan"],49,32,duel=True) for i,label in enumerate(("↑","→","↓","←","Warten"),1)],
- button("Duell löschen","←",226,78,-146,["DuellPlan"],42,32,duel=True),
+ button("Duell löschen","⌫",226,78,-146,["DuellPlan"],42,32,duel=True),
  button("Duell planen","Fertig",227,166,-146,["DuellPlan"],120,32,duel=True),
  button("Duell Übergabe","Bereit",228,0,-105,["DuellUebergabe"],140,40,duel=True),
- button("Duell weiter","Weiter",229,0,-150,["DuellErgebnis"],150,36,duel=True),
+ button("Duell weiter","Weiter",229,0,-150,["DuellErgebnis"],116,36,duel=True),
  button("Duell Schild","Schild",230,198,0,["DuellPlan"],76,36,lambda q:spell_plan_button(q,2),duel=True),
  button("Duell Stab","Stab",231,198,0,["DuellPlan"],76,36,lambda q:spell_plan_button(q,3),duel=True),
  button("Duell Code","Code",233,198,49,["DuellPlan"],76,32,duel=True),
@@ -2183,7 +2233,10 @@ targets += [
  public_gear("Gegner Ausrüstung Karte","Karte",207,167,60,22),
  public_gear("Gegner Ausrüstung Duell","Duell",-198,-25,76,34),
   *[arena_rune(i,cell) for i,cell in enumerate(DUEL_RUNES,1)],
+  *[arena_curse(i) for i in range(1,MAX_FLUECHE+1)],
   *[arena_plan_slot(i) for i in range(1,DUEL_STEPS+1)],
+  *[arena_review_slot(side,i) for side in (1,2) for i in range(1,DUEL_STEPS+1)],
+  hud_display("Duell Arena","DuellArena",range(1,len(ARENEN)+1),["DuellPlan","DuellAuflösung","DuellErgebnis"],-198,40,76,34,lambda n:ARENEN[n-1][0].replace(" ","|")),
   hud_display("Duell Planer","DuellPlaner",[1,2],["DuellPlan","DuellUebergabe"],176,-103,84,25,lambda n:"Blau plant" if n==1 else "Rot plant"),
   hud_display("Duell Punkte Blau","DuellBlauPunkte",range(4),["DuellAuflösung","DuellErgebnis"],-153,-105,110,28,lambda n:"Blau: "+str(n)),
   hud_display("Duell Punkte Rot","DuellRotPunkte",range(4),["DuellAuflösung","DuellErgebnis"],153,-105,110,28,lambda n:"Rot: "+str(n)),
