@@ -1,0 +1,32 @@
+# Sprachliche Qualität der Geistreiche-Rätsel
+
+Gilt für alle Lernhandlungen, Ortsrätsel, Reparaturen, Logicals und Geistschmiede-Aufträge. Zielgruppe: vierte Klasse. Der Denkaufwand gehört dem Lerngegenstand; Sprach- und Bedienhürden sind nicht das Lernziel (außer bei ausdrücklich sprachlichen Aufgaben).
+
+## Redaktioneller Vertrag
+
+- Schreibe natürliches, korrektes, idiomatisches Deutsch. Keine künstliche Telegrammsprache, keine unklaren Pronomen, keine unnötigen Fachwörter oder unaufgelösten Abkürzungen.
+- Ein Kind muss ohne Lösungsschlüssel oder Entwicklerwissen erkennen, was vorliegt, was zu tun ist und woran es die Lösung erkennt. Bei Antwortwahl steht eine vollständige Frage; bei Karten oder Programmaufgaben eine vollständige Handlungsanweisung. Eindeutige Referenten und nötige Einheiten nennen.
+- Ein mathematisches oder logisches Modell muss durch den Wortlaut eindeutig bestimmt sein. Beispielsweise Anzahl der Bewegungen von Entfernung zum Start, Farbe einer Truhe von ihrer Füllung, möglichst restloses Verteilen von beliebigem Verteilen unterscheiden. Bei Zeiträumen Anfang und Ende eindeutig behandeln.
+- Antwortoptionen sind grammatisch passend, plausibel, unterscheidbar und dürfen nicht mehrere vertretbare Lösungen enthalten. Richtige Antwort, Kandidat des Gegners, Erklärung und sichtbare Aufgabe müssen übereinstimmen.
+- Fehlerhafte Beispielsätze ausdrücklich als Zitat oder Behauptung einer Figur kennzeichnen. Rechtschreib- und Grammatikaufgaben dürfen die Lösung nicht versehentlich in der Frage verraten.
+- Humor entsteht durch Handlungen, überraschende Folgen, Wortwitz oder Figurenpersönlichkeiten. Keine bloßen Fantasy-Substantive als Ersatz für einen guten Einfall. Nicht jede Aufgabe benötigt eine Geschichte; eine kurze klare Aufgabe ist besser als Ballast.
+- Hinweise sollen einen Lösungsweg eröffnen (Strategie, Zwischenschritt, Vergleich), nicht nur „Überlege“ sagen oder die Antwort wiederholen. Erklärungen begründen die Lösung. Bei einem Fehler möglichst erst den Denkweg unterstützen; richtige Antwort nur als ausdrückliche Auflösung zeigen.
+- Begriffe und Namen über die Spielwelt hinweg konsistent verwenden. Ein Satz muss auch vorgelesen verständlich sein. Zahlen, Einheiten, Zeichen und Koordinaten kontextgerecht einführen.
+- Text nicht wegen einer festen Zeilenbegrenzung entstellen. Bei Platzmangel natürliche Sätze erhalten; der gemeinsame Generator soll Zeilenumbrüche, Textflächen und gegebenenfalls mehrere kurze Dialogseiten angemessen bereitstellen. Keine konkurrierende Regie. Schriftgröße und Touch-Ziele in der echten Scratch-Oberfläche prüfen.
+
+## Abnahme vor Integration
+
+1. Rätsel einschließlich sichtbarer Elemente ohne Kenntnis der Lösung unabhängig lösen. Prüfe Gegeninterpretationen und alle Optionen. Logicals: Eine eindeutige Lösung mathematisch nachweisen und alle benötigten Zuordnungsbedingungen im sichtbaren Text erklären.
+2. Sprachprüfung von Frage, Antwortoptionen, Hinweis und Rückmeldung als Einheit. Sachfehler und inkonsistente Schlüssel sofort korrigieren.
+3. Generator- und native VM-Tests einschließlich betroffener Orts- und Reparaturmechaniken; zusätzlich tatsächliche Textdarstellung und Lesbarkeit auf Desktop und Tablet prüfen.
+4. Eine Kindererprobung ist eigener Nachweis; grüne Tests oder eine redaktionelle Einschätzung ersetzen sie nicht.
+
+## Quellen und Zuständigkeit
+
+Die Kataloge `raetselvielfalt.py`, `raetselwerkstatt.py`, `entgeisterung.py`, `korrumpierung.py` und `logicals.py` enthalten die maßgeblichen redaktionellen Inhalte. Der gemeinsame Generator `build.py` stellt sie auf der Scratch-Bühne dar und erzeugt `Geistreiche.sb3`. Der Generator und sein Artefakt werden nur in der gemeinsamen Integrationsbahn zusammengeführt. Diese Richtlinie ist bei weiteren Katalogänderungen anzuwenden und im Projektvertrag (`AGENTS.md`) zu verlinken.
+
+## Erste Korrekturprioritäten
+
+- Fehlende Fragen und falsche Lösungsschlüssel (Muffin-Reparatur: 11 − 3 × 3 = 2; Glocken-Reparatur: erstes gemeinsames Läuten nach 12 Minuten).
+- Semantisch falsche oder missverständliche Sätze (Gold in Truhen, Entfernung vom Start, Umlauf der Erde).
+- Textlayout und Rückmeldungen (insbesondere Antwortverrat nach Fehlern) in der gemeinsamen Generatorbahn überarbeiten; keine vorschnelle Behauptung vollständiger visueller oder pädagogischer Abnahme.
