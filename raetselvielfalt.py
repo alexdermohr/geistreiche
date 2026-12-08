@@ -65,6 +65,43 @@ RIDDLES = [
     [29,"Im Wald zersetzt ein Pilz einen alten Ast. Was passiert mit dem Holz?",["Es wird abgebaut","Es wird Gold","Es friert ein"],1,"Pilze können totes Holz abbauen und Nährstoffe freisetzen.","Denke an verrottendes Holz.","Es wird abgebaut"],
     [30,"Professor Murks sagt, ein kalter Deckel schwitzt über warmem Wasser. Woher kommen die Tropfen wirklich?",["Aus Metall","Aus Wasserdampf","Aus Salz"],2,"Wasserdampf kühlt ab und kondensiert zu Tropfen.","Was passiert beim Abkühlen?","Aus Wasserdampf"],
     [30,"Am Berg sprudelt eine Quelle. Woher kommt ihr Wasser ursprünglich?",["Aus dem Meer","Aus Regenwasser","Aus den Steinen"],2,"Regen versickert im Boden und tritt an der Quelle wieder heraus.","Wohin verschwindet Regen auf einer Wiese?","Aus Regenwasser"],
+    # Zweite Ausbaustufe (Dezember 2026): je zwei weitere Aufgaben für Stätten,
+    # die nur drei Antwortwahlaufgaben hatten.
+    [3,"Zwei Pizzen werden in je 6 gleiche Stücke geschnitten. Vier Gnome teilen gerecht. Wie viele Stücke bekommt jeder?",["3","4","2"],1,"2 × 6 = 12 Stücke. 12 : 4 = 3.","Wie viele Stücke gibt es insgesamt?","3"],
+    [3,"Antibald legt 30 Muffins auf Teller, auf jeden Teller genau 5. Wie viele Teller braucht er?",["5","6","25"],2,"30 : 5 = 6 Teller.","Wie oft passt 5 in 30?","6"],
+    [11,"Ein Mehlsack wiegt 5 kg. Der Esel der Mühle trägt 6 Säcke. Wie viele Kilogramm trägt er?",["11","30","35"],2,"6 × 5 kg = 30 kg.","Wie viel wiegen 2 Säcke? Und dann 6?","30"],
+    [11,"Für ein Brot braucht der Bäcker 500 g Mehl. Er hat 3 kg Mehl. Wie viele Brote kann er backen?",["6","3","15"],1,"3 kg = 3000 g. 3000 : 500 = 6 Brote.","1 kg = 1000 g. Wie viele 500-g-Portionen passen in 1 kg?","6"],
+    [12,"Das Tor zeigt die Ziffern 7, 0, 3 und 5. Bilde damit die kleinste vierstellige Zahl, jede Ziffer genau einmal.",["0357","3057","3075"],2,"Vorne darf keine 0 stehen. Die kleinste ist 3057.","Welche Ziffer darf nicht an erster Stelle stehen?","3057"],
+    [12,"Der Türsteher rundet 1250 auf Tausender. Welcher Wert stimmt?",["1000","2000","1300"],1,"1250 liegt näher an 1000 als an 2000.","Liegt 1250 vor oder hinter der Mitte 1500?","1000"],
+    [14,"Antibald füllt eine Glasflasche randvoll mit Wasser und legt sie ins Eisfach. Warum kann sie platzen?",["Eis dehnt sich aus","Eis ist heiß","Glas schmilzt"],1,"Wasser dehnt sich beim Gefrieren aus. Eis braucht mehr Platz.","Ist ein Eiswürfel größer als das Wasser, aus dem er entstand?","Eis dehnt sich aus"],
+    [14,"Das Thermometer am Frostturm zeigt −3 °C. Es wird 5 Grad wärmer. Was zeigt es dann?",["8 °C","2 °C","−8 °C"],2,"Von −3 °C bis 0 °C sind es 3 Grad, dann noch 2 Grad: 2 °C.","Zähle zuerst bis 0 °C.","2 °C"],
+    [15,"Wie lange braucht der Mond ungefähr, um einmal um die Erde zu kreisen?",["einen Tag","einen Monat","ein Jahr"],2,"Etwa einen Monat. Daher kommt sogar das Wort „Monat“.","Welches Wort für eine Zeitspanne klingt ähnlich wie Mond?","einen Monat"],
+    [15,"Bei einer Sonnenfinsternis wird es mitten am Tag dunkel. Was schiebt sich vor die Sonne?",["eine Wolke","die Erde","der Mond"],3,"Der Mond steht dann genau zwischen Sonne und Erde.","Die Erde kann es nicht sein: Wir stehen ja auf ihr.","der Mond"],
+    [16,"Die Turmglocke schlägt jede volle Stunde so oft, wie es Uhr ist. Wie oft schlägt sie um 1, 2, 3 und 4 Uhr zusammen?",["4","10","12"],2,"1 + 2 + 3 + 4 = 10 Schläge.","Schreibe für jede Uhrzeit die Zahl der Schläge auf.","10"],
+    [16,"Der Gnom hängt 24 Glöckchen in Reihen zu je 6 auf. Wie viele Reihen werden es?",["6","18","4"],3,"24 : 6 = 4 Reihen.","Wie oft passt 6 in 24?","4"],
+    [17,"Welches Wort hat genau zwei Silben?",["Ananas","Schnecke","Wurm"],2,"Schne-cke hat zwei Silben. A-na-nas hat drei, Wurm eine.","Sprich und klatsche jedes Wort.","Schnecke"],
+    [17,"„Der Gnom ist schnell.“ Zu welcher Wortart gehört „schnell“?",["Nomen","Verb","Adjektiv"],3,"„schnell“ beschreibt, wie der Gnom ist. Es ist ein Adjektiv.","Frage: Wie ist der Gnom?","Adjektiv"],
+    [18,"Der Troll stapelt 250 Steine, sein Bruder 175. Wie viele Steine sind es zusammen?",["325","425","415"],2,"250 + 100 = 350. 350 + 75 = 425.","Rechne erst 250 + 100, dann den Rest.","425"],
+    [18,"Eine Steinmauer hat 8 Reihen mit je 25 Steinen. Wie viele Steine sind das?",["200","33","175"],1,"4 × 25 = 100, also 8 × 25 = 200.","Wie viel sind 4 × 25?","200"],
+    [19,"Welches Wort gehört nicht zur Wortfamilie „spielen“?",["Spielplatz","Spiegel","Mitspieler"],2,"Spiegel klingt ähnlich, hat aber nichts mit spielen zu tun.","Suche in jedem Wort den Wortstamm „spiel“.","Spiegel"],
+    [19,"Ein Haus, zwei … Welche Mehrzahl stimmt?",["Häuser","Hause","Häuse"],1,"Haus – Häuser: aus au wird äu, dazu kommt -er.","Sage: In unserer Straße stehen viele …","Häuser"],
+    [21,"Der Gnom plant für morgen. Welcher Satz steht in der Zukunft?",["Ich spiele.","Ich spielte.","Ich werde spielen."],3,"„werde … spielen“ zeigt, dass es erst noch passiert.","Welcher Satz passt zu „morgen“?","Ich werde spielen."],
+    [21,"Antibald schreibt: „Wann kommt der Zug“. Welches Satzzeichen fehlt am Ende?",["Punkt","Fragezeichen","Komma"],2,"Der Satz ist eine Frage. Fragen enden mit einem Fragezeichen.","Beginnt der Satz mit einem Fragewort?","Fragezeichen"],
+    [22,"In welchem Teil einer Pflanze stecken die Samen meistens?",["Wurzel","Frucht","Stängel"],2,"In Früchten wie Äpfeln oder Kirschen stecken die Samen.","Was findest du im Inneren eines Apfels?","Frucht"],
+    [22,"Eine Kartoffel liegt wochenlang im dunklen Keller. Sie treibt lange, blasse Keime. Warum sind sie nicht grün?",["Kein Licht","Zu viel Wasser","Zu warm"],1,"Ohne Licht bildet die Pflanze kaum grünen Farbstoff.","Was fehlt im Keller?","Kein Licht"],
+    [26,"Antibald schreibt „Fogel“. Welcher Anfangsbuchstabe ist richtig?",["F","V","Ph"],2,"Vogel schreibt man mit V, obwohl man f hört. Wie Vater und viel.","Manche Wörter spricht man mit f, schreibt sie aber anders.","V"],
+    [26,"Antibald schreibt „Kelte“ und meint das kalte Wetter. Wie schreibt man es richtig?",["Kälte","Kellte","Kelte"],1,"Kälte kommt von kalt: aus a wird ä.","Suche ein verwandtes Wort mit a.","Kälte"],
+    [27,"Ein Zauberstab kostet 35 Silber, ein Hut 28 Silber. Der Gnom hat 60 Silber. Reicht das für beides?",["Ja, genau","Nein, 3 fehlen","Ja, 3 bleiben"],2,"35 + 28 = 63. Es fehlen 3 Silber.","Rechne zuerst den Gesamtpreis.","Nein, 3 fehlen"],
+    [27,"Der Gnom spart jede Woche 8 Silber. Nach wie vielen Wochen hat er 56 Silber?",["6","7","8"],2,"7 × 8 = 56. Nach 7 Wochen.","Zähle in Achterschritten: 8, 16, 24 …","7"],
+    [28,"Ein Kristallfeld ist 5 m lang und 3 m breit. Wie viele Platten von 1 m mal 1 m passen darauf?",["8","15","16"],2,"5 Platten je Reihe, 3 Reihen: 5 × 3 = 15.","Wie viele Platten passen in eine Reihe? Wie viele Reihen?","15"],
+    [28,"Ein Kristall wächst jeden Tag um 3 mm. Heute ist er 20 mm lang. Wie lang ist er in 4 Tagen?",["32 mm","24 mm","27 mm"],1,"4 × 3 mm = 12 mm. 20 + 12 = 32 mm.","Wie viel wächst er in 4 Tagen zusammen?","32 mm"],
+    [29,"Der Gnom findet im Wald einen Pilz, den er nicht kennt. Was soll er tun?",["Probieren","Stehen lassen","Roh essen"],2,"Viele Pilze sind giftig. Unbekannte Pilze nie essen, auch nicht probieren.","Wäre ein falscher Versuch gefährlich?","Stehen lassen"],
+    [29,"Welches Tier lebt im Waldboden und frisst abgefallene Blätter?",["Regenwurm","Adler","Hai"],1,"Regenwürmer zersetzen Laub und lockern den Boden.","Welches Tier findest du beim Graben in feuchter Erde?","Regenwurm"],
+    [10,"Ein Eimer fasst 5 Liter. Günther füllt ihn mit einer 500-ml-Kanne. Wie oft muss er die Kanne ausgießen?",["5","10","50"],2,"5 Liter = 5000 ml. 5000 : 500 = 10.","Wie viele 500-ml-Kannen ergeben einen Liter?","10"],
+    [13,"Die Nachtwache beginnt um 21:30 Uhr und dauert 2 Stunden und 45 Minuten. Wann endet sie?",["23:75 Uhr","0:15 Uhr","23:15 Uhr"],2,"21:30 + 2 Stunden = 23:30. Noch 30 Minuten bis 0:00, dann 15: 0:15 Uhr.","Rechne zuerst die vollen Stunden.","0:15 Uhr"],
+    [20,"Muster: Dreieck, Kreis, Kreis, Dreieck, Kreis, Kreis, … Was kommt als Nächstes?",["Kreis","Dreieck","Quadrat"],2,"Das Muster wiederholt sich: Dreieck, Kreis, Kreis.","Suche den Teil, der sich wiederholt.","Dreieck"],
+    [20,"Vier Figuren stehen an: Vorn die Gans, dahinter der Fuchs, ganz hinten die Eule. Wo steht der Gnom?",["Ganz vorne","An dritter Stelle","Ganz hinten"],2,"Gans, Fuchs, Gnom, Eule: Der Gnom steht an dritter Stelle.","Zeichne vier Plätze und trage ein, was sicher ist.","An dritter Stelle"],
+    [30,"Warum soll man beim Zähneputzen den Wasserhahn zudrehen?",["Wasser sparen","Hahn kühlen","Zahnpasta sparen"],1,"Sauberes Trinkwasser ist wertvoll. Laufen lassen verschwendet es.","Wohin fließt das Wasser sonst die ganze Zeit?","Wasser sparen"],
 ]
 
 def expand(tasks, pools, ai_variants, site_tasks, question, wrap):
@@ -88,6 +125,6 @@ def expand(tasks, pools, ai_variants, site_tasks, question, wrap):
         tasks.append(question(wrap(prompt), options, correct, wrap(feedback), hint))
         pools[site-1].append(len(tasks))
         ai_variants[len(tasks)] = candidate
-    assert len(seen) == 60
+    assert len(seen) == len(RIDDLES) == 95
     assert all(len(pools[i]) >= 3 for i in range(30))
     assert all(len(set(pool)) == len(pool) for pool in pools)
