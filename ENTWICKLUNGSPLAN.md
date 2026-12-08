@@ -2,6 +2,22 @@
 
 Die [Spielbeschreibung](README.md) beschreibt den implementierten Spielkern; [SPIELSTAND.md](SPIELSTAND.md) dokumentiert Technik und Prüfevidenz. Dieser Plan beschreibt Ziele und noch offene Arbeit. Er ersetzt widersprüchliche historische Einzelentscheidungen; alte Fassungen sind im Git-Verlauf erhalten.
 
+## Kampfmechanik 3.0: ortsgebundene Duelle (Issue #42, 8. Dezember 2026)
+
+Aktuelle Richtung für Begegnungen: kurze, offene, fachlich unterschiedliche Kämpfe je Stättengruppe statt einer Runenarena überall. Reihenfolge verbindlich: **erst Muffinbank vollständig, dann Gansenpost (Transport), dann Runenwerk (Veränderung)**. Weltweite Zuordnung, Sprach-/Naturvarianten und Burgen bleiben Hypothesen aus Issue #42.
+
+**P0/P1 Muffinbank – umgesetzt (nativ, nicht kindererprobt):** Regeln und Antibald-Bank in `muffinduell.py`, native Regie in `build.py` (Gruppe `08d Muffin-Duell`), Prüfungen `test_muffinduell.py` und VM-Szenarien `muffin-duel`/`muffin-duel-solo`. Startlage je Duell zufällig aus (7,6,1) und (6,3,1), Korbreihenfolge fest.
+
+Unabhängig nachgerechnet (eigener Solver, Ergebnisse der Vorabanalyse bestätigt): (6,3,4) Remis bei perfektem Spiel, 332 Zustände; (2,5,7) +1 für den Beginnenden, genau 2 von 12 Eröffnungen gewinnen (6 in Korb 1, 3 in Korb 3), 222 Zustände, Mensch als Verteidiger gegen Schwer chancenlos. Best-Response-Obergrenzen gegen Antibald (Leicht/Normal/Schwer): (7,6,1) Angriff 1/1/1, Verteidigung 3/4·3/4·2/3; (6,3,1) Angriff 9/10·3/4·1/3, Verteidigung 1/1/1.
+
+Kritische Grenzen dieser Zahlen:
+- Jede Startlage hat bei perfektem Spiel einen festen Sieger: (7,6,1) gewinnt der Angreifer, (6,3,1) der Verteidiger. Gewinnbar sind die jeweils anderen Rollen nur, weil Antibald begrenzt vorausschaut und unter gleichwertigen Zügen zufällig wählt. Ein Kind, das die Lage durchschaut, gewinnt die gute Rolle immer.
+- Grobe Gierprobe (Mensch spielt wie Leicht gegen Schwer): (7,6,1) Angriff 1/4, Verteidigung 7/27; (6,3,1) Angriff 0, Verteidigung 1/10. Unüberlegtes Sofort-Sichern reicht also nicht; das spricht für echten Denkanteil, ist aber keine Kinderbeobachtung.
+- Höchstens sechs Züge; Dauer, Verständlichkeit für Klasse 4 und erlebte Fairness sind ungeprüft.
+- Korbreihenfolge wird noch nicht variiert (die Bank würde von 637 auf 2.119 Zustände wachsen). Kampfart ist vor der Begegnung nur am Ortsnamen erkennbar.
+
+Nächste Schritte: echte Touch-/Editorabnahme der neuen Bühne, Kampagnenproben, Kindererprobung; danach P2 Gansenpost.
+
 ## Aktuelle Entwicklungsrichtung – kritische Neubewertung vom 7. Dezember 2026
 
 **Ziel:** ein eigenständig interessantes Strategiespiel und eine programmierbare Welt, nicht möglichst viele Mechaniken. Kinder sollen ein Problem entdecken, Verhalten vorhersagen, eine eigene Regel/Route schreiben, die konkrete Wirkung beobachten, verbessern und wiederverwenden. Technische Funktionsfähigkeit ist notwendige, aber nicht hinreichende Produktqualität.
