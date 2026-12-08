@@ -128,6 +128,58 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       throw Error('missing visible target '+name);
     };
     if(process.argv.includes('--strategie')){
+      if(process.argv.includes('--muffinduell')){
+        await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
+        // Map fixture only. All duel choices are real stage touchscreen taps.
+        await page.evaluate(()=>{
+          const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+          v.Ort.value=[1,3];v.Besitz.value=[1,2,...Array(28).fill(0)];
+        });
+        await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
+        await tapSite(3);await until(v=>v.Phase==='MuffinDuell'&&Number(v.MuffinDuellAngebot)===2);
+        const portion=async slot=>{
+          for(let i=0;i<100;i++){
+            const pos=await page.evaluate(slot=>{
+              const t=window.__geistreicheVM.runtime.targets.find(t=>t.getName()==='Muffinportionen'&&Number(Object.values(t.variables).find(v=>v.name==='Portionsnr')?.value)===slot);
+              return t?.visible?[240+t.x,180-t.y]:null;
+            },slot);
+            if(pos){await tap(...pos);return}
+            await sleep(100);
+          }
+          throw Error('Missing visible portion '+slot);
+        };
+        const before=await state();
+        assert.equal(before.MuffinDuellPortionen.filter(x=>Number(x)>0).length,2);
+        await geometry('Muffinduell Angebot');await snap('M01-angebot');
+        await target('Korb 1');await until(v=>v.MuffinDuellMeldung==='Wähle zuerst eine Portion.');
+        const reserve=before.MuffinDuellPortionen.findIndex(x=>Number(x)<0);
+        if(reserve>=0){await portion(reserve+1);assert.equal(Number((await state()).MuffinDuellWahl),0)}
+        assert.deepEqual((await state()).MuffinDuellRest,before.MuffinDuellRest);
+        while(true){
+          const v=await state();if(Number(v.MuffinDuellEnde)===1)break;
+          const rest=v.MuffinDuellRest.map(Number),slots=v.MuffinDuellPortionen.map(Number);
+          const legal=[];for(let i=0;i<3;i++)for(let j=0;j<6;j++)if(slots[j]>0&&slots[j]<=rest[i])legal.push([i,j]);
+          assert(legal.length);
+          const [i,j]=legal.find(([i,j])=>rest[i]===slots[j])||legal[0];
+          const n=Number(v.MuffinDuellZuege),side=Number(v.MuffinDuellAmZug);
+          await portion(j+1);await until(v=>Number(v.MuffinDuellWahl)===j+1);
+          await target('Korb '+(i+1));const after=await until(v=>Number(v.MuffinDuellZuege)===n+1);
+          assert.equal(Number(after.MuffinDuellRest[i]),rest[i]-slots[j]);
+          assert.equal(Number(after.MuffinDuellAmZug),3-side);
+          assert.equal(Number(after.MuffinDuellPortionen[j]),0);
+          const a=after.MuffinDuellPortionen.map(Number);
+          assert(a.filter(x=>x>0).length<=2&&a.every(x=>Math.abs(x)<=Math.max(...after.MuffinDuellRest.map(Number))));
+          assert(n<6);
+          await geometry('Muffinduell Zug '+(n+1));
+          if(n===0)await snap('M02-nachschub');
+        }
+        await snap('M03-ergebnis');const result=await state();
+        assert.equal(Number(result.DuellSieger),Number(result.DuellBlauPunkte)>Number(result.DuellRotPunkte)?1:2);
+        await target('Muffinduell weiter');await until(v=>v.Phase!=='MuffinDuell');
+        assert.equal(Number((await state()).Besitz[2]),0);
+        assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));
+        console.log('PASS actual touch: public offer, nonclickable reserve, native refill, bounded turns, end and continuation');return;
+      }
       if(process.argv.includes('--goose-repair')){
         await target('Einzelspieler');await until(v=>v.Phase==='Gegnerwahl');await target('Gegner leicht');await until(v=>v.Phase==='Karte');
         // Fixture establishes only the already-entgeisterte map position.
