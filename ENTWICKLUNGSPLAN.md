@@ -18,6 +18,27 @@ Die bisherige integrierte Fassung (main 57f61e5d, SB3 171c643d…) ist der Vergl
 6. **Architektur:** einmalige zentrale Zustandsautorität, native Scratch-Mechanismen. Mehrere verständlich benannte technische Routinen sind erlaubt; keine weitere Engine. Wiederholungen und überdimensionierte Arbeitsbereiche nur bei nachweislichem Nutzen reduzieren. Keine unnötigen Sprite-/Asset-Zahlenziele. Persönliche SB3-Dateien bleiben vom verwalteten Vorlage-Artefakt getrennt; keine automatische Migration selbst geschriebener Programme ohne belegte Notwendigkeit und sichere Erhaltung.
 7. **Abnahme und Produktbeobachtung:** technische Tests prüfen Funktion/Regression, reale GUI-Prüfung prüft tatsächliche Navigation und Bearbeitung. Für Kinder separat beobachten: Zeit bis zur richtigen Figur, Verständnis des Lernziels, freiwillige Wiederholung/Variation, benötigte Hilfen, tatsächlicher Transfer, erlebte Fairness und Freude. Keine behauptete Kindererprobung aufgrund automatischer Browserläufe. Vor weiteren großen Erweiterungen diese Beobachtungen bevorzugen. Ton/Leselernen bleiben unabhängige fachliche Optionen.
 
+### Bann-Duell: kritische Analyse und Überarbeitung (8. Dezember 2026)
+
+Befund am bisherigen Stand (vollständige Enumeration aller 3125 × 3125 Fünf-Befehls-Paare, unabhängiger Referenzsimulator `duellarenen.py`, gegen die bisherigen nativen Zahlen abgeglichen: 5/8 bzw. 7/8 gegen Normal, Stabzeuge 2:0):
+
+- **Eine einzige feste Arena** und eine **feste Acht-Routen-Bank**: auf Leicht schlugen 17 Pläne jede Antibald-Route, auf Normal genügte ein Plan für 5/8. Nach wenigen Duellen ersetzt Auswendiglernen das Denken.
+- Der Angreifer gewinnt im Gleichgewicht nur ca. 32–35 %; 68 % aller Planpaare enden unentschieden (= Verteidiger). Das ist **strukturell**: Ein Runenrennen mit „Gleichstand Verteidiger“ ist ein Verteidigerspiel. Geprüfte Alternativen wurden verworfen: abwechselnde Züge mit voller Information (klassisch gewinnt der zuerst ziehende Angreifer immer; in allen symmetrischen Aufstellungen entscheidet ein einziger richtiger Eröffnungszug), schrittweise simultane Züge mit Sicht (Verteidiger hält immer, Wert 0), Angreifer-Initiative bei Feldkonflikten (Angreifer gewinnt ~98 %). Nur die verdeckte Planung gibt dem Angreifer eine echte Chance. Alle punktsymmetrischen Runenlagen außerhalb der Mittelspalte ergeben Angriffswerte nahe 0.
+- Bedienung: zwei gleich aussehende „←“-Tasten (Richtung und Löschen); nach dem Duell blieb der gegnerische Plan unsichtbar, also kein Lernen aus dem Ergebnis; Duellcode nur mit Zahlencodes.
+
+Umgesetzt (SPIELSTAND.md):
+1. **Ortsgebundene öffentliche Arenen:** sechs punktsymmetrische Fluchvarianten mit Runen in der Mittelspalte, jede Stätte hat ihre feste Arena (Burgen und Startfronten klassisch). Angriffswert jeder Arena 0,32–0,35; Unentschiedenanteil 63–68 %.
+2. **Antibald aus Gleichgewichtsbanken** je Arena, Rolle und Stufe (`tools/duell_analyse.py`, Multiplicative-Weights, ganzzahlig quantisiert): Schwer erlaubt dem besten menschlichen Einzelplan höchstens 35–42 % der Angriffe bzw. 69–71 % der Verteidigungen; Normal 47–55 % bzw. 73–79 %; Leicht bleibt mit kürzesten Runenwegen vollständig erlernbar. Weiterhin keine Einsicht in menschliche Pläne.
+3. **Nachbesprechung:** beide festgelegten Pläne erscheinen während der Auflösung und im Ergebnis nebeneinander.
+4. **Bedienung/Lesbarkeit:** Löschen als ⌫; Duellprogramm versteht hoch/rechts/runter/links/warten (Zahlen bleiben gültig).
+
+Ehrliche Grenzen und nächste Schritte:
+- **Schild und Stab erhöhen gegen die neuen Gleichgewichtsbanken die beste erreichbare Siegquote nicht** (je Arena gleich mit/ohne Zauber, nativ geprüft). Sie gewinnen nur situativ (Zeuge: klassische Arena, Route 6). Antibald nutzt den Schild dagegen wirksam zur Umgehung nach Kollisionen. Zauberregeln vor weiteren Ausrüstungsideen neu bewerten (z. B. Stab mit Reichweite statt nur Nachbarfeld), ohne Pflichtschlüssel.
+- Spiegelarena/Torarena sind Spiegelbilder von Klassisch/Eckenfluch: strukturell vier verschiedene Arenen, sechs Bilder.
+- Die Arena einer Stätte ist erst beim Duell sichtbar. Eine kleine öffentliche Arenamarkierung auf der Karte wäre reine Tatsachenanzeige und würde die Wahl des Kampforts zur echten Strategie machen.
+- Pädagogisch nächster Schritt für 11 Duell: reaktive Regeln (Wenn-dann auf öffentliche Lage) statt nur Sequenzen – erst nach Kinderbeobachtung.
+- Keine Kindererprobung; Gleichgewichtswerte sind Schranken gegen die Bank, keine Kinder-Erfolgsquoten.
+
 ### Unmittelbar wirksame Programmierung: Gansenpost
 
 Statt einer neuen Botenengine die vorhandene Gansenpost als direkt spielwirksames Programmierproblem stärken: persönliche Programme, verständliche Richtungsparameter, echte Hindernisänderung bei Antibalds erster Reparatur, gemeinsame native Ausführungsbegrenzung. Die Kinder passen eine zuvor korrekte Route an eine veränderte Welt an. Manuelle Alternative bleibt. Noch keine frei programmierbare Kartenreise; die Zwei-Kanten-Bewegung hängt allein vom Besitz ab. Vor weiteren Botenmechaniken zunächst den Lernnutzen dieses vollständigen Zyklus beobachten.

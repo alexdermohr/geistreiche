@@ -20,29 +20,53 @@ const VM=VMmod.default||VMmod,Storage=StorageMod.ScratchStorage||StorageMod.defa
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ordinaryPlans=()=>Array.from({length:5**5},(_,i)=>Array.from({length:5},(_,j)=>1+Math.floor(i/5**j)%5));
 const magicPlans=(all,offset)=>[...all,...all.flatMap(a=>a.flatMap((d,i)=>d<5?[[...a.slice(0,i),d+offset,...a.slice(i+1)]]:[]))];
-const arenaMove=(p,d,shield=false)=>{const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0],[0,0]][d-1],x=(p-1)%5+dx,y=Math.floor((p-1)/5)+dy,q=5*y+x+1;return x>=0&&x<5&&y>=0&&y<3&&(shield||![2,14].includes(q))?q:p};
+// Curses of the current public arena; synchronised from the native list before each oracle use.
+let arenaCurses=[2,14];
+const syncArena=get=>{arenaCurses=get('DuellFluchFeld').map(Number).filter(Boolean)};
+const arenaMove=(p,d,shield=false)=>{const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0],[0,0]][d-1],x=(p-1)%5+dx,y=Math.floor((p-1)/5)+dy,q=5*y+x+1;return x>=0&&x<5&&y>=0&&y<3&&(shield||!arenaCurses.includes(q))?q:p};
 const bowPairs=[1,2,3,4].flatMap(a=>[1,2,3,4].filter(b=>Math.abs(a-b)!==2).map(b=>[a,b]));
 const bowCode=(a,b)=>14+4*(a-1)+b-1;
 const bowPlans=all=>all.flatMap(a=>a.flatMap((d,i)=>i>0&&d===5&&a[i-1]===5?bowPairs.map(([f,g])=>a.map((v,j)=>j===i?bowCode(f,g):v)):[]));
 const arenaMovePlan=(p,d,previous)=>{if(d>=14){const a=1+Math.floor((d-14)/4),b=1+(d-14)%4;if(previous!==5||!bowPairs.some(([f,g])=>a===f&&b===g))return [p,0];const m=arenaMove(p,a),z=arenaMove(m,b);return [p,m!==p&&z!==m?z:0]}const staff=d>9,u=arenaMove(p,d>5?d-(staff?9:5):d,d>5&&!staff);return staff?[p,u]:[u,0]};
 const arenaScore=(a,b)=>{let x=6,y=10,s=0,t=0;const runes=new Set([3,8,13]);for(let i=0;i<5;i++){const [u,z]=arenaMovePlan(x,a[i],a[i-1]),[v,w]=arenaMovePlan(y,b[i],b[i-1]);if(u!==v&&!(u===y&&v===x)){x=u;y=v}if(runes.delete(x))s++;if(runes.delete(y))t++;if(z!==w){if(runes.delete(z))s++;if(runes.delete(w))t++}}return s-t};
-// Synthetic analytical opponent of the bot. This uses the documented route
-// distribution, never the already locked hidden DuellPlanRot.
+// Antibald's public route distribution for the current arena, role and level
+// (native lists DuellBank*), never the already locked hidden DuellPlanRot.
+function publicBotRoutes(get){
+  const arena=Number(get('DuellArena')),role=Number(get('DuellAngreifer')),level=Number(get('GegnerStufe'));
+  const key=(arena-1)*5+(level===1?1:level===2?1+role:3+role);
+  const bank=get('DuellBank').map(Number),start=Number(get('DuellBankStart')[key-1]),n=Number(get('DuellBankAnzahl')[key-1]);
+  const routes=Array.from({length:n},(_,i)=>({plan:bank.slice(start-1+5*i,start+4+5*i),weight:1/n}));
+  const gear=Number(get('Ausgeruestet')[1]);
+  const usable=level===3&&(gear===2||gear===3)&&Number(get(gear===2?'Schutzmagie':'Runenmagie')[1])===1;
+  if(usable){
+    const at=Number(get('DuellZauberStart')[(arena-1)*4+(role-1)*2+gear-2]);
+    for(const r of routes)r.weight*=3/4;
+    routes.push({plan:bank.slice(at-1,at+4),weight:1/4});
+  }
+  return routes;
+}
+// Synthetic analytical opponent of the bot (strategy probe only).
 function publicDuelPlan(get){
-  const role=Number(get('DuellAngreifer')),gear=Number(get('Ausgeruestet')[1]);
-  const bank=get('DuellBotPläne').map(Number),magic=get('DuellMagiePläne').map(Number);
-  const routes=(role===1?[0,4,5]:[0,6,7]).map(i=>bank.slice(i*5,i*5+5));
-  const usable=(gear===2||gear===3)&&Number(get(gear===2?'Schutzmagie':'Runenmagie')[1])===1;
-  if(usable){const i=(gear-2)*2+role-1;routes.push(magic.slice(i*5,i*5+5))}
+  syncArena(get);
+  const role=Number(get('DuellAngreifer')),routes=publicBotRoutes(get);
   const all=ordinaryPlans(),ownGear=Number(get('Ausgeruestet')[0]);
   const ownMagic=(ownGear===2||ownGear===3)&&Number(get(ownGear===2?'Schutzmagie':'Runenmagie')[0])===1;
   let best=null,value=-Infinity;
   for(const plan of ownMagic?magicPlans(all,ownGear===2?5:9):all){
-    const scores=routes.map(r=>arenaScore(plan,r));
-    const v=100*scores.filter(x=>x>=(role===1?1:0)).length+scores.reduce((a,b)=>a+b,0)-(plan.some(d=>d>5)?0.1:0);
+    const scores=routes.map(r=>[arenaScore(plan,r.plan),r.weight]);
+    const v=100*scores.filter(([x])=>x>=(role===1?1:0)).reduce((a,[,w])=>a+w,0)+scores.reduce((a,[x,w])=>a+x*w,0)-(plan.some(d=>d>5)?0.01:0);
     if(v>value){best=plan;value=v}
   }
   return best;
+}
+// Functional tests only: steer deterministically against the actual locked
+// bot plan. Never used by the strategy probe or by anything in the game.
+function beatPlan(get){
+  syncArena(get);
+  const role=Number(get('DuellAngreifer')),bot=get('DuellPlanRot').map(Number);
+  const plan=ordinaryPlans().find(a=>arenaScore(a,bot)>=(role===1?1:0));
+  assert(plan,'An ordinary answer to the locked bot route exists');
+  return plan;
 }
 // Development-only policies. Compare the public threat distance with the
 // actual return route, including the native two-owned-edge travel rule.
@@ -242,7 +266,7 @@ async function game(hotseat,school=false){
     }else if(get('Phase')==='GeistDuell')await click('Geist Antwort '+Number(get('GeistRichtig')));
     await phase('Feedback');
   };
-  const begin=async(n)=>{await click(dest(n));await wait(()=>['Brief','DuellPlan'].includes(get('Phase')));if(get('Phase')==='DuellPlan'){assert(!hotseat);await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);await click('Duell weiter')}else await click('Herausforderung beginnen')};
+  const begin=async(n)=>{await click(dest(n));await wait(()=>['Brief','DuellPlan'].includes(get('Phase')));if(get('Phase')==='DuellPlan'){assert(!hotseat);await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);await click('Duell weiter')}else await click('Herausforderung beginnen')};
   const refresh=async()=>{await click('Geistschmiede');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte')};
   const actorRound=async(round)=>{await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===round);assertMap()};
   const siteCostume=n=>rt.targets.find(t=>t.getName()===dest(n)).getCostumes()[rt.targets.find(t=>t.getName()===dest(n)).currentCostume].name;
@@ -263,7 +287,9 @@ async function game(hotseat,school=false){
   const hotseatAttackerWins=async()=>{
     assert(hotseat);assert.equal(get('Phase'),'DuellPlan');
     const side=Number(get('DuellAngreifer'));
-    await planDuel(side===1?[3,2,2,1,1]:[1,4,4,3,3]);
+    // The attacker's route must fit this site's public arena; the defender waits.
+    syncArena(get);const wait5=[5,5,5,5,5];
+    await planDuel(side===1?ordinaryPlans().find(a=>arenaScore(a,wait5)>0):ordinaryPlans().find(r=>arenaScore(wait5,r)<0));
     await phase('DuellUebergabe');await click('Duell Übergabe');await phase('DuellPlan');
     await planDuel([5]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),side);
     await click('Duell weiter');
@@ -277,7 +303,7 @@ async function game(hotseat,school=false){
       await wait(()=>predicate()||get('Phase')==='DuellPlan',25000);
       if(predicate())return;
       assert(!hotseat&&Number(get('DuellPlaner'))===1);
-      await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');recordProbeDuel();await click('Duell weiter');
+      await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');recordProbeDuel();await click('Duell weiter');
     }
   };
   if(school==='public-gear'){
@@ -313,64 +339,52 @@ async function game(hotseat,school=false){
     console.log('PASS mirrored hotseat public equipment');return;
   }
   if(school==='duel-balance'){
-    // Independent exhaustive test oracle over native arena plan data.
-    const all=ordinaryPlans();
-    const flat=get('DuellBotPläne').map(Number),bank=Array.from({length:flat.length/5},(_,i)=>flat.slice(i*5,i*5+5));
-    assert.equal(bank.length,8);
-    const score=arenaScore;
-    const max=(plans,indices,attacker)=>Math.max(...plans.map(a=>indices.filter(i=>score(a,bank[i])>=(attacker===1?1:0)).length));
-    for(const offset of [0,5,9]){
-      const plans=offset?magicPlans(all,offset):all;
-      assert.equal(plans.length,offset?15625:3125);
-      assert.equal(max(plans,[0,1,2,3,4,5,6,7],1),offset===9?6:5);assert.equal(max(plans,[0,1,2,3,4,5,6,7],2),7);
-      assert.equal(max(plans,[0,4,5],1),offset===9?2:1);assert.equal(max(plans,[0,6,7],2),2);
-      const magic=get('DuellMagiePläne').map(Number);
-      assert.equal(magic.length,20);
-      for(const [role,normal] of [[1,[0,4,5]],[2,[0,6,7]]])for(const kind of [0,1]){
-        const index=kind*2+role-1,extra=magic.slice(index*5,index*5+5);
-        assert.equal(extra.filter(d=>d>5).length,1);
-        assert.equal(score([5,5,5,5,5],extra)<0,true,'Spell route collects a rune unopposed');
-        const routes=[...normal.map(i=>bank[i]),extra];
-        assert.equal(Math.max(...plans.map(a=>routes.filter(r=>score(a,r)>=(role===1?1:0)).length)),role===1?(offset===9?3:2):3);
+    // Independent exhaustive test oracle over the native public arena and bank lists.
+    const all=ordinaryPlans(),bank=get('DuellBank').map(Number),starts=get('DuellBankStart').map(Number),counts=get('DuellBankAnzahl').map(Number);
+    const curses=get('DuellArenaFlüche').map(Number),siteArena=get('DuellOrtArena').map(Number),spells=get('DuellZauberStart').map(Number);
+    const arenas=counts.length/5;assert.equal(arenas,6);assert.equal(siteArena.length,30);
+    assert.deepEqual([1,2,3,5].map(n=>siteArena[n-1]),[1,1,1,1],'Castles and starting fronts use the classic arena');
+    for(let a=1;a<=arenas;a++)assert(siteArena.filter(x=>x===a).length>=3,'Every arena appears on the map');
+    const routes=key=>Array.from({length:counts[key-1]},(_,i)=>bank.slice(starts[key-1]-1+5*i,starts[key-1]+4+5*i));
+    const cover=(plans,rs,role)=>Math.max(...plans.map(p=>rs.filter(r=>arenaScore(p,r)>=(role===1?1:0)).length))/rs.length;
+    const report=[];
+    for(let a=1;a<=arenas;a++){
+      arenaCurses=curses.slice((a-1)*4,a*4).filter(Boolean);
+      assert(arenaCurses.every(c=>arenaCurses.includes(16-c))&&!arenaCurses.some(c=>[3,6,8,10,13].includes(c)),'Point-symmetric public arena');
+      const k=(a-1)*5,easy=routes(k+1),nd=routes(k+2),na=routes(k+3),hd=routes(k+4),ha=routes(k+5);
+      for(const r of [...easy,...nd,...na,...hd,...ha])assert(r.length===5&&r.every(d=>d>=1&&d<=5));
+      const v={easyA:cover(all,easy,1),easyD:cover(all,easy,2),normalA:cover(all,nd,1),normalD:cover(all,na,2),hardA:cover(all,hd,1),hardD:cover(all,ha,2)};
+      // Leicht is learnable; Normal and Schwer have no universal route.
+      assert.equal(v.easyA,1);assert.equal(v.easyD,1);
+      assert(v.normalA<=0.56&&v.normalD<=0.8,'Normal: '+JSON.stringify(v));
+      assert(v.hardA<=0.45&&v.hardD<=0.75,'Schwer: '+JSON.stringify(v));
+      assert(v.hardA<=v.normalA&&v.hardD<=v.normalD);
+      // Learned magic never makes a human route worse and is optional.
+      const staffA=cover(magicPlans(all,9),hd,1),shieldA=cover(magicPlans(all,5),hd,1);
+      assert(staffA>=v.hardA&&shieldA>=v.hardA&&staffA<1&&shieldA<1);
+      for(const [i,kind] of [[0,2],[1,3],[2,2],[3,3]]){
+        const at=spells[(a-1)*4+i],extra=bank.slice(at-1,at+4);
+        assert.equal(extra.filter(d=>d>5).length,1);assert(extra.every(d=>d<=5||(kind===2?d<=9:d>=10&&d<=13)));
+        assert(arenaScore([5,5,5,5,5],extra)<0,'Spell route collects a rune unopposed');
       }
+      report.push(a+': '+[v.hardA,v.hardD,v.normalA,v.normalD,staffA,shieldA].map(x=>x.toFixed(2)).join('/'));
     }
-    const bows=bowPlans(all);assert.equal(bows.length,6000);
-    assert.equal(max(bows,[0,1,2,3,4,5,6,7],1),5);assert.equal(max(bows,[0,1,2,3,4,5,6,7],2),7);
-    assert.equal(max(bows,[0,4,5],1),1);assert.equal(max(bows,[0,6,7],2),2);
-    const extra=get('DuellMagiePläne').map(Number);
-    for(const [role,normal] of [[1,[0,4,5]],[2,[0,6,7]]])for(const kind of [0,1]){
-      const index=kind*2+role-1,routes=[...normal.map(i=>bank[i]),extra.slice(index*5,index*5+5)];
-      assert.equal(Math.max(...bows.map(a=>routes.filter(r=>score(a,r)>=(role===1?1:0)).length)),role===1?2:3);
-    }
-    const example=[2,5,bowCode(2,1),3,2],opponent=bank[5];
-    assert.equal(score(example,opponent),1);
-    assert(!magicPlans(all,9).some(a=>a[0]===2&&a[3]===3&&a[4]===2&&score(a,opponent)>0));
-    console.log('PASS 6000 charged bow routes, no increased worst-case coverage, situational alternative');
-    // Verify the live native selection for each of the hard-role choices.
+    console.log('Arena coverage hardA/hardD/normalA/normalD/staffA/shieldA: '+report.join('; '));
+    // Verify the live native selection for hard defence at the classic site 5.
     const rnd=rt._primitives.operator_random;let pick=1;
-    rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&[3,4].includes(Number(a.TO))&&Number(get('DuellAktiv'))===1?pick:rnd(a,u);
+    rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&Number(a.TO)===counts[3]&&Number(get('DuellAktiv'))===1?pick:rnd(a,u);
     vars.GegnerStufe.value=3;
-    for(let i=1;i<=3;i++){
-      pick=i;vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
-      // Select ordinary bank entries 1–3 even when red learns free magic on its own turn.
-      vars.Ausgeruestet.value[1]=0;
-      vars.GegnerLetztesZiel.value=0;await refresh();
-      await click(dest(5));await phase('DuellPlan');assert.deepEqual(get('DuellPlanRot').map(Number),bank[[0,4,5][i-1]]);
-      const before=Number(get('Zug'));await planDuel(i===2?[2,2,1,3,2]:[5]);await phase('DuellErgebnis');
-      if(i===2){
-        assert.deepEqual(get('DuellPlanRot').map(Number),[4,4,3,4,4]);
-        assert.equal(Number(get('DuellBlauPunkte')),1);assert.equal(Number(get('DuellRotPunkte')),1);
-        assert.equal(Number(get('DuellSieger')),2,'Ordinary route ties, defender holds');
-      }
-      await click('Duell weiter');
-      await wait(()=>get('Phase')==='DuellPlan'&&Number(get('Spieler'))===2||get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Zug'))>before,25000);
-      if(get('Phase')==='DuellPlan'){
-        assert.equal(Number(get('DuellAngreifer')),2);assert.deepEqual(get('DuellPlanRot').map(Number),bank[[0,6,7][i-1]]);
-        await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');await click('Duell weiter');
-      }
-      await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1,25000);
+    pick=counts[3];vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
+    vars.Ausgeruestet.value[1]=0;vars.GegnerLetztesZiel.value=0;await refresh();
+    await click(dest(5));await phase('DuellPlan');assert.equal(Number(get('DuellArena')),1);
+    assert.deepEqual(get('DuellPlanRot').map(Number),routes(4)[pick-1]);
+    await planDuel(beatPlan(get));await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);
+    // Both locked plans are public in the result review.
+    for(const [color,plan] of [['Blau','DuellPlanBlau'],['Rot','DuellPlanRot']])for(let i=1;i<=5;i++){
+      const t=rt.targets.find(x=>x.getName()==='Duellrückblick '+color+' '+i);
+      assert(t.visible);assert.equal(t.getCostumes()[t.currentCostume].name,'V'+String(get(plan)[i-1]??''));
     }
-    console.log('PASS exhaustive arena: 3125 ordinary routes, 15625 each with shield/staff, normal and equipped hard worst-case bounds, native hard role-specific bot selection');return;
+    console.log('PASS public arenas: six point-symmetric layouts, exhaustive 3125-route coverage per level and role, no universal route on normal/hard, optional magic, native hard bank selection');return;
   }
     const editNumber=(name,opcode,input,oldValue,newValue)=>{
       const t=rt.targets.find(x=>x.getName()===name);assert(t);const blocks=t.blocks._blocks;
@@ -400,7 +414,8 @@ async function game(hotseat,school=false){
     await open();await run();await phase('DuellPlan');assert.deepEqual(get('DuellPlanBlau').map(Number),[5,5]);
     assert.equal(get('DuellEntwurf').length,0);assert.equal(get('DuellPlanRot').length,0);
     setRepeat(6);await open();await run();await failure('Bitte 1 bis 5 Befehle.',[5,5]);
-    setRepeat(3);setCommand('Schritt %s',2);await run();await phase('DuellPlan');assert.deepEqual(get('DuellPlanBlau').map(Number),[2,2,2]);
+    setRepeat(3);setCommand('Schritt %s','rechts');await run();await phase('DuellPlan');assert.deepEqual(get('DuellPlanBlau').map(Number),[2,2,2]);
+    setCommand('Schritt %s','seitwärts');await open();await run();await failure('Unbekannter Befehl.',[2,2,2]);await click('Duell Code zurück');await phase('DuellPlan');
     setRepeat(1);setCommand('Stab %s',2);await open();await run();await failure('Nur ein verfügbarer Zauber.',[2,2,2]);
     setRepeat(2);setCommand('Schild %s',2);await run();await failure('Nur ein verfügbarer Zauber.',[2,2,2]);
     setRepeat(1);setCommand('Schild %s',0);await run();await failure('Unbekannter Befehl.',[2,2,2]);
@@ -453,7 +468,7 @@ async function game(hotseat,school=false){
     // Same native encounter and opponent route as the ordinary tie in duel-balance.
     // Actually edit/verify the learner's own Scratch loop.
     const rnd=rt._primitives.operator_random;
-    rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&Number(a.TO)===3&&Number(get('DuellAktiv'))===1?2:rnd(a,u);
+    rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&Number(a.TO)===Number(get('DuellBankAnzahl')[3])&&Number(get('DuellAktiv'))===1?6:rnd(a,u);
     vars.GegnerStufe.value=3;vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
     await refresh();
     await click('08 Held Blau');await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
@@ -468,15 +483,18 @@ async function game(hotseat,school=false){
     await click('Zauber zurück');await phase('Ausruestung');
     await click('Ausrüstung zurück');await phase('Heldenwerkstatt');await click('Heldenwerkstatt zurück');await phase('Karte');
     await click(dest(5));await phase('DuellPlan');
-    assert.deepEqual(get('DuellPlanRot').map(Number),[4,4,3,4,4]);
-    await planDuel([2,2,11,3,2]);await phase('DuellErgebnis');
-    assert.equal(Number(get('DuellBlauPunkte')),2);assert.equal(Number(get('DuellRotPunkte')),0);
+    // Sixth public hard-defence route in the classic arena. The ordinary
+    // plan [1,2,2,1,3] does not win against it; one staff cast does.
+    assert.deepEqual(get('DuellPlanRot').map(Number),[1,4,4,3,3]);
+    syncArena(get);assert(arenaScore([1,2,2,1,3],[1,4,4,3,3])<1);
+    await planDuel([10,2,2,1,3]);await phase('DuellErgebnis');
+    assert.equal(Number(get('DuellBlauPunkte')),2);assert.equal(Number(get('DuellRotPunkte')),1);
     assert.equal(Number(get('DuellSieger')),1);
     assert.deepEqual(get('DuellMagieGenutzt').map(Number),[1,0]);
     assert.equal(Number(get('Besitz')[4]),2,'The duel does not capture the site');
     await click('Duell weiter');await solveScene();await solveSpirit();
     assert.equal(Number(get('Besitz')[4]),1);
-    console.log('PASS native staff benefit: actual loop edit enables remote rune, ordinary tie becomes victory, capture still needs learning');return;
+    console.log('PASS native staff benefit: actual loop edit enables remote rune, ordinary plan does not win but the staff cast does, capture still needs learning');return;
   }
   if(school==='magic'){
     const active=()=>Number(get('Spieler'));
@@ -553,7 +571,7 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('Ausgeruestet')[1]),bad?0:staff?3:2);
     const plan=get('DuellPlanRot').map(Number);
     assert.equal(plan.filter(d=>d>5).length,bad?0:1);
-    if(!bad)assert.deepEqual(plan,staff?[4,4,10,3,1]:[3,9,4,1,1]);
+    if(!bad){const at=Number(get('DuellZauberStart')[(Number(get('DuellArena'))-1)*4+2+(staff?1:0)]);assert.deepEqual(plan,get('DuellBank').slice(at-1,at+4).map(Number))}
     await planDuel([5]);await phase('DuellErgebnis');
     assert.deepEqual(get('DuellPlanRot').map(Number),plan,'Plan locked before human input');
     assert.equal(Number(get('DuellMagieGenutzt')[1]),bad?0:1);
@@ -587,6 +605,31 @@ async function game(hotseat,school=false){
     await click('Übergabe');await phase('Karte');
     console.log('PASS Hotseat duel: private planning, native simultaneous collision, three runes, defender tie, retreat and separate guard');return;
   }
+  if(school==='arena'){
+    // A non-classic public arena: Eckenfluch at site 6 has curses on cells 1 and 15.
+    vars.Ort.value=[4,6];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[3]=1;vars.Besitz.value[5]=2;
+    await refresh();await click(dest(6));await phase('DuellPlan');
+    assert.equal(Number(get('DuellArena')),Number(get('DuellOrtArena')[5]));assert.equal(Number(get('DuellArena')),3);
+    assert.deepEqual(get('DuellFluchFeld').map(Number),[1,15,0,0]);
+    const target=n=>rt.targets.find(t=>t.getName()===n);
+    assert(target('Duellfluch 1').visible&&target('Duellfluch 2').visible&&!target('Duellfluch 3').visible&&!target('Duellfluch 4').visible);
+    assert.deepEqual([target('Duellfluch 1').x,target('Duellfluch 1').y],[-128,45]);
+    assert.deepEqual([target('Duellfluch 2').x,target('Duellfluch 2').y],[128,-57]);
+    assert(target('Duell Arena').visible);assert.equal(target('Duell Arena').getCostumes()[target('Duell Arena').currentCostume].name,'V3');
+    // Blue's first step up hits the curse on cell 1; Red's first step down hits cell 15.
+    await planDuel([1,2,2,1,4]);await phase('DuellUebergabe');await click('Duell Übergabe');await phase('DuellPlan');
+    await planDuel([3,4,4,4,4]);await phase('DuellErgebnis');
+    syncArena(get);const score=arenaScore([1,2,2,1,4],[3,4,4,4,4]);
+    assert.equal(Number(get('DuellBlauPunkte'))-Number(get('DuellRotPunkte')),score);
+    assert.equal(Number(get('DuellSieger')),score>0?1:2);
+    arenaCurses=[2,14];assert.notEqual(arenaScore([1,2,2,1,4],[3,4,4,4,4]),score,'The arena changes the outcome');
+    assert(['Duellrückblick Blau 1','Duellrückblick Rot 5'].every(n=>target(n).visible));
+    assert(!target('Duellfluch 1').visible||get('Phase')==='DuellErgebnis');
+    await click('Duell weiter');
+    await wait(()=>!['DuellErgebnis','DuellPlan'].includes(get('Phase')),25000);
+    assert(!target('Duellfluch 1').visible&&!target('Duellrückblick Blau 1').visible);
+    console.log('PASS site-bound public arena: native curse list, curse sprites, changed outcome, both plans reviewed after locking');return;
+  }
   if(school==='duel-solo'){
     const originalRandom=rt._primitives.operator_random;
     rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1?1:originalRandom(a,u);
@@ -594,11 +637,14 @@ async function game(hotseat,school=false){
     await refresh();await click('Passen');await phase('DuellPlan');
     assert.equal(Number(get('Spieler')),2);assert.equal(Number(get('DuellPlaner')),1);assert.equal(Number(get('DuellAngreifer')),2);
     const botPlan=get('DuellPlanRot').slice();assert.equal(botPlan.length,5);assert.deepEqual(get('DuellPlanBlau'),[]);
-    await planDuel([3,2,2,1,1]);await phase('DuellErgebnis');assert.deepEqual(get('DuellPlanRot'),botPlan);
-    assert.equal(Number(get('DuellSieger')),1);assert.deepEqual(get('DuellRunen').map(Number),[2,0,1]);
+    // First public attack route for the chosen level in the classic arena (castle-adjacent front).
+    assert.equal(Number(get('DuellArena')),1);
+    assert.deepEqual(botPlan.map(Number),publicBotRoutes(get)[0].plan);
+    const answer=beatPlan(get);await planDuel(answer);await phase('DuellErgebnis');assert.deepEqual(get('DuellPlanRot'),botPlan);
+    assert.equal(Number(get('DuellSieger')),1);assert(arenaScore(answer,botPlan.map(Number))>=0);
     await click('Duell weiter');await actorRound(2);assert.deepEqual(get('Ort').map(Number),[3,5]);
     await click(dest(5));await phase('DuellPlan');assert.equal(Number(get('DuellAngreifer')),1);
-    await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);
+    await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);
     await click('Duell weiter');await solveScene();await solveSpirit();
     assert.equal(Number(get('Besitz')[4]),1);assert.equal(Number(get('Ort')[1]),2);
     console.log('PASS Solo duel: Antibald attacks human, independent locked bot plan, defender tie, human counterattack and capture');return;
@@ -1514,7 +1560,7 @@ async function game(hotseat,school=false){
       await click(dest(target));
       let won=true;
       if(encounter){
-        await phase('DuellPlan');await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):[2,2,3,1,1]);await phase('DuellErgebnis');
+        await phase('DuellPlan');await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');
         won=Number(get('DuellSieger'))===1;recordProbeDuel();await click('Duell weiter');
       }
       if(!own&&won){
@@ -1531,5 +1577,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
