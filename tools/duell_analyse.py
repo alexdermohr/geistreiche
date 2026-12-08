@@ -12,8 +12,13 @@ Vorgehen je Arena (punktsymmetrisch, Blau startet links, Rot rechts):
    Bank) mit begrenzter Ausnutzbarkeit.
 4. Leicht: kürzeste Runenwege. Normal (im Build): Gleichgewicht plus doppelt
    gewichtete kürzeste Wege.
-5. Schwer mit eigener Magie: je Rolle und Zauber eine beste Antwort auf das
-   menschliche Gleichgewicht (Referenzsimulator mit Schild/Stab).
+5. Schwer mit eigener Magie: je Rolle und Zauber eine eigene Gleichgewichtsbank
+   über gewöhnliche Routen und Routen mit genau einem Zauber (Spaltengenerierung
+   gegen alle 3125 menschlichen Pläne). Sie wird nur übernommen, wenn sie nicht
+   ausnutzbarer ist als die gewöhnliche Bank; sonst bleibt die gewöhnliche.
+   (Frühere Fassung: eine feste Zauberroute mit Gewicht 1/4. Die war öffentlich
+   und deterministisch und hob die Siegchance des besten Menschen von etwa
+   1/3 auf etwa 1/2 – Magie schadete Antibald.)
 Antibald sieht dabei nie einen menschlichen Plan; alles ist vorab berechnet.
 """
 import sys, itertools, json
@@ -90,24 +95,78 @@ def ausnutzbarkeit(win_rows, bank_cols):
     return float(win_rows[:, cols].mean(1).max())
 
 
-def beste_zauberroute(flueche, rolle_bot, art, menschmix):
-    """Rot zaubert genau einmal; beste Antwort auf das menschliche Gleichgewicht."""
+def zauber_varianten(plan, art):
     offset = 5 if art == 2 else 9
+    return [plan[:i] + (d + offset,) + plan[i + 1:] for i, d in enumerate(plan) if d != 5]
+
+
+def zauberbank(flueche, rolle_bot, art, basis, slots=24, runden=5, top=60):
+    """Gleichgewichtsbank für Antibald mit genau einem verfügbaren Zauber.
+
+    Zeilen: alle gewöhnlichen menschlichen Pläne (Blau). Spalten: Antibalds
+    Routen (Rot), schrittweise ergänzt um beste Antworten auf die aktuelle
+    menschliche Mischung. Rückgabe: (Bank, Ausnutzbarkeit, Ausnutzbarkeit der Basis).
+    """
     magie = ((0, 0), (1, 0) if art == 2 else (0, 1))
     angreifer = 2 if rolle_bot == "angriff" else 1
-    beste, wert = None, -1
-    for plan in alle_plaene():
-        for i, d in enumerate(plan):
-            if d == 5:
+    menschen = alle_plaene()
+
+    def spalte(route):
+        return np.array([sieger(simuliere(m, route, flueche, magie), angreifer) == 1
+                         for m in menschen], np.float32)
+
+    def ausnutz(bank):
+        return float(np.mean([cache[r] for r in bank], 0).max())
+
+    cache = {}
+    kandidaten = list(dict.fromkeys(basis))
+    for r in list(kandidaten):
+        kandidaten += zauber_varianten(r, art)
+    alle = [r for p in menschen for r in [p] + zauber_varianten(p, art)]
+    for _ in range(runden):
+        for r in kandidaten:
+            if r not in cache:
+                cache[r] = spalte(r)
+        H = np.stack([cache[r] for r in kandidaten], 1)
+        lo, hi, prow, pcol = gleichgewicht(H, 3000)
+        # beste Antwort Antibalds auf die (gekürzte) menschliche Mischung
+        idx = np.argsort(-prow)[:top]
+        mix = [(menschen[i], prow[i]) for i in idx]
+        g = sum(w for _, w in mix)
+        beste, wert = None, 2.0
+        for r in alle:
+            if r in cache:
                 continue
-            kand = plan[:i] + (d + offset,) + plan[i + 1:]
             w = 0.0
-            for mensch, g in menschmix:
-                if sieger(simuliere(mensch, kand, flueche, magie), angreifer) == 2:
-                    w += g
-            if w > wert + 1e-9:
-                beste, wert = kand, w
-    return beste, wert
+            for m, gw in mix:
+                if sieger(simuliere(m, r, flueche, magie), angreifer) == 1:
+                    w += gw
+                    if w >= wert:
+                        break
+            if w < wert:
+                beste, wert = r, w
+        if beste is None or wert / g >= lo - 1e-3:
+            break
+        kandidaten.append(beste)
+    bank, ziel = None, None
+    for n in (12, 16, 20, 24, 32):
+        k = pcol[np.argsort(-pcol)[:n]]
+        w = k / k.sum() * n
+        cnt = np.floor(w).astype(int)
+        for j in np.argsort(-(w - cnt))[: n - cnt.sum()]:
+            cnt[j] += 1
+        b = []
+        for i, c in zip(np.argsort(-pcol)[:n], cnt):
+            b += [kandidaten[i]] * int(c)
+        e = ausnutz(b)
+        if bank is None or e < ziel - 1e-9:
+            bank, ziel = b, e
+        if e <= hi + 0.03:
+            break
+    for r in basis:
+        if r not in cache:
+            cache[r] = spalte(r)
+    return bank, ziel, ausnutz(basis), (lo, hi)
 
 
 def main():
@@ -138,18 +197,16 @@ def main():
         print(zeile, flush=True)
         bericht.append(zeile)
 
-        # Gegnermischung der Zauberrouten: dieselbe quantisierte, kaum ausnutzbare
-        # Gleichgewichtsbank, aus menschlicher Sicht (Blau).
-        def gleich(bank):
-            return [(r, bank.count(r) / len(bank)) for r in dict.fromkeys(bank)]
-        mensch = {"verteidigung": gleich([drehe(r) for r in angriff]),
-                  "angriff": gleich([drehe(r) for r in verteidigung])}
         zauber = {}
-        for rolle, mm in mensch.items():
+        for rolle, basis in (("verteidigung", verteidigung), ("angriff", angriff)):
             for art in (2, 3):
-                route, w = beste_zauberroute(flueche, rolle, art, mm)
-                zauber[f"{rolle}_{art}"] = route
-                bericht.append(f"  Zauberroute Antibald {rolle} {'Schild' if art == 2 else 'Stab'}: {route}, gewinnt {w:.2f} gegen die Gleichgewichtsbank")
+                bank, e, e0, (zlo, zhi) = zauberbank(flueche, rolle, art, basis)
+                nimm = e <= e0 + 1e-9
+                zauber[f"{rolle}_{art}"] = tuple(bank) if nimm else tuple(basis)
+                bericht.append(f"  Zauberbank Antibald {rolle} {'Schild' if art == 2 else 'Stab'}: "
+                               f"bester Mensch gewinnt {e:.2f} (ohne Magie {e0:.2f}, Wert {zlo:.3f}..{zhi:.3f}); "
+                               f"{'übernommen' if nimm else 'verworfen, gewöhnliche Bank'}; "
+                               f"{sum(any(x > 5 for x in r) for r in bank)}/{len(bank)} Zauberrouten")
                 print(bericht[-1], flush=True)
         out[nr] = dict(name=name, flueche=tuple(flueche), wert=(round(lo, 3), round(hi, 3)),
                        leicht=tuple(naive),

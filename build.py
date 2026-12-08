@@ -249,21 +249,24 @@ _k=0
 for _site in range(1,31):
     if _site in (1,2,3,5):DUEL_SITE_ARENA[_site-1]=1   # castles and the two starting fronts: classic arena
     else:DUEL_SITE_ARENA[_site-1]=_cycle[_k%len(_cycle)];_k+=1
-DUEL_BANK=[];DUEL_BANK_START=[];DUEL_BANK_COUNT=[];DUEL_SPELL_START=[]
+DUEL_BANK=[];DUEL_BANK_START=[];DUEL_BANK_COUNT=[]
+DUEL_BANKS_PER_ARENA=9
 for _nr in range(1,len(ARENEN)+1):
     _data=BANKEN[_nr]
     assert tuple(_data["flueche"])==tuple(ARENEN[_nr-1][1])
-    _banks=(_data["leicht"],                                         # 1 leicht
-            _data["schwer_verteidigung"]+_data["leicht"]*2,              # 2 normal, Antibald verteidigt
-            _data["schwer_angriff"]+_data["leicht"]*2,                   # 3 normal, Antibald greift an
-            _data["schwer_verteidigung"],_data["schwer_angriff"])        # 4/5 schwer
-    for _bank in _banks:
+    _z=_data["zauber"]
+    _banks=((_data["leicht"],0),                                     # 1 leicht
+            (_data["schwer_verteidigung"]+_data["leicht"]*2,0),          # 2 normal, Antibald verteidigt
+            (_data["schwer_angriff"]+_data["leicht"]*2,0),               # 3 normal, Antibald greift an
+            (_data["schwer_verteidigung"],0),(_data["schwer_angriff"],0), # 4/5 schwer
+            # 6-9 schwer mit eigenem gelernten und angelegten Schild (2) oder Stab (3)
+            (_z["verteidigung_2"],2),(_z["verteidigung_3"],3),(_z["angriff_2"],2),(_z["angriff_3"],3))
+    assert len(_banks)==DUEL_BANKS_PER_ARENA
+    for _bank,_kind in _banks:
         DUEL_BANK_START.append(len(DUEL_BANK)+1);DUEL_BANK_COUNT.append(len(_bank))
         for _route in _bank:
-            assert len(_route)==DUEL_STEPS and all(1<=c<=5 for c in _route);DUEL_BANK.extend(_route)
-    for _key in ("verteidigung_2","verteidigung_3","angriff_2","angriff_3"):
-        _route=_data["zauber"][_key];assert sum(1 for c in _route if c>5)==1
-        DUEL_SPELL_START.append(len(DUEL_BANK)+1);DUEL_BANK.extend(_route)
+            assert len(_route)==DUEL_STEPS and all(1<=c<=5 or (_kind==2 and 6<=c<=9) or (_kind==3 and 10<=c<=13) for c in _route)
+            assert sum(1 for c in _route if c>5)<=1;DUEL_BANK.extend(_route)
 VARS.update({"DuellAktiv":0,"DuellPlaner":1,"DuellAngreifer":0,"DuellSieger":0,
     "DuellSchritt":0,"DuellSeite":0,"DuellRichtung":5,"DuellFeld":0,"DuellNeu":0,
     "DuellX":0,"DuellY":0,"DuellBlauPunkte":0,"DuellRotPunkte":0,
@@ -273,7 +276,7 @@ LISTS.update({"DuellPlanBlau":[],"DuellPlanRot":[],"DuellOrt":list(DUEL_START),"
     "DuellRunen":[0,0,0],"DuellFluchFeld":[0]*MAX_FLUECHE,
     "DuellArenaFlüche":[c for _,curses in ARENEN for c in (list(curses)+[0]*MAX_FLUECHE)[:MAX_FLUECHE]],
     "DuellOrtArena":DUEL_SITE_ARENA,"DuellBank":DUEL_BANK,"DuellBankStart":DUEL_BANK_START,
-    "DuellBankAnzahl":DUEL_BANK_COUNT,"DuellZauberStart":DUEL_SPELL_START,
+    "DuellBankAnzahl":DUEL_BANK_COUNT,
     "Kartendistanzen":[n for i in range(1,N+1) for n in distances(i)]})
 # Equipment slot: 0 none, 2 shield, 3 staff; learned spells only.
 VARS.update({"SchildStand":0,"StabStand":0,
@@ -1682,20 +1685,19 @@ def bot_copy_plan():
 @native_routine("Antibald plant unabhängig")
 def duel_bot_plan():
     # Only the public arena, role, level and own learned equipment. The human
-    # plan has not been entered. Banks: 1 leicht, 2/3 normal, 4/5 schwer
-    # (Antibald verteidigt / greift an), precomputed in duellbanken.py.
+    # plan has not been entered. Banks per arena: 1 leicht, 2/3 normal, 4/5 schwer
+    # (Antibald verteidigt / greift an), 6-9 schwer mit eigenem Schild/Stab,
+    # precomputed equilibrium banks in duellbanken.py.
     role=lambda:b.minus(v("DuellAngreifer"),1)
     return [b.clear("DuellPlanRot"),
-        setv("DuellBankSchlüssel",b.plus(b.times(b.minus(v("DuellArena"),1),5),1)),
+        setv("DuellBankSchlüssel",b.plus(b.times(b.minus(v("DuellArena"),1),DUEL_BANKS_PER_ARENA),1)),
         b.iff(eq("GegnerStufe",2),[b.change("DuellBankSchlüssel",b.plus(1,role()))]),
-        b.iff(eq("GegnerStufe",3),[b.change("DuellBankSchlüssel",b.plus(3,role()))]),
+        b.iff(eq("GegnerStufe",3),[
+            b.iff(bot_spell_available(),
+                [b.change("DuellBankSchlüssel",b.plus(b.plus(5,b.times(role(),2)),b.minus(item("Ausgeruestet",2),2)))],
+                [b.change("DuellBankSchlüssel",b.plus(3,role()))])]),
         setv("DuellBotWahl",b.rand(1,item("DuellBankAnzahl",v("DuellBankSchlüssel")))),
         setv("DuellBotStart",b.plus(item("DuellBankStart",v("DuellBankSchlüssel")),b.times(b.minus(v("DuellBotWahl"),1),DUEL_STEPS))),
-        # On hard, a learned and equipped spell adds one public spell route.
-        b.iff(b.both(eq("GegnerStufe",3),bot_spell_available()),[
-            b.iff(b.eq(b.rand(1,4),4),[
-                setv("DuellBotStart",item("DuellZauberStart",b.plus(b.plus(b.times(b.minus(v("DuellArena"),1),4),b.times(role(),2)),
-                    b.minus(item("Ausgeruestet",2),1))))])]),
         *bot_copy_plan()]
 @native_routine("Begegnungsduell eröffnen")
 def duel_start():

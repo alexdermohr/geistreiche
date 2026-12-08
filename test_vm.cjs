@@ -33,17 +33,12 @@ const arenaScore=(a,b)=>{let x=6,y=10,s=0,t=0;const runes=new Set([3,8,13]);for(
 // (native lists DuellBank*), never the already locked hidden DuellPlanRot.
 function publicBotRoutes(get){
   const arena=Number(get('DuellArena')),role=Number(get('DuellAngreifer')),level=Number(get('GegnerStufe'));
-  const key=(arena-1)*5+(level===1?1:level===2?1+role:3+role);
-  const bank=get('DuellBank').map(Number),start=Number(get('DuellBankStart')[key-1]),n=Number(get('DuellBankAnzahl')[key-1]);
-  const routes=Array.from({length:n},(_,i)=>({plan:bank.slice(start-1+5*i,start+4+5*i),weight:1/n}));
   const gear=Number(get('Ausgeruestet')[1]);
   const usable=level===3&&(gear===2||gear===3)&&Number(get(gear===2?'Schutzmagie':'Runenmagie')[1])===1;
-  if(usable){
-    const at=Number(get('DuellZauberStart')[(arena-1)*4+(role-1)*2+gear-2]);
-    for(const r of routes)r.weight*=3/4;
-    routes.push({plan:bank.slice(at-1,at+4),weight:1/4});
-  }
-  return routes;
+  // Nine public banks per arena; 6-9 are the hard banks with Antibald's own learned spell.
+  const key=(arena-1)*9+(usable?5+(role-1)*2+gear-1:level===1?1:level===2?1+role:3+role);
+  const bank=get('DuellBank').map(Number),start=Number(get('DuellBankStart')[key-1]),n=Number(get('DuellBankAnzahl')[key-1]);
+  return Array.from({length:n},(_,i)=>({plan:bank.slice(start-1+5*i,start+4+5*i),weight:1/n}));
 }
 // Synthetic analytical opponent of the bot (strategy probe only).
 function publicDuelPlan(get){
@@ -137,7 +132,7 @@ function strategyTarget(get,legal,policy,trace){
 async function game(hotseat,school=false){
  const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
-  await vm.loadProject(fs.readFileSync(__dirname+'/Geistreiche.sb3'));
+  await vm.loadProject(fs.readFileSync(process.env.GEISTREICHE_SB3||__dirname+'/Geistreiche.sb3'));
   // Real site costumes must fit the board and leave distinct tap areas.
   const sites=rt.targets.filter(t=>/^Ort \d+ /.test(t.getName()));
   assert.equal(sites.length,30);
@@ -341,8 +336,8 @@ async function game(hotseat,school=false){
   if(school==='duel-balance'){
     // Independent exhaustive test oracle over the native public arena and bank lists.
     const all=ordinaryPlans(),bank=get('DuellBank').map(Number),starts=get('DuellBankStart').map(Number),counts=get('DuellBankAnzahl').map(Number);
-    const curses=get('DuellArenaFlüche').map(Number),siteArena=get('DuellOrtArena').map(Number),spells=get('DuellZauberStart').map(Number);
-    const arenas=counts.length/5;assert.equal(arenas,6);assert.equal(siteArena.length,30);
+    const curses=get('DuellArenaFlüche').map(Number),siteArena=get('DuellOrtArena').map(Number);
+    const arenas=counts.length/9;assert.equal(arenas,6);assert.equal(siteArena.length,30);
     assert.deepEqual([1,2,3,5].map(n=>siteArena[n-1]),[1,1,1,1],'Castles and starting fronts use the classic arena');
     for(let a=1;a<=arenas;a++)assert(siteArena.filter(x=>x===a).length>=3,'Every arena appears on the map');
     const routes=key=>Array.from({length:counts[key-1]},(_,i)=>bank.slice(starts[key-1]-1+5*i,starts[key-1]+4+5*i));
@@ -351,7 +346,7 @@ async function game(hotseat,school=false){
     for(let a=1;a<=arenas;a++){
       arenaCurses=curses.slice((a-1)*4,a*4).filter(Boolean);
       assert(arenaCurses.every(c=>arenaCurses.includes(16-c))&&!arenaCurses.some(c=>[3,6,8,10,13].includes(c)),'Point-symmetric public arena');
-      const k=(a-1)*5,easy=routes(k+1),nd=routes(k+2),na=routes(k+3),hd=routes(k+4),ha=routes(k+5);
+      const k=(a-1)*9,easy=routes(k+1),nd=routes(k+2),na=routes(k+3),hd=routes(k+4),ha=routes(k+5);
       for(const r of [...easy,...nd,...na,...hd,...ha])assert(r.length===5&&r.every(d=>d>=1&&d<=5));
       const v={easyA:cover(all,easy,1),easyD:cover(all,easy,2),normalA:cover(all,nd,1),normalD:cover(all,na,2),hardA:cover(all,hd,1),hardD:cover(all,ha,2)};
       // Leicht is learnable; Normal and Schwer have no universal route.
@@ -362,14 +357,18 @@ async function game(hotseat,school=false){
       // Learned magic never makes a human route worse and is optional.
       const staffA=cover(magicPlans(all,9),hd,1),shieldA=cover(magicPlans(all,5),hd,1);
       assert(staffA>=v.hardA&&shieldA>=v.hardA&&staffA<1&&shieldA<1);
-      for(const [i,kind] of [[0,2],[1,3],[2,2],[3,3]]){
-        const at=spells[(a-1)*4+i],extra=bank.slice(at-1,at+4);
-        assert.equal(extra.filter(d=>d>5).length,1);assert(extra.every(d=>d<=5||(kind===2?d<=9:d>=10&&d<=13)));
-        assert(arenaScore([5,5,5,5,5],extra)<0,'Spell route collects a rune unopposed');
+      // Antibald's own magic: equilibrium banks with at most one spell per route.
+      // A public spell bank must never be easier to exploit than the ordinary hard bank.
+      const spellCover=[];
+      for(const [i,kind,role,base] of [[6,2,1,hd],[7,3,1,hd],[8,2,2,ha],[9,3,2,ha]]){
+        const extra=routes(k+i);
+        for(const r of extra){assert(r.filter(d=>d>5).length<=1);assert(r.every(d=>d<=5||(kind===2?d<=9:d>=10&&d<=13)))}
+        const c=cover(all,extra,role);spellCover.push(c);
+        assert(c<=cover(all,base,role)+1e-9,'Spell bank more exploitable: arena '+a+' bank '+i);
       }
-      report.push(a+': '+[v.hardA,v.hardD,v.normalA,v.normalD,staffA,shieldA].map(x=>x.toFixed(2)).join('/'));
+      report.push(a+': '+[v.hardA,v.hardD,v.normalA,v.normalD,staffA,shieldA,...spellCover].map(x=>x.toFixed(2)).join('/'));
     }
-    console.log('Arena coverage hardA/hardD/normalA/normalD/staffA/shieldA: '+report.join('; '));
+    console.log('Arena coverage hardA/hardD/normalA/normalD/staffA/shieldA/botSpell(D2,D3,A2,A3): '+report.join('; '));
     // Verify the live native selection for hard defence at the classic site 5.
     const rnd=rt._primitives.operator_random;let pick=1;
     rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&Number(a.TO)===counts[3]&&Number(get('DuellAktiv'))===1?pick:rnd(a,u);
@@ -384,7 +383,7 @@ async function game(hotseat,school=false){
       const t=rt.targets.find(x=>x.getName()==='Duellrückblick '+color+' '+i);
       assert(t.visible);assert.equal(t.getCostumes()[t.currentCostume].name,'V'+String(get(plan)[i-1]??''));
     }
-    console.log('PASS public arenas: six point-symmetric layouts, exhaustive 3125-route coverage per level and role, no universal route on normal/hard, optional magic, native hard bank selection');return;
+    console.log('PASS public arenas: six point-symmetric layouts, exhaustive 3125-route coverage per level and role, no universal route on normal/hard, optional magic, bot spell banks not more exploitable, native hard bank selection');return;
   }
     const editNumber=(name,opcode,input,oldValue,newValue)=>{
       const t=rt.targets.find(x=>x.getName()===name);assert(t);const blocks=t.blocks._blocks;
@@ -547,9 +546,16 @@ async function game(hotseat,school=false){
     const staff=school==='bot-magic-staff',bad=school==='bot-magic-bad';
     const skill=staff?'Runenmagie':'Schutzmagie',gear=staff?'Stab':'Schild';
     const rnd=rt._primitives.operator_random;
+    // Antibald attacks: hard bank 8 (shield) or 9 (staff) of the current arena; pick its first spell route.
+    const spellKey=()=>(Number(get('DuellArena'))-1)*9+8+(staff?1:0);
+    const spellRoutes=()=>{const k=spellKey(),st=Number(get('DuellBankStart')[k-1]),n=Number(get('DuellBankAnzahl')[k-1]),bank=get('DuellBank').map(Number);return Array.from({length:n},(_,i)=>bank.slice(st-1+5*i,st+4+5*i))};
+    const spellCount=()=>bad?-1:spellRoutes().length;
+    // Where no shield mixture beats the ordinary hard bank, bank 8 is that ordinary bank.
+    const hasSpell=()=>spellRoutes().some(r=>r.some(d=>d>5));
+    const spellPick=()=>hasSpell()?spellRoutes().findIndex(r=>r.some(d=>d>5))+1:1;
     rt._primitives.operator_random=(a,u)=>{
       if(Number(a.FROM)===1&&Number(a.TO)===2)return staff?2:1;
-      if(Number(a.FROM)===1&&Number(a.TO)===4&&Number(get('DuellAktiv'))===1)return 4;
+      if(Number(a.FROM)===1&&Number(get('DuellAktiv'))===1&&Number(a.TO)===spellCount())return spellPick();
       return rnd(a,u);
     };
     if(bad){
@@ -570,13 +576,15 @@ async function game(hotseat,school=false){
     assert.equal(Number(get(skill)[0]),0,'No human skill changed');
     assert.equal(Number(get('Ausgeruestet')[1]),bad?0:staff?3:2);
     const plan=get('DuellPlanRot').map(Number);
-    assert.equal(plan.filter(d=>d>5).length,bad?0:1);
-    if(!bad){const at=Number(get('DuellZauberStart')[(Number(get('DuellArena'))-1)*4+2+(staff?1:0)]);assert.deepEqual(plan,get('DuellBank').slice(at-1,at+4).map(Number))}
+    const casts=!bad&&hasSpell();
+    if(staff)assert(casts,'Every staff bank contains spell routes');
+    assert.equal(plan.filter(d=>d>5).length,casts?1:0);
+    if(!bad)assert.deepEqual(plan,spellRoutes()[spellPick()-1]);
     await planDuel([5]);await phase('DuellErgebnis');
     assert.deepEqual(get('DuellPlanRot').map(Number),plan,'Plan locked before human input');
-    assert.equal(Number(get('DuellMagieGenutzt')[1]),bad?0:1);
+    assert.equal(Number(get('DuellMagieGenutzt')[1]),casts?1:0);
 
-    if(!bad)assert(get('DuellRunen').map(Number).includes(2),'Magic route collects runes');
+    if(casts)assert(get('DuellRunen').map(Number).includes(2),'Magic route collects runes');
     console.log('PASS '+school+': native independent skill test, learned spell and cast, private plan, failed skill cannot cast');return;
   }
   if(school==='duel'){

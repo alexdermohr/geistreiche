@@ -52,13 +52,20 @@ class ArenaTest(unittest.TestCase):
                 for route in daten[schluessel]:
                     self.assertEqual(len(route), 5)
                     self.assertTrue(all(1 <= c <= 5 for c in route))
-            for schluessel, route in daten["zauber"].items():
+            for schluessel, bank in daten["zauber"].items():
+                # Eigene Gleichgewichtsbank mit Antibalds Zauber oder, wenn sie
+                # ausnutzbarer wäre, die gewöhnliche schwere Bank derselben Rolle.
                 art = int(schluessel[-1])
-                zauber = [c for c in route if c > 5]
-                self.assertEqual(len(zauber), 1, schluessel)
-                self.assertTrue(6 <= zauber[0] <= 9 if art == 2 else 10 <= zauber[0] <= 13)
-                magie = ((0, 0), (1, 0) if art == 2 else (0, 1))
-                self.assertGreaterEqual(simuliere((5,) * 5, route, flueche, magie)[1], 1)
+                basis = daten["schwer_" + schluessel.split("_")[0]]
+                self.assertGreaterEqual(len(bank), 12)
+                for route in bank:
+                    self.assertEqual(len(route), 5)
+                    zauber = [c for c in route if c > 5]
+                    self.assertLessEqual(len(zauber), 1, schluessel)
+                    if zauber:
+                        self.assertTrue(6 <= zauber[0] <= 9 if art == 2 else 10 <= zauber[0] <= 13)
+                if not any(c > 5 for r in bank for c in r):
+                    self.assertEqual(tuple(bank), tuple(basis))
 
     def test_leichte_routen_sammeln_runen(self):
         for _, flueche in ARENEN:

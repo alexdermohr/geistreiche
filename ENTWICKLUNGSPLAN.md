@@ -33,11 +33,17 @@ Umgesetzt (SPIELSTAND.md):
 4. **Bedienung/Lesbarkeit:** Löschen als ⌫; Duellprogramm versteht hoch/rechts/runter/links/warten (Zahlen bleiben gültig).
 
 Ehrliche Grenzen und nächste Schritte:
-- **Schild und Stab erhöhen gegen die neuen Gleichgewichtsbanken die beste erreichbare Siegquote nicht** (je Arena gleich mit/ohne Zauber, nativ geprüft). Sie gewinnen nur situativ (Zeuge: klassische Arena, Route 6). Antibald nutzt den Schild dagegen wirksam zur Umgehung nach Kollisionen. Zauberregeln vor weiteren Ausrüstungsideen neu bewerten (z. B. Stab mit Reichweite statt nur Nachbarfeld), ohne Pflichtschlüssel.
+- **Schild und Stab erhöhen gegen die neuen Gleichgewichtsbanken die beste erreichbare Siegquote nicht** (je Arena gleich mit/ohne Zauber, nativ geprüft). Sie gewinnen nur situativ (Zeuge: klassische Arena, Route 6). Korrektur im Folgeschritt: Antibalds frühere feste Zauberroute war kein Vorteil, sondern eine öffentliche, sicher schlagbare Route (siehe unten). Zauberregeln vor weiteren Ausrüstungsideen neu bewerten (z. B. Stab mit Reichweite statt nur Nachbarfeld), ohne Pflichtschlüssel.
 - Spiegelarena/Torarena sind Spiegelbilder von Klassisch/Eckenfluch: strukturell vier verschiedene Arenen, sechs Bilder.
 - Die Arena einer Stätte ist erst beim Duell sichtbar. Eine kleine öffentliche Arenamarkierung auf der Karte wäre reine Tatsachenanzeige und würde die Wahl des Kampforts zur echten Strategie machen.
 - Pädagogisch nächster Schritt für 11 Duell: reaktive Regeln (Wenn-dann auf öffentliche Lage) statt nur Sequenzen – erst nach Kinderbeobachtung.
 - Keine Kindererprobung; Gleichgewichtswerte sind Schranken gegen die Bank, keine Kinder-Erfolgsquoten.
+
+Folgeschritt (gleicher Tag), Begründung und Zahlen in SPIELSTAND.md:
+- **Behoben:** Antibalds feste Zauberroute (Gewicht 1/4) machte ihn ausnutzbar (bester Mensch ≈ 1/2 statt ≈ 1/3). Ersetzt durch Gleichgewichtsbanken mit Zauberrouten, die nur übernommen werden, wenn sie nicht ausnutzbarer sind. Nativ: eigene Angriffsduelle des Testspielers `counter` 45 % → 31 %.
+- **Geprüft, nicht übernommen – Kartenstrategie Antibalds:** Ein grobes Python-Kartenmodell (Wahrscheinlichkeitsmodell mit Fehlerquote des Menschen) sagte für das Streichen von „eigene Stätte −5“ und „letztes Ziel −4“ auf Normal/Schwer +8–10 Prozentpunkte Antibald-Siege voraus. Die native Strategieprobe (8 Seeds × 3 Politiken, perfekter Testspieler) zeigte keinen Vorteil (counter: 6/8 → 7/8 Siege Blau, adaptive/defend unverändert 0/8). Widersprüchliche Belege → Änderung zurückgenommen.
+- **Struktureller Befund Karte:** Das Ergebnis hängt in der nativen Probe fast nur von der Politik des Testspielers ab: Ausweichen/Verteidigen verliert gegen Schwer immer (meist Burgverlust zwischen Runde 9 und 16), aktives Angreifen des Gegnerhelden gewinnt oft, weil ein gewonnenes Angriffsduell den Verteidiger zur nächsten eigenen sicheren Stätte zurückwirft. Antibald selbst greift den Helden nie gezielt an. Naheliegender Kandidat „Abfangen“ (+25 für den Heldenort, wenn der Held höchstens vier Kanten und nicht weiter von Antibalds Burg entfernt ist als Antibald von der blauen; Normal/Schwer) wurde nativ geprüft und **verworfen**: counter 9/2/1 statt 6/4/2 (Blau/Rot/Remis, 12 Seeds), adaptive/defend unverändert 0/12. Abfangduelle gewinnt der Angreifer nur etwa ein Drittel; erfolglose Angriffe kosten Antibald Züge im Burgrennen. Weitere Kartenstrategie nur mit nativer Probenreihe übernehmen, nicht mit Modellrechnung allein.
+- Werkzeug: `tools/strategie_reihe.py` (parallele native Probenreihe mit Zusammenfassung; `GEISTREICHE_SB3` für Vergleichsstände). Vergleiche alter Stände immer mit deren eigenem `test_vm.cjs` (Bankschlüssel ändern sich).
 
 ### Unmittelbar wirksame Programmierung: Gansenpost
 
