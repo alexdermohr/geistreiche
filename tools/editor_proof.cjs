@@ -321,19 +321,19 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     if(process.argv.includes('--magic')){
       await tap('08 Held Blau');await phase('Heldenwerkstatt');
       await tap('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
-      await tap('Ausrüstung Magie');await phase('AusruestungMagie');
+
       await tap('Schild lernen');await phase('ZauberSchule');await tap('Zauber prüfen');
       await until(s=>s.vars.ZauberMeldung==='Prüfe Gefahr 2','wrong shield threshold');
       await change('09 Schild Blau','operator_gt',2,1);await tap('Zauber prüfen');
       await until(s=>Number(s.vars.Schutzmagie[0])===1,'real edited shield');
       await page.screenshot({path:path.join(output,'magic-shield.png')});
-      await tap('Zauber zurück');await phase('AusruestungMagie');
+      await tap('Zauber zurück');await phase('Ausruestung');
       await tap('Stab lernen');await phase('ZauberSchule');await tap('Zauber prüfen');
       await until(s=>s.vars.ZauberMeldung==='Prüfe die Folge ab 2','wrong repeat');
       await change('10 Stab Blau','control_repeat',2,3);await tap('Zauber prüfen');
       await until(s=>Number(s.vars.Runenmagie[0])===1,'real edited staff');
       await page.screenshot({path:path.join(output,'magic-staff.png')});
-      await tap('Zauber zurück');await phase('AusruestungMagie');await tap('Magie zurück');await phase('Ausruestung');
+      await tap('Zauber zurück');await phase('Ausruestung');
       await tap('Ausrüstung zurück');await phase('Heldenwerkstatt');await tap('Heldenwerkstatt zurück');await phase('Karte');
       console.log('PASS actual Scratch GUI: shield threshold and staff loop edit, failed and successful tests, learned abilities');
     }
