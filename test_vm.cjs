@@ -1417,7 +1417,7 @@ async function game(hotseat,school=false){
       await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
     }
     assert.deepEqual(ids,[...expected,expected[0]]);assert.equal(new Set(ids.slice(0,libraryCount)).size,libraryCount);
-    assert.deepEqual([get('Option1')[ids[2]-1],get('Option2')[ids[2]-1],get('Option3')[ids[2]-1]],['Hunt','Hund','Hond']);
+    assert.deepEqual([get('Option1')[ids[2]-1],get('Option2')[ids[2]-1],get('Option3')[ids[2]-1]],['Bine','Biene','Bihne']);
     assert.equal(Number(get('Versuche')[30+3]),0);
     console.log('PASS complete native library rotation with authored riddles and per-player cycle');return;
   }

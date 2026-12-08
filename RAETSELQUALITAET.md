@@ -30,3 +30,14 @@ Die Kataloge `raetselvielfalt.py`, `raetselwerkstatt.py`, `entgeisterung.py`, `k
 - Fehlende Fragen und falsche Lösungsschlüssel (Muffin-Reparatur: 11 − 3 × 3 = 2; Glocken-Reparatur: erstes gemeinsames Läuten nach 12 Minuten).
 - Semantisch falsche oder missverständliche Sätze (Gold in Truhen, Entfernung vom Start, Umlauf der Erde).
 - Textlayout und Rückmeldungen (insbesondere Antwortverrat nach Fehlern) in der gemeinsamen Generatorbahn überarbeiten; keine vorschnelle Behauptung vollständiger visueller oder pädagogischer Abnahme.
+
+## Lektorat Dezember 2026 (umgesetzt)
+
+- Fehlerbild „Noch nicht gelöst“ zeigt den Tipp der Aufgabe statt der Erklärung mit der richtigen Antwort. Die Erklärung erscheint weiterhin nach dem Lösen. Offen: eine ausdrückliche, freiwillige Auflösung nach mehreren Fehlversuchen gibt es noch nicht.
+- Alle 22 Humorvarianten haben eigene Tipps statt „Überlege, welche Antwort zur Frage passt.“
+- Themendoppelungen innerhalb einer Stätte ersetzt (Tag/Nacht → Sterne, Pflanzenbedarf → Keimen, Verdunstung → Niederschlag, Klingel → offener Stromkreis, Hund → ie-Schreibung).
+- Tipps, die die Lösung nannten, umformuliert (u. a. Wasser, Katze, Blume, Brücke, 24 : 4, Erdrotation, Verbformen in der Mehrzahl, 12 : 3); Rechtschreibfragen nennen das gesuchte Wort nicht mehr in richtiger Schreibweise.
+- Mehrdeutige Fragen präzisiert (Gänse mit Kronen und Hüten, „à“, Wachwechsel mit erstem und letztem Zeitpunkt, „schlafende“ als Adjektiv, „Liebe Gans“ am Satzanfang, Erdumlauf, Krümels Schatzkasten, Großschreibung ohne Hinweis auf den Satzanfang, Logical-Label „Halt“ → „Transport“).
+- Stättenbriefe an die tatsächlichen Aufgaben angepasst (u. a. Stätten 4, 5, 6, 10, 12, 17, 19, 21, 23, 25).
+- `test_raetsel.py` prüft alle Kataloge: drei verschiedene Optionen, konkrete Tipps, kein Tipp mit der richtigen Option (sofern die Frage sie nicht ohnehin nennt), keine doppelten Fragen, Fehlerbild ohne Lösung. Die Basisaufgaben direkt in `build.py` deckt der Test nicht ab; sie wurden einmalig über die gebauten Pools geprüft.
+- Nicht erbracht: Kindererprobung und Lesbarkeitsabnahme der geänderten Texte auf Tablet.
