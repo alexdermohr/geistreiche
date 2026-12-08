@@ -33,7 +33,9 @@ const cases=[['Richtig',25],['Falsch',90],['Aufloesung',44],['Aufloesung',25]];
       },[scene,task]);
       await page.waitForTimeout(1500);
       const canvas=(await page.locator('canvas').all())[0];
-      await canvas.screenshot({path:path.join(output,`${scene}-${task}.png`)});
+      const png=await canvas.screenshot({path:path.join(output,`${scene}-${task}.png`)});
+      // Artifact storage may be unreachable for reviewers; the log carries the image too.
+      if(process.env.PREVIEW_BASE64)console.log('PNG64',`${scene}-${task}`,png.toString('base64'));
       console.log('PREVIEW',scene,task);
     }
   }finally{await browser.close()}

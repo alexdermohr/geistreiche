@@ -80,6 +80,8 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1
           npx playwright install --with-deps chromium
       - name: Feedback scenes in the official editor
+        env:
+          PREVIEW_BASE64: '1'
         run: node tools/feedback_preview.cjs
       - name: Upload screenshots
         if: always()
