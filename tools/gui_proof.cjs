@@ -119,7 +119,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     const target=async(name)=>{
       for(let i=0;i<100;i++){
         const pos=await page.evaluate(name=>{
-          const t=window.__geistreicheVM?.runtime.targets.find(t=>t.getName()===name);
+          // Clone groups share one sprite name; members are identified by their local number.
+          const groups=[[/^Geist Antwort (\d+)$/,'Geist Antworten','Antwortnr'],[/^Ungeist Testzahl (\d+)$/,'Ungeist Testzahlen','Testzahlnr'],[/^Blütenblatt ([1-6])$/,'Blütenblätter','Blattnr']];
+          const g=groups.find(([re])=>re.test(name));
+          const t=window.__geistreicheVM?.runtime.targets.find(t=>g?t.getName()===g[1]&&Number(Object.values(t.variables).find(v=>v.name===g[2])?.value)===Number(g[0].exec(name)[1]):t.getName()===name);
           return t&&t.visible?[240+t.x,180-t.y]:null;
         },name);
         if(pos){await tap(...pos);return}
