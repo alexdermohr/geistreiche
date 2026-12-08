@@ -1,5 +1,12 @@
 # Geistreiche – technischer Spielstand
 
+## Schmiede: eigene Werke (Entwicklung 8. Dezember 2026)
+
+Die neue Hauptschmiede enthält drei Erschaffungswege und eine freiwillige Beispiele-Seite. Sechs native Werkfiguren besitzen anfangs jeweils ein leeres Vektorkostüm und einen leeren eigenen Block. Gemeinsame Test-/Hilfe-/Einsatzregie, keine neue Währung und keine separate Freischaltung kreativer Gestaltung. Eigener Rechengeist: selbst gelieferte Operanden und Lösung, unabhängige Prüfung und bestehende Stättenregie; native Kostümklone, validierte Rätselschnappschüsse. Eigener Schild: native eigene Bedingung, vier Testfälle, tatsächliche erneute Programmausführung im Fluchzauber. Freies Werk: nativer eigener Begleiter, aktivierbar, anklickbar und ablegbar; keine Kampfwerte. Alte 24 Lernfiguren sind noch vorhanden, aber nicht mehr die Hauptschmiede. Folgeschritte, Grenzen und Abnahme siehe Entwicklungsplan. Keine beliebig neue Figurenerstellung zur Laufzeit, keine unabhängigen Quellcode-Schnappschüsse aller Klone. Kindererprobung steht aus.
+
+Abnahme dieses S1-Kandidaten: 52 Python-Tests und vollständige native VM-Regression einschließlich eigener Blockerstellung, ungültiger Rätsel, Abbruch, echter Schildwirkung, Begleiter und Besitzwechsel bestanden. Der offizielle englischsprachige Scratch-Editor zeigt alle sechs leeren Werkstapel bei 1280×900, 1024×768 und 820×1180 ohne Stapelüberschneidungen; ein neues Kostüm wurde im nativen Maleditor gezeichnet. Der vollständige manuelle Blockbau mit anschließendem Speichern/Wiederöffnen ist eine getrennte Abnahme. Projekt-JSON: 4.671.073 Bytes (unter 5 MB); SB3-SHA256: `b50e245c5f509f00531fe84d401489ccc71adc8366e2dc3a3a20beb52ad5541e`.
+
+
 Das einzige Hauptspiel ist Geistreiche.sb3. Die [Spielbeschreibung](README.md) ist die maßgebliche Darstellung der tatsächlichen Spielregeln; der [Entwicklungsplan](ENTWICKLUNGSPLAN.md) trennt offene Ziele vom Ist-Stand.
 
 ## Implementiert

@@ -330,9 +330,13 @@ LISTS.update({"GansDuellPos":[0,1,4,1],"GansDuellBriefe":[0]*3,
     "GansDuellFelsen":[c for felsen,briefe in gansenduell.LAGEN for f in (list(felsen)+[(-9,-9)]*(_gmax-len(felsen))) for c in f],
     "GansDuellDX":[d[0] for d in gansenduell.RICHTUNGEN],"GansDuellDY":[d[1] for d in gansenduell.RICHTUNGEN],
     "GansBankSchlüssel":_gk,"GansBankZug":[lst[i] for i in range(len(_gk)) for lst in _gz]})
+# The authored works use the same guard/equipment rule authority as the old
+# examples. Only source/visibility state is added; no second inventory.
+VARS.update({"WerkArt":0,"WerkSeite":1,"WerkHilfe":0,"WerkMeldung":0,"WerkPlatz":0})
+LISTS.update({"GeistWerkAmOrt":[0]*N,"EigenerSchild":[0,0],"EigenesWerk":[0,0]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","lern_stop","held_test","held_stop","zauber_test","duell_code_run","duell_code_stop")}
+MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","lern_stop","held_test","held_stop","zauber_test","duell_code_run","duell_code_stop","werk_vorbereiten","werk_test","werk_stationieren")}
 SERIAL=0
 class Blocks:
     def __init__(self):self.d={};self.comments={};self.parameters={};self.warps={}
@@ -553,7 +557,7 @@ def spirit_markers():
     def clone():return b.eq(local("IstWache"),1)
     b.procedure("Wachbild aktualisieren",[
         b.iff(b.both(clone(),b.both(phase(b,"Karte","Reise","GeistPlatz"),b.gt(b.item("GeistArtAmOrt",index()),0))),[
-            b.iff(entgeistert(b,index),[b.costume("Ungeist")],[b.costume(b.join("G",b.item("GeistArtAmOrt",index())))]),b.show()
+            b.iff(entgeistert(b,index),[b.costume("Ungeist")],[b.iff(b.gt(b.item("GeistWerkAmOrt",index()),0),[b.costume("Eigen")],[b.costume(b.join("G",b.item("GeistArtAmOrt",index())))])]),b.show()
         ],[b.show(False)])],24,24)
     b.hat("event_whenflagclicked",[b.show(False),assign("IstWache",0),assign("Wachort",3),
         b.repeat(N-2,[b.new("control_create_clone_of",{"CLONE_OPTION":b.menu("control_create_clone_of_menu","CLONE_OPTION","_myself_")}),increment("Wachort",1)]),assign("Wachort",0)])
@@ -565,7 +569,7 @@ def spirit_markers():
         b.both(phase(b,"Karte","GeistPlatz"),ishuman(b)))),[b.set("Klick",b.plus(100,index()))])])
     t=sprite("Wachen",b,[costume("G"+str(i),56,56,spirit_art(color)+text(28,47,glyph,17,INK,700))
         for i,(color,glyph) in enumerate([("#f5d490","+"),("#f5d490","×"),("#d7b6ea","?"),("#9ed6c7","&"),("#d9c0ef","♪")],1)]+
-        [costume("Ungeist",56,56,spirit_art("#87728f")+path("M15 19L25 23M41 19L31 23","none","#412c51",2)+text(28,47,"!",20,"#fff1c5",700))],0,0,layer=44)
+        [costume("Eigen",56,56,circle(28,28,25,"#fff4d2",INK,3)),costume("Ungeist",56,56,spirit_art("#87728f")+path("M15 19L25 23M41 19L31 23","none","#412c51",2)+text(28,47,"!",20,"#fff1c5",700))],0,0,layer=44)
     t["size"]=31
     t["variables"]={ident:[name,0] for name,ident in locals_.items()}
     return t
@@ -624,8 +628,8 @@ def spirit_workshop(side,lesson):
             b.eq(b.rep("motion_yposition"),-8)),[b.change("GeistSpruenge",1)]),
             b.set("GeistOben",0)])
     if lesson<=3:
-        scene=("Schmiede","SchmiedeBewegung","SchmiedeTanz")[lesson-1]
-        in_scene=lambda:phase(b,"Schmiede","SchmiedeHallo") if lesson==1 else phase(b,scene)
+        scene=("SchmiedeBeispiele","SchmiedeBewegung","SchmiedeTanz")[lesson-1]
+        in_scene=lambda:phase(b,"SchmiedeBeispiele","SchmiedeHallo") if lesson==1 else phase(b,scene)
         run=[b.call(program)]
         if lesson==2:
             run=[b.go(-85,-8),b.set("GeistUebung",0),b.set("GeistUebungOK",0),*run,
@@ -687,6 +691,102 @@ def spirit_choices():
         b.hat("event_whenthisspriteclicked",[b.iff(visible(),[b.set("Klick",b.plus(85,nr()))])],y=180)
     return clone_group("Geist Antworten",3,cs,"Antwortnr",36,body,-136,-14,
         "Drei Antwortkarten teilen sich diese Zahlenkostüme; „Antwortnr“ ist die eigene Karte (GeistWahl1–3).")
+WORK_NAMES={1:"Mein Geist",2:"Mein Schild",3:"Mein Werk"}
+WORK_PHASES={1:"WerkGeist",2:"WerkSchild",3:"WerkFrei"}
+WORK_HINTS={
+    1:("Male dein Wesen in Kostüme.|Baue unter Mein Geist|deine eigenen Blöcke.",
+       "Aussehen: sage etwas.|Bewegung: ändere y.|Probier deine Idee aus.",
+       "Meine Blöcke: Plus oder Mal.|Setze eigene Zahlen und|einen grünen Rechenblock ein.",
+       "Beispiel: Plus 3 + 4|Lösung (3 + 4).|Wähle Zahlen von 1 bis 9."),
+    2:("Male dein Werkzeug.|Baue unter Mein Schild|deine eigene Schutzregel.",
+       "Die Eingabe Gefahr ist 0–3.|Bei 0 und 1: kein Schutz.|Bei 2 und 3: Schutz.",
+       "Meine Blöcke: Schütze wenn.|Nutze den grünen >-Block|und die Eingabe Gefahr.",
+       "Schütze wenn (Gefahr > 1).|Zieh die Bedingung selbst|in den eigenen Block."),
+    3:("Male, was du erfinden willst.|Baue unter Mein Werk|deine eigenen Blöcke.",
+       "Aussehen: sage etwas.|Bewegung: ändere y.|Teste dein Werk.",
+       "Probier eine Wiederholung.|Wechsle Kostüme oder|bewege deinen Begleiter.",
+       "Zum Beispiel: wiederhole 4-mal|ändere y um 10, warte 0.3 s,|ändere y um -10, warte 0.3 s.")}
+WORK_MESSAGES={0:"",1:"Dein Programm lief. Was hast du beobachtet?",
+    2:"Noch kein gültiges Rätsel. Hilfe zeigt den Anschluss.",
+    3:"Dein Rätsel stimmt. Du kannst es einsetzen.",
+    4:"Programm gestoppt. Prüfe deine Schleifen.",
+    5:"Die Schutzregel passt noch nicht. Teste alle Gefahren.",
+    6:"Dein eigener Schild ist bereit und angelegt.",
+    7:"Erobere zuerst eine freie Lernstätte.",
+    8:"Schild fertig. Auf eigener Stätte anlegen.",
+    9:"Gefahr 2: Dein Programm schützt.",
+    10:"Gefahr 2: Dein Programm schützt noch nicht.",
+    11:"Schild fertig. In der Schulmission bleibt er unbenutzt.",
+    12:"Gefahr 2: Dein Programm hat kein Ergebnis."}
+
+def authored_work(side,kind):
+    """Blank native sprite: the child's own block body, never a solved example."""
+    q=Blocks()
+    label=WORK_NAMES[kind];scene=WORK_PHASES[kind]
+    name=label+" "+("Blau" if side==1 else "Rot")
+    program="Mein Schild %s" if kind==2 else label
+    root=q.procedure(program,[],24,24,params=(("Gefahr",False),) if kind==2 else ())
+    q.note(root,"Dein Werk beginnt hier. Zeichne dein eigenes Kostüm, ziehe echte Scratch-Blöcke unter diese leere Definition und teste. Die Anschlüsse darunter gehören zum Spiel.",360,24,232,115)
+    if kind==1:
+        for art,verb,op in ((1,"Plus","+"),(2,"Mal","×")):
+            q.procedure(verb+" %s "+op+" %s Lösung %s",[
+                q.set("GeistA",q.arg("Zahl 1")),q.set("GeistB",q.arg("Zahl 2")),
+                q.set("GeistArt",art),q.set("GeistErwartet",q.arg("Lösung"))],
+                params=(("Zahl 1",False),("Zahl 2",False),("Lösung",False)))
+    elif kind==2:
+        q.procedure("Schütze wenn %b",[q.set("ZauberAntwort",0),
+            q.iff(q.arg("Gefahr erkannt",True),[q.set("ZauberAntwort",1)])],
+            params=(("Gefahr erkannt",True),))
+    original=lambda:q.eq(1,1)
+    if kind==1:
+        localid="werk_ort_"+str(side)
+        loc=lambda:("rep",q.new("data_variable",fields={"VARIABLE":["Werkort",localid]}))
+        def setloc(n):return q.new("data_setvariableto",{"VALUE":n},{"VARIABLE":["Werkort",localid]})
+        original=lambda:q.eq(loc(),0)
+    active=lambda:q.both(q.eq(q.v("Spieler"),side),ishuman(q))
+    preview=lambda:q.both(phase(q,scene),active())
+    requested=lambda:q.both(original(),q.both(q.eq(q.v("WerkArt"),kind),q.eq(q.v("WerkSeite"),side)))
+    size=lambda n:q.new("looks_setsizeto",{"SIZE":n})
+    stop=lambda:q.new("control_stop",fields={"STOP_OPTION":["other scripts in sprite",None]})
+    def stop_script():
+        n=stop();q.d[n]["mutation"]={"tagName":"mutation","children":[],"hasnext":"true"}
+        return n
+    q.recv("werk_vorbereiten",[q.iff(q.both(requested(),preview()),[
+        q.say(""),size(125),q.go(-132,-8),q.show()])])
+    run=[q.call(program,q.v("ZauberEingabe"))] if kind==2 else [q.call(program)]
+    q.recv("werk_test",[q.iff(requested(),[*run,q.set("LernCodeFertig",1)])])
+    q.recv("lern_stop",[q.iff(requested(),[stop_script()])])
+    if kind==1:
+        # The actual authored costume travels with each placed native clone.
+        # Site snapshot data remains the sole authority for the guard puzzle.
+        def guard_visible():
+            return q.both(phase(q,"Karte","Reise","GeistPlatz"),q.neg(entgeistert(q,loc)))
+        def clone_render():
+            return [q.iff(q.both(q.eq(q.item("GeistWerkAmOrt",loc()),side),q.gt(q.item("GeistArtAmOrt",loc()),0)),[
+                q.iff(guard_visible(),[size(24),q.go(q.minus(q.item("X",loc()),19),q.plus(q.item("Y",loc()),15)),q.show()],[q.show(False)])],
+                [q.new("control_delete_this_clone")])]
+        q.hat("event_whenflagclicked",[setloc(0),q.show(False)])
+        q.recv("werk_stationieren",[q.iff(q.both(original(),q.both(q.eq(q.v("Spieler"),side),q.eq(q.v("WerkArt"),1))),[
+            setloc(q.v("WerkPlatz")),q.new("control_create_clone_of",{"CLONE_OPTION":q.menu("control_create_clone_of_menu","CLONE_OPTION","_myself_")}),setloc(0)])])
+        q.hat("control_start_as_clone",clone_render())
+        q.recv("render",[q.iff(original(),[q.iff(preview(),[q.show()],[q.show(False)])],clone_render())])
+        q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.gt(loc(),0),q.both(q.eq(q.v("Klick"),0),q.both(phase(q,"Karte","GeistPlatz"),ishuman(q)))),[q.set("Klick",q.plus(100,loc()))])])
+    elif kind==2:
+        in_duel=lambda:q.both(phase(q,"DuellAuflösung","DuellErgebnis"),
+            q.both(q.eq(q.item("EigenerSchild",side),1),spell_available(q,lambda:side,2)))
+        q.recv("render",[q.iff(preview(),[q.show()],[
+            q.iff(in_duel(),[q.say(""),size(54),q.go(-198 if side==1 else 198,-74),q.show()],[q.show(False)])])])
+    else:
+        map_visible=lambda:q.both(phase(q,"Karte","Reise"),q.both(q.eq(q.item("EigenesWerk",side),1),active()))
+        q.recv("render",[q.iff(preview(),[q.show()],[
+            q.iff(map_visible(),[q.say(""),size(22),
+                q.go(q.plus(q.item("X",q.item("Ort",side)),9 if side==1 else -9),q.plus(q.item("Y",q.item("Ort",side)),22)),q.show()],[q.show(False)])])])
+        q.hat("event_whenthisspriteclicked",[q.iff(q.both(map_visible(),q.eq(q.v("Klick"),0)),[q.set("Klick",338)])])
+    # Deliberately blank native vector costume, not a pre-drawn creature.
+    t=sprite(name,q,[costume("Leer – zeichne dein Werk",64,64,"")],-132,-8,layer=46 if kind==1 else 42)
+    if kind==1:t["variables"]={localid:["Werkort",0]}
+    return t
+
 def spell_lesson(side,kind):
     q=Blocks()
     color="Blau" if side==1 else "Rot"
@@ -1321,7 +1421,12 @@ BACKS=[
  backdrop("DuellAuflösung",arena_backdrop("Die Zauber wirken","Beide Pläne laufen gleichzeitig.|Unten stehen beide Pläne zum Vergleichen.")),
  backdrop("DuellErgebnis",arena_backdrop("Das Duell ist entschieden","Mehr Runen gewinnen; Gleichstand: Verteidiger.|Unten: Plan Blau links, Plan Rot rechts.")),
  backdrop("DuellUebergabe",panel("Verdeckte Planung","Gib das Gerät an den anderen Spieler.|Die erste Route bleibt verborgen.")),
- backdrop("Schmiede",panel("Geistschmiede","Übe oder erschaffe einen eigenen Geist.|Tippe auf den Geist, wenn du ihn begrüßen willst.")+
+ backdrop("Schmiede",panel("Die Schmiede","Was möchtest du erschaffen?")+
+     text(95,227,"Wesen erfinden",13,INK)+text(240,227,"Schild bauen",13,INK)+text(385,227,"Deine Idee",13,INK)+
+     text(240,275,"Zeichne, programmiere, teste und setze dein Werk ein.",13,INK,700)),
+ *[backdrop(scene,panel(WORK_NAMES[kind],"Figur "+WORK_NAMES[kind]+" deiner Farbe wählen.|Kostüme zeichnen · unter Code eigene Blöcke bauen.")+
+     rect(27,128,162,126,"#fff9e6",8,"#9f977f",1.3)+text(108,249,"Dein Werk",11,INK)) for kind,scene in WORK_PHASES.items()],
+ backdrop("SchmiedeBeispiele",panel("Freiwillige Beispiele","Hier findest du die bisherigen Lernprogramme.|Du musst diese Übungen nicht absolvieren.")+
     rect(53,232,374,34,"#e8d9af",8,INK)+text(240,253,"Hallo sagen (freiwillig)",16,INK,700)),
  backdrop("SchmiedeHallo",panel("1 · Begrüßen","Figur 01 Hallo deiner Farbe wählen.|Oben links: Begrüßen.")+
     rect(65,114,350,38,"#9264cf",8)+text(240,138,"sage Hallo! Ich bin dein Schutzgeist.",15,"white",700)+
@@ -1482,7 +1587,7 @@ def spell_test_program():
     # Both use the same verifier. Only the solo bot on its own map turn
     # may use its own program; the human workshop always sends the lesson.
     return [b.iff(b.both(p("Karte"),b.both(eq("Hotseat",0),eq("Spieler",2))),
-                  bot_spell_program(),[b.send("zauber_test")])]
+                  bot_spell_program(),[b.iff(p("WerkSchild"),werk_run(),[b.send("zauber_test")])])]
 @native_routine("Schutzregel prüfen")
 def verify_shield():
     return [setv("ZauberEingabe",0),setv("ZauberFehler",0),b.repeat(4,[
@@ -1508,7 +1613,7 @@ def spell_training(kind):
         *screen("ZauberSchule","Zauber Schild" if kind==2 else "Zauber Stab")]
 def verify_spell():
     return [b.iff(eq("ZauberArt",2),verify_shield(),verify_staff()),
-        b.iff(eq("ZauberFehler",0),[b.iff(owns_here(),[b.replace("Ausgeruestet",v("Spieler"),v("ZauberArt"))]),setv("ZauberMeldung","Gelernt! Alle Testfälle stimmen.")],[
+        b.iff(eq("ZauberFehler",0),[b.iff(eq("ZauberArt",2),[b.replace("EigenerSchild",v("Spieler"),0)]),b.iff(owns_here(),[b.replace("Ausgeruestet",v("Spieler"),v("ZauberArt"))]),setv("ZauberMeldung","Gelernt! Alle Testfälle stimmen.")],[
             b.iff(eq("ZauberArt",2),[setv("ZauberMeldung",b.join("Prüfe Gefahr ",b.minus(v("ZauberFehler"),1)))],
                 [setv("ZauberMeldung",b.join("Prüfe die Folge ab ",v("ZauberFehler")))])]),b.send("render")]
 def owned_unoccupied(node):
@@ -1639,7 +1744,7 @@ def guardian_ready():
     return b.both(b.both(eq("GeistTestRichtig",1),eq("GeistTestFalsch",1)),guardian_valid())
 @native_routine("Geistschmiede öffnen")
 def forge_open():
-    return [setv("LernCodeAbbruch",0),setv("GeistMission",0),setv("GeistMeldung",""),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),*screen("Schmiede")]
+    return [setv("WerkArt",0),setv("LernCodeAbbruch",0),setv("GeistMission",0),setv("GeistMeldung",""),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),*screen("Schmiede")]
 @native_routine("Lernprogramm zeitlich begrenzen")
 def learner_wait():
     # The stage must not broadcast-and-wait on a child's editable program.
@@ -1648,6 +1753,50 @@ def learner_wait():
             [b.wait(.1),b.change("LernCodeWartezeit",1)]),
         b.send("lern_stop"),
         b.iff(eq("LernCodeFertig",0),[setv("LernCodeAbbruch",1)])]
+@native_routine("Eigenes Werk ausführen")
+def werk_run():
+    return [setv("LernCodeFertig",0),setv("LernCodeAbbruch",0),
+        b.send("werk_test",wait=False),*learner_wait(),
+        b.iff(eq("LernCodeAbbruch",1),[
+            b.iff(eq("WerkArt",1),[setv("GeistArt",0)]),
+            b.iff(eq("WerkArt",2),[setv("ZauberAntwort",-1)])])]
+def werk_open(kind):
+    return [setv("WerkArt",kind),setv("WerkSeite",v("Spieler")),setv("WerkHilfe",0),setv("WerkMeldung",0),
+        setv("GeistFrage",""),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),
+        *screen(WORK_PHASES[kind]),b.send("werk_vorbereiten")]
+@native_routine("Eigenes Geisterrätsel testen")
+def werk_geist_test():
+    return [setv("GeistArt",0),setv("GeistA",0),setv("GeistB",0),setv("GeistErwartet",0),
+        setv("GeistFrage",""),setv("GeistTextfrage",""),setv("GeistTextloesung",""),
+        setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),*werk_run(),*guardian_expected(),
+        b.iff(b.both(b.either(eq("GeistArt",1),eq("GeistArt",2)),guardian_valid()),[
+            *guardian_question(),setv("GeistTestRichtig",1),setv("GeistTestFalsch",1),setv("WerkMeldung",3)],
+            [setv("WerkMeldung",2)]),
+        b.iff(eq("LernCodeAbbruch",1),[setv("WerkMeldung",4)])]
+def werk_geist_einsetzen():
+    # The fresh authored output is independently checked immediately before
+    # entering the existing placement path. The game retains the validated
+    # puzzle snapshot even if the child later edits the original work.
+    return [b.send("werk_vorbereiten"),*werk_geist_test(),*find_guard_place(),
+        b.iff(guardian_ready(),[b.iff(eq("Temp",1),[
+            setv("GeistMeldung","Wähle eine eigene unbewachte Stätte."),*screen("GeistPlatz")],
+            [setv("WerkMeldung",7),b.send("render")])],[b.send("render")])]
+def werk_test_action():
+    return [b.send("werk_vorbereiten"),b.iff(eq("WerkArt",1),werk_geist_test(),[
+        b.iff(eq("WerkArt",2),[
+            setv("ZauberEingabe",2),setv("ZauberAntwort",-1),*werk_run(),
+            setv("WerkMeldung",12),b.iff(eq("ZauberAntwort",1),[setv("WerkMeldung",9)]),
+            b.iff(eq("ZauberAntwort",0),[setv("WerkMeldung",10)])],
+            [*werk_run(),setv("WerkMeldung",1)])]),
+        b.iff(eq("LernCodeAbbruch",1),[setv("WerkMeldung",4)]),b.send("render")]
+def werk_schild_einsetzen():
+    return [setv("ZauberArt",2),*verify_shield(),
+        b.iff(eq("ZauberFehler",0),[
+            b.replace("EigenerSchild",v("Spieler"),1),
+            b.iff(eq("Schulmission",1),[setv("WerkMeldung",11)],[
+                b.iff(owns_here(),[b.replace("Ausgeruestet",v("Spieler"),2),setv("WerkMeldung",6)],[setv("WerkMeldung",8)])])],
+            [setv("WerkMeldung",5)]),
+        b.iff(eq("LernCodeAbbruch",1),[setv("WerkMeldung",4)]),b.send("render")]
 def forge_code(message):
     invalid=[setv("GeistProgramOK",-1),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0)]
     if message in ("geist_programm","geist_musterprogramm","geist_logikprogramm"):
@@ -1728,11 +1877,14 @@ def find_guard_place():
 def place_guard(index):
     return [b.iff(b.both(guardian_ready(),b.both(b.gt(index(),2),b.both(b.eq(item("Besitz",index()),v("Spieler")),b.eq(item("GeistArtAmOrt",index()),0)))),
         [b.replace("GeistArtAmOrt",index(),v("GeistArt")),b.replace("GeistAAmOrt",index(),v("GeistA")),b.replace("GeistBAmOrt",index(),v("GeistB")),b.replace("GeistFrageAmOrt",index(),v("GeistTextfrage")),b.replace("GeistLoesungAmOrt",index(),v("GeistTextloesung")),
-         setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),*map_screen()],
+         b.replace("GeistWerkAmOrt",index(),0),
+         b.iff(eq("WerkArt",1),[b.replace("GeistWerkAmOrt",index(),v("Spieler")),
+             setv("WerkPlatz",index()),b.send("werk_stationieren")]),
+         setv("WerkArt",0),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),*map_screen()],
         [setv("GeistMeldung","Wähle eine eigene unbewachte Lernstätte."),b.send("render")])]
 @native_routine("Wache entfernen")
 def clear_guard():
-    return [*[b.replace(n,v("Ziel"),0) for n in ("GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt")],
+    return [*[b.replace(n,v("Ziel"),0) for n in ("GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistWerkAmOrt")],
         *[b.replace(n,v("Ziel"),"") for n in ("GeistFrageAmOrt","GeistLoesungAmOrt")]]
 @native_routine("Tanzmuster reparieren")
 def pattern_repair():
@@ -2206,7 +2358,15 @@ def spell_step(side):
         result.append(b.iff(b.both(b.gt(v("DuellBefehl"),lo-1),b.lt(v("DuellBefehl"),hi+1)),[
             b.iff(b.both(b.eq(item("DuellMagieGenutzt",side),0),spell_available(b,lambda:side,kind)),[
                 b.replace("DuellMagieGenutzt",side,1),
-                setv("DuellRichtung",b.minus(v("DuellBefehl"),offset)),setv("DuellSchutz",1 if kind==2 else 0)],
+                setv("DuellRichtung",b.minus(v("DuellBefehl"),offset)),setv("DuellSchutz",1 if kind==2 else 0),
+                 *([b.iff(b.eq(item("EigenerSchild",side),1),[
+                     # Determine the actual unblocked destination first. The
+                     # authored rule receives 2 for a curse, otherwise 0.
+                     *duel_candidate(),setv("ZauberEingabe",0),
+                     b.iff(b.has("DuellFluchFeld",v("DuellNeu")),[setv("ZauberEingabe",2)]),
+                     setv("DuellSchutz",0),setv("WerkSeite",side),setv("WerkArt",2),
+                     setv("ZauberAntwort",-1),*werk_run(),
+                     b.iff(b.both(eq("LernCodeAbbruch",0),b.both(eq("ZauberEingabe",2),eq("ZauberAntwort",1))),[setv("DuellSchutz",1)])])] if kind==2 else [])],
                 [setv("DuellRichtung",5)])]))
     ordinary=[*result[3:],*duel_candidate(),
         b.iff(b.both(b.gt(v("DuellBefehl"),9),b.both(b.lt(v("DuellBefehl"),14),b.lt(v("DuellRichtung"),5))),[
@@ -2396,15 +2556,15 @@ for i,l in enumerate("EKARTNS"):
         b.iff(b.lt(b.strlen(v("Wort")),15),[setv("Wort",b.join(v("Wort"),b.letter(i+1,item("BlumenBuchstaben",v("BlumenNr"))))),setv("Wortmeldung","")])])
 group("08 Geistschmiede")
 when(b.both(eq("Aktion",79),b.both(p("Karte"),ishuman(b))),forge_open())
-when(b.both(eq("Aktion",80),p("Schmiede","SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeText","GeistTextProbe","GeistProbe","GeistPlatz")),map_screen())
-when(b.both(eq("Aktion",81),p("Schmiede")),[setv("GeistMission",0),setv("Phase","SchmiedeCode"),*forge_generate(easy=True)])
-when(b.both(eq("Aktion",89),p("Schmiede")),screen("SchmiedeHallo"))
+when(b.both(eq("Aktion",80),p("Schmiede","SchmiedeBeispiele","SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeText","GeistTextProbe","GeistProbe","GeistPlatz")),map_screen())
+when(b.both(eq("Aktion",81),p("SchmiedeBeispiele")),[setv("GeistMission",0),setv("Phase","SchmiedeCode"),*forge_generate(easy=True)])
+when(b.both(eq("Aktion",89),p("SchmiedeBeispiele")),screen("SchmiedeHallo"))
 when(b.both(eq("Aktion",91),p("SchmiedeHallo")),[setv("GeistMission",1),setv("GeistMeldung",""),*screen("SchmiedeCode")])
 when(b.both(eq("Aktion",92),p("SchmiedeHallo")),[setv("GeistUebung",0),setv("GeistUebungOK",0),*screen("SchmiedeBewegung")])
 when(b.both(eq("Aktion",93),b.both(p("SchmiedeBewegung"),eq("GeistUebungOK",1))),[setv("GeistUebung",0),setv("GeistUebungOK",0),*screen("SchmiedeTanz")])
 when(b.both(eq("Aktion",94),b.both(p("SchmiedeTanz"),eq("GeistUebungOK",1))),[setv("GeistMission",1),setv("GeistMeldung",""),*screen("SchmiedeCode")])
-when(b.both(eq("Aktion",137),p("SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeMuster","SchmiedeText","GeistProbe","GeistTextProbe")),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("Schmiede")])
-when(b.both(eq("Aktion",95),b.both(p("Schmiede","SchmiedeCode","GeistProbe","GeistTextProbe"),quiz_allowed())),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeText")])
+when(b.both(eq("Aktion",137),p("SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeMuster","SchmiedeText","GeistProbe","GeistTextProbe")),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeBeispiele")])
+when(b.both(eq("Aktion",95),b.both(p("SchmiedeBeispiele","SchmiedeCode","GeistProbe","GeistTextProbe"),quiz_allowed())),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeText")])
 when(b.both(eq("Aktion",96),b.both(p("SchmiedeText"),quiz_allowed())),forge_quiz())
 when(b.both(eq("Aktion",97),p("GeistTextProbe")),quiz_probe())
 when(b.both(eq("Aktion",98),p("GeistTextDuell")),[
@@ -2414,13 +2574,29 @@ when(b.both(eq("Aktion",98),p("GeistTextDuell")),[
 when(b.both(eq("Aktion",99),p("GeistTextDuell")),settle(b.eq(1,0),"GeistErfolg","GeistAbwehr"))
 when(b.both(eq("Aktion",82),p("SchmiedeCode")),forge_generate())
 when(b.both(eq("Aktion",83),p("GeistProbe")),[b.iff(eq("GeistArt",LOGIC_KIND),screen("SchmiedeLogik"),[b.iff(eq("GeistArt",PATTERN_KIND),screen("SchmiedeMuster"),[b.iff(eq("GeistMission",1),screen("SchmiedeCode"),screen("SchmiedeCode",scene="SchmiedeCodeFrei"))])])])
-when(b.both(eq("Aktion",131),p("Schmiede")),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeLogik")])
+when(b.both(eq("Aktion",131),p("SchmiedeBeispiele")),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeLogik")])
 when(b.both(eq("Aktion",132),p("SchmiedeLogik")),forge_generate(logic=True))
-when(b.both(eq("Aktion",138),b.either(p("Schmiede"),b.both(p("SchmiedeTanz"),eq("GeistUebungOK",1)))),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeMuster")])
+when(b.both(eq("Aktion",138),b.either(p("SchmiedeBeispiele"),b.both(p("SchmiedeTanz"),eq("GeistUebungOK",1)))),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeMuster")])
 when(b.both(eq("Aktion",139),p("SchmiedeMuster")),forge_generate(pattern=True))
 when(b.both(eq("Aktion",140),p("SchmiedeCode")),[setv("GeistMission",0),setv("GeistMeldung",""),*screen("SchmiedeCode",scene="SchmiedeCodeFrei")])
+
+# New entry: three work types, one set of test/insert/help actions.
+for kind in (1,2,3):
+    when(b.both(eq("Aktion",329+kind),b.both(p("Schmiede"),ishuman(b))),werk_open(kind))
+when(b.both(eq("Aktion",333),b.both(p("Schmiede"),ishuman(b))),[setv("WerkArt",0),*screen("SchmiedeBeispiele")])
+when(b.both(eq("Aktion",334),b.both(p(*WORK_PHASES.values()),ishuman(b))),[
+    setv("WerkHilfe",b.rep("operator_mod",NUM1=b.plus(v("WerkHilfe"),1),NUM2=4)),b.send("render")])
+when(b.both(eq("Aktion",335),b.both(p(*WORK_PHASES.values()),ishuman(b))),werk_test_action())
+when(b.both(eq("Aktion",336),b.both(p(*WORK_PHASES.values()),ishuman(b))),[
+    b.iff(eq("WerkArt",1),werk_geist_einsetzen(),[
+        b.iff(eq("WerkArt",2),werk_schild_einsetzen(),[b.replace("EigenesWerk",v("Spieler"),1),setv("WerkArt",0),*map_screen()])])])
+when(b.both(eq("Aktion",337),p("SchmiedeBeispiele",*WORK_PHASES.values())),forge_open())
+when(b.both(eq("Aktion",338),b.both(p("Karte"),b.both(ishuman(b),b.eq(item("EigenesWerk",v("Spieler")),1)))),[
+    setv("WerkArt",3),setv("WerkSeite",v("Spieler")),*werk_run(),setv("WerkArt",0),b.send("render")])
+when(b.both(eq("Aktion",339),b.both(p("WerkFrei"),ishuman(b))),[
+    b.replace("EigenesWerk",v("Spieler"),0),setv("WerkArt",0),*map_screen()])
 group("08b Heldenwerkstatt")
-when(b.both(eq("Aktion",141),b.both(p("Karte","Schmiede"),ishuman(b))),[
+when(b.both(eq("Aktion",141),b.both(p("Karte","SchmiedeBeispiele"),ishuman(b))),[
     b.iff(eq("Spieler",1),screen("Heldenwerkstatt","Heldenwerkstatt Blau"),screen("Heldenwerkstatt","Heldenwerkstatt Rot"))])
 when(b.both(eq("Aktion",142),b.both(p("Heldenwerkstatt"),ishuman(b))),[b.send("held_test",wait=False)])
 when(b.both(eq("Aktion",143),b.both(p("Heldenwerkstatt"),ishuman(b))),[b.send("held_stop"),*map_screen()])
@@ -2491,7 +2667,7 @@ def reset_list(name):
     if values and all(value==values[0] for value in values):
         return [b.clear(name),b.repeat(len(values),[b.add(name,values[0])])]
     return [b.clear(name),*[b.add(name,value) for value in values]]
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Wegekunde","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schutzmagie","Runenmagie","Folge","DuellMagieGenutzt","DuellZauberZiel","DuellEntwurf","MuffinDuellRest","MuffinDuellBesitz","MuffinDuellPortionen","GansDuellPos","GansDuellBriefe") for x in reset_list(name)],*screen("Modus")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","GeistWerkAmOrt","EigenerSchild","EigenesWerk","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Wegekunde","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schutzmagie","Runenmagie","Folge","DuellMagieGenutzt","DuellZauberZiel","DuellEntwurf","MuffinDuellRest","MuffinDuellBesitz","MuffinDuellPortionen","GansDuellPos","GansDuellBriefe") for x in reset_list(name)],*screen("Modus")]
 stage_sections=[]
 stage_sections.append(b.procedure("Spiel vorbereiten",init,24,24))
 stage_sections.append(b.procedure("Antibald spielt",opponent(),24,24))
@@ -2555,7 +2731,7 @@ stage_layout()
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments=b.comments,currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(1),goose(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),spirit_choices(),feedback_speaker()]
+targets=[stage,*[authored_work(side,kind) for side in (1,2) for kind in (1,2,3)],*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(1),goose(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),spirit_choices(),feedback_speaker()]
 targets += [
  button("Einzelspieler","Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
@@ -2580,7 +2756,19 @@ targets += [
  button("Karte prüfen","✓",10,16,-57,["Karte"],28,28,ishuman,icon_path="M4 12L9 17L20 6"),
  button("Geistschmiede","Schmiede",79,-190,-164,["Karte"],88,28,ishuman),
  button("Schmiede zurück","Zur Karte",80,-162,-150,["Schmiede"],120,30,ishuman),
- button("Heldenwerkstatt öffnen","Held gestalten",141,118,-12,["Schmiede"],154,36,ishuman),
+ button("Werk Geist","Geist",330,-145,-1,["Schmiede"],132,70,ishuman),
+ button("Werk Gegenstand","Gegenstand",331,0,-1,["Schmiede"],132,70,ishuman),
+ button("Werk Frei","Freies Werk",332,145,-1,["Schmiede"],132,70,ishuman),
+ button("Schmiede Beispiele","Beispiele",333,162,-150,["Schmiede"],120,30,ishuman),
+ button("Beispiele zurück","Zur Schmiede",337,-162,-150,["SchmiedeBeispiele"],120,30,ishuman),
+ button("Werk zurück","Zurück",337,-170,-150,list(WORK_PHASES.values()),100,30,ishuman),
+ button("Werk Hilfe","Hilfe",334,-56,-150,list(WORK_PHASES.values()),100,30,ishuman),
+ button("Werk testen","Testen",335,58,-150,list(WORK_PHASES.values()),100,30,ishuman),
+ button("Werk einsetzen","Einsetzen",336,170,-150,list(WORK_PHASES.values()),104,30,ishuman),
+ button("Werk ablegen","Begleiter ablegen",339,109,-82,["WerkFrei"],210,28,lambda q:q.eq(q.item("EigenesWerk",q.v("Spieler")),1)),
+ *[hud_display("Werk-Hilfe "+str(kind),"WerkHilfe",range(4),[scene],107,-6,232,96,lambda n,kind=kind:WORK_HINTS[kind][n]) for kind,scene in WORK_PHASES.items()],
+ hud_display("Werk-Rückmeldung","WerkMeldung",list(WORK_MESSAGES),list(WORK_PHASES.values()),0,-112,420,24,lambda n:WORK_MESSAGES[n],when=lambda q:q.gt(q.v("WerkMeldung"),0)),
+ button("Heldenwerkstatt öffnen","Held gestalten",141,118,-12,["SchmiedeBeispiele"],154,36,ishuman),
  button("Heldenwerkstatt testen","Testen",142,111,-50,["Heldenwerkstatt"],140,34,ishuman),
  button("Heldenwerkstatt zurück","Zur Karte",143,0,-150,["Heldenwerkstatt"],150,36,ishuman),
  button("Heldenwerkstatt Ausrüstung","Ausrüstung",144,110,-109,["Heldenwerkstatt"],148,32,lambda q:q.eq(q.v("Schulmission"),0)),
@@ -2605,9 +2793,9 @@ targets += [
  hud_display("Duell Zauberwahl","DuellZauberWahl",[0,2,3],["DuellPlan"],198,-41,76,37,lambda n:"Schild|Richtung!" if n==2 else "Stab|Richtung!" if n==3 else "",when=lambda q:q.gt(q.v("DuellZauberWahl"),0)),
  button("Zur Werkstatt","Werkstatt",137,-162,-150,["SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeMuster","SchmiedeText","GeistTextProbe","GeistProbe"],120,30,ishuman),
  button("Geist Platz zurück","Zur Karte",80,-162,-164,["GeistPlatz"],120,30,ishuman),
- button("Schmiede weiter","Rechnen schnell",81,150,-150,["Schmiede"],130,30,ishuman),
- button("Geist Logik","Logikgeist",131,0,-112,["Schmiede"],150,30,ishuman),
- button("Geist Muster","Tanzmuster",138,150,-112,["Schmiede"],130,30,ishuman),
+ button("Schmiede weiter","Rechnen schnell",81,150,-150,["SchmiedeBeispiele"],130,30,ishuman),
+ button("Geist Logik","Logikgeist",131,0,-112,["SchmiedeBeispiele"],150,30,ishuman),
+ button("Geist Muster","Tanzmuster",138,150,-112,["SchmiedeBeispiele"],130,30,ishuman),
  button("Geist Muster weiter","Tanzmuster",138,0,-150,["SchmiedeTanz"],130,30,lambda q:q.eq(q.v("GeistUebungOK"),1)),
  button("Geist Muster erzeugen","Ausprobieren",139,138,-150,["SchmiedeMuster"],160,30,ishuman),
  button("Geist Logik erzeugen","Ausprobieren",132,138,-150,["SchmiedeLogik"],160,30,ishuman),
@@ -2618,13 +2806,13 @@ targets += [
  button("Ungeist ODER","ODER",134,78,-25,["Ungeist"],140,40,lambda q:q.eq(q.v("GeistArt"),LOGIC_KIND)),
  button("Ungeist prüfen","Reparatur prüfen",135,-85,-145,["Ungeist"],175,32,ishuman),
  button("Ungeist aufgeben","Aufgeben",136,105,-145,["Ungeist"],125,32,ishuman),
- button("Schmiede Code","Üben",89,-1,-150,["Schmiede"],138,30,ishuman),
+ button("Schmiede Code","Üben",89,-1,-150,["SchmiedeBeispiele"],138,30,ishuman),
  button("Geist Rätselcode","4 Rechnen",91,150,-150,["SchmiedeHallo"],140,30,ishuman),
  button("Geist Bewegung","2 Bewegung",92,0,-115,["SchmiedeHallo"],132,28,ishuman),
  button("Geist Tanz","3 Tanz",93,146,-150,["SchmiedeBewegung"],140,30,lambda q:q.eq(q.v("GeistUebungOK"),1)),
  button("Geist Rechnen","4 Rechnen",94,146,-150,["SchmiedeTanz"],145,30,lambda q:q.eq(q.v("GeistUebungOK"),1)),
  button("Geist eigene Frage","5 Eigene Frage",95,0,-115,["SchmiedeCode","GeistProbe"],150,28,lambda q:q.eq(q.v("Hotseat"),1)),
- button("Geist Frage direkt","Fragegeist",95,-150,-112,["Schmiede"],130,30,lambda q:q.eq(q.v("Hotseat"),1)),
+ button("Geist Frage direkt","Fragegeist",95,-150,-112,["SchmiedeBeispiele"],130,30,lambda q:q.eq(q.v("Hotseat"),1)),
  button("Geist frei schmieden","Frei schmieden",140,-5,-150,["SchmiedeCode"],135,30,lambda q:q.eq(q.v("GeistMission"),1)),
  button("Geist Frage erzeugen","Frage testen",96,146,-150,["SchmiedeText"],150,30,ishuman),
  button("Geist Text testen","Antwort testen",97,0,-80,["GeistTextProbe"],170,38,ishuman),
@@ -2741,7 +2929,7 @@ targets += [
  hud_display("Geist-Lösung","GeistFrage",list(spirit_explanations()),["Feedback"],0,-54,390,27,
     format_value=lambda prompt:spirit_explanations()[prompt],
     when=lambda q:q.both(q.eq(("rep",q.new("looks_backdropnumbername",fields={"NUMBER_NAME":["name",None]})),"GeistAbwehr"),q.neg(q.eq(q.v("GeistArt"),3)))),
- hud_display("Geist-Rätsel","GeistFrage",[f"{a} {op} {c} = ?" for a in range(1,10) for c in range(1,10) for op in ("+","×")]+list(LOGIC_PROMPTS)+list(PATTERN_PROMPTS),["GeistProbe","GeistDuell"],0,48,320,29),
+ hud_display("Geist-Rätsel","GeistFrage",[f"{a} {op} {c} = ?" for a in range(1,10) for c in range(1,10) for op in ("+","×")]+list(LOGIC_PROMPTS)+list(PATTERN_PROMPTS),["GeistProbe","GeistDuell","WerkGeist"],0,48,320,29,when=lambda q:q.either(q.neg(phase(q,"WerkGeist")),q.eq(q.v("WerkMeldung"),3)),places=[("GeistProbe",0,48),("GeistDuell",0,48),("WerkGeist",0,-83)]),
  hud_display("Geist-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte.","Programm gestoppt. Prüfe deine Schleifen."],["GeistProbe"],0,-80,420,32),
  hud_display("Geist-Text-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte.","Programm gestoppt. Prüfe deine Schleifen."],["GeistTextProbe"],0,-122,420,30),
  hud_display("Geist-Code-Rückmeldung","GeistMeldung",["","Jetzt finde die richtige Zahl.","Probiere eine richtige und eine falsche Zahl.","Aufgabe ungültig. Prüfe Zahlen und Regel.","Mission: Ändere GeistArt auf 2 (Mal).","Richtige Antwort erkannt.","Prüfprogramm erkennt die richtige Antwort nicht.","Falsche Antwort erkannt.","Prüfprogramm akzeptiert eine falsche Antwort.","Geschafft! Setze deinen Geist ein.","Falsche Antwort erkannt. Teste die richtige.","Dein Programm akzeptiert die falsche Antwort.","Frage und kurze Antwort prüfen.","Richtige Antwort nicht erkannt.","Falsche Antwort akzeptiert.","Wähle eine eigene unbewachte Lernstätte.","Wähle eine eigene unbewachte Stätte.","Erobere zuerst eine freie Lernstätte.","Programm gestoppt. Prüfe deine Schleifen."],["SchmiedeCode","SchmiedeLogik","SchmiedeMuster"],0,-86,420,24),
@@ -2769,6 +2957,29 @@ def arrange_other_targets():
             roots.sort(key=lambda k:preferred.index(name(k)) if name(k) in preferred else 2)
         if t["name"].startswith("11 Duell "):
             roots.sort(key=lambda k:0 if name(k)=="Mein Duellprogramm" else 1 if name(k)=="Mein Runenbogen" else 2)
+        # Leave a clear canvas below the child's definition. Native game
+        # connections live in separate columns, not in the child's build area.
+        if t["name"].startswith(("Mein Geist ","Mein Schild ","Mein Werk ")):
+            main=roots[0]
+            assert blocks[main]["opcode"]=="procedures_definition"
+            blocks[main].update(x=24,y=132)
+            if cid:=blocks[main].get("comment"):
+                t["comments"][cid].update(x=340,y=132)
+            columns=[[],[]]
+            heights=[24,24]
+            widths=[0,0]
+            for k in roots[1:]:
+                w,h=stack_extent(blocks,k)
+                c=min(range(2),key=lambda j:heights[j])
+                columns[c].append((k,heights[c],w,h))
+                heights[c]+=max(h,110)+40
+                widths[c]=max(widths[c],w)
+            x=1050
+            for c,col in enumerate(columns):
+                for k,y,w,h in col:
+                    blocks[k].update(x=x,y=y)
+                x+=widths[c]+80
+            continue
         y=24
         for i,k in enumerate(roots):
             blocks[k].update(x=24,y=y)
