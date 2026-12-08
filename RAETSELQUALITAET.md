@@ -33,7 +33,8 @@ Die Kataloge `raetselvielfalt.py`, `raetselwerkstatt.py`, `entgeisterung.py`, `k
 
 ## Lektorat Dezember 2026 (umgesetzt)
 
-- Fehlerbild „Noch nicht gelöst“ zeigt den Tipp der Aufgabe statt der Erklärung mit der richtigen Antwort. Die Erklärung erscheint weiterhin nach dem Lösen. Offen: eine ausdrückliche, freiwillige Auflösung nach mehreren Fehlversuchen gibt es noch nicht.
+- Fehlerschleife für Antwortwahlaufgaben (nur Menschen): Beim ersten Fehlversuch zeigt „Noch nicht gelöst“ den Tipp, und beim nächsten Besuch derselben Stätte kommt dieselbe Aufgabe wieder (die Rotation wird für diesen Spieler einen Schritt zurückgesetzt). Ab dem zweiten Fehlversuch an dieser Aufgabe zeigt „Auflösung“ die richtige Option und die Erklärung; danach rotiert die Stätte normal weiter. Die Fehlerzahl stammt aus der bestehenden Lernstatistik (`LernPruefungen` − `LernErfolge`), kein neuer Zustand. Reparaturaufgaben rotieren ohnehin nicht und erhalten nur Tipp bzw. Auflösung. Logicals, Muffin- und Gansenaufträge sind unverändert. Antibald rotiert wie bisher. Native Prüfung: `node test_vm.cjs humor` (Tipp, Wiederholung, Auflösung, Rotation) und `school`.
+- Bekannte Grenze: Wird die Stätte zwischenzeitlich entgeistert, kommt beim nächsten Besuch die Reparaturaufgabe; die fehlgeschlagene Aufgabe folgt erst danach wieder. Das Fehlerbild verspricht deshalb nur „Du kannst es hier noch einmal versuchen.“
 - Alle 22 Humorvarianten haben eigene Tipps statt „Überlege, welche Antwort zur Frage passt.“
 - Themendoppelungen innerhalb einer Stätte ersetzt (Tag/Nacht → Sterne, Pflanzenbedarf → Keimen, Verdunstung → Niederschlag, Klingel → offener Stromkreis, Hund → ie-Schreibung).
 - Tipps, die die Lösung nannten, umformuliert (u. a. Wasser, Katze, Blume, Brücke, 24 : 4, Erdrotation, Verbformen in der Mehrzahl, 12 : 3); Rechtschreibfragen nennen das gesuchte Wort nicht mehr in richtiger Schreibweise.

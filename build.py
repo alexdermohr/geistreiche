@@ -221,7 +221,7 @@ assert all(str(c) in t[1] for i,t in enumerate(TASKS,1) if (c:=AI_VARIANTS.get(i
 WORDS=["KARTE","KARTEN","STERN","STERNE","ERNTE","TANTE","KANTE","KANTEN","RASTE","RASTEN","RATEN","RATTE","RATTEN","NASE","NASEN","RAKETE","RAKETEN","KASSE","KASSEN","TEE","TEES","SEE","SEEN","ARTEN","ERSTE","ASTERN","TASSE","TASSEN","TASTE","TASTEN","KETTE","KETTEN"]
 from flower_bank import FLOWERS, LETTERS as FLOWER_LETTERS, NAMES as FLOWER_NAMES, ALPHABET as FLOWER_ALPHABET, KEYS as FLOWER_KEYS, ALL_WORDS as FLOWER_WORDS
 assert all(set(w)<=set("EKARTNS") and "E" in w and len(w)>=3 for w in WORDS)
-VARS={"Phase":"Modus","Klick":0,"Aktion":0,"AktionPhase":"Modus","Spieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":16,"BasisAufgabe":0,"VersuchIndex":0,"Expeditionen":0,"LernCodeFertig":0,"LernCodeAbbruch":0,"LernCodeWartezeit":0,"GeistMission":0,"GeistA":0,"GeistB":0,"GeistArt":0,"GeistErwartet":0,"GeistSoll":0,"GeistAntwortZahl":0,"GeistProgramOK":0,"GeistTestRichtig":0,"GeistTestFalsch":0,"GeistFrage":"","GeistMeldung":"","GeistWahl1":0,"GeistWahl2":0,"GeistWahl3":0,"GeistRichtig":0,"GeistTextfrage":"","GeistTextloesung":"","GeistUebung":0,"GeistUebungOK":0,"GeistSpruenge":0,"GeistOben":0,"GeistPruefwert":0,"GeistPruefOK":0,"Grenze":0,"Parität":0,"Zahl":0,"Rest":0}
+VARS={"Phase":"Modus","Klick":0,"Aktion":0,"AktionPhase":"Modus","Spieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":16,"BasisAufgabe":0,"VersuchIndex":0,"Fehlerbild":"Falsch ","Expeditionen":0,"LernCodeFertig":0,"LernCodeAbbruch":0,"LernCodeWartezeit":0,"GeistMission":0,"GeistA":0,"GeistB":0,"GeistArt":0,"GeistErwartet":0,"GeistSoll":0,"GeistAntwortZahl":0,"GeistProgramOK":0,"GeistTestRichtig":0,"GeistTestFalsch":0,"GeistFrage":"","GeistMeldung":"","GeistWahl1":0,"GeistWahl2":0,"GeistWahl3":0,"GeistRichtig":0,"GeistTextfrage":"","GeistTextloesung":"","GeistUebung":0,"GeistUebungOK":0,"GeistSpruenge":0,"GeistOben":0,"GeistPruefwert":0,"GeistPruefOK":0,"Grenze":0,"Parität":0,"Zahl":0,"Rest":0}
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
        "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
@@ -1186,7 +1186,8 @@ for k,t in enumerate(TASKS,1):
     if k in LOGICALS: continue
     BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_ALL and k not in (3,8) else "Die Herausforderung",t[0])))
     BACKS.append(backdrop("Richtig "+str(k),panel("Geschafft!",t[3])+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
-    BACKS.append(backdrop("Falsch "+str(k),panel("Noch nicht gelöst","Tipp: "+t[4])+circle(240,180,38,"#edcc76",INK,2)+text(240,193,"?",42,INK,700)))
+    BACKS.append(backdrop("Falsch "+str(k),panel("Noch nicht gelöst","Tipp: "+t[4]+"|Du kannst es hier noch einmal versuchen.")+circle(240,180,38,"#edcc76",INK,2)+text(240,193,"?",42,INK,700)))
+    BACKS.append(backdrop("Aufloesung "+str(k),panel("Auflösung","Richtig ist: „"+str(t[1][t[2]-1])+"“.|"+t[3])+circle(240,180,38,"#a9c7e8",INK,2)+text(240,193,"!",42,INK,700)))
 for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht."),("Logical","Alle Hinweise passen. Gut kombiniert!")]:
     BACKS.append(backdrop(name+" Erfolg",panel("Geschafft!",desc)+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
     BACKS.append(backdrop(name+" Abbruch",panel("Später noch einmal","Die Stätte bleibt unverändert.|Du kannst in einem späteren Zug zurückkehren.")))
@@ -1374,7 +1375,7 @@ def begin_task():
         # The existing owner is the authoritative curse state. Repair encounters
         # are site-specific and do not consume the ordinary visit rotation.
         b.iff(entgeistert(b,lambda:v("Ziel")),
-            [setv("Aufgabe",item("ReparaturAufgabe",v("Ziel")))],
+            [setv("Aufgabe",item("ReparaturAufgabe",v("Ziel"))),setv("VersuchIndex",0)],
             [b.replace("Versuche",v("VersuchIndex"),b.rep("operator_mod",NUM1=b.plus(item("Versuche",v("VersuchIndex")),1),NUM2=item("Aufgabenzahl",v("BasisAufgabe"))))]),
         setv("WeltWandel",""),
         b.iff(eq("Spieler",1),[b.change("Expeditionen",1)]),
@@ -1589,11 +1590,25 @@ def answer_body():
         [b.iff(b.arg("Versuch zählen",True),learning_check(False)),
          *settle(b.eq(1,0),"GeistErfolg",b.arg("Fehler"))])]
 native_routines.append(b.procedure(ANSWER,answer_body(),24,24,params=(("Richtig",True),("Erfolg",False),("Fehler",False),("Versuch zählen",True))))
+def retry_or_resolve():
+    # Multiple-choice feedback loop for people: the first failure shows the hint
+    # and keeps the same task for the next visit; a later failure shows the
+    # explicit resolution and lets the ordinary rotation continue. The failure
+    # count is the existing learning statistic, not a second state model.
+    # Repair tasks (VersuchIndex 0) never rotate and only get the scene choice.
+    failures=b.minus(item("LernPruefungen",learning_index()),item("LernErfolge",learning_index()))
+    count=lambda:item("Aufgabenzahl",v("BasisAufgabe"))
+    return [setv("Fehlerbild","Falsch "),
+        b.iff(b.both(ishuman(b),b.neg(b.eq(v("Antwort"),item("Loesung",v("Aufgabe"))))),[
+            b.iff(b.gt(failures,0),[setv("Fehlerbild","Aufloesung ")],[
+                b.iff(b.gt(v("VersuchIndex"),0),[b.replace("Versuche",v("VersuchIndex"),
+                    b.rep("operator_mod",NUM1=b.plus(item("Versuche",v("VersuchIndex")),b.minus(count(),1)),NUM2=count()))])])])]
 def answer(ok=None,action_name=None,record=True):
+    plain=ok is None and not action_name
     if ok is None:ok=b.eq(v("Antwort"),item("Loesung",v("Aufgabe")))
     success=action_name+" Erfolg" if action_name else b.join("Richtig ",v("Aufgabe"))
-    failure=action_name+" Abbruch" if action_name else b.join("Falsch ",v("Aufgabe"))
-    return [b.call(ANSWER,ok,success,failure,b.eq(1,1 if record else 0))]
+    failure=action_name+" Abbruch" if action_name else b.join(v("Fehlerbild") if plain else "Falsch ",v("Aufgabe"))
+    return [*(retry_or_resolve() if plain else []),b.call(ANSWER,ok,success,failure,b.eq(1,1 if record else 0))]
 
 @native_routine("Logical prüfen")
 def logical_check():

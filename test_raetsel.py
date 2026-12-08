@@ -73,7 +73,9 @@ class RaetselInhaltTest(unittest.TestCase):
 
     def test_fehlerbild_zeigt_tipp_statt_loesung(self):
         source = Path(__file__).with_name("build.py").read_text(encoding="utf-8")
-        self.assertIn('panel("Noch nicht gelöst","Tipp: "+t[4])', source)
+        self.assertIn('panel("Noch nicht gelöst","Tipp: "+t[4]', source)
+        # Erst nach einem weiteren Fehlversuch folgt die ausdrückliche Auflösung.
+        self.assertIn('panel("Auflösung","Richtig ist: „"+str(t[1][t[2]-1])', source)
         self.assertNotIn('panel("Noch nicht gelöst",t[3])', source)
 
 

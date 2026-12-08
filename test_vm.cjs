@@ -1403,22 +1403,32 @@ async function game(hotseat,school=false){
     console.log('PASS native logical swaps, violated clue, retry, flower state, conquest, and learning evidence');return;
   }
   if(hotseat&&school==='humor'){
-    const ids=[];
+    const ids=[],scenes=[];
     const libraryCount=counts[3];
     const expected=pools.slice(offsets[3]-1,offsets[3]-1+libraryCount);
-    for(let i=0;i<=libraryCount;i++){
+    const stage=rt.getTargetForStage();const scene=()=>stage.getCostumes()[stage.currentCostume].name;
+    // First wrong answer: hint, same task next visit. Second: resolution, then rotation.
+    // Logicals rotate after giving up. A task failed before resolves immediately.
+    const firstRounds=()=>scenes[0]==='Logical'?1:2;
+    for(let guard=0;guard<libraryCount*2+2;guard++){
+      if(new Set(ids).size===libraryCount&&ids.filter(x=>x===expected[0]).length>firstRounds())break;
       await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');
       await wait(()=>['Aufgabe','Logical'].includes(get('Phase')));
       const id=Number(get('Aufgabe'));ids.push(id);
-      if(get('Phase')==='Logical')await click('Logik aufgeben');
-      else await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');
+      if(get('Phase')==='Logical'){await click('Logik aufgeben');await phase('Feedback');scenes.push('Logical');}
+      else{await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');scenes.push(scene());}
       assert.equal(Number(get('Richtig')),0);
       await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
       await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
     }
-    assert.deepEqual(ids,[...expected,expected[0]]);assert.equal(new Set(ids.slice(0,libraryCount)).size,libraryCount);
-    assert.deepEqual([get('Option1')[ids[2]-1],get('Option2')[ids[2]-1],get('Option3')[ids[2]-1]],['Bine','Biene','Bihne']);
-    assert.equal(Number(get('Versuche')[30+3]),0);
+    const want=[],wantScenes=[];
+    for(const id of expected){
+      if(scenes[ids.indexOf(id)]==='Logical'){want.push(id);wantScenes.push('Logical');}
+      else{want.push(id,id);wantScenes.push('Falsch '+id,'Aufloesung '+id);}
+    }
+    want.push(expected[0]);wantScenes.push(wantScenes[0]==='Logical'?'Logical':'Aufloesung '+expected[0]);
+    assert.deepEqual(ids,want);assert.deepEqual(scenes,wantScenes);
+    assert.deepEqual(expected.map(id=>[get('Option1')[id-1],get('Option2')[id-1],get('Option3')[id-1]]).filter(o=>o[1]==='Biene'),[['Bine','Biene','Bihne']]);
     console.log('PASS complete native library rotation with authored riddles and per-player cycle');return;
   }
   if(school===true){
@@ -1426,8 +1436,8 @@ async function game(hotseat,school=false){
     await wait(()=>rt.targets.find(t=>t.getName()==='Passen').visible);
     for(const n of ['Gegner Ausrüstung Karte','Gegner Ausrüstung Duell'])
       assert(!rt.targets.find(t=>t.getName()===n).visible,'No strategy overlay in school mode: '+n);
-    // Deliberately fail the first task, then revisit the same site and check
-    // the alternative ID. Complete exactly four actual expeditions.
+    // Deliberately fail the first task, then revisit the same site: after a
+    // first failure the same task returns (hint first, resolution later). Complete exactly four actual expeditions.
     const seen=[];
     for(let turn=0;turn<4;turn++){
       assert.equal(Number(get('Runde')),turn+1);
@@ -1441,9 +1451,9 @@ async function game(hotseat,school=false){
       await click('Nächster Zug');await wait(()=>get('Phase')==='Ende'||(get('Phase')==='Karte'&&Number(get('Spieler'))===1),25000);
     }
     await phase('Ende');assert.equal(Number(get('Expeditionen')),4);assert.equal(Number(get('Zug')),8);
-    assert.equal(seen[0][0],4);assert.equal(seen[1][0],4);assert.notEqual(seen[0][1],seen[1][1]);
+    assert.equal(seen[0][0],4);assert.equal(seen[1][0],4);assert.equal(seen[0][1],seen[1][1]);
     assert.deepEqual(get('Besitz').slice(0,2).map(Number),[1,2]);
-    console.log('PASS school four expeditions, protected castles, per-player task variation');return;
+    console.log('PASS school four expeditions, protected castles, retry of a failed task');return;
   }
   // Neutral, common central flower; opening never changes strategic turn.
   assert.equal(get('Phase'),'Karte');assert.equal(get('Besitz').length,30);
