@@ -1,5 +1,14 @@
 // Real native Scratch VM smoke tests, not just JSON validation.
 const fs=require('fs'),assert=require('assert/strict');
+// Clone groups share one sprite; each member is identified by its local number.
+const MEMBER_GROUPS=[[/^Logik Karte (\d+)$/,'Logik Karten','Kartennr',0],[/^Duellbefehl (\d+)$/,'Duellbefehle','Schritt',0],
+  [/^Duellrückblick Blau (\d+)$/,'Duellrückblick','Feld',0],[/^Duellrückblick Rot (\d+)$/,'Duellrückblick','Feld',5],[/^Wortzeichen (\d+)$/,'Wortzeichen','Zeichen',0]];
+const memberNumber=(t,local)=>Number(Object.values(t.variables).find(v=>v.name===local)?.value);
+const findTarget=(rt,n)=>{
+  for(const [re,sprite,local,off] of MEMBER_GROUPS){const m=re.exec(n);
+    if(m)return rt.targets.find(t=>t.sprite.name===sprite&&memberNumber(t,local)===Number(m[1])+off)}
+  return rt.targets.find(t=>t.getName()===n);
+};
 // Optional reproducible strategy experiment; not part of the ordinary CI suite.
 const probe=process.argv.includes('strategy-probe')?{
   policy:process.env.BALANCE_POLICY||'adaptive',limit:Number(process.env.BALANCE_LIMIT||16),seed:Number(process.env.BALANCE_SEED||431),
@@ -211,7 +220,7 @@ async function game(hotseat,school=false){
     }
     return oldGlide(args,u);
   };
-  const click=async n=>{let t=rt.targets.find(t=>t.getName()===n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
+  const click=async n=>{let t=findTarget(rt,n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
   const dest=i=>rt.targets.find(t=>t.getName().startsWith('Ort '+i+' ')).getName();
   const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.025)},u);
   vm.setTurboMode(true);vm.start();vm.greenFlag();await phase('Modus');await click(school===true?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
@@ -304,7 +313,7 @@ async function game(hotseat,school=false){
     }
   };
   if(school==='public-gear'){
-    const target=n=>rt.targets.find(t=>t.getName()===n);
+    const target=n=>findTarget(rt,n);
     const costume=n=>target(n).getCostumes()[target(n).currentCostume].name;
     await wait(()=>target('Gegner Ausrüstung Karte').visible);
     assert.equal(costume('Gegner Ausrüstung Karte'),'Ohne Ausrüstung');
@@ -325,7 +334,7 @@ async function game(hotseat,school=false){
     console.log('PASS public equipment readiness only, no strategic prediction, read-only HUD and private duel');return;
   }
   if(school==='public-gear-hotseat'){
-    const target=n=>rt.targets.find(t=>t.getName()===n);
+    const target=n=>findTarget(rt,n);
     const costume=n=>target(n).getCostumes()[target(n).currentCostume].name;
     vars.Ausgeruestet.value=[2,3];vars.Schutzmagie.value[0]=1;
     vars.Runenmagie.value[1]=1;
@@ -382,7 +391,7 @@ async function game(hotseat,school=false){
     await planDuel(beatPlan(get));await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);
     // Both locked plans are public in the result review.
     for(const [color,plan] of [['Blau','DuellPlanBlau'],['Rot','DuellPlanRot']])for(let i=1;i<=5;i++){
-      const t=rt.targets.find(x=>x.getName()==='Duellrückblick '+color+' '+i);
+      const t=findTarget(rt,'Duellrückblick '+color+' '+i);
       assert(t.visible);assert.equal(t.getCostumes()[t.currentCostume].name,'V'+String(get(plan)[i-1]??''));
     }
     console.log('PASS public arenas: six point-symmetric layouts, exhaustive 3125-route coverage per level and role, no universal route on normal/hard, optional magic, bot spell banks not more exploitable, native hard bank selection');return;
@@ -596,7 +605,7 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('DuellAngreifer')),1);assert.deepEqual(get('Ort').map(Number),[3,5]);assert.deepEqual(get('DuellOrt').map(Number),[6,10]);
     await click('Duell Richtung 1');await wait(()=>get('DuellPlanBlau').length===1);await click('Duell löschen');await wait(()=>get('DuellPlanBlau').length===0);
     await planDuel([3,2,2,1,1]);await phase('DuellUebergabe');
-    assert(rt.targets.filter(t=>/^Duellbefehl /.test(t.getName())).every(t=>!t.visible));
+    assert(rt.targets.filter(t=>t.sprite.name==='Duellbefehle').length===5&&rt.targets.filter(t=>t.sprite.name==='Duellbefehle').every(t=>!t.visible));
     await click('Duell Übergabe');await phase('DuellPlan');assert.equal(Number(get('DuellPlaner')),2);
     assert.deepEqual(get('DuellPlanRot'),[]);
     await planDuel([5]);await phase('DuellErgebnis');
@@ -621,7 +630,7 @@ async function game(hotseat,school=false){
     await refresh();await click(dest(6));await phase('DuellPlan');
     assert.equal(Number(get('DuellArena')),Number(get('DuellOrtArena')[5]));assert.equal(Number(get('DuellArena')),3);
     assert.deepEqual(get('DuellFluchFeld').map(Number),[1,15,0,0]);
-    const target=n=>rt.targets.find(t=>t.getName()===n);
+    const target=n=>findTarget(rt,n);
     assert(target('Duellfluch 1').visible&&target('Duellfluch 2').visible&&!target('Duellfluch 3').visible&&!target('Duellfluch 4').visible);
     assert.deepEqual([target('Duellfluch 1').x,target('Duellfluch 1').y],[-128,45]);
     assert.deepEqual([target('Duellfluch 2').x,target('Duellfluch 2').y],[128,-57]);
@@ -1071,7 +1080,7 @@ async function game(hotseat,school=false){
         if(!attemptedInput){
           attemptedInput=true;
           for(const name of ['Passen','Antwort 1','Geist Antwort 1','Logik Karte 1','Blütenblatt 0','Karte Blume',dest(Number(get('Ort')[1]))]){
-            const t=rt.targets.find(x=>x.getName()===name);assert(t,name);
+            const t=findTarget(rt,name);assert(t,name);
             rt.startHats('event_whenthisspriteclicked',null,t);
           }
         }
@@ -1120,7 +1129,7 @@ async function game(hotseat,school=false){
       assert(attemptedInput);
       if(logical)assert(phases.includes('Logical'));
       if(guard)assert(phases.includes('GeistDuell'));
-      assert(!rt.targets.some(t=>t.visible&&/^Antwort \d+$|^Logik Karte |^Geist Antwort /.test(t.getName())));
+      assert(!rt.targets.some(t=>t.visible&&/^Antwort \d+$|^Logik Karten$|^Geist Antwort /.test(t.getName())));
       console.log('PASS private opponent '+name);
     };
     await run('owned movement',{owner:2});

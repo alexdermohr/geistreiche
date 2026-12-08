@@ -1,0 +1,71 @@
+"""Ladeumfang des gebauten Projekts im offiziellen Scratch-Editor.
+
+Messung Dezember 2026 (offizieller Webeditor, Headless-Chromium mit
+Software-WebGL): Die Ladezeit hängt fast vollständig an Kostümen mit Text.
+Dieselben Blöcke mit nur einem Kostüm je Figur laden in etwa 5 s, mit allen
+Textkostümen in rund drei Minuten; Text als Pfade war doppelt so langsam.
+Deshalb werden nur erreichbare Textkostüme erzeugt und gleichartige Anzeigen
+als native Klone geführt, die sich ihre Kostüme teilen.
+
+Liest das kanonische Build-Artefakt; vorher `python3 build.py` ausführen.
+"""
+import json
+import unittest
+import zipfile
+from pathlib import Path
+
+SB3 = Path(__file__).with_name("Geistreiche.sb3")
+# Stand nach der Kürzung: 3672 Textbilder, 4364 Kostüme. Neue Inhalte dürfen
+# wachsen, aber nicht unbemerkt wieder um Hunderte erreichbarer Bilder.
+TEXT_ASSET_BUDGET = 3900
+COSTUME_BUDGET = 4700
+
+
+class Ladeumfang(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.zip = zipfile.ZipFile(SB3)
+        cls.project = json.loads(cls.zip.read("project.json"))
+        cls.targets = {t["name"]: t for t in cls.project["targets"]}
+
+    def costume_names(self, name):
+        return [c["name"] for c in self.targets[name]["costumes"]]
+
+    def test_textbilder_im_budget(self):
+        seen, text_assets = set(), 0
+        for target in self.project["targets"]:
+            for c in target["costumes"]:
+                if c["md5ext"] in seen:
+                    continue
+                seen.add(c["md5ext"])
+                if c["dataFormat"] == "svg" and b"<text" in self.zip.read(c["md5ext"]):
+                    text_assets += 1
+        self.assertLessEqual(text_assets, TEXT_ASSET_BUDGET)
+        self.assertLessEqual(sum(len(t["costumes"]) for t in self.project["targets"]), COSTUME_BUDGET)
+
+    def test_gleichartige_anzeigen_sind_klone(self):
+        groups = {"Logik Karten": "Kartennr", "Duellbefehle": "Schritt",
+                  "Duellrückblick": "Feld", "Wortzeichen": "Zeichen"}
+        for name, local in groups.items():
+            target = self.targets[name]
+            self.assertEqual([v[0] for v in target["variables"].values()], [local], name)
+            ops = [b["opcode"] for b in target["blocks"].values() if isinstance(b, dict)]
+            self.assertIn("control_create_clone_of", ops, name)
+        for old in ("Logik Karte 1", "Duellbefehl 1", "Duellrückblick Blau 1", "Wortzeichen 1"):
+            self.assertNotIn(old, self.targets)
+
+    def test_antwortkarten_nur_fuer_antwortaufgaben(self):
+        quiz = {n.split(" ", 1)[1] for n in self.costume_names("Stage") if n.startswith("Aufgabe ")}
+        for i in (1, 2, 3):
+            cards = {n[1:] for n in self.costume_names("Antwort " + str(i))}
+            self.assertEqual(cards, quiz)
+
+    def test_nur_erreichbare_hinweise(self):
+        # Die Gansenpost öffnet ausschließlich Aufgabe 8.
+        self.assertLessEqual(len(self.costume_names("Gans-Hinweis")), 3)
+        self.assertNotIn("Muffin-Hinweis", self.targets)
+        self.assertLessEqual(len(self.costume_names("Wortsammlung")), 100)
+
+
+if __name__ == "__main__":
+    unittest.main()
