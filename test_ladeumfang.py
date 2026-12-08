@@ -45,13 +45,14 @@ class Ladeumfang(unittest.TestCase):
 
     def test_gleichartige_anzeigen_sind_klone(self):
         groups = {"Logik Karten": "Kartennr", "Duellbefehle": "Schritt",
-                  "Duellrückblick": "Feld", "Wortzeichen": "Zeichen"}
+                  "Duellrückblick": "Feld", "Wortzeichen": "Zeichen",
+                  "Muffinportionen": "Portionsnr", "Muffinduell Korbbesitz": "Korbnr"}
         for name, local in groups.items():
             target = self.targets[name]
             self.assertEqual([v[0] for v in target["variables"].values()], [local], name)
             ops = [b["opcode"] for b in target["blocks"].values() if isinstance(b, dict)]
             self.assertIn("control_create_clone_of", ops, name)
-        for old in ("Logik Karte 1", "Duellbefehl 1", "Duellrückblick Blau 1", "Wortzeichen 1"):
+        for old in ("Logik Karte 1", "Duellbefehl 1", "Duellrückblick Blau 1", "Wortzeichen 1", "Muffinportion 1", "Muffinduell Korbbesitz 1"):
             self.assertNotIn(old, self.targets)
 
     def test_antwortkarten_nur_fuer_antwortaufgaben(self):
