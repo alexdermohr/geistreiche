@@ -222,9 +222,14 @@ WORDS=["KARTE","KARTEN","STERN","STERNE","ERNTE","TANTE","KANTE","KANTEN","RASTE
 from flower_bank import FLOWERS, LETTERS as FLOWER_LETTERS, NAMES as FLOWER_NAMES, ALPHABET as FLOWER_ALPHABET, KEYS as FLOWER_KEYS, ALL_WORDS as FLOWER_WORDS
 assert all(set(w)<=set("EKARTNS") and "E" in w and len(w)>=3 for w in WORDS)
 VARS={"Phase":"Modus","Klick":0,"Aktion":0,"AktionPhase":"Modus","Spieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":16,"BasisAufgabe":0,"VersuchIndex":0,"Fehlerbild":"Falsch ","Expeditionen":0,"LernCodeFertig":0,"LernCodeAbbruch":0,"LernCodeWartezeit":0,"GeistMission":0,"GeistA":0,"GeistB":0,"GeistArt":0,"GeistErwartet":0,"GeistSoll":0,"GeistAntwortZahl":0,"GeistProgramOK":0,"GeistTestRichtig":0,"GeistTestFalsch":0,"GeistFrage":"","GeistMeldung":"","GeistWahl1":0,"GeistWahl2":0,"GeistWahl3":0,"GeistRichtig":0,"GeistTextfrage":"","GeistTextloesung":"","GeistUebung":0,"GeistUebungOK":0,"GeistSpruenge":0,"GeistOben":0,"GeistPruefwert":0,"GeistPruefOK":0,"Grenze":0,"Parität":0,"Zahl":0,"Rest":0}
+# Antibald's public answer candidate per task ("" = none, he then guesses).
+# One native list instead of one comparison block per task.
+_BASE_CANDIDATES={1:27,2:9,3:4,4:"Wasser",5:12,6:"H",7:"Erde dreht sich",8:"3 durch 4 ersetzen",9:"Licht + Wasser",10:"3500 ml"}
+GEGNER_KANDIDATEN=[str(AI_VARIANTS.get(k,_BASE_CANDIDATES.get(k,""))) for k in range(1,len(TASKS)+1)]
+assert all(c=="" or c in map(str,TASKS[k][1]) for k,c in enumerate(GEGNER_KANDIDATEN))
 LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n in NODES],
        "KanteA":[a for a,b in EDGES],"KanteB":[b for a,b in EDGES],"Besitz":[1,2]+[0]*(N-2),"Ort":[1,2],"Honige":[0,0],"Eltern":[0]*N,"Queue":[],"Route":[],
-       "Loesung":[t[2] for t in TASKS],"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
+       "Loesung":[t[2] for t in TASKS],"GegnerKandidaten":GEGNER_KANDIDATEN,"Tipp":[t[4] for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
 VARS.update({"MuffinSoll":4,"MuffinRest":0})
 VARS.update({"LogikN":0,"LogikAuswahl":0,"LogikTausch":0,"LogikFehler":0,"LogikBotI":0,"LogikBotJ":0})
 LISTS.update({"LogikAnzahl":[len(LOGICALS[i][0]["labels"]) if i in LOGICALS else 0 for i in range(1,len(TASKS)+1)],"LogikReihe":[]})
@@ -1660,9 +1665,7 @@ def opponent_attack():
             setv("GegnerAnzeige",3),*begin_task(),b.wait(.6),b.iff(p("Logical"),logical_opponent(),[setv("Antwort",b.rand(1,3)),
             setv("GegnerKandidat",""),
             b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
-                *[b.iff(eq("Aufgabe",k),[setv("GegnerKandidat",val)]) for k,val in [
-                    (1,b.plus(12,15)),(2,b.div(36,4)),(3,b.div(12,3)),(4,"Wasser"),(5,b.times(3,4)),
-                    (6,"H"),(7,"Erde dreht sich"),(8,"3 durch 4 ersetzen"),(9,"Licht + Wasser"),(10,b.join(b.plus(b.times(3,1000),500)," ml"))]+list(AI_VARIANTS.items())],
+                setv("GegnerKandidat",item("GegnerKandidaten",v("Aufgabe"))),
                 *[b.iff(b.eq(item("Option"+str(i),v("Aufgabe")),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)] ]),
             *answer()]),b.iff(p("GeistDuell"),[
                 b.wait(.6),setv("Antwort",b.rand(1,3)),setv("GegnerKandidat",-1),
