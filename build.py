@@ -899,8 +899,8 @@ def feedback_speaker():
     texts={"Richtig":"Erklaerung","Falsch":"Tipp","Aufloesung":"Aufloesungstext"}
     shown=[b.iff(b.eq(scene(),kind),[b.costume(kind),b.say(b.join("Tipp: ",b.item(lst,b.v("Aufgabe"))) if kind=="Falsch" else b.item(lst,b.v("Aufgabe")))]) for kind,lst in texts.items()]
     known=b.either(b.either(b.eq(scene(),"Richtig"),b.eq(scene(),"Falsch")),b.eq(scene(),"Aufloesung"))
-    b.recv("render",[b.iff(b.both(phase(b,"Feedback"),known),[*shown,b.show()],[b.say(""),b.show(False)])])
-    return sprite("Rückmeldung",b,[costume(k,56,56,art) for k,art in FEEDBACK_ICONS.items()],-185,30,layer=60)
+    b.recv("render",[b.iff(b.both(phase(b,"Feedback"),known),[b.go(-200,-50),*shown,b.show()],[b.say(""),b.show(False)])])
+    return sprite("Rückmeldung",b,[costume(k,56,56,art) for k,art in FEEDBACK_ICONS.items()],-200,-50,layer=60)
 
 def map_honey():
     b=Blocks()
