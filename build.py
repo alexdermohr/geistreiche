@@ -302,7 +302,7 @@ _mk,_ms,_mc,_mz=muffin_bank()
 VARS.update({"MuffinDuellLage":1,"MuffinDuellAmZug":1,"MuffinDuellWahl":0,"MuffinDuellKorb":0,
     "MuffinDuellLetzter":0,"MuffinDuellMeldung":"","MuffinDuellEnde":0,"MuffinDuellOK":0,
     "MuffinDuellSchlüssel":"","MuffinDuellIndex":0,"MuffinDuellAnzeige":1,"MuffinDuellStand":0,
-    "MuffinDuellPortion":0,"MuffinDuellI":0,"MuffinDuellJ":0})
+    "MuffinDuellPortion":0,"MuffinDuellI":0,"MuffinDuellJ":0,"MuffinDuellLegal":0})
 LISTS.update({"MuffinDuellRest":[0,0,0],"MuffinDuellBesitz":[0,0,0],"MuffinDuellPortionen":list(MUFFIN_PORTIONS),
     "MuffinDuellLagen":[f for lage in MUFFIN_LAYOUTS for f in lage],
     "MuffinBankSchlüssel":_mk,"MuffinBankStart":_ms,"MuffinBankAnzahl":_mc,"MuffinBankZug":_mz})
@@ -1810,9 +1810,12 @@ def muffin_show():
 @native_routine("Muffinduell Ende prüfen")
 def muffin_check_end():
     # The duel ends as soon as no available portion fits into any open basket.
-    return [setv("MuffinDuellEnde",1),setv("MuffinDuellJ",1),b.repeat(len(MUFFIN_PORTIONS),[
-        *[b.iff(b.both(b.gt(muffin_slot(v("MuffinDuellJ")),0),b.neg(b.gt(muffin_slot(v("MuffinDuellJ")),muffin_rest(i)))),[setv("MuffinDuellEnde",0)]) for i in range(1,4)],
+    # Scan into a separate flag first: the loop may yield, and the public end
+    # state must never flicker to "over" while legal moves remain.
+    return [setv("MuffinDuellLegal",0),setv("MuffinDuellJ",1),b.repeat(len(MUFFIN_PORTIONS),[
+        *[b.iff(b.both(b.gt(muffin_slot(v("MuffinDuellJ")),0),b.neg(b.gt(muffin_slot(v("MuffinDuellJ")),muffin_rest(i)))),[setv("MuffinDuellLegal",1)]) for i in range(1,4)],
         b.change("MuffinDuellJ",1)]),
+        setv("MuffinDuellEnde",b.minus(1,v("MuffinDuellLegal"))),
         b.iff(eq("MuffinDuellEnde",1),[setv("MuffinDuellWahl",0),setv("DuellPlaner",1),
             setv("DuellSieger",b.minus(3,v("DuellAngreifer"))),
             b.iff(b.gt(v("DuellBlauPunkte"),v("DuellRotPunkte")),[setv("DuellSieger",1)]),
