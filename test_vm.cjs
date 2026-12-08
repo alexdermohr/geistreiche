@@ -1079,7 +1079,7 @@ async function game(hotseat,school=false){
         assert.equal(board(),'Karte');
         if(!attemptedInput){
           attemptedInput=true;
-          for(const name of ['Passen','Antwort 1','Geist Antwort 1','Logik Karte 1','Blütenblatt 0','Karte Blume',dest(Number(get('Ort')[1]))]){
+          for(const name of ['Passen','Antwort 1','Geist Antwort 1','Logik Karte 1','Blütenblatt 0','Karte Blüte wechseln','Karte neu','Karte löschen','Karte prüfen',dest(Number(get('Ort')[1]))]){
             const t=findTarget(rt,name);assert(t,name);
             rt.startHats('event_whenthisspriteclicked',null,t);
           }
@@ -1145,15 +1145,20 @@ async function game(hotseat,school=false){
     const letters=get('BlumenBuchstaben');assert.equal(letters.length,12);
     const keys=get('BlumenWoerter');assert(keys.length>=400);
     const enter=async(word)=>{for(const l of word){const idx=letters[Number(get('BlumenNr'))-1].indexOf(l);assert(idx>=0);const old=String(get('Wort'));await click('Blütenblatt '+idx);await wait(()=>get('Wort')===old+l)}};
-    await click('Karte Blume');await phase('Blume');
-    await enter('ENTE');await click('Wort prüfen');await wait(()=>get('Funde1').includes('ENTE')&&get('Wort')==='');
+    const before=JSON.stringify([get('Zug'),get('Ort'),get('Besitz')]);
+    await phase('Karte');
+    for(const name of ['Karte Blüte wechseln','Karte neu','Karte löschen','Karte prüfen']){const t=rt.targets.find(t=>t.getName()===name);assert(t,name);await wait(()=>t.visible)}
+    for(const name of ['Karte Blume'])assert(!rt.targets.some(t=>t.getName()===name),name);
+    await enter('ENTE');await click('Karte prüfen');await wait(()=>get('Funde1').includes('ENTE')&&get('Wort')==='');
     assert.equal(Number(get('Honig')),1);
-    await enter('ENTE');await click('Wort prüfen');await wait(()=>get('Wortmeldung')==='Schon gefunden'&&get('Wort')==='');assert.equal(Number(get('Honig')),1);
-    await click('Blume nachher');await wait(()=>Number(get('BlumenNr'))===2);
-    await enter('WALD');await click('Wort prüfen');await wait(()=>get('Funde1').includes('WALD')&&get('Wort')==='');assert.equal(Number(get('Honig')),2);
-    await enter('WELT');await click('Wort prüfen');await wait(()=>get('Wortmeldung')==='Mitte fehlt');assert.equal(get('Wort'),'WELT');
-    await click('Wort leeren');await wait(()=>get('Wort')==='');
-    await click('Zurück');await phase('Karte');assert.equal(Number(get('BlumenNr')),2);
+    await enter('ENTE');await click('Karte prüfen');await wait(()=>get('Wortmeldung')==='Schon gefunden'&&get('Wort')==='');assert.equal(Number(get('Honig')),1);
+    await enter('EN');await click('Karte Blüte wechseln');await wait(()=>Number(get('BlumenNr'))===2&&get('Wort')==='');
+    assert.equal(Number(get('Blumenwahl')[0]),2);
+    await enter('WALD');await click('Karte prüfen');await wait(()=>get('Funde1').includes('WALD')&&get('Wort')==='');assert.equal(Number(get('Honig')),2);
+    await enter('WELT');await click('Karte prüfen');await wait(()=>get('Wortmeldung')==='Mitte fehlt');assert.equal(get('Wort'),'WELT');
+    await click('Karte löschen');await wait(()=>get('Wort')==='WEL');
+    await click('Karte neu');await wait(()=>get('Wort')===''&&get('Wortmeldung')==='');
+    await phase('Karte');assert.equal(Number(get('BlumenNr')),2);assert.equal(JSON.stringify([get('Zug'),get('Ort'),get('Besitz')]),before);
     await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
     assert.equal(Number(get('BlumenNr')),1);assert.deepEqual(get('Funde2'),[]);
     await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
@@ -1363,7 +1368,8 @@ async function game(hotseat,school=false){
     await click(dest(11));await sleep(180);assert.equal(get('Phase'),'Karte');assert.equal(Number(get('Ort')[0]),5);
     assert.equal(Number(get('Zug')),turn);
     // Word/flower interaction never grants a second movement or uses a turn.
-    await click('Karte Blume');await phase('Blume');await click('Zurück');await phase('Karte');assert.equal(Number(get('Zug')),turn);
+    const nextFlower=Number(get('BlumenNr'))%12+1;
+    await click('Karte Blüte wechseln');await wait(()=>Number(get('BlumenNr'))===nextFlower);await phase('Karte');assert.equal(Number(get('Zug')),turn);
     const first=rt.targets.find(t=>t.getName()===dest(19)),second=rt.targets.find(t=>t.getName()===dest(17));
     rt.startHats('event_whenthisspriteclicked',null,first);rt.startHats('event_whenthisspriteclicked',null,second);
     await handoff();assert.equal(Number(get('Ort')[0]),19);assert.equal(Number(get('Zug')),turn+1);

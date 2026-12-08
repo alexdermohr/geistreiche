@@ -290,12 +290,18 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   }
 
   await tap(322,205);await waitText('Runde');await snap('05-karte');await geometry("Karte",["Ort ", "08 Held ", "Antibald", "Heldenzeichen ", "Zentrale ", "Blütenblatt ", "Schutzgeist ", "Geistmarker ", "Wortzeichen"]);
-  await tap(351,344);assert.equal((await state()).Phase,'Blume');await snap('05a-buchstabenblume');await geometry("Blume",["Blütenblatt ", "Wortzeichen"]);await tap(414,340);await waitText('Runde');
+  const beforeFlower=await state();
+  await tap(240,153);await tap(263,167);assert.equal((await state()).Wort,'KA');
+  await tap(224,237);assert.equal((await state()).Wort,'K');
+  await tap(226,123);assert.equal((await state()).Wort,'');
   for(const [x,y] of [[240,153],[263,167],[263,193],[240,207],[240,180]])await tap(x,y,250);
   await waitText('KARTE');await snap('06-wort');
-  await tap(205,344);await waitText('Neues Wort');await snap('07-honig');
+  await tap(256,237);await waitText('Neues Wort');await snap('07-honig');
+  await tap(262,123);const afterFlower=await state();assert.equal(Number(afterFlower.BlumenNr),Number(beforeFlower.BlumenNr)%12+1);
+  assert.equal(afterFlower.Phase,'Karte');assert.equal(afterFlower.Zug,beforeFlower.Zug);assert.deepEqual(afterFlower.Ort,beforeFlower.Ort);assert.deepEqual(afterFlower.Besitz,beforeFlower.Besitz);assert.equal(Number(afterFlower.Honig),1);await snap('07a-bluetenwechsel');
   await waitText('Runde');await tapSite(3);await snap('08-brief');
   await tap(164,255,1700);await waitText('MuffinVorrat');await snap('09-aufgabe');await geometry();
+  await tap(79,326);assert.equal((await state()).Phase,'Blume');await snap('09a-buchstabenblume');await geometry('Blume',['Blütenblatt ','Wortzeichen']);await tap(414,330);await waitText('MuffinVorrat');
   await tap(400,325);await snap('10-tipp');
   for(let i=0;i<4;i++){for(const x of [104,240,376])await tap(x,193,250)}
   await tap(240,325);await snap('11-feedback');
