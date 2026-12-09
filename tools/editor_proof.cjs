@@ -300,13 +300,32 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const source=await bounds(),d0=await definition.boundingBox();
       assert(source&&source.y>=93&&source.y+source.height<=890,'Custom block in visible palette');
       assert(d0&&d0.x>290&&d0.y>=93,'Native definition in workspace');
-      const sourceHit=await hit(source.x+20,source.y+18);
-      assert.equal(sourceHit?.group,await flyout.getAttribute('data-id'),'Actual flyout block hit');
+      // The flyout's SVG bounding box includes transparent margins and
+      // its first 20px may be clipped by the current toolbox viewport.
+      // Locate a real hit on this exact block, not a guessed coordinate.
+      const flyoutId=await flyout.getAttribute('data-id');
+      const pick=async()=>flyout.evaluate((el,id)=>{
+        const r=el.getBoundingClientRect();
+        for(const y of [.5,.3,.7,.2,.8])for(const x of [.1,.2,.4,.6,.8]){
+          const sx=r.x+r.width*x,sy=r.y+r.height*y;
+          if(document.elementFromPoint(sx,sy)?.closest('[data-id]')?.getAttribute('data-id')===id)return {sx,sy};
+        }
+        return null;
+      },flyoutId);
+      let sourcePoint=await pick();
+      for(let i=0;i<4&&!sourcePoint;i++){
+        const b=await bounds();assert(b);
+        await page.mouse.move(150,450);await page.mouse.wheel(0,b.y+b.height/2-400);await sleep(600);
+        sourcePoint=await pick();
+      }
+      if(!sourcePoint)await page.screenshot({path:path.join(output,'flyout-not-hittable.png')});
+      assert(sourcePoint,'Actual flyout block must be hittable');
+      assert.equal((await hit(sourcePoint.sx,sourcePoint.sy))?.group,flyoutId,'Actual flyout block hit');
       const rootBefore=await native();
       await page.screenshot({path:path.join(output,'before-drag.png')});
       // Put new block first into the workspace, away from the definition.
       // This separates failure to create a block from failure to snap.
-      const sx=source.x+20,sy=source.y+18;
+      const {sx,sy}=sourcePoint;
       await page.mouse.move(sx,sy);await page.mouse.down();
       await page.mouse.move(sx+22,sy,{steps:5});await sleep(200);
       await page.mouse.move(550,360,{steps:20});await sleep(350);await page.mouse.up();await sleep(750);

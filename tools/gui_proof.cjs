@@ -128,7 +128,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       for(let i=0;i<100;i++){
         const pos=await page.evaluate(name=>{
           // Clone groups share one sprite name; members are identified by their local number.
-          const groups=[[/^Geist Antwort (\d+)$/,'Geist Antworten','Antwortnr'],[/^Ungeist Testzahl (\d+)$/,'Ungeist Testzahlen','Testzahlnr'],[/^Blütenblatt ([1-6])$/,'Blütenblätter','Blattnr']];
+          const groups=[[/^Geist Antwort (\d+)$/,'Geist Antworten','Antwortnr'],[/^Ungeist Testzahl (\d+)$/,'Ungeist Testzahlen','Testzahlnr'],[/^Blütenblatt ([1-6])$/,'Blütenblätter','Blattnr'],[/^Mengen Behälter (\d+)$/,'Mengen Behälter','Behälternr'],[/^Muffinportion (\d+)$/,'Muffinportionen','Portionsnr'],[/^Gansenduell Feld (\d+)$/,'Gansenduell Felder','Feldnr'],[/^Wortduell Teil (\d+)$/,'Wortduell Teile','Teilnr'],[/^Naturduell Feld (\d+)$/,'Naturduell Felder','Beetnr']];
           const g=groups.find(([re])=>re.test(name));
           const t=window.__geistreicheVM?.runtime.targets.find(t=>g?t.getName()===g[1]&&Number(Object.values(t.variables).find(v=>v.name===g[2])?.value)===Number(g[0].exec(name)[1]):t.getName()===name);
           return t&&t.visible?[240+t.x,180-t.y]:null;
@@ -139,6 +139,182 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       throw Error('missing visible target '+name);
     };
     if(process.argv.includes('--strategie')){
+      if(process.argv.includes('--ortsduelle')){
+        // Only the neighboring heroes and ownership are set up by the
+        // fixture. Every action, invalid tap, finish and restart is GUI input.
+        const bit=(m,i)=>!!(Number(m)&1<<(i-1));
+        const score=m=>{let s=0;for(let i=1;i<=9;i++)if(bit(m,i)){s++;for(let j=i+1;j<=9;j++)if(bit(m,j)&&Math.abs(Math.floor((i-1)/3)-Math.floor((j-1)/3))+Math.abs((i-1)%3-(j-1)%3)===1)s++}return s};
+        const words=v=>Array.from({length:9},(_,i)=>i+1).filter(i=>bit(v.WortGraphen[Number(v.WortGraph)-1],i)&&bit(v.WortLinks,1+Math.floor((i-1)/3))&&bit(v.WortRechts,1+(i-1)%3));
+        const number=(x,i)=>[0,x+1,x-1,x+3,x*2,x%2===0?x/2:0][i];
+        const legalNumber=(x,i)=>Number.isInteger(number(x,i))&&number(x,i)>=1&&number(x,i)<=30&&number(x,i)!==x;
+        const nature=v=>Array.from({length:9},(_,i)=>i+1).filter(i=>Number(bit(v.NaturSonne,i))===Number(v.NaturSaat)&&!bit(Number(v.NaturBlau)|Number(v.NaturRot),i));
+        const unchanged=(a,b,keys)=>assert.deepEqual(keys.map(k=>b[k]),keys.map(k=>a[k]));
+        const start=async(site,origin,kind,variant)=>{
+          await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
+          if(site===5){
+            const before=await state();
+            await target('Kampfarten öffnen');await until(v=>v.Phase==='Kampfarten');
+            await geometry('Kartenlegende');await snap('O00-kampfarten');
+            await target('Kampfarten zurück');await until(v=>v.Phase==='Karte');
+            unchanged(before,await state(),['Ort','Besitz','Zug','Runde','Spieler','Honige']);
+            await snap('O01-karte');
+          }
+          await page.evaluate(({site,origin})=>{
+            const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+            v.Ort.value=[origin,site];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[origin-1]=1;v.Besitz.value[site-1]=2;
+          },{site,origin});
+          await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
+          await tapSite(site);const v=await until(v=>v.Phase===kind);
+          assert.equal(Number(v.DuellVariante),variant);
+          assert.equal(Number(v.DuellAngreifer),1);
+          return v.Besitz.slice();
+        };
+        const restart=async()=>{await flag.click();await until(v=>v.Phase==='Modus')};
+        for(const [site,origin,kind,variant] of [
+          [5,17,'ZahlenDuell',1],[4,6,'WortDuell',1],[9,7,'NaturDuell',1],
+          [27,23,'MuffinDuell',3],[10,8,'MuffinDuell',5],
+          [13,12,'GansenDuell',6],[2,9,'DuellPlan',2]
+        ]){
+          const only=process.argv.find(x=>x.startsWith('--sites='));if(only&&!only.slice(8).split(',').map(Number).includes(site))continue;
+          const owners=await start(site,origin,kind,variant);
+          // Word selection deliberately frames the chosen tile. Wind field
+          // overlays are intentional; validate their separate tap geometry.
+          const exclude=kind==='WortDuell'?['Wort Auswahl']:kind==='GansenDuell'?['Gansenduell Gänse','Gansenduell Briefe','Gansenduell Felder']:kind==='DuellPlan'?['08 Held ','Antibald','Duellrune ']:[];
+          await geometry('Ortsduell '+site+' '+kind,exclude);await snap('O'+site+'-start');
+          const startTime=Date.now();
+          if(kind==='DuellPlan'){
+            await target('Duell Richtung 5');await target('Duell planen');
+            await until(v=>v.Phase==='DuellUebergabe');await target('Duell Übergabe');
+            await until(v=>v.Phase==='DuellPlan');await target('Duell Richtung 5');await target('Duell planen');
+            await until(v=>v.Phase==='DuellErgebnis');
+            assert.equal(Number((await state()).DuellSieger),2);
+          }else if(kind==='MuffinDuell'){
+            let v=await state(),bad=0;const theme=Number(v.MengenBild);
+            assert(theme>1);
+            await target('Mengen Behälter 1');await until(v=>v.MuffinDuellMeldung==='Wähle zuerst eine Portion.');
+            while(Number((v=await state()).MuffinDuellEnde)===0){
+              const rest=v.MuffinDuellRest.map(Number),slots=v.MuffinDuellPortionen.map(Number);
+              const legal=[];for(let i=0;i<3;i++)for(let j=0;j<6;j++)if(slots[j]>0&&slots[j]<=rest[i])legal.push([i,j]);
+              assert(legal.length);
+              const [i,j]=legal.find(([i,j])=>rest[i]===slots[j])||legal[0];
+              await target('Muffinportion '+(j+1));await until(v=>Number(v.MuffinDuellWahl)===j+1);
+              await target('Mengen Behälter '+(i+1));
+              const q=await until(q=>Number(q.MuffinDuellZuege)===Number(v.MuffinDuellZuege)+1);
+              assert.equal(Number(q.MuffinDuellRest[i]),rest[i]-slots[j]);assert.equal(Number(q.MuffinDuellPortionen[j]),0);
+              assert.equal(Number(q.MuffinDuellAmZug),3-Number(v.MuffinDuellAmZug));
+              await geometry('Mengen Zug '+q.MuffinDuellZuege);
+            }
+          }else if(kind==='GansenDuell'){
+            const coords=await page.evaluate(()=>{
+              return window.__geistreicheVM.runtime.targets.filter(t=>t.visible&&t.getName()==='Gansenduell Felder').map(t=>[Number(Object.values(t.variables).find(v=>v.name==='Feldnr').value),t.x,t.y]);
+            });
+            assert.equal(coords.length,15);
+            assert.equal(new Set(coords.map(x=>x.slice(1).join(','))).size,15);
+            assert.equal(Number((await state()).GansSpiegel),1);
+            assert(coords.find(x=>x[0]===1)[2]<coords.find(x=>x[0]===11)[2]);
+            // Same genuine transport route as the previously tested board,
+            // but now mapped through the mirrored native cell clones.
+            const rock=[[0,0],[4,2]],letters=[[1,0],[3,2],[2,1]],home=[[0,1],[4,1]];
+            const eq=(a,b)=>a[0]===b[0]&&a[1]===b[1],field=([x,y])=>1+x+5*y,coord=n=>[(n-1)%5,Math.floor((n-1)/5)];
+            const pos=v=>[v.GansDuellPos.slice(0,2).map(Number),v.GansDuellPos.slice(2,4).map(Number)];
+            const apply=(v,n)=>{
+              const p=pos(v),l=v.GansDuellBriefe.map(Number),side=Number(v.GansDuellAmZug),q=coord(n),start=p[side-1];
+              const dx=q[0]-start[0],dy=q[1]-start[1],distance=Math.abs(dx)+Math.abs(dy);
+              if((dx&&dy)||distance>Number(v.GansDuellWind))return null;
+              for(let i=0;i<distance;i++){
+                const t=[p[side-1][0]+Math.sign(dx),p[side-1][1]+Math.sign(dy)];
+                if(rock.some(r=>eq(r,t))||eq(t,p[2-side])||eq(t,home[2-side]))return null;
+                p[side-1]=t;
+                if(!l.includes(side)){const j=letters.findIndex((a,k)=>l[k]===0&&eq(a,t));if(j>=0)l[j]=side}
+                if(eq(t,home[side-1])&&l.includes(side))l[l.indexOf(side)]=side+2;
+              }
+              return {p,l};
+            };
+            const v0=await state();await target('Gansenduell Feld 1');await until(v=>v.GansDuellMeldung==='Dort kann die Gans nicht hin.');
+            unchanged(v0,await state(),['GansDuellPos','GansDuellBriefe','GansDuellRest','GansDuellAmZug','GansDuellWind']);
+            let v;
+            while(Number((v=await state()).GansDuellEnde)===0){
+              const p=pos(v),l=v.GansDuellBriefe.map(Number),wind=Number(v.GansDuellWind),side=Number(v.GansDuellAmZug);
+              let n=side===2?field(p[1]):l.includes(1)?(p[0][1]===0?field([p[0][0],1]):field([Math.max(0,p[0][0]-wind),1])):l[2]===0?field([wind,1]):p[0][0]===0?7:2;
+              const exp=apply(v,n);assert(exp);
+              await target(n===field(p[side-1])?'Gansenduell warten':'Gansenduell Feld '+n);
+              const q=await until(q=>Number(q.GansDuellRest)===Number(v.GansDuellRest)-1);
+              assert.deepEqual(pos(q),exp.p);assert.deepEqual(q.GansDuellBriefe.map(Number),exp.l);
+              if(side===1||Number(q.GansDuellEnde))assert.equal(Number(q.GansDuellWind),wind);
+            }
+            assert.equal(Number((await state()).DuellBlauPunkte),2);
+          }else{
+            let v=await state();
+            if(kind==='WortDuell'){
+              await target('Wortduell Teil 4');await until(v=>Number(v.MiniMeldung)===2);
+              unchanged(v,await state(),['MiniAmZug','MiniZuege','WortLinks','WortRechts','MiniRunde']);
+            }
+            if(kind==='NaturDuell'){
+              const bad=Array.from({length:9},(_,i)=>i+1).find(i=>!nature(v).includes(i));assert(bad);
+              await target('Naturduell Feld '+bad);await until(v=>Number(v.MiniMeldung)===5);
+              unchanged(v,await state(),['MiniAmZug','MiniZuege','NaturBlau','NaturRot','MiniRunde','NaturSaat']);
+            }
+            let checkedBad=false;
+            while(!Number((v=await state()).MiniEnde)){
+              const side=Number(v.MiniAmZug),a=Number(v.DuellAngreifer),n=Number(v.MiniZuege),r=Number(v.MiniRunde);
+              const p=[Number(v.DuellBlauPunkte),Number(v.DuellRotPunkte)];
+              let winner=0,x,t,l,q,masks,seed,ended=false,reset=false,move;
+              if(kind==='ZahlenDuell'){
+                x=Number(v.ZahlWert);const goals=[Number(v.ZahlZielBlau),Number(v.ZahlZielRot)];
+                const all=[1,2,3,4,5],legal=all.filter(i=>legalNumber(x,i)),bad=all.find(i=>!legal.includes(i));assert(legal.length);
+                if(bad&&!checkedBad){
+                  await target('Zahlenzug '+bad);await until(v=>Number(v.MiniMeldung)===1);
+                  unchanged(v,await state(),['ZahlWert','ZahlRest','MiniAmZug','MiniZuege','MiniRunde']);
+                  checkedBad=true;
+                }
+                move=legal.find(i=>number(x,i)===goals[side-1])||legal[0];
+                x=number(x,move);t=Number(v.ZahlRest)-1;
+                if(x===goals[side-1])winner=side;
+                else if(!t){const d=goals.map(y=>Math.abs(x-y));winner=d[0]===d[1]?3-a:d[0]<d[1]?1:2}
+                await target('Zahlenzug '+move);
+              }else if(kind==='WortDuell'){
+                move=words(v)[0];assert(move);
+                const i=1+Math.floor((move-1)/3),j=1+(move-1)%3;
+                l=Number(v.WortLinks)^1<<(i-1);q=Number(v.WortRechts)^1<<(j-1);
+                if(!words({...v,WortLinks:l,WortRechts:q}).length)winner=side;
+                await target('Wortduell Teil '+(1+(i-1-Number(v.WortDrehL)+3)%3));
+                await until(v=>Number(v.WortWahl)===i);
+                await geometry('Wortwahl',['Wort Auswahl']);
+                await target('Wortduell Teil '+(4+(j-1-Number(v.WortDrehR)+3)%3));
+              }else{
+                move=nature(v)[0]||10;masks=[Number(v.NaturBlau),Number(v.NaturRot)];seed=Number(v.NaturSaat);
+                if(move<10)masks[side-1]|=1<<(move-1);
+                p[side-1]=score(masks[side-1]);
+                await target(move===10?'Natur passen':'Naturduell Feld '+move);
+              }
+              let er=r,next=3-side;
+              if(winner){p[winner-1]++;er--;ended=!er||p.some(x=>x>=2);reset=!ended;next=ended?side:a}
+              else if(kind==='NaturDuell'&&next===a){er--;ended=!er}
+              const after=await until(q=>Number(q.MiniZuege)===n+1);
+              assert.deepEqual([Number(after.DuellBlauPunkte),Number(after.DuellRotPunkte)],p);
+              assert.equal(Number(after.MiniRunde),er);assert.equal(Number(after.MiniEnde),Number(ended));
+              if(!ended)assert.equal(Number(after.MiniAmZug),next);
+              if(kind==='ZahlenDuell'&&!reset)assert.deepEqual([Number(after.ZahlWert),Number(after.ZahlRest)],[x,t]);
+              if(kind==='WortDuell'&&!reset)assert.deepEqual([Number(after.WortLinks),Number(after.WortRechts)],[l,q]);
+              if(kind==='NaturDuell'){assert.deepEqual([Number(after.NaturBlau),Number(after.NaturRot)],masks);if(side===a||ended)assert.equal(Number(after.NaturSaat),seed)}
+              await geometry(kind+' Zug '+after.MiniZuege,exclude);
+              assert(Number(after.MiniZuege)<=12);
+            }
+          }
+          const end=await state();
+          assert.deepEqual(end.Besitz,owners,'Duels do not capture sites');
+          assert.equal(Number(end.DuellSieger),Number(end.DuellBlauPunkte)>Number(end.DuellRotPunkte)?1:2);
+          await snap('O'+site+'-ende');
+          await target(kind==='DuellPlan'?'Duell weiter':kind==='MuffinDuell'?'Muffinduell weiter':kind==='GansenDuell'?'Gansenduell weiter':'Ortskampf weiter');
+          const continued=await until(v=>!['DuellErgebnis','DuellPlan','MuffinDuell','GansenDuell','ZahlenDuell','WortDuell','NaturDuell'].includes(v.Phase));
+          assert.deepEqual(continued.Besitz,owners);
+          console.log('PASS actual touch world',site,kind,'elapsedMs',Date.now()-startTime);
+          await restart();
+        }
+        assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));
+        console.log('PASS actual world touch: public legend and seven boards, all six combat principles; ore, water, mirrored transport, legal and invalid actions, points and continuation');return;
+      }
+
       if(process.argv.includes('--schmiede')){
         await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
         const base=await state();
@@ -381,6 +557,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         await page.evaluate(()=>{
           const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
           v.Ort.value=[3,5];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[2]=1;v.Besitz.value[4]=2;
+          // Isolate the historical Bann/magic scenario; production world routes are checked separately.
+          v.DuellOrtArt.value[4]=1;
         });
         await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
         await tapSite(5);await until(v=>v.Phase==='DuellPlan');
@@ -400,6 +578,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         await page.evaluate(()=>{
           const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
           v.Ort.value=[3,5];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[2]=1;v.Besitz.value[4]=2;
+          // Isolate the historical Bann/magic scenario; production world routes are checked separately.
+          v.DuellOrtArt.value[4]=1;
           v.Ausgeruestet.value[1]=2;v.Schutzmagie.value[1]=1;
         });
         await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
@@ -435,6 +615,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       await page.evaluate(()=>{
         const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
         v.Ort.value=[3,5];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[2]=1;v.Besitz.value[4]=2;
+          // Isolate the historical Bann/magic scenario; production world routes are checked separately.
+          v.DuellOrtArt.value[4]=1;
       });
       await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
       await target('08 Held Blau');await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Ausruestung');

@@ -14,14 +14,14 @@ S1-Abnahme am 9. Dezember: echter vollständiger Erschaffungsweg im offiziellen 
 
 **Abnahme:** Erst native Strukturprüfung (wirklich leer), dann echte Blockerstellung, Kostümzeichnung, Test, Einsatz, Fehlversuch/Korrektur, Farbe, Neustart und SB3-Speichern/Wiederöffnen im offiziellen Editor. Eigener Schild muss bei einer späteren fehlerhaften Codeänderung tatsächlich im Kampf versagen; eigener Geist muss bei einer realen Eroberung die gespeicherte Aufgabe stellen. Unbegrenzte, versehentlich nicht endende Programme wie bisher begrenzen; keine Sandbox gegen absichtlich manipulierte Regie versprechen. Ziel: ein Kind der Klasse 4 findet seine Werkfigur in wenigen Sekunden und bringt mit optionaler Hilfe in wenigen Minuten ein eigenes Werk ins Spiel. Technische Abnahme ist nicht Kindererprobung.
 
-Die bereits entwickelten Duelle bleiben erhalten. Offene Editor-/Wind-Integrationen abschließen; neue Kampfarten und weitere passive Belohnungssysteme nicht vor der schöpferischen Kernschleife priorisieren.
+Die vollständige Schmiede bleibt erhalten. Der ausdrückliche Nutzerauftrag #42 erweitert die ortsgebundenen Kämpfe auf die ganze Welt; danach reale Kindererprobung vor weiteren Mechaniken.
 
 
 Die [Spielbeschreibung](README.md) beschreibt den implementierten Spielkern; [SPIELSTAND.md](SPIELSTAND.md) dokumentiert Technik und Prüfevidenz. Dieser Plan beschreibt Ziele und noch offene Arbeit. Er ersetzt widersprüchliche historische Einzelentscheidungen; alte Fassungen sind im Git-Verlauf erhalten.
 
-## Kampfmechanik 3.0: ortsgebundene Duelle (Issue #42, 8. Dezember 2026)
+## Kampfmechanik 4: ortsgebundene Duelle (Issue #42, 9. Dezember 2026)
 
-Aktuelle Richtung für Begegnungen: kurze, offene, fachlich unterschiedliche Kämpfe je Stättengruppe statt einer Runenarena überall. Reihenfolge verbindlich: **erst Muffinbank vollständig, dann Gansenpost (Transport), dann Runenwerk (Veränderung)**. Weltweite Zuordnung, Sprach-/Naturvarianten und Burgen bleiben Hypothesen aus Issue #42.
+Aktuelle Richtung und umgesetzter Umfang: fünf fachlich verschiedene Lernkampfarten an allen 28 Lernstätten, Bann-Duelle nur an beiden Burgen. P0–P4 gemäß ausdrücklichem Nutzerauftrag umgesetzt, gemeinsame Regie und Kartenlegende. Regeln und Zuordnung siehe README.md und ortskampf.py. P5/P6 (Kindererprobung, pädagogische Vertiefung und mögliche Ablösung redundanter Stättenaufgaben) bleiben davon getrennte Aufgaben; kein automatischer Besitzwechsel.
 
 **P0/P1 Muffinbank – 3.1 Zufallsnachschub:** Die deterministische Erstfassung aus PR #45 war bei perfektem Spiel je Startlage bereits entschieden. Erhalten bleiben drei Körbe, sechs Portionen, exaktes Auffüllen, Verteidiger bei Gleichstand und gemeinsame Duellabschlussregie. Neu: zwei angebotene Portionen, offener Restvorrat, zufällige Ziehung ohne Zurücklegen, automatische Entfernung nicht mehr passender Portionen. Kein Vorwissen über die nächste Ziehung. Sechs geprüfte Startlagen und 36 Korbpermutationen.
 
@@ -43,6 +43,20 @@ Nächste Schritte: echte Touch-/Editorabnahme der neuen Bühne, Kampagnenproben,
 **P2 Gansenpost – Windflug (Kampfmechanik 3.1, nativ, nicht kindererprobt):** Der zuvor integrierte 12-Runden-Schrittmodus (#47) hatte je Startlage einen feststehenden Sieger bei perfektem Spiel. Windflug ersetzt ihn durch sieben Runden mit gemeinsamer zufälliger Windweite (2 oder 3), direkt wählbaren geraden Flügen, Zwischenfeldprüfung und vorzeitigem Ende bei zwei Zustellungen. Keine zweite Kampfengine; bestehende Stättenabschlussregie und Lernaufgabe bleiben erhalten.
 
 Das exakte Modell in `gansenduell.py` ergibt bei optimaler Spielweise Angreifersieg 1/4 bei Anfangswind 2, 3/4 bei Anfangswind 3, insgesamt 1/2. Über alle 128 Windfolgen: durchschnittlich 17/8 Zustellungen und 219/16 Aktionen, kein leeres Spiel bei der geprüften starken Strategie. Rechnerische Obergrenzen der menschlichen Siegchance (beste Antwort, Leicht/Normal/Schwer): als Angreifer 100/77,15/50 %, als Verteidiger 100/93,97/50 %. Normal mischt unmittelbare und optimale Strategie gleichgewichtet, weil die zunächst geprüfte Zwischenheuristik nicht genügend Differenzierung lieferte. Keine empirischen Kinderquoten. 52.059 erreichbare Entscheidungszustände; 6.238 physische Schlüssel, 40 Zeichen pro Schlüssel, 249.520 Zeichen Bankdaten. Vollständige Modellprüfung und unabhängige native VM-Flugtests in beiden Rollen und allen drei Stufen; tatsächliche Bedienung separat prüfen. Gemeinsamer Build mit vollständiger Schmiede S2 technisch abgenommen (alle nativen Regressionen, beide Editor-Sprachen, echter Erschaffungs- und Speicherzyklus, Touch aller drei Mechanismen sowie gemeinsamer Geist-/Wind-Lebenszyklus). Nachweise im SPIELSTAND. Revisionsgebundene Veröffentlichung und Produktivinstallation; danach Kindererprobung vor weiteren Kampfarten.
+
+**P3/P4 – vollständige Weltzuordnung:** Mengen und Wind wiederverwenden, mit thematischen Varianten und gespiegelt angezeigten Windbrettern; drei neue fachliche Handlungsprinzipien. Zahlen: zwölf Start-/Zieltripel, zwei je Stätte, je vier Aktionen und zwei von drei Rundenpunkte. Sprache: sieben Wortpakete, je zwei Auftragsgraphen, getrennt gedrehte sichtbare Karten, zwei von drei Rundenpunkte. Natur: drei Lichtmasken, gemeinsame öffentliche Saat je Runde, orthogonale Verbundpunkte, sechs Aktionen. Keine neue Währung oder Freischaltung, kein automatischer Zugvorschlag. Die zwei Burgen behalten die vorhandene private Planung und eigene native Zauberprogramme.
+
+Exakte Analyse in ortskampf.py: alle sechs Zahlenstätten und alle sieben Sprachstätten ergeben über gleichwahrscheinliche unabhängige Rundenlagen 50 % Angreifergewinn bei optimalem Spiel, ebenso alle drei Naturstätten über die gemeinsamen Saatziehungen. Zahlen und Wörter haben einzeln entschiedene optimale Rundenlagen; der gesamte Kampf ist dadurch nicht vorab entschieden. Die mathematischen Obergrenzen einer optimalen menschlichen Antwort gegen Antibald (keine Kinder-Erfolgsquoten) betragen:
+
+| Familie | Leicht, Angriff/Abwehr | Normal, Angriff/Abwehr | Schwer, Angriff/Abwehr |
+|---|---|---|---|
+| Zahlen | 100 / 100 % | 95,70 / 95,70 % | 50 / 50 % |
+| Wörter | 92,59 / 98,54 % | 74,07 / 80,17 % | 50 / 50 % |
+| Natur | 65,10–88,54 / 71,25–77,92 % | 57,42–70,83 / 62,66–65,88 % | 50 / 50 % |
+
+Die neuen Strategie-Banken werden erschöpfend gegen das Referenzmodell geprüft und verlustfrei verdichtet. Alte Mengen-/Wind-Entscheidungen bleiben identisch. Weltweite tatsächliche Begegnungen, beide Rollen und Stufen, Lernaufgaben und Besitzfortsetzung, Touch und echter Scratch-Editor sind Teil der technischen Abnahme. Alte fokussierte Bann-/Magie- und Geisttests mit ihren künstlichen Frontkarten isolieren weiterhin die erhaltenen Regeln; ein separater Weltduelltest verwendet ausschließlich die unveränderte Produktionszuordnung. Technische Abnahme ist keine empirische Spiel- oder Lernbalance.
+
+**Nächste Produktarbeit:** tatsächliche Kindererprobung, Spielverständnis und Zeitbedarf messen. Keine zusätzlichen Varianten vor beobachtetem Bedarf; alte Beispielprogramme erst nach gesicherter Erhaltung der Lernwirkung reduzieren.
 
 ## Aktuelle Entwicklungsrichtung – kritische Neubewertung vom 7. Dezember 2026
 

@@ -20,8 +20,8 @@ SB3 = Path(__file__).with_name("Geistreiche.sb3")
 # wurden je Figur erneut geladen; Rückmeldetexte sind Sprechblasen statt 624
 # Bühnenbilder). Neue Inhalte dürfen wachsen, aber nicht unbemerkt wieder um
 # Hunderte Bilder.
-TEXT_ASSET_BUDGET = 3310
-COSTUME_BUDGET = 3600
+TEXT_ASSET_BUDGET = 3450
+COSTUME_BUDGET = 3750
 # Der Editor lädt jedes Kostüm einzeln, auch wenn dasselbe Bild schon in einer
 # anderen Figur steckt. Gleichartige Anzeigen deshalb als Klone führen.
 DUPLICATE_COSTUME_BUDGET = 260
@@ -36,6 +36,30 @@ class Ladeumfang(unittest.TestCase):
 
     def costume_names(self, name):
         return [c["name"] for c in self.targets[name]["costumes"]]
+
+    def test_geistreicher_einstieg_und_modusende(self):
+        import xml.etree.ElementTree as ET
+        def body(name):
+            c = next(c for c in self.targets["Stage"]["costumes"] if c["name"] == name)
+            return self.zip.read(c["md5ext"]).decode()
+        mode, story = body("Modus"), body("Gegnerwahl")
+        self.assertIn("Geistreiche", mode)
+        self.assertIn("trotzt der Entgeisterung!", mode)
+        self.assertNotIn("Antibald", mode)
+        self.assertIn("Um die Wissenskrone", mode)
+        self.assertNotIn("Wissenskrone", story)
+        for word in ("stinkwütend", "drölfmal", "dass er nichts weiß", "Überzeugungskünste", "seine Wurzeln", "unsere Stadt einnimmt"):
+            self.assertIn(word, story)
+        for name in ("Ende", "Schulstart", *(f"Ende Antibald {i}" for i in (1, 2, 3))):
+            self.assertNotIn("Wissenskrone", body(name))
+            self.assertNotIn("M210 206L206 172", body(name))
+        for i in (1, 2, 3):
+            self.assertIn("Wissenskrone", body(f"Ende {i}"))
+        # No text baseline runs into the difficulty buttons or the card edge.
+        rows = list(ET.fromstring(story).iter("{http://www.w3.org/2000/svg}text"))
+        self.assertLessEqual(max(float(row.attrib["y"]) for row in rows), 295)
+        for name in ("Gegner leicht", "Gegner normal", "Gegner schwer"):
+            self.assertEqual(self.targets[name]["y"], -140)
 
     def test_textbilder_im_budget(self):
         seen, text_assets = set(), 0
@@ -79,7 +103,8 @@ class Ladeumfang(unittest.TestCase):
                   "Muffinportionen": "Portionsnr", "Muffinduell Korbbesitz": "Korbnr",
                   "Geist Antworten": "Antwortnr", "Ungeist Testzahlen": "Testzahlnr", "Blütenblätter": "Blattnr",
                   "Gansenduell Felder": "Feldnr", "Gansenduell Gänse": "Gansnr",
-                  "Gansenduell Briefe": "Briefnr"}
+                  "Gansenduell Briefe": "Briefnr", "Mengen Behälter": "Behälternr",
+                  "Zahlenduell Tafeln": "Tafelnr", "Wortduell Teile": "Teilnr", "Naturduell Felder": "Beetnr"}
         for name, local in groups.items():
             target = self.targets[name]
             self.assertEqual([v[0] for v in target["variables"].values()], [local], name)
