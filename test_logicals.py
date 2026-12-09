@@ -1,11 +1,11 @@
 import unittest
-from logicals import PUZZLES, validate, holds
+from logicals import PUZZLES, REPLACEMENTS, validate, holds
 # Include the repair catalog in the existing CI test command.
 from test_korrumpierung import KorrumpierungTest
 
 class LogicalTest(unittest.TestCase):
     def test_all_unique(self):
-        for puzzle in PUZZLES:
+        for puzzle in PUZZLES + list(REPLACEMENTS.values()):
             with self.subTest(puzzle=puzzle["title"]):
                 solution, start = validate(puzzle)
                 self.assertTrue(all(holds(solution, c) for c in puzzle["clues"]))

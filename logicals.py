@@ -63,12 +63,158 @@ def append_tasks(tasks, pools, question, puzzles=PUZZLES):
 
 def native_condition(b, clue):
     _, op, a, c = clue
+    def val(i): return i() if callable(i) else i
     def pos(i):
-        return ("rep", b.new("data_itemnumoflist", {"ITEM": i}, {"LIST": ["LogikReihe", b.logical_list_id]}))
-    if op == "at": return b.eq(pos(a), c)
-    if op == "not_at": return b.neg(b.eq(pos(a), c))
+        return ("rep", b.new("data_itemnumoflist", {"ITEM": val(i)}, {"LIST": ["LogikReihe", b.logical_list_id]}))
+    if op == "at": return b.eq(pos(a), val(c))
+    if op == "not_at": return b.neg(b.eq(pos(a), val(c)))
     if op == "right": return b.eq(pos(a), b.plus(pos(c), 1))
     if op == "not_next":
         return b.neg(b.either(b.eq(pos(a), b.plus(pos(c), 1)), b.eq(pos(c), b.plus(pos(a), 1))))
     if op == "before": return b.lt(pos(a), pos(c))
     raise ValueError(op)
+
+# Eine Zuordnung verlangt mehrere selbstständige Lösungen auf derselben Bühne.
+# Die Hinweise beschreiben die Aufgabe, nicht die richtige Kartenposition.
+def matching(site, title, labels, slots, clues):
+    assert len(labels) == len(slots) == len(clues)
+    return dict(site=site, title=title, labels=labels, slots=slots,
+                clues=[[text, "at", i, i] for i, text in enumerate(clues, 1)])
+
+# Bestehende Quizplätze werden ersetzt, nicht zusätzlich abgefragt. Stabile IDs
+# halten Rotation, Lernstatistik und Reparaturaufgaben kompatibel.
+REPLACEMENTS = {
+    61: matching(1, "Die Kronen-Rettung", ["32","6","26"], ["Vorrat","Platt","Gerettet"], [
+        "Vier Kisten mit je acht Kronen stehen bereit.",
+        "Krümel hat sechs Kronen zerdrückt.",
+        "Rette alle heil gebliebenen Kronen."]),
+    64: matching(2, "Brokkoli-Raubzug", ["21","9","12"], ["Vorrat","Gefressen","Gerettet"], [
+        "Drei Wachen bringen je sieben Köpfe Brokkoli.",
+        "Der Troll frisst neun davon.",
+        "Rette den übrigen Brokkoli."]),
+    67: matching(4, "Schilder im Wortlabor", ["d","g","b"], ["Hun_","Ber_","Kor_"], [
+        "Das erste Schild: Höre in Hunde auf das Ende.",
+        "Das zweite Schild: Verlängere Berg zu Berge.",
+        "Das dritte Schild: Verlängere Korb zu Körbe."]),
+    70: matching(5, "Runenautomat: Start 5", ["10","20","40","80"], ["1","2","3","4"], [
+        "Feld 1: Verdopple die Startzahl 5.",
+        "Feld 2: Verdopple den Wert von Feld 1.",
+        "Feld 3: Verdopple den Wert von Feld 2.",
+        "Feld 4: Verdopple den Wert von Feld 3."]),
+    72: matching(6, "Das Geisterkonzert", ["tanze","tanzt","tanzen"], ["Ich","Du","Die Gänse"], [
+        "Ergänze: Ich ... heute auf dem Thron.",
+        "Ergänze: Du ... heute mit dem Troll.",
+        "Ergänze: Die Gänse ... heute im Kreis."]),
+    16: dict(site=7,title="Lichtreise zum Mond",labels=["Sonne","Mond","Auge"],slots=["1","2","3"],
+        clues=[["Ein Stern sendet das Licht aus.","at",1,1],
+               ["Der Mond reflektiert das Sternenlicht.","right",2,1],
+               ["Erst im Auge kannst du das Licht sehen.","right",3,2]]),
+    46: matching(9,"Tierhotel in Aufruhr",["Igel","Fledermaus","Amsel"],["Stacheln","Milch","Federn"],[
+        "Rollt sich bei Gefahr zur stacheligen Kugel.",
+        "Fliegt und säugt seine Jungen mit Milch.",
+        "Ist ein Vogel und baut ein Nest."]),
+    79: matching(10,"Die Limo-Tankstelle",["250 ml","500 ml","1000 ml"],["1 Flasche","2 Flaschen","4 Flaschen"],[
+        "Eine Flasche fasst einen Viertelliter.",
+        "Fülle zwei gleich große Flaschen.",
+        "Wie viel Limo passt in vier Flaschen?"]),
+    124: matching(11,"Rettet das Brot-Fest",["2","4","6"],["1 kg","2 kg","3 kg"],[
+        "Ein Brot braucht 500 g Mehl. Wie viele aus 1 kg?",
+        "Wie viele ganze Brote kann man aus 2 kg backen?",
+        "Wie viele ganze Brote kann man aus 3 kg backen?"]),
+    125: dict(site=12,title="Knack das Zifferntor",labels=["3","0","5","7"],slots=["1","2","3","4"],
+        clues=[["Vorn steht die kleinste Ziffer außer 0.","at",1,1],
+               ["Danach steht die kleinste übrige Ziffer.","at",2,2],
+               ["Die letzten beiden Ziffern steigen an.","before",3,4]]),
+    85: matching(13,"Wachwechsel um Mittag",["12:15","12:30","12:45","13:00"],["1","2","3","4"],[
+        "Der erste Wechsel ist 15 Minuten nach 12 Uhr.",
+        "Die zweite Wache kommt 15 Minuten später.",
+        "Die dritte Wache kommt wieder 15 Minuten später.",
+        "Die letzte Wache kommt nach weiteren 15 Minuten."]),
+    128: matching(14,"Die Frosttreppe",["−3 °C","0 °C","2 °C"],["Start","+3 Grad","+2 Grad"],[
+        "Drei Grad unter null zeigt das Thermometer zuerst.",
+        "Die Temperatur steigt danach um drei Grad.",
+        "Anschließend wird es noch zwei Grad wärmer."]),
+    130: dict(site=15,title="Schatten am Himmel",labels=["Sonne","Mond","Erde"],slots=["1","2","3"],
+        clues=[["Licht kommt zuerst von unserem Stern.","at",1,1],
+               ["Der Mond steht zwischen Stern und Planet.","right",2,1],
+               ["Der Schatten des Mondes trifft unseren Planeten.","right",3,2]]),
+    91: matching(16,"Das Glockenkonzert",["2 min","3 min","6 min","12 min"],["A zuerst","B zuerst","1. beide","2. beide"],[
+        "A läutet ab jetzt alle 2 Minuten.",
+        "B läutet ab jetzt alle 3 Minuten.",
+        "Wann läuten sie erstmals wieder gleichzeitig?",
+        "Wann läuten sie zum zweiten Mal gleichzeitig?"]),
+    133: matching(17,"Silben-Schlagzeug",["Wurm","Schnecke","Ananas"],["1 Klatscher","2 Klatscher","3 Klatscher"],[
+        "Klatsche die Wörter: hier genau eine Silbe.",
+        "Hier kommen zwei Silben ins Schlagzeug.",
+        "Hier kommen drei Silben ins Schlagzeug."]),
+    136: matching(18,"Die Riesen-Steinmauer",["25","100","200","400"],["1 Reihe","4 Reihen","8 Reihen","16 Reihen"],[
+        "In jeder Reihe liegen 25 Steine.",
+        "Baue vier Reihen. Wie viele Steine?",
+        "Verdopple die Zahl der Reihen.",
+        "Verdopple die Zahl der Reihen noch einmal."]),
+    138: matching(19,"Die Vermehrungsmaschine",["Häuser","Bäume","Mäuse"],["Haus","Baum","Maus"],[
+        "Mache aus einem Haus viele. Achte auf au und äu.",
+        "Mache aus einem Baum viele. Achte auf au und äu.",
+        "Mache aus einer Maus viele. Achte auf au und äu."]),
+    99: dict(site=20,title="Der Truhen-Detektiv",labels=["Rot","Blau","Grün","Gelb"],slots=["Gold","Käse","Socke","Leer"],
+        clues=[["Die rote Truhe ist leer.","at",1,4],
+               ["Die gelbe Truhe riecht nach Käse.","at",4,2],
+               ["In der grünen Truhe liegt kein Gold.","not_at",3,1]]),
+    102: matching(21,"Reim-DJ",["Maus","Hut","Stern"],["Haus","Mut","gern"],[
+        "Die erste Platte reimt sich auf Haus.",
+        "Die zweite Platte reimt sich auf Mut.",
+        "Die dritte Platte reimt sich auf gern."]),
+    104: dict(site=22,title="Pollenpost der Biene",labels=["Mohn A","Biene","Mohn B"],slots=["1","2","3"],
+        clues=[["Der Pollen stammt von der ersten Mohnblüte.","at",1,1],
+               ["Die Biene nimmt Pollen aus der Blüte mit.","right",2,1],
+               ["Die andere Blüte empfängt den Pollen.","right",3,2]]),
+    106: matching(23,"Der englische Farbcode",["Grün","Rot","Gelb","Blau"],["green","red","yellow","blue"],[
+        "Färbe die erste Rune auf Englisch: green.",
+        "Die zweite Rune heißt red.",
+        "Die dritte Rune heißt yellow.",
+        "Die vierte Rune heißt blue."]),
+    108: matching(24,"Günthers Flugkarte",["100 m","200 m","400 m"],["1 cm","2 cm","4 cm"],[
+        "Maßstab: 1 cm auf der Karte entspricht 100 m.",
+        "Wie weit fliegt Günther bei 2 cm auf der Karte?",
+        "Wie weit fliegt er bei 4 cm auf der Karte?"]),
+    110: dict(site=25,title="Gänserennen: Siegerehrung",labels=["Gans","Fuchs","Gnom"],slots=["Gold","Silber","Bronze"],
+        clues=[["Die Gans kam vor dem Fuchs an.","before",1,2],
+               ["Der Fuchs kam vor dem Gnom an.","before",2,3]]),
+    111: matching(26,"Die drei kaputten Schilder",["d","t","g"],["Wal_","Mu_","Ta_"],[
+        "Verlängere das erste Wort zu Wälder.",
+        "Verlängere das zweite Wort zu mutig.",
+        "Verlängere das dritte Wort zu Tage."]),
+    114: matching(27,"Die Schatzteilung",["15","30","45","60"],["Viertel","Hälfte","3 Viertel","Ganz"],[
+        "Der Schatz enthält 60 Münzen; teile durch 4.",
+        "Wie viele Münzen sind die Hälfte des Schatzes?",
+        "Wie viele Münzen sind drei Viertel des Schatzes?",
+        "Wie viele Münzen sind der gesamte Schatz?"]),
+    116: matching(28,"Zaunbau für Kristallgärten",["10 m","12 m","20 m","24 m"],["2 × 3 m","3 × 3 m","6 × 4 m","6 × 6 m"],[
+        "Die Gärten sind rechteckig: zähle alle 4 Seiten.",
+        "Welche Zaunlänge braucht das kleine Quadrat?",
+        "Welche Zaunlänge braucht der Garten 6 m × 4 m?",
+        "Welche Zaunlänge braucht das große Quadrat?"]),
+    117: matching(29,"Nahrungsdetektive im Wald",["Pilz","Eiche","Fuchs"],["Zersetzer","Lichtnutzer","Jäger"],[
+        "Nutzt zum Beispiel Nährstoffe aus totem Holz.",
+        "Bildet mit Licht eigenen Zucker in den Blättern.",
+        "Jagt und frisst andere Tiere."]),
+    119: matching(30,"Professor Murks und die Wolke",["Wasser","Dampf","Tropfen"],["Topf","Luft","Deckel"],[
+        "Im Topf wird flüssiges Wasser erwärmt.",
+        "Welche Form steigt gasförmig nach oben?",
+        "Am kalten Deckel kühlt es ab. Was entsteht?"]),
+}
+
+def replace_quizzes(tasks, pools, ai_variants, logicals, question):
+    for task, puzzle in REPLACEMENTS.items():
+        assert task not in logicals and task in pools[puzzle["site"]-1], (task, puzzle)
+        solution, _ = validate(puzzle)
+        assert all(len(s)<=11 for s in puzzle["labels"]+puzzle["slots"])
+        assert all(len(c[0])<=55 for c in puzzle["clues"])
+        # Unsolved and fully misplaced, but not a predictable reversal.
+        starts = [p for p in permutations(range(1, len(solution)+1))
+                  if all(a != b for a,b in zip(p,solution))]
+        start = starts[task % len(starts)]
+        tasks[task-1] = question(puzzle["title"], ["A","B","C"], 1,
+                                 "Alle Hinweise passen.", "Prüfe die Hinweise.")
+        ai_variants.pop(task, None)
+        logicals[task] = (puzzle, start)
