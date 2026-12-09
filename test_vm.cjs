@@ -952,9 +952,19 @@ async function game(hotseat,school=false){
         if(Number(get('GansDuellRest'))===rest-2){checkBot(lage,p,l);botMoves++}
       }
       await gansSettled();gansCheckEnd();
+      const won=Number(get('DuellSieger'))===1;
+      const repair=Number(get('ReparaturAufgabe')[7]);
       await click('Gansenduell weiter');await wait(()=>get('Phase')!=='GansenDuell');
-      if(human){if(Number(get('DuellSieger'))===1){await wait(()=>['Brief','Gans'].includes(get('Phase')))}}
-      else await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1);
+      if(human&&won){
+        // An entgeisterte Gansenpost uses its current repair task, not
+        // necessarily the goose route. The rotation also includes quizzes
+        // and a Logical; check the exact task and its native scene.
+        const scene=Number(get('LogikAnzahl')[repair-1])>0?'Logical':repair===8?'Gans':'Aufgabe';
+        await phase(scene);
+        assert.equal(Number(get('Ziel')),8);
+        assert.equal(Number(get('Aufgabe')),repair);
+        assert.equal(Number(get('Besitz')[7]),2,'Capture still needs the site task');
+      }else if(!human)await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1);
     }
     assert(botMoves>=20);
     console.log('PASS Gansenpost-Duell solo: Antibald attacks on both public layouts and defends, every move is a legal public hard-bank move, result and continuation');return;
