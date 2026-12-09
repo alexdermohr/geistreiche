@@ -131,6 +131,143 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       throw Error('missing visible target '+name);
     };
     if(process.argv.includes('--strategie')){
+      if(process.argv.includes('--schmiede')){
+        await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
+        const base=await state();
+        const unchanged=v=>assert.deepEqual([v.Ort,v.Besitz,v.Zug,v.Runde,v.Spieler,v.Honige],[base.Ort,base.Besitz,base.Zug,base.Runde,base.Spieler,base.Honige]);
+        await target('Geistschmiede');await until(v=>v.Phase==='Schmiede');
+        await geometry('Neue Schmiede');await snap('W01-drei-werke');
+        for(const [button,phase,kind,error] of [['Werk Geist','WerkGeist',1,2],['Werk Gegenstand','WerkSchild',2,5],['Werk Stab','WerkStab',4,15],['Werk Frei','WerkFrei',3,0]]){
+          await target(button);await until(v=>v.Phase===phase&&Number(v.WerkArt)===kind);
+          // The blank artwork is deliberately invisible. The actual controls,
+          // hint card and feedback are all visible and geometrically audited.
+          const exclude=['Mein Geist ','Mein Schild ','Mein Stab ','Mein Werk '];
+          await geometry(phase,exclude);await snap('W0'+(kind+1)+'-'+phase);
+          for(let i=1;i<=4;i++){
+            await target('Werk Hilfe');await until(v=>Number(v.WerkHilfe)===i%4);
+            await geometry(phase+' Hilfe '+(i%4),exclude);
+          }
+          if(kind===1){
+            for(const idea of [4,8,12,0]){
+              await target('Geist Ideen');await until(v=>Number(v.WerkHilfe)===idea);
+              await geometry(phase+' Idee '+idea,exclude);
+              for(let i=1;i<=4;i++){await target('Werk Hilfe');await until(v=>Number(v.WerkHilfe)===idea+i%4);await geometry(phase+' Hilfe '+(idea+i%4),exclude)}
+            }
+          }
+          await target('Werk testen');await until(v=>Number(v.WerkMeldung)>0);await geometry(phase+' Test',exclude);
+          if(error){await target('Werk einsetzen');const rejected=await until(v=>Number(v.WerkMeldung)===error);unchanged(rejected);assert.equal(rejected.Phase,phase);}
+          await target('Werk zurück');await until(v=>v.Phase==='Schmiede');
+        }
+        await target('Schmiede Beispiele');await until(v=>v.Phase==='SchmiedeBeispiele');
+        await geometry('Freiwillige Beispiele',['01 Hallo ']);await target('Beispiele zurück');await until(v=>v.Phase==='Schmiede');
+        await target('Schmiede zurück');const end=await until(v=>v.Phase==='Karte');unchanged(end);
+        assert.equal(errors.length,0);
+        console.log('PASS real touch: four direct work entries, four ghost recipes with four help levels each, tests, invalid guard/shield/staff rejection, optional examples and free return to map');return;
+      }
+
+      if(process.argv.includes('--gansenduell')){
+        await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
+        // Fixture establishes only the adjacent heroes. Every flight is an
+        // actual touchscreen tap on a native clone, including invalid paths.
+        await page.evaluate(()=>{
+          const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+          v.Ort.value=[10,8];v.Besitz.value=[1,2,...Array(28).fill(0)];
+        });
+        await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
+        await tapSite(8);await until(v=>v.Phase==='GansenDuell');
+        const started=Date.now(),rock=[[0,0],[4,2]],letters=[[1,0],[3,2],[2,1]],home=[[0,1],[4,1]];
+        const eq=(a,b)=>a[0]===b[0]&&a[1]===b[1],field=([x,y])=>1+x+5*y,coord=n=>[(n-1)%5,Math.floor((n-1)/5)];
+        const pos=v=>[v.GansDuellPos.slice(0,2).map(Number),v.GansDuellPos.slice(2,4).map(Number)];
+        const cell=async n=>{
+          for(let i=0;i<100;i++){
+            const t=await page.evaluate(n=>{
+              const t=window.__geistreicheVM.runtime.targets.find(t=>t.getName()==='Gansenduell Felder'&&Number(Object.values(t.variables).find(v=>v.name==='Feldnr')?.value)===n);
+              return t?.visible?[240+t.x,180-t.y]:null;
+            },n);
+            if(t){await tap(...t,350);return}
+            await sleep(100);
+          }
+          throw Error('Missing visible flight target '+n);
+        };
+        const apply=(v,n)=>{
+          const p=pos(v),l=v.GansDuellBriefe.map(Number),side=Number(v.GansDuellAmZug),q=coord(n),start=p[side-1];
+          const dx=q[0]-start[0],dy=q[1]-start[1],distance=Math.abs(dx)+Math.abs(dy);
+          if((dx&&dy)||distance>Number(v.GansDuellWind))return null;
+          for(let i=0;i<distance;i++){
+            const t=[p[side-1][0]+Math.sign(dx),p[side-1][1]+Math.sign(dy)];
+            if(rock.some(r=>eq(r,t))||eq(t,p[2-side])||eq(t,home[2-side]))return null;
+            p[side-1]=t;
+            if(!l.includes(side)){const j=letters.findIndex((a,k)=>l[k]===0&&eq(a,t));if(j>=0)l[j]=side}
+            if(eq(t,home[side-1])&&l.includes(side))l[l.indexOf(side)]=side+2;
+          }
+          return {p,l,distance};
+        };
+        const boardGeometry=async()=>{
+          await geometry('Wind-Duell controls',['Gansenduell Gänse','Gansenduell Briefe','Gansenduell Felder']);
+          const pieces=await page.evaluate(()=>{
+            return window.__geistreicheVM.runtime.targets.filter(t=>t.visible&&['Gansenduell Gänse','Gansenduell Briefe','Gansenduell Felder'].includes(t.getName())).map(t=>{
+              const b=window.__geistreicheVM.runtime.renderer.getBounds(t.drawableID);
+              return {name:t.getName(),left:b.left,right:b.right,top:b.top,bottom:b.bottom}
+            })
+          });
+          const ended=Number((await state()).GansDuellEnde)===1;
+          const cells=pieces.filter(t=>t.name==='Gansenduell Felder');
+          assert.equal(cells.length,ended?0:15);
+          assert.equal(pieces.length-cells.length,5,'2 geese and 3 letters remain visible');
+          assert(pieces.every(b=>b.left>=-160&&b.right<=160&&b.top<=60&&b.bottom>=-85),'Pieces stay inside board');
+          for(let i=0;i<cells.length;i++)for(let j=i+1;j<cells.length;j++){
+            const a=cells[i],b=cells[j];
+            assert(Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.top,b.top)-Math.max(a.bottom,b.bottom)<=1,'Cell tap areas overlap');
+          }
+        };
+        const snapshot=v=>JSON.stringify([v.GansDuellPos,v.GansDuellBriefe,v.GansDuellWind,v.GansDuellRest,v.GansDuellAmZug,v.DuellBlauPunkte,v.DuellRotPunkte]);
+        const reject=async n=>{
+          const before=await state();assert.equal(apply(before,n),null,'fixture illegal');
+          await cell(n);const after=await until(v=>v.GansDuellMeldung==='Dort kann die Gans nicht hin.');
+          assert.equal(snapshot(after),snapshot(before),'Illegal flight changes no public state');
+        };
+        let moves=0;
+        const fly=async(n,waitButton=false)=>{
+          const before=await state(),exp=apply(before,n),side=Number(before.GansDuellAmZug);
+          assert(exp,'expected legal flight '+n);
+          if(waitButton){assert.equal(exp.distance,0);await target('Gansenduell warten')}else await cell(n);
+          const after=await until(v=>Number(v.GansDuellRest)===Number(before.GansDuellRest)-1);
+          assert.deepEqual(pos(after),exp.p);assert.deepEqual(after.GansDuellBriefe.map(Number),exp.l);
+          assert.equal(Number(after.GansDuellAmZug),3-side);assert.equal(Number(after.GansDuellLetzter),side*10+exp.distance);
+          if(side===1||Number(after.GansDuellEnde)===1)assert.equal(Number(after.GansDuellWind),Number(before.GansDuellWind));
+          else assert([2,3].includes(Number(after.GansDuellWind)));
+          moves++;assert(moves<=14);
+          return after;
+        };
+        await boardGeometry();await snap('GW01-wind');
+        await reject(1);await reject(2);await reject(10);
+        let v=await state();const initial=Number(v.GansDuellWind);
+        v=await fly(initial===3?9:8);assert.equal(Number(v.GansDuellBriefe[2]),1);
+        await reject(field(pos(v)[0])); // red cannot land on or cross the other goose
+        await boardGeometry();await snap('GW02-brief-unterwegs');
+        await fly(10,true);
+        // Blue delivers the middle letter and the left letter; red deliberately
+        // waits in this acceptance fixture. Every movement is through GUI.
+        while(Number((v=await state()).GansDuellEnde)===0){
+          const side=Number(v.GansDuellAmZug),p=pos(v),l=v.GansDuellBriefe.map(Number),wind=Number(v.GansDuellWind);
+          if(side===2){await fly(field(p[1]),true);continue}
+          let n;
+          if(l.includes(1)){
+            // Both letters return via row 1 and then the left station.
+            n=p[0][1]===0?field([p[0][0],1]):field([Math.max(0,p[0][0]-wind),1]);
+          }else{
+            n=p[0][0]===0?7:2;
+          }
+          await fly(n);
+        }
+        await boardGeometry();await snap('GW03-ergebnis');v=await state();
+        assert.equal(Number(v.DuellBlauPunkte),2);assert.equal(Number(v.DuellSieger),1);
+        await target('Gansenduell weiter');await until(v=>v.Phase==='Gans');assert.equal(Number((await state()).Besitz[7]),0);
+        assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));
+        console.log('PASS actual touch: Wind-Duell',JSON.stringify({initial,moves,elapsedMs:Date.now()-started}));
+        return;
+      }
+
       if(process.argv.includes('--muffinduell')){
         await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
         // Map fixture only. All duel choices are real stage touchscreen taps.

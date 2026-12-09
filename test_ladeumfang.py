@@ -52,7 +52,8 @@ class Ladeumfang(unittest.TestCase):
     def test_projektdatei_unter_scratch_online_grenze(self):
         # Scratch speichert online nur project.json bis 5 MB. Variablen-Reporter
         # stehen deshalb in der nativen Kurzform [12, Name, ID] in den Eingaben.
-        self.assertLess(self.zip.getinfo("project.json").file_size, 5_000_000)
+        # Reserve at least 100 kB for children to add their own native code.
+        self.assertLess(self.zip.getinfo("project.json").file_size, 4_900_000)
         for target in self.project["targets"]:
             ops = {b["opcode"] for b in target["blocks"].values() if isinstance(b, dict)}
             self.assertNotIn("data_variable", ops, target["name"])
@@ -77,7 +78,7 @@ class Ladeumfang(unittest.TestCase):
                   "Duellrückblick": "Feld", "Wortzeichen": "Zeichen",
                   "Muffinportionen": "Portionsnr", "Muffinduell Korbbesitz": "Korbnr",
                   "Geist Antworten": "Antwortnr", "Ungeist Testzahlen": "Testzahlnr", "Blütenblätter": "Blattnr",
-                  "Gansenduell Richtungen": "Richtungsnr", "Gansenduell Gänse": "Gansnr",
+                  "Gansenduell Felder": "Feldnr", "Gansenduell Gänse": "Gansnr",
                   "Gansenduell Briefe": "Briefnr"}
         for name, local in groups.items():
             target = self.targets[name]

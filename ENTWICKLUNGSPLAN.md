@@ -40,16 +40,9 @@ Abnahme: vollständige Daten-/VM-Regressionsprüfung, reale Touch- und Editorpr�
 
 Nächste Schritte: echte Touch-/Editorabnahme der neuen Bühne, Kampagnenproben, Kindererprobung.
 
-**P2 Gansenpost – umgesetzt (nativ, nicht kindererprobt):** Regeln und Bank in `gansenduell.py`, native Regie Gruppe `08e Gansen-Duell`, Prüfungen `test_gansenduell.py`, VM `gans-duel`/`gans-duel-solo`. Die Regeln aus #42 wurden vorher mit eigenem Solver geprüft: Auf 5×3 und 7×3 mit kurzen Zuglimits gewann in fast allen 720 bzw. 4.131 Lagen der Verteidiger, und ein vorausschauender Antibald war als Verteidiger nicht zu schlagen. Erst drei Briefe und 12 Züge je Seite ergaben spielbare Lagen. Diese Variante ist Nutzerentscheidung vom 8. Dezember 2026.
+**P2 Gansenpost – Windflug (Kampfmechanik 3.1, nativ, nicht kindererprobt):** Der zuvor integrierte 12-Runden-Schrittmodus (#47) hatte je Startlage einen feststehenden Sieger bei perfektem Spiel. Windflug ersetzt ihn durch sieben Runden mit gemeinsamer zufälliger Windweite (2 oder 3), direkt wählbaren geraden Flügen, Zwischenfeldprüfung und vorzeitigem Ende bei zwei Zustellungen. Keine zweite Kampfengine; bestehende Stättenabschlussregie und Lernaufgabe bleiben erhalten.
 
-Werte (Mensch gegen Antibald, Leicht/Normal/Schwer, beste Antwort als Obergrenze):
-- Lage 1, perfekt gewinnt der Angreifer. Mensch greift an: 1/1/1. Mensch verteidigt: 1 · 27/32 · 97/128.
-- Lage 2, perfekt gewinnt der Verteidiger. Mensch greift an: 1/2 · 1/2 · 1/2. Mensch verteidigt: 1/1/1.
-- Gierprobe (Mensch läuft nur zum nächsten Brief und heim): Lage 1 Angriff 3/4 auf allen Stufen; Lage 2 Verteidigung 1/2 · 185/256 · 217/256.
-
-Kritische Grenzen: Es ist überwiegend ein Wettlauf; in Lage 1 reicht als Angreifer schon gieriges Laufen meist zum Sieg. In Lage 2 unterscheiden sich die Stufen kaum. Jede Lage hat bei perfektem Spiel einen festen Sieger; anders als das Muffin-Duell 3.1 gibt es keinen Zufallsnachschub, der das aufbricht. Dauer (bis 24 Halbzüge) und Verständlichkeit sind ungeprüft.
-
-Nächste Schritte: Touch-/Editorabnahme, Kindererprobung beider Ortsduelle; danach P3 Runenwerk.
+Das exakte Modell in `gansenduell.py` ergibt bei optimaler Spielweise Angreifersieg 1/4 bei Anfangswind 2, 3/4 bei Anfangswind 3, insgesamt 1/2. Über alle 128 Windfolgen: durchschnittlich 17/8 Zustellungen und 219/16 Aktionen, kein leeres Spiel bei der geprüften starken Strategie. Rechnerische Obergrenzen der menschlichen Siegchance (beste Antwort, Leicht/Normal/Schwer): als Angreifer 100/77,15/50 %, als Verteidiger 100/93,97/50 %. Normal mischt unmittelbare und optimale Strategie gleichgewichtet, weil die zunächst geprüfte Zwischenheuristik nicht genügend Differenzierung lieferte. Keine empirischen Kinderquoten. 52.059 erreichbare Entscheidungszustände; 6.238 physische Schlüssel, 40 Zeichen pro Schlüssel, 249.520 Zeichen Bankdaten. Vollständige Modellprüfung und unabhängige native VM-Flugtests in beiden Rollen und allen drei Stufen; tatsächliche Bedienung separat prüfen. Gemeinsamer Build mit vollständiger Schmiede S2 technisch abgenommen (alle nativen Regressionen, beide Editor-Sprachen, echter Erschaffungs- und Speicherzyklus, Touch aller drei Mechanismen sowie gemeinsamer Geist-/Wind-Lebenszyklus). Nachweise im SPIELSTAND. Revisionsgebundene Veröffentlichung und Produktivinstallation; danach Kindererprobung vor weiteren Kampfarten.
 
 ## Aktuelle Entwicklungsrichtung – kritische Neubewertung vom 7. Dezember 2026
 

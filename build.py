@@ -314,22 +314,23 @@ VARS.update({"MuffinDuellLage":1,"MuffinDuellAmZug":1,"MuffinDuellWahl":0,"Muffi
 LISTS.update({"MuffinDuellRest":[0,0,0],"MuffinDuellBesitz":[0,0,0],"MuffinDuellPortionen":[-n for n in MUFFIN_PORTIONS],
     "MuffinDuellLagen":[f for lage in MUFFIN_LAYOUTS for f in lage],
     "MuffinBankSchlüssel":_mk,"MuffinBankStart":_ms,"MuffinBankAnzahl":_mc,"MuffinBankZug":_mz})
-# Gansenpost-Duell (Issue #42, P2): open, alternating transport duel on the
-# public 5x3 goose board. Antibald (red) reads only positions and letters
-# from a precomputed bank (gansenduell.py); one digit = one direction.
+# Gansenpost-Duell 3.1: one public wind per round, native flight rules.
+# Antibald reads only the visible position, role, wind and remaining rounds.
 import gansenduell
 GANS_SITE=[n[0] for n in NODES].index("Gansenpost")+1
 _gk,_gz=gansenduell.bank()
-VARS.update({"GansDuellLage":1,"GansDuellAmZug":1,"GansDuellRest":0,"GansDuellRichtung":0,
-    "GansDuellZielX":0,"GansDuellZielY":0,"GansDuellOK":0,"GansDuellTraegt":0,"GansDuellJ":0,
+VARS.update({"GansDuellAmZug":1,"GansDuellRest":0,"GansDuellWind":2,"GansDuellZielFeld":0,
+    "GansDuellZielX":0,"GansDuellZielY":0,"GansDuellDX":0,"GansDuellDY":0,"GansDuellLaenge":0,
+    "GansDuellOK":0,"GansDuellTraegt":0,"GansDuellJ":0,
     "GansDuellMeldung":"","GansDuellLetzter":0,"GansDuellEnde":0,"GansDuellRunden":0,
-    "GansDuellSchlüssel":"","GansDuellIndex":0,"OrtsduellAnzeige":1,"OrtsduellStand":0})
-_gmax=max(len(l[0]) for l in gansenduell.LAGEN)
+    "GansDuellSchlüssel":"","GansDuellIndex":0,"GansDuellNormSeite":0,"GansDuellBankZeile":"",
+    "GansDuellBankPos":0,"GansDuellMaske":0,"GansDuellAnzahl":0,"GansDuellWahl":0,"GansDuellKandidat":0,
+    "OrtsduellAnzeige":1,"OrtsduellStand":0})
 LISTS.update({"GansDuellPos":[0,1,4,1],"GansDuellBriefe":[0]*3,
-    "GansDuellBriefFelder":[c for felsen,briefe in gansenduell.LAGEN for f in briefe for c in f],
-    "GansDuellFelsen":[c for felsen,briefe in gansenduell.LAGEN for f in (list(felsen)+[(-9,-9)]*(_gmax-len(felsen))) for c in f],
-    "GansDuellDX":[d[0] for d in gansenduell.RICHTUNGEN],"GansDuellDY":[d[1] for d in gansenduell.RICHTUNGEN],
-    "GansBankSchlüssel":_gk,"GansBankZug":[lst[i] for i in range(len(_gk)) for lst in _gz]})
+    "GansDuellBriefFelder":[c for f in gansenduell.BRIEFE for c in f],
+    "GansBankSchlüssel":_gk,"GansBankZug":_gz,
+    "GansBankAlphabet":list(gansenduell.ALPHABET),"GansBankBit":[1<<i for i in range(15)],
+    "GansBankSpiegel":[0,2,1,4,3]})
 # The authored works use the same guard/equipment rule authority as the old
 # examples. Only source/visibility state is added; no second inventory.
 VARS.update({"WerkArt":0,"WerkSeite":1,"WerkHilfe":0,"WerkMeldung":0,"WerkPlatz":0})
@@ -338,11 +339,19 @@ VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
 MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","lern_stop","held_test","held_stop","zauber_test","duell_code_run","duell_code_stop","werk_vorbereiten","werk_test","werk_stationieren")}
 SERIAL=0
+# Block identities are opaque to Scratch. Compact globally unique, letter-led
+# identifiers also keep the JSON object order stable in JavaScript. Keep at
+# least 100 kB of online project.json headroom for learner-authored programs.
+BLOCK_LETTERS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+BLOCK_DIGITS="0123456789"+BLOCK_LETTERS
+def block_id(n):
+    assert 0<n<len(BLOCK_LETTERS)*62*62
+    return BLOCK_LETTERS[n//(62*62)]+BLOCK_DIGITS[(n//62)%62]+BLOCK_DIGITS[n%62]
 class Blocks:
     def __init__(self):self.d={};self.comments={};self.parameters={};self.warps={}
     def new(self,op,inputs=None,fields=None,shadow=False):
         global SERIAL
-        SERIAL+=1; k="b"+str(SERIAL)
+        SERIAL+=1; k=block_id(SERIAL)
         node=dict(opcode=op,next=None,parent=None,inputs={},fields=fields or {},shadow=shadow,topLevel=False)
         self.d[k]=node
         for n,val in (inputs or {}).items():
@@ -1254,7 +1263,7 @@ def gans_duel_letters():
     cs=[costume("Brief",28,20,envelope(28,20)),costume("Brief klein",18,13,envelope(18,13))]
     def body(q,nr):
         state=lambda:q.item("GansDuellBriefe",nr())
-        field=lambda axis:q.item("GansDuellBriefFelder",q.plus(q.times(q.minus(q.v("GansDuellLage"),1),6),q.plus(q.times(q.minus(nr(),1),2),axis)))
+        field=lambda axis:q.item("GansDuellBriefFelder",q.plus(q.times(q.minus(nr(),1),2),axis))
         goose=lambda axis:q.item("GansDuellPos",q.plus(q.times(q.minus(state(),1),2),axis))
         q.recv("render",[q.iff(phase(q,"GansenDuell"),[
             q.iff(q.eq(state(),0),[q.costume("Brief"),q.go(gans_cell_x(q,field(1)),gans_cell_y(q,field(2)))],[
@@ -1264,23 +1273,27 @@ def gans_duel_letters():
             q.show()],[q.show(False)])])
     return clone_group("Gansenduell Briefe",3,cs,"Briefnr",47,body,0,0,
         "Drei Briefe teilen sich diese Kostüme; „Briefnr“ ist der eigene Brief.")
-GANS_DIRECTIONS=("↑ Nord","→ Ost","↓ Süd","← West","Warten")
-def gans_duel_buttons():
-    # Five direction buttons as native clones; "Richtungsnr" 5 = Warten.
-    cs=[costume("R"+str(k),64,36,rect(1,1,62,34,PAPER,8,INK,1.5)+text(32,23,label,14,INK,700)) for k,label in enumerate(GANS_DIRECTIONS,1)]
-    def body(q,nr):
-        visible=lambda:q.both(phase(q,"GansenDuell"),q.eq(q.v("GansDuellEnde"),0))
-        q.recv("render",[q.iff(visible(),[q.go(q.plus(-225,q.times(nr(),75)),-130),q.costume(q.join("R",nr())),q.show()],[q.show(False)])])
-        q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),gans_duel_clickable(q)),[q.set("Klick",q.plus(270,nr()))])],y=160)
-    return clone_group("Gansenduell Richtungen",5,cs,"Richtungsnr",40,body,-150,-130,
-        "Fünf Richtungstasten teilen sich diese Kostüme; „Richtungsnr“ 1–4 ist Norden, Osten, Süden, Westen, 5 ist Warten.")
+def gans_duel_cells():
+    # A faint fill gives the native stage cell a tappable area even over
+    # a letter or goose. No move advice is drawn, and there is no interpreter.
+    body='<rect x="1" y="1" width="56" height="43" rx="3" fill="#ffffff" fill-opacity="0.08"/>'
+    cs=[costume("Zielfeld",58,45,body)]
+    def script(q,nr):
+        x=lambda:q.rep("operator_mod",NUM1=q.minus(nr(),1),NUM2=5)
+        y=lambda:("rep",q.new("operator_mathop",{"NUM":q.div(q.minus(nr(),1),5)},{"OPERATOR":["floor",None]}))
+        q.recv("render",[q.iff(q.both(phase(q,"GansenDuell"),q.eq(q.v("GansDuellEnde"),0)),
+            [q.go(gans_cell_x(q,x()),gans_cell_y(q,y())),q.show()],[q.show(False)])])
+        q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),gans_duel_clickable(q)),
+            [q.set("Klick",q.plus(300,nr()))])],y=160)
+    return clone_group("Gansenduell Felder",15,cs,"Feldnr",60,script,-116,36,
+        "15 Zielfelder teilen ein Kostüm. Feldnr 1–15 ist die Zeile/Spalte; Klicks werden von der Bühnenregie geprüft.")
 def gans_duel_backdrop(lage):
     felsen,briefe=gansenduell.LAGEN[lage-1]
     cell=lambda x,y:(95+58*x,122+45*y)
     body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,34,"Gansenpost-Duell",20,INK,700)
-    body+=text(240,51,"Abwechselnd ein Schritt oder Warten. Felsen und Gänse sperren.",12,INK)
-    body+=text(240,65,"Eine Gans ohne Brief nimmt ihn auf und bringt ihn zur eigenen Station.",12,INK)
-    body+=text(240,79,"Mehr Briefe gewinnen, Gleichstand: Verteidiger. Schild und Stab ruhen.",12,"#6a6a55")
+    body+=text(240,51,"Tippe ein Zielfeld: geradeaus, höchstens so weit wie der Wind.",12,INK)
+    body+=text(240,65,"Briefe unterwegs aufnehmen und zur eigenen Station bringen.",12,INK)
+    body+=text(240,79,"Felsen und Gänse sperren. Zwei Briefe gewinnen; bei Gleichstand die Abwehr.",12,"#6a6a55")
     body+="".join(rect(*cell(x,y),57,44,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))
     for (x,y),color,name in ((gansenduell.STATIONEN[0],BLUE,"Blau"),(gansenduell.STATIONEN[1],RED,"Rot")):
         cx,cy=cell(x,y)
@@ -2250,81 +2263,133 @@ def muffin_start():
         *muffin_refill(),*muffin_check_end(),*muffin_show(),*screen("MuffinDuell"),*muffin_continue()]
 assert gansenduell.STATIONEN==((0,1),(4,1)) and (gansenduell.BREITE,gansenduell.HOEHE)==(5,3)
 def gans_pos(side,axis):return item("GansDuellPos",b.plus(b.times(b.minus(side,1),2),axis))
-def gans_letter(j,axis):return item("GansDuellBriefFelder",b.plus(b.times(b.minus(v("GansDuellLage"),1),6),b.plus(b.times(b.minus(j,1),2),axis)))
+def gans_letter(j,axis):return item("GansDuellBriefFelder",b.plus(b.times(b.minus(j,1),2),axis))
+def gans_field(side):return b.plus(1,b.plus(gans_pos(side(),1),b.times(5,gans_pos(side(),2))))
+def gans_math(op,x):return ("rep",b.new("operator_mathop",{"NUM":x},{"OPERATOR":[op,None]}))
+def gans_mod(x,n):return b.rep("operator_mod",NUM1=x,NUM2=n)
+def gans_lookup(name,value):return ("rep",b.new("data_itemnumoflist",{"ITEM":value},{"LIST":[name,LID[name]]}))
 @native_routine("Gansenduell anzeigen")
 def gans_show():
     return [setv("OrtsduellStand",b.plus(b.times(v("DuellBlauPunkte"),10),v("DuellRotPunkte"))),
         setv("OrtsduellAnzeige",v("GansDuellAmZug")),
         b.iff(eq("GansDuellEnde",1),[setv("OrtsduellAnzeige",b.plus(2,v("DuellSieger")))]),
         b.iff(eq("Hotseat",0),[b.change("OrtsduellAnzeige",4)]),
-        setv("GansDuellRunden",("rep",b.new("operator_mathop",{"NUM":b.div(v("GansDuellRest"),2)},{"OPERATOR":["ceiling",None]})))]
+        setv("GansDuellRunden",gans_math("ceiling",b.div(v("GansDuellRest"),2)))]
 @native_routine("Gansenduell Ende prüfen")
 def gans_check_end():
-    # Over when all three letters are delivered or both geese used their moves.
-    return [b.iff(b.either(b.lt(v("GansDuellRest"),1),b.eq(b.plus(v("DuellBlauPunkte"),v("DuellRotPunkte")),3)),[
-        setv("GansDuellEnde",1),setv("DuellPlaner",1),
-        setv("DuellSieger",b.minus(3,v("DuellAngreifer"))),
+    return [b.iff(b.either(b.lt(v("GansDuellRest"),1),b.either(b.gt(v("DuellBlauPunkte"),1),b.gt(v("DuellRotPunkte"),1))),[
+        setv("DuellPlaner",1),setv("DuellSieger",b.minus(3,v("DuellAngreifer"))),
         b.iff(b.gt(v("DuellBlauPunkte"),v("DuellRotPunkte")),[setv("DuellSieger",1)]),
-        b.iff(b.gt(v("DuellRotPunkte"),v("DuellBlauPunkte")),[setv("DuellSieger",2)])])]
-@native_routine("Gansenzug prüfen und ausführen",warp=True)
-def gans_move():
-    # Sole rule authority for human taps and Antibald alike. A blocked step
-    # changes nothing and costs nothing. Runs without screen refresh.
+        b.iff(b.gt(v("DuellRotPunkte"),v("DuellBlauPunkte")),[setv("DuellSieger",2)]),
+        setv("GansDuellEnde",1)])]
+@native_routine("Gansen-Zwischenfeld ausführen",warp=True)
+def gans_step_effect():
+    # Only called after the entire straight path has been validated.
     side=lambda:v("GansDuellAmZug")
-    other=lambda:b.minus(3,v("GansDuellAmZug"))
     zx=lambda:v("GansDuellZielX");zy=lambda:v("GansDuellZielY")
     at=lambda x,y:b.both(b.eq(zx(),x),b.eq(zy(),y))
-    rock=lambda axis:item("GansDuellFelsen",b.plus(b.times(b.minus(v("GansDuellLage"),1),2*_gmax),b.plus(b.times(b.minus(v("GansDuellJ"),1),2),axis)))
+    j=lambda:v("GansDuellJ")
+    return [setv("GansDuellZielX",b.plus(gans_pos(side(),1),v("GansDuellDX"))),
+        setv("GansDuellZielY",b.plus(gans_pos(side(),2),v("GansDuellDY"))),
+        b.replace("GansDuellPos",b.minus(b.times(side(),2),1),zx()),b.replace("GansDuellPos",b.times(side(),2),zy()),
+        setv("GansDuellTraegt",0),setv("GansDuellJ",1),b.repeat(3,[
+            b.iff(b.eq(item("GansDuellBriefe",j()),side()),[setv("GansDuellTraegt",j())]),b.change("GansDuellJ",1)]),
+        b.iff(eq("GansDuellTraegt",0),[setv("GansDuellJ",1),b.repeat(3,[
+            b.iff(b.both(eq("GansDuellTraegt",0),b.both(b.eq(item("GansDuellBriefe",j()),0),
+                at(gans_letter(j(),1),gans_letter(j(),2)))),[
+                b.replace("GansDuellBriefe",j(),side()),setv("GansDuellTraegt",j())]),
+            b.change("GansDuellJ",1)])]),
+        b.iff(b.both(b.gt(v("GansDuellTraegt"),0),at(b.times(4,b.minus(side(),1)),1)),[
+            b.replace("GansDuellBriefe",v("GansDuellTraegt"),b.plus(side(),2)),
+            b.iff(eq("GansDuellAmZug",1),[b.change("DuellBlauPunkte",1)],[b.change("DuellRotPunkte",1)])])]
+@native_routine("Gansenzug prüfen und ausführen",warp=True)
+def gans_move():
+    # Sole native rule authority for human and bot. Validate every
+    # intermediate cell first; invalid taps never partially move a goose.
+    side=lambda:v("GansDuellAmZug")
+    other=lambda:b.minus(3,side())
+    n=lambda:v("GansDuellZielFeld")
+    zx=lambda:v("GansDuellZielX");zy=lambda:v("GansDuellZielY")
+    dx=lambda:v("GansDuellDX");dy=lambda:v("GansDuellDY")
+    at=lambda x,y:b.both(b.eq(zx(),x),b.eq(zy(),y))
+    invalid=lambda:[setv("GansDuellOK",0)]
     return [setv("GansDuellOK",1),
-        setv("GansDuellZielX",b.plus(gans_pos(side(),1),item("GansDuellDX",v("GansDuellRichtung")))),
-        setv("GansDuellZielY",b.plus(gans_pos(side(),2),item("GansDuellDY",v("GansDuellRichtung")))),
-        b.iff(b.lt(v("GansDuellRichtung"),5),[
-            b.iff(b.either(b.either(b.lt(zx(),0),b.gt(zx(),4)),b.either(b.lt(zy(),0),b.gt(zy(),2))),[setv("GansDuellOK",0)]),
-            # The other station and the other goose block the field.
-            b.iff(at(b.times(4,b.minus(2,side())),1),[setv("GansDuellOK",0)]),
-            b.iff(at(gans_pos(other(),1),gans_pos(other(),2)),[setv("GansDuellOK",0)]),
-            setv("GansDuellJ",1),b.repeat(_gmax,[b.iff(at(rock(1),rock(2)),[setv("GansDuellOK",0)]),b.change("GansDuellJ",1)])]),
+        b.iff(b.either(b.either(b.lt(n(),1),b.gt(n(),15)),b.neg(b.eq(gans_mod(n(),1),0))),invalid()),
+        setv("GansDuellDX",b.minus(gans_mod(b.minus(n(),1),5),gans_pos(side(),1))),
+        setv("GansDuellDY",b.minus(gans_math("floor",b.div(b.minus(n(),1),5)),gans_pos(side(),2))),
+        setv("GansDuellLaenge",b.plus(gans_math("abs",dx()),gans_math("abs",dy()))),
+        b.iff(b.either(b.both(b.neg(b.eq(dx(),0)),b.neg(b.eq(dy(),0))),b.gt(v("GansDuellLaenge"),v("GansDuellWind"))),invalid()),
+        b.iff(b.gt(dx(),0),[setv("GansDuellDX",1)],[b.iff(b.lt(dx(),0),[setv("GansDuellDX",-1)])]),
+        b.iff(b.gt(dy(),0),[setv("GansDuellDY",1)],[b.iff(b.lt(dy(),0),[setv("GansDuellDY",-1)])]),
+        setv("GansDuellZielX",gans_pos(side(),1)),setv("GansDuellZielY",gans_pos(side(),2)),
+        b.iff(eq("GansDuellOK",1),[b.repeat(v("GansDuellLaenge"),[
+            b.change("GansDuellZielX",dx()),b.change("GansDuellZielY",dy()),
+            b.iff(b.either(b.either(b.lt(zx(),0),b.gt(zx(),4)),b.either(b.lt(zy(),0),b.gt(zy(),2))),invalid()),
+            b.iff(at(b.times(4,b.minus(2,side())),1),invalid()),
+            b.iff(at(gans_pos(other(),1),gans_pos(other(),2)),invalid()),
+            *[b.iff(at(x,y),invalid()) for x,y in gansenduell.FELSEN]])]),
         b.iff(eq("GansDuellOK",0),[setv("GansDuellMeldung","Dort kann die Gans nicht hin.")],[
-            b.replace("GansDuellPos",b.minus(b.times(side(),2),1),zx()),b.replace("GansDuellPos",b.times(side(),2),zy()),
-            setv("GansDuellTraegt",0),setv("GansDuellJ",1),b.repeat(3,[
-                b.iff(b.eq(item("GansDuellBriefe",v("GansDuellJ")),side()),[setv("GansDuellTraegt",v("GansDuellJ"))]),b.change("GansDuellJ",1)]),
-            b.iff(b.both(eq("GansDuellTraegt",0),b.lt(v("GansDuellRichtung"),5)),[setv("GansDuellJ",1),b.repeat(3,[
-                b.iff(b.both(eq("GansDuellTraegt",0),b.both(b.eq(item("GansDuellBriefe",v("GansDuellJ")),0),
-                    at(gans_letter(v("GansDuellJ"),1),gans_letter(v("GansDuellJ"),2)))),[
-                    b.replace("GansDuellBriefe",v("GansDuellJ"),side()),setv("GansDuellTraegt",v("GansDuellJ"))]),
-                b.change("GansDuellJ",1)])]),
-            b.iff(b.both(b.gt(v("GansDuellTraegt"),0),at(b.times(4,b.minus(side(),1)),1)),[
-                b.replace("GansDuellBriefe",v("GansDuellTraegt"),b.plus(side(),2)),
-                b.iff(b.eq(side(),1),[b.change("DuellBlauPunkte",1)],[b.change("DuellRotPunkte",1)])]),
-            setv("GansDuellLetzter",b.plus(b.times(side(),10),v("GansDuellRichtung"))),
+            b.repeat(v("GansDuellLaenge"),gans_step_effect()),
+            setv("GansDuellLetzter",b.plus(b.times(side(),10),v("GansDuellLaenge"))),
             setv("GansDuellMeldung",""),b.change("GansDuellRest",-1),
-            setv("GansDuellAmZug",other()),*gans_check_end()]),
+            setv("GansDuellAmZug",other()),*gans_check_end(),
+            # One fair public wind draw per pair of moves, never in advance.
+            b.iff(b.both(eq("GansDuellEnde",0),b.eq(v("GansDuellAmZug"),v("DuellAngreifer"))),[setv("GansDuellWind",b.rand(2,3))])]),
         *gans_show()]
-@native_routine("Antibald führt die Gans")
+@native_routine("Antibald wählt einen Gansenflug",warp=True)
 def gans_bot():
-    # Only the public state: layout, both positions and the five letter states,
-    # plus the level. Equally good moves are stored as digits; pick one at random.
-    lookup=("rep",b.new("data_itemnumoflist",{"ITEM":v("GansDuellSchlüssel")},{"LIST":["GansBankSchlüssel",LID["GansBankSchlüssel"]]}))
-    return [setv("GansDuellSchlüssel",v("GansDuellLage")),
-        *[setv("GansDuellSchlüssel",b.join(v("GansDuellSchlüssel"),item("GansDuellPos",i))) for i in range(1,5)],
-        *[setv("GansDuellSchlüssel",b.join(v("GansDuellSchlüssel"),item("GansDuellBriefe",j))) for j in range(1,4)],
-        setv("GansDuellIndex",lookup),setv("GansDuellRichtung",5),
+    # Canonical attacker=blue state. For a red attacker rotate 180 degrees,
+    # exchange colours and letter indices 1/2. Hard uses the current round
+    # and shared wind; easy masks only use physical state and wind.
+    key=lambda x:setv("GansDuellSchlüssel",b.join(v("GansDuellSchlüssel"),x))
+    norm=lambda:v("GansDuellNormSeite")
+    w=lambda:b.minus(v("GansDuellWind"),2)
+    j=lambda:v("GansDuellJ")
+    bit=lambda:gans_mod(gans_math("floor",b.div(v("GansDuellMaske"),item("GansBankBit",j()))),2)
+    digit=lambda idx:b.minus(gans_lookup("GansBankAlphabet",b.letter(idx,v("GansDuellBankZeile"))),1)
+    return [setv("GansDuellSchlüssel","G"),setv("GansDuellNormSeite",1),
+        b.iff(eq("DuellAngreifer",1),[
+            *[key(item("GansDuellPos",i)) for i in range(1,5)],
+            *[key(item("GansDuellBriefe",i)) for i in range(1,4)]],[
+            setv("GansDuellNormSeite",0),
+            *[key(b.minus(4 if i%2 else 2,item("GansDuellPos",i))) for i in (3,4,1,2)],
+            *[key(item("GansBankSpiegel",b.plus(1,item("GansDuellBriefe",i)))) for i in (2,1,3)]]),
+        setv("GansDuellIndex",gans_lookup("GansBankSchlüssel",v("GansDuellSchlüssel"))),
+        setv("GansDuellZielFeld",gans_field(lambda:2)),setv("GansDuellKandidat",0),
         b.iff(b.gt(v("GansDuellIndex"),0),[
-            setv("GansDuellSchlüssel",item("GansBankZug",b.plus(b.times(b.minus(v("GansDuellIndex"),1),3),v("GegnerStufe")))),
-            setv("GansDuellRichtung",b.letter(b.rand(1,b.strlen(v("GansDuellSchlüssel"))),v("GansDuellSchlüssel")))]),
-        *gans_move()]
+            setv("GansDuellBankZeile",item("GansBankZug",v("GansDuellIndex"))),
+            b.iff(b.either(eq("GegnerStufe",3),b.both(eq("GegnerStufe",2),b.eq(b.rand(1,2),2))),[
+                setv("GansDuellBankPos",b.plus(gansenduell.MASKEN_BREITE+1,
+                    b.plus(b.times(2,b.plus(b.times(2,b.minus(v("GansDuellRunden"),1)),w())),norm()))),
+                setv("GansDuellKandidat",digit(v("GansDuellBankPos")))],[
+                setv("GansDuellBankPos",b.plus(1,b.times(3,b.plus(b.times(norm(),2),w())))),
+                setv("GansDuellMaske",0),b.repeat(3,[
+                    setv("GansDuellMaske",b.plus(b.times(36,v("GansDuellMaske")),digit(v("GansDuellBankPos")))),
+                    b.change("GansDuellBankPos",1)]),
+                setv("GansDuellAnzahl",0),setv("GansDuellJ",1),
+                b.repeat(15,[b.iff(b.eq(bit(),1),[b.change("GansDuellAnzahl",1)]),b.change("GansDuellJ",1)]),
+                b.iff(b.gt(v("GansDuellAnzahl"),0),[
+                    setv("GansDuellWahl",b.rand(1,v("GansDuellAnzahl"))),setv("GansDuellJ",1),
+                    b.repeat(15,[b.iff(b.eq(bit(),1),[b.change("GansDuellWahl",-1),
+                        b.iff(eq("GansDuellWahl",0),[setv("GansDuellKandidat",j())])]),b.change("GansDuellJ",1)])])]),
+            b.iff(b.both(b.gt(v("GansDuellKandidat"),0),b.lt(v("GansDuellKandidat"),16)),[
+                b.iff(eq("GansDuellNormSeite",0),[setv("GansDuellZielFeld",b.minus(16,v("GansDuellKandidat")))],[setv("GansDuellZielFeld",v("GansDuellKandidat"))])])]),
+        *gans_move(),
+        # Only edited data outside the generated legal bank can land here.
+        # Passing remains a real legal action, so the bot cannot stall.
+        b.iff(eq("GansDuellOK",0),[setv("GansDuellZielFeld",gans_field(lambda:2)),*gans_move()])]
 @native_routine("Gansenduell fortsetzen")
 def gans_continue():
     return [b.send("render"),b.until(b.either(eq("GansDuellEnde",1),b.either(eq("Hotseat",1),eq("GansDuellAmZug",1))),[
         b.wait(.8),*gans_bot(),b.send("render")])]
 @native_routine("Gansenduell eröffnen")
 def gans_start():
-    return [setv("GansDuellLage",b.rand(1,len(gansenduell.LAGEN))),
-        *[b.replace("GansDuellPos",i,n) for i,n in enumerate((0,1,4,1),1)],
+    return [*[b.replace("GansDuellPos",i,n) for i,n in enumerate((0,1,4,1),1)],
         *[b.replace("GansDuellBriefe",j,0) for j in range(1,4)],
-        setv("GansDuellRest",2*gansenduell.ZUEGE),setv("GansDuellLetzter",0),setv("GansDuellMeldung",""),setv("GansDuellEnde",0),
+        setv("GansDuellRest",2*gansenduell.ZUEGE),setv("GansDuellWind",b.rand(2,3)),
+        setv("GansDuellLetzter",0),setv("GansDuellMeldung",""),setv("GansDuellEnde",0),
         setv("GansDuellAmZug",v("DuellAngreifer")),setv("DuellPlaner",1),
-        *gans_show(),*screen("GansenDuell",b.join("GansenDuell ",v("GansDuellLage"))),*gans_continue()]
+        *gans_show(),*screen("GansenDuell","GansenDuell 1"),*gans_continue()]
 @native_routine("Begegnungsduell eröffnen")
 def duel_start():
     return [setv("GegnerAnzeige",0),setv("DuellAktiv",1),setv("DuellAngreifer",v("Spieler")),setv("DuellSieger",0),
@@ -2704,10 +2769,10 @@ for i in range(1,4):
         b.iff(muffin_turn_open(),[setv("MuffinDuellKorb",i),*muffin_move(),*muffin_continue()],[b.send("render")])])
 when(b.both(eq("Aktion",259),b.both(p("MuffinDuell"),eq("MuffinDuellEnde",1))),duel_finish())
 group("08e Gansen-Duell")
-for d in range(1,len(GANS_DIRECTIONS)+1):
-    when(b.both(eq("Aktion",270+d),p("GansenDuell")),[
-        b.iff(b.both(eq("GansDuellEnde",0),b.either(eq("Hotseat",1),eq("GansDuellAmZug",1))),
-            [setv("GansDuellRichtung",d),*gans_move(),*gans_continue()],[b.send("render")])])
+when(b.both(p("GansenDuell"),b.both(b.gt(v("Aktion"),300),b.lt(v("Aktion"),317))),[
+    b.iff(b.both(eq("GansDuellEnde",0),b.either(eq("Hotseat",1),eq("GansDuellAmZug",1))),[
+        b.iff(eq("Aktion",316),[setv("GansDuellZielFeld",gans_field(lambda:v("GansDuellAmZug")))],[setv("GansDuellZielFeld",b.minus(v("Aktion"),300))]),
+        *gans_move(),*gans_continue()],[b.send("render")])])
 when(b.both(eq("Aktion",279),b.both(p("GansenDuell"),eq("GansDuellEnde",1))),duel_finish())
 group("09 Ungeist reparieren")
 for i in (1,2):
@@ -2929,13 +2994,16 @@ targets += [
     lambda n:f"Letzter Zug: {n%10} in Korb {n//10}",when=lambda q:q.both(q.gt(q.v("MuffinDuellLetzter"),0),q.eq(q.v("MuffinDuellMeldung"),""))),
  hud_display("Muffinduell Meldung","MuffinDuellMeldung",["","Wähle zuerst eine Portion.","Diese Portion passt nicht in diesen Korb."],["MuffinDuell"],0,-95,300,22),
  button("Muffinduell weiter","Weiter",259,0,-128,["MuffinDuell"],116,36,lambda q:q.eq(q.v("MuffinDuellEnde"),1),duel=True)]
-targets += [gans_duel_letters(),gans_duel_geese(),gans_duel_buttons(),
- hud_display("Gansenduell Letzter Zug","GansDuellLetzter",[side*10+d for side in (1,2) for d in range(1,6)],["GansenDuell"],0,-93,300,22,
-    lambda n:("Blau" if n//10==1 else "Rot")+(" wartet." if n%10==5 else " geht nach "+("Norden","Osten","Süden","Westen")[n%10-1]+"."),
+targets += [gans_duel_letters(),gans_duel_geese(),gans_duel_cells(),
+ hud_display("Gansenduell Letzter Zug","GansDuellLetzter",[side*10+d for side in (1,2) for d in range(4)],["GansenDuell"],0,-93,300,22,
+    lambda n:("Blau" if n//10==1 else "Rot")+(" wartet." if n%10==0 else f" fliegt {n%10} "+("Feld." if n%10==1 else "Felder.")),
     when=lambda q:q.both(q.gt(q.v("GansDuellLetzter"),0),q.eq(q.v("GansDuellMeldung"),""))),
  hud_display("Gansenduell Meldung","GansDuellMeldung",["","Dort kann die Gans nicht hin."],["GansenDuell"],0,-93,300,22),
  hud_display("Gansenduell Runden","GansDuellRunden",range(0,gansenduell.ZUEGE+1),["GansenDuell"],192,0,64,58,
     lambda n:"Noch|"+str(n)+"|"+("Runde" if n==1 else "Runden")),
+ hud_display("Gansenduell Wind","GansDuellWind",[2,3],["GansenDuell"],-192,0,64,58,
+    lambda n:"Wind:|"+str(n)+" Felder",when=lambda q:q.eq(q.v("GansDuellEnde"),0)),
+ button("Gansenduell warten","Warten",316,0,-130,["GansenDuell"],116,36,gans_duel_clickable,duel=True),
  button("Gansenduell weiter","Weiter",279,0,-130,["GansenDuell"],116,36,lambda q:q.eq(q.v("GansDuellEnde"),1),duel=True)]
 targets += [button("Korb minus "+str(i),"−",63+i,-136+(i-1)*136-30,-59,["Muffins"],48,30) for i in range(1,4)]
 targets += [button("Korb plus "+str(i),"+",60+i,-136+(i-1)*136+30,-59,["Muffins"],48,30) for i in range(1,4)]

@@ -1,236 +1,310 @@
-"""Gansenpost-Duell (Issue #42, Kampfmechanik 3.0, Phase P2).
+"""Gansenpost: offener Wind-Transportkampf, native Scratch-Zugbank.
 
-Offener, abwechselnder Transportkampf auf dem 5x3-Gansenbrett.
-Regeln (öffentlich, beide Farben identisch, punktsymmetrische Lagen):
-- Blaue Station links Mitte (0,1), rote Station rechts Mitte (4,1).
-  Jede Gans startet auf ihrer Station; die fremde Station ist gesperrt.
-- Felsen sind öffentlich und unpassierbar. Eine Gans kann nicht auf das Feld
-  der anderen Gans ziehen (Kollision: der Zug ist dann nicht möglich).
-- Abwechselnd, der Angreifer beginnt: ein Schritt nach Norden, Osten,
-  Süden oder Westen oder Warten.
-- Je Gans höchstens ein Brief. Betritt eine leere Gans ein Briefeld, nimmt sie
-  den Brief auf. Betritt sie mit Brief die eigene Station, ist er zugestellt.
-- Ende, wenn alle drei Briefe zugestellt sind oder jede Seite ZUEGE Züge
-  gemacht hat. Mehr zugestellte Briefe gewinnen, Gleichstand: Verteidiger.
-
-Antibald liest nur die öffentliche Lage (Positionen, Briefe). Seine Wahl hängt
-nicht von Rolle oder Restzügen ab: begrenzte Negamax-Vorschau (Stufe =
-Halbzüge) mit einer einfachen Bewertung (zugestellte Briefe, Weg nach Hause
-mit Brief bzw. zum nächsten freien Brief). Unter gleichwertigen Zügen wählt
-er zufällig. Die Wahl ist beim Build vorberechnet (Bank je Zustand).
+Das Python-Modell dient ausschließlich dem reproduzierbaren Build und Tests.
+Beide Seiten teilen die ausgeloste Windweite einer Runde. Je Flug darf die
+Gans 1 bis Windweite Felder geradeaus ziehen oder warten. Hindernisse werden
+auf jedem Zwischenfeld geprüft; Briefe werden dort aufgenommen/zugestellt.
+Nach sieben Runden oder zwei Zustellungen einer Seite endet das Duell.
+Gleichstand gewinnt der Verteidiger. Der Solver normiert den Angreifer zu Blau;
+bei rotem Angreifer werden Farben und Brett um 180 Grad getauscht.
 """
-from collections import deque
-from fractions import Fraction
 from functools import lru_cache
+from collections import deque, Counter
+from fractions import Fraction
+from itertools import product
 
 BREITE, HOEHE = 5, 3
 STATIONEN = ((0, 1), (4, 1))
-RICHTUNGEN = ((0, -1), (1, 0), (0, 1), (-1, 0), (0, 0))   # 1 N, 2 O, 3 S, 4 W, 5 Warten
-ZUEGE = 12
-# Zwei öffentliche Lagen: (Felsen, Briefe). Bei perfektem Spiel gewinnt in
-# Lage 1 der Angreifer, in Lage 2 der Verteidiger (siehe test_gansenduell.py).
-LAGEN = (
-    (((0, 0), (4, 2), (2, 0), (2, 2)), ((1, 0), (3, 2), (2, 1))),
-    (((1, 1), (3, 1)), ((2, 0), (2, 2), (2, 1))),
-)
-STUFEN = (1, 2, 3)
-# Briefzustand: 0 liegt, 1 trägt Blau, 2 trägt Rot, 3 bei Blau, 4 bei Rot.
+RICHTUNGEN = ((0,-1),(1,0),(0,1),(-1,0),(0,0))
+FELSEN = ((0,0),(4,2))
+BRIEFE = ((1,0),(3,2),(2,1))
+LAGEN = ((FELSEN, BRIEFE),)
+ZUEGE = 7
+WINDE = (2,3)
+STUFEN = (1,2,3)
+ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+FELDSYMBOLE = ALPHABET[:16]
+# 4 (role,wind) pairs x 3 base36 digits for each immediate mask.
+# Then 7 rounds x 2 winds x 2 roles, one hard target digit each.
+# Normal reuses both existing policies with equal probability.
+MASKEN_BREITE = 12
+ZEILEN_BREITE = 40
+
+
+def feld(pos):
+    return pos[0]+5*pos[1]+1
+
+
+def koordinate(n):
+    if not 1<=n<=15: raise ValueError(n)
+    return ((n-1)%5,(n-1)//5)
+
+
+def drehen(p): return (4-p[0],2-p[1])
+
+
+def spiegeln(z):
+    """Same public physical position with exchanged colours, rotated board."""
+    a,d,bs=z
+    swap=(0,2,1,4,3)
+    return drehen(d),drehen(a),tuple(swap[bs[j]] for j in (1,0,2))
 
 
 class Brett:
-    def __init__(self, lage):
-        self.felsen, self.briefe = (tuple(x) for x in LAGEN[lage - 1])
-        self.distanz = tuple(self._bfs(seite) for seite in (0, 1))
+    felsen=FELSEN
+    briefe=BRIEFE
 
-    def frei(self, seite, feld):
-        x, y = feld
-        return (0 <= x < BREITE and 0 <= y < HOEHE and feld not in self.felsen
-                and feld != STATIONEN[1 - seite])
+    def __init__(self):
+        self.distanz=tuple(self._bfs(seite) for seite in (0,1))
 
-    def _bfs(self, seite):
-        tabelle = {}
-        for start in ((x, y) for y in range(HOEHE) for x in range(BREITE)):
-            if not self.frei(seite, start):
-                continue
-            d, q = {start: 0}, deque([start])
-            while q:
-                u = q.popleft()
-                for dx, dy in RICHTUNGEN[:4]:
-                    v = (u[0] + dx, u[1] + dy)
-                    if self.frei(seite, v) and v not in d:
-                        d[v] = d[u] + 1
-                        q.append(v)
-            tabelle[start] = d
-        return tabelle
+    def frei(self,seite,p):
+        x,y=p
+        return 0<=x<5 and 0<=y<3 and p not in FELSEN and p!=STATIONEN[1-seite]
 
-    def start(self):
-        return (STATIONEN[0], STATIONEN[1], (0,) * len(self.briefe))
+    def _bfs(self,seite):
+        out={}
+        for y in range(3):
+            for x in range(5):
+                p=(x,y)
+                if not self.frei(seite,p):continue
+                dist={p:0};todo=deque([p])
+                while todo:
+                    q=todo.popleft()
+                    for dx,dy in RICHTUNGEN[:4]:
+                        t=(q[0]+dx,q[1]+dy)
+                        if self.frei(seite,t) and t not in dist:
+                            dist[t]=dist[q]+1;todo.append(t)
+                out[p]=dist
+        return out
 
-    def zuege(self, z, seite):
-        """Legale Züge 1..5 (5 = Warten ist immer erlaubt)."""
-        pos, andere = z[seite], z[1 - seite]
-        out = []
-        for i, (dx, dy) in enumerate(RICHTUNGEN, 1):
-            ziel = (pos[0] + dx, pos[1] + dy)
-            if i < 5 and (not self.frei(seite, ziel) or ziel == andere):
-                continue
-            out.append(i)
+    def start(self):return STATIONEN[0],STATIONEN[1],(0,0,0)
+
+    def punkte(self,z,seite):return z[2].count(3+seite)
+
+    def fertig(self,z):return max(self.punkte(z,0),self.punkte(z,1))>=2
+
+    def _step(self,z,seite,richtung):
+        """One legal elementary move; no separate flight-level scoring."""
+        dx,dy=RICHTUNGEN[richtung-1]
+        p=z[seite];q=(p[0]+dx,p[1]+dy)
+        if not self.frei(seite,q) or q==z[1-seite]:return None
+        letters=list(z[2]);carried=seite+1
+        if carried not in letters:
+            for j,pos in enumerate(BRIEFE):
+                if letters[j]==0 and q==pos:
+                    letters[j]=carried;break
+        if q==STATIONEN[seite] and carried in letters:
+            letters[letters.index(carried)]=seite+3
+        pos=[z[0],z[1]];pos[seite]=q
+        return pos[0],pos[1],tuple(letters)
+
+    @lru_cache(None)
+    def fluege(self,z,seite,wind):
+        if wind not in WINDE:raise ValueError(wind)
+        # Match the reference probe order: wait, N/E/S/W, short before long.
+        out=[(feld(z[seite]),z)]
+        for richtung in range(1,5):
+            q=z
+            for _ in range(wind):
+                q=self._step(q,seite,richtung)
+                if q is None:break
+                out.append((feld(q[seite]),q))
         return tuple(out)
 
-    def schritt(self, z, seite, zug):
-        if zug not in self.zuege(z, seite):
-            raise ValueError("Ungültiger Zug")
-        dx, dy = RICHTUNGEN[zug - 1]
-        pos = z[seite]
-        ziel = (pos[0] + dx, pos[1] + dy)
-        b = list(z[2])
-        traegt = 1 + seite
-        if zug < 5:
-            if traegt not in b:
-                for j, feld in enumerate(self.briefe):
-                    if b[j] == 0 and feld == ziel:
-                        b[j] = traegt
-                        break
-            if ziel == STATIONEN[seite] and traegt in b:
-                b[b.index(traegt)] = 3 + seite
-        p = [z[0], z[1]]
-        p[seite] = ziel
-        return (p[0], p[1], tuple(b))
+    def zuege(self,z,seite,wind):return tuple(n for n,_ in self.fluege(z,seite,wind))
 
-    def punkte(self, z, seite):
-        return sum(1 for b in z[2] if b == 3 + seite)
+    def schritt(self,z,seite,wind,ziel):
+        for n,q in self.fluege(z,seite,wind):
+            if n==ziel:return q
+        raise ValueError("Ungültiger Flug")
 
-    def fertig(self, z):
-        return all(b >= 3 for b in z[2])
+    def wert_seite(self,z,seite):
+        v=20*self.punkte(z,seite)
+        if seite+1 in z[2]:
+            return v+10-self.distanz[seite][z[seite]][STATIONEN[seite]]
+        wege=[self.distanz[seite][z[seite]].get(p,99) for j,p in enumerate(BRIEFE) if z[2][j]==0]
+        return v-(min(wege) if wege else 0)
 
-    # --- Antibalds Bewertung (rollen- und restzugunabhängig) ---
-    def wert_seite(self, z, seite):
-        v = 20 * self.punkte(z, seite)
-        if 1 + seite in z[2]:
-            return v + 10 - self.distanz[seite][z[seite]][STATIONEN[seite]]
-        wege = [self.distanz[seite][z[seite]].get(f, 99)
-                for j, f in enumerate(self.briefe) if z[2][j] == 0]
-        return v - (min(wege) if wege else 0)
-
-    def bewertung(self, z, seite):
+    def bewertung(self,z,seite):
         if self.fertig(z):
-            return 1000 * ((self.punkte(z, seite) > self.punkte(z, 1 - seite)) * 2 - 1)
-        return self.wert_seite(z, seite) - self.wert_seite(z, 1 - seite)
+            return 1000*(1 if self.punkte(z,seite)>self.punkte(z,1-seite) else -1)
+        return self.wert_seite(z,seite)-self.wert_seite(z,1-seite)
 
 
-@lru_cache(maxsize=None)
-def brett(lage):
-    return Brett(lage)
+BRETT=Brett()
 
 
-@lru_cache(maxsize=None)
-def negamax(lage, z, seite, tiefe):
-    b = brett(lage)
-    if tiefe == 0 or b.fertig(z):
-        return b.bewertung(z, seite)
-    return max(-negamax(lage, b.schritt(z, seite, m), 1 - seite, tiefe - 1) for m in b.zuege(z, seite))
+def punkte(z):return BRETT.punkte(z,0),BRETT.punkte(z,1)
 
 
-@lru_cache(maxsize=None)
-def bot_zuege(lage, z, seite, stufe):
-    b = brett(lage)
-    werte = [(m, -negamax(lage, b.schritt(z, seite, m), 1 - seite, stufe - 1)) for m in b.zuege(z, seite)]
-    best = max(w for _, w in werte)
-    return tuple(m for m, w in werte if w == best)
+def angreifer_gewinnt(z):
+    a,d=punkte(z)
+    return int(a>d)
 
 
-def ende(b, z, rest):
-    return rest == 0 or b.fertig(z)
+@lru_cache(None)
+def optimal(z,seite,runde,wind):
+    """Exact integer sums over all equally likely remaining wind tails.
+
+    Primary: maximize/minimize attacker-win probability. Secondary: maximize
+    own deliveries, then total deliveries. No choice sees any future draw.
+    """
+    if BRETT.fertig(z):
+        a,d=punkte(z);scale=2**(runde-1)
+        return (int(a>d)*scale,a*scale,d*scale),None
+    values=[]
+    for n,q in BRETT.fluege(z,seite,wind):
+        if seite==0:
+            v=optimal(q,1,runde,wind)[0]
+        elif runde==1:
+            a,d=punkte(q);v=(int(a>d),a,d)
+        else:
+            v=tuple(map(sum,zip(*(optimal(q,0,runde-1,k)[0] for k in WINDE))))
+        values.append((v,n))
+    return max(values,key=lambda e:((e[0][0] if seite==0 else -e[0][0]),e[0][seite+1],e[0][1]+e[0][2],e[0][2-seite]))
 
 
-def angreifer_gewinnt(b, z, angreifer):
-    return b.punkte(z, angreifer) > b.punkte(z, 1 - angreifer)
+@lru_cache(None)
+def einfache_zuege(z,seite,wind):
+    """Immediate position value, uniform over tied targets."""
+    scores=[(BRETT.bewertung(q,seite),n) for n,q in BRETT.fluege(z,seite,wind)]
+    best=max(v for v,_ in scores)
+    return tuple(n for v,n in scores if v==best)
 
 
-@lru_cache(maxsize=None)
-def perfekt(lage, z, am_zug, rest, angreifer):
-    """Gewinnt der Angreifer bei perfektem Spiel? rest = verbleibende Halbzüge."""
-    b = brett(lage)
-    if ende(b, z, rest):
-        return angreifer_gewinnt(b, z, angreifer)
-    r = [perfekt(lage, b.schritt(z, am_zug, m), 1 - am_zug, rest - 1, angreifer) for m in b.zuege(z, am_zug)]
-    return any(r) if am_zug == angreifer else all(r)
+def bot_zuege(z,seite,runde,wind,stufe):
+    """Uniform draw over this tuple; duplicates express normal-level weights.
+
+    Easy uses the immediate policy. Hard uses the optimal, delivery-aware
+    policy. Normal flips a fair coin between them, then samples easy ties.
+    This gives a measured intermediate difficulty in both human roles and
+    needs no separate medium-level bank.
+    """
+    if BRETT.fertig(z):return ()
+    if stufe==1:return einfache_zuege(z,seite,wind)
+    hard=(optimal(z,seite,runde,wind)[1],)
+    if stufe==3:return hard
+    if stufe!=2:raise ValueError(stufe)
+    easy=einfache_zuege(z,seite,wind)
+    return easy+hard*len(easy)
 
 
-@lru_cache(maxsize=None)
-def best_response(lage, z, am_zug, rest, mensch, angreifer, stufe):
-    """Obergrenze der Siegchance des Menschen (Farbe mensch) gegen Antibald."""
-    b = brett(lage)
-    if ende(b, z, rest):
-        return Fraction(int(angreifer_gewinnt(b, z, angreifer) == (mensch == angreifer)))
-    weiter = lambda m: best_response(lage, b.schritt(z, am_zug, m), 1 - am_zug, rest - 1, mensch, angreifer, stufe)
-    if am_zug == mensch:
-        return max(weiter(m) for m in b.zuege(z, am_zug))
-    k = bot_zuege(lage, z, am_zug, stufe)
-    return sum(weiter(m) for m in k) / len(k)
+@lru_cache(None)
+def erreichbar():
+    todo=[(BRETT.start(),0,ZUEGE,w) for w in WINDE];seen=set()
+    while todo:
+        s=todo.pop()
+        if s in seen:continue
+        z,seite,runde,wind=s
+        if BRETT.fertig(z):continue
+        seen.add(s)
+        for _,q in BRETT.fluege(z,seite,wind):
+            if seite==0:todo.append((q,1,runde,wind))
+            elif runde>1:todo.extend((q,0,runde-1,w) for w in WINDE)
+    return frozenset(seen)
 
 
-@lru_cache(maxsize=None)
-def gier_probe(lage, z, am_zug, rest, mensch, angreifer, stufe):
-    """Mensch spielt wie Stufe 1 (zufällig unter gleich guten), Antibald wie stufe."""
-    b = brett(lage)
-    if ende(b, z, rest):
-        return Fraction(int(angreifer_gewinnt(b, z, angreifer) == (mensch == angreifer)))
-    k = bot_zuege(lage, z, am_zug, 1 if am_zug == mensch else stufe)
-    return sum(gier_probe(lage, b.schritt(z, am_zug, m), 1 - am_zug, rest - 1, mensch, angreifer, stufe) for m in k) / len(k)
+def schluessel(z):
+    a,d,l=z
+    return "G"+"".join(str(v) for v in (*a,*d,*l))
 
 
-def erreichbar(lage, erster):
-    b = brett(lage)
-    gesehen, offen = set(), [(b.start(), erster, 2 * ZUEGE)]
-    while offen:
-        s = offen.pop()
-        if s in gesehen:
-            continue
-        gesehen.add(s)
-        z, am_zug, rest = s
-        if ende(b, z, rest):
-            continue
-        for m in b.zuege(z, am_zug):
-            offen.append((b.schritt(z, am_zug, m), 1 - am_zug, rest - 1))
-    return gesehen
+def masken_offset(seite,wind):
+    return (seite*2+wind-2)*3
 
 
-def schluessel(lage, z):
-    (bx, by), (rx, ry), briefe = z
-    return f"{lage}{bx}{by}{rx}{ry}" + "".join(str(b) for b in briefe)
+def schwer_offset(seite,runde,wind):
+    return MASKEN_BREITE+((runde-1)*2+wind-2)*2+seite
 
 
+def maske_encode(moves):
+    mask=sum(1<<(n-1) for n in moves)
+    return "".join(ALPHABET[(mask//(36**k))%36] for k in (2,1,0))
+
+
+def maske_decode(code):
+    mask=0
+    for ch in code:mask=36*mask+ALPHABET.index(ch)
+    return tuple(n for n in range(1,16) if mask&(1<<(n-1)))
+
+
+def bank_decode(row,seite,runde,wind,stufe):
+    n=FELDSYMBOLE.index(row[schwer_offset(seite,runde,wind)])
+    if not n:return ()
+    hard=(n,)
+    if stufe==3:return hard
+    offset=masken_offset(seite,wind)
+    easy=maske_decode(row[offset:offset+3])
+    return easy if stufe==1 else easy+hard*len(easy)
+
+
+@lru_cache(None)
 def bank():
-    """Antibald (Rot) am Zug: Schlüssel und je Stufe die gleichwertigen Züge als Ziffernfolge."""
-    eintraege = {}
-    for lage in range(1, len(LAGEN) + 1):
-        for erster in (0, 1):
-            for z, am_zug, rest in erreichbar(lage, erster):
-                if am_zug == 1 and not ende(brett(lage), z, rest):
-                    eintraege[schluessel(lage, z)] = tuple(
-                        "".join(str(m) for m in bot_zuege(lage, z, 1, s)) for s in STUFEN)
-    keys = sorted(eintraege)
-    return keys, [[eintraege[k][s - 1] for k in keys] for s in STUFEN]
+    """Compact one physical-key -> fixed 40-character native row.
+
+    Unreachable hard slots are '0'; immediate masks contain only legal
+    targets. A single physical key works for both actual colours via mirror.
+    """
+    rows={}
+    for z,side,r,w in erreichbar():
+        k=schluessel(z)
+        row=rows.setdefault(k,["0"]*ZEILEN_BREITE)
+        idx=masken_offset(side,w)
+        code=maske_encode(einfache_zuege(z,side,w))
+        old="".join(row[idx:idx+3])
+        assert old in ("000",code)
+        row[idx:idx+3]=code
+        idx=schwer_offset(side,r,w)
+        row[idx]=FELDSYMBOLE[bot_zuege(z,side,r,w,3)[0]]
+    keys=sorted(rows)
+    return keys,["".join(rows[k]) for k in keys]
+
+
+@lru_cache(None)
+def policy(z,seite,r,w,a,d):
+    """Win frequency under specified public policies; no best-response claim."""
+    if BRETT.fertig(z):return float(angreifer_gewinnt(z))
+    moves=bot_zuege(z,seite,r,w,(a,d)[seite])
+    def value(n):
+        q=BRETT.schritt(z,seite,w,n)
+        if seite==0:return policy(q,1,r,w,a,d)
+        if r==1:return float(angreifer_gewinnt(q))
+        return sum(policy(q,0,r-1,k,a,d) for k in WINDE)/2
+    return sum(value(n) for n in moves)/len(moves)
+
+
+@lru_cache(None)
+def best_response(z,seite,r,w,mensch,stufe):
+    if BRETT.fertig(z):return float(bool(angreifer_gewinnt(z))==(mensch==0))
+    def value(n):
+        q=BRETT.schritt(z,seite,w,n)
+        if seite==0:return best_response(q,1,r,w,mensch,stufe)
+        if r==1:return float(bool(angreifer_gewinnt(q))==(mensch==0))
+        return sum(best_response(q,0,r-1,k,mensch,stufe) for k in WINDE)/2
+    moves=BRETT.zuege(z,seite,w) if seite==mensch else bot_zuege(z,seite,r,w,stufe)
+    vals=[value(n) for n in moves]
+    return max(vals) if seite==mensch else sum(vals)/len(vals)
 
 
 def analyse():
-    out = {}
-    for lage in range(1, len(LAGEN) + 1):
-        b = brett(lage)
-        s = b.start()
-        out[lage, "perfekt"] = perfekt(lage, s, 0, 2 * ZUEGE, 0)
-        for mensch in (0, 1):   # Blau greift an (zieht zuerst); Mensch Blau = Angriff
-            out[lage, mensch] = tuple(best_response(lage, s, 0, 2 * ZUEGE, mensch, 0, st) for st in STUFEN)
-            out[lage, mensch, "gier"] = tuple(gier_probe(lage, s, 0, 2 * ZUEGE, mensch, 0, st) for st in STUFEN)
-    return out
+    z=BRETT.start()
+    p=tuple(Fraction(optimal(z,0,ZUEGE,w)[0][0],2**(ZUEGE-1)) for w in WINDE)
+    scores=Counter();lengths=[]
+    for sequence in product(WINDE,repeat=ZUEGE):
+        q=z;moves=0
+        for i,w in enumerate(sequence):
+            for side in (0,1):
+                if BRETT.fertig(q):break
+                n=optimal(q,side,ZUEGE-i,w)[1]
+                q=BRETT.schritt(q,side,w,n);moves+=1
+            if BRETT.fertig(q):break
+        scores[punkte(q)]+=1;lengths.append(moves)
+    return {"opening":p,"scores":dict(scores),"actions":Fraction(sum(lengths),len(lengths)),
+            "policy":{(a,d):sum(policy(z,0,ZUEGE,w,a,d) for w in WINDE)/2 for a,d in product(STUFEN,repeat=2)},
+            "best_response":{(m,s):sum(best_response(z,0,ZUEGE,w,m,s) for w in WINDE)/2 for m,s in product((0,1),STUFEN)}}
 
 
-if __name__ == "__main__":
-    a = analyse()
-    for lage in range(1, len(LAGEN) + 1):
-        print("Lage", lage, "perfekt: Angreifer gewinnt" if a[lage, "perfekt"] else "perfekt: Verteidiger gewinnt")
-        for mensch, rolle in ((0, "Angriff"), (1, "Verteidigung")):
-            print("  Mensch", rolle, [str(x) for x in a[lage, mensch]], "Gierprobe", [str(x) for x in a[lage, mensch, "gier"]])
-    k, z = bank()
-    print("Bank:", len(k), "Zustände,", sum(len(s) for lst in z for s in lst), "Zugziffern")
+if __name__=="__main__":
+    print(analyse(),flush=True)
+    k,r=bank()
+    print("bank",len(erreichbar()),len(k),sum(map(len,r)),flush=True)
