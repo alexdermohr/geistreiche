@@ -4,6 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const output=process.env.GUI_EVIDENCE||path.join(__dirname,'..','gui-evidence');
 const file=path.resolve(process.env.GEISTREICHE_SB3||path.join(__dirname,'..','Geistreiche.sb3'));
 const uri='https://raw.githubusercontent.com/alexdermohr/geistreiche/local-test/Geistreiche.sb3';
+const flowerEditor=process.argv.includes('--flower-editor');
 // Site taps follow the built project's authoritative coordinates.
 const sitePoints=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
  'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); print(json.dumps({int(t["name"].split()[1]):[240+t["x"],180-t["y"]] for t in p["targets"] if t["name"].startswith("Ort ")}))',
@@ -83,12 +84,19 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const tap=async(x,y,delay=650)=>{let b=await box();await page.touchscreen.tap(b.x+b.width*x/480,b.y+b.height*y/360);await sleep(delay)};
   const tapSite=async(i)=>tap(...sitePoints[i]);
   const snap=async(name)=>{const b=await box();await page.screenshot({path:path.join(output,name+'.png'),clip:b});
-    console.log('SCREEN',name,JSON.stringify(b),(await page.locator('body').innerText()).split('TurboWarp ist')[0].replace(/\n/g,' | ').slice(0,350))};
-  await page.goto('https://turbowarp.org/?'+new URLSearchParams({project_url:uri}),{waitUntil:'domcontentloaded',timeout:60000});
+    console.log('SCREEN',name,JSON.stringify(b),(await page.locator('body').first().innerText()).split('TurboWarp ist')[0].replace(/\n/g,' | ').slice(0,350))};
+  if(flowerEditor){
+    page.on('dialog',d=>d.accept());
+    await page.goto('https://scratch.mit.edu/projects/editor/',{waitUntil:'domcontentloaded',timeout:60000});
+    await page.getByRole('button',{name:'File menu'}).click();
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Load from your computer',{exact:true}).click()]);
+    await chooser.setFiles(file);
+    await page.getByText('01 Hallo Blau',{exact:true}).first().waitFor({state:'attached',timeout:600000});
+  }else await page.goto('https://turbowarp.org/?'+new URLSearchParams({project_url:uri}),{waitUntil:'domcontentloaded',timeout:60000});
   const flag=page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first();
   await flag.waitFor({state:'visible',timeout:60000});
   const full=page.locator('img[alt="Enter full screen mode"]').first();
-  if(!(process.argv.includes('--entgeisterung')||process.argv.includes('--strategie'))&&await full.count()&&await full.isVisible()){await full.click();await sleep(500)}
+  if(!flowerEditor&&!(process.argv.includes('--entgeisterung')||process.argv.includes('--strategie'))&&await full.count()&&await full.isVisible()){await full.click();await sleep(500)}
   // Every mode waits for the loaded project; clicking the flag while the
   // player is still decoding costumes blocks the page.
   for(let i=0;i<600;i++){if(await state())break;await sleep(200)}
@@ -484,13 +492,14 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await tap(322,205);await waitText('Runde');await snap('05-karte');await geometry("Karte",["Ort ", "08 Held ", "Antibald", "Heldenzeichen ", "Zentrale ", "Blüten", "Schutzgeist ", "Geistmarker ", "Wortzeichen"]);
   const beforeFlower=await state();
   await tap(240,153);await tap(263,167);assert.equal((await state()).Wort,'KA');
-  await tap(224,237);assert.equal((await state()).Wort,'K');
-  await tap(226,123);assert.equal((await state()).Wort,'');
+  await tap(flowerEditor?213:224,237);assert.equal((await state()).Wort,'K');
+  await tap(flowerEditor?215:226,123);assert.equal((await state()).Wort,'');
   for(const [x,y] of [[240,153],[263,167],[263,193],[240,207],[240,180]])await tap(x,y,250);
   await waitText('KARTE');await snap('06-wort');
-  await tap(256,237);await waitText('Neues Wort');await snap('07-honig');
-  await tap(262,123);const afterFlower=await state();assert.equal(Number(afterFlower.BlumenNr),Number(beforeFlower.BlumenNr)%12+1);
+  await tap(flowerEditor?267:256,237);await waitText('Neues Wort');await snap('07-honig');
+  await tap(flowerEditor?273:262,123);const afterFlower=await state();assert.equal(Number(afterFlower.BlumenNr),Number(beforeFlower.BlumenNr)%12+1);
   assert.equal(afterFlower.Phase,'Karte');assert.equal(afterFlower.Zug,beforeFlower.Zug);assert.deepEqual(afterFlower.Ort,beforeFlower.Ort);assert.deepEqual(afterFlower.Besitz,beforeFlower.Besitz);assert.equal(Number(afterFlower.Honig),1);await snap('07a-bluetenwechsel');
+  if(flowerEditor){console.log('PASS official Scratch editor: all four compact flower touch targets, including their faint margins');assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));return;}
   await waitText('Runde');await tapSite(3);await snap('08-brief');
   await tap(164,255,1700);await waitText('MuffinVorrat');await snap('09-aufgabe');await geometry();
   await tap(79,326);assert.equal((await state()).Phase,'Blume');await snap('09a-buchstabenblume');await geometry('Blume',['Blüten','Wortzeichen']);await tap(414,330);await waitText('MuffinVorrat');
