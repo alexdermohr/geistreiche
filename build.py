@@ -208,6 +208,8 @@ REPAIR_BRIEFS={k:(site, REPAIR_DAMAGE[NODES[site-1][0]] if k==REPAIR_TASKS[site]
                   "Antibald hat die Zuordnung verdreht. "+LOGICALS[k][0]["title"] if k in REPAIR_CARD_TASKS else
                   "Antibald hat eine Regel verfälscht. Finde den Fehler.")
                for site,pool in enumerate(REPAIR_POOLS,1) for k in pool}
+from raetselwerkstatt import order_pools
+order_pools(TASK_POOLS)
 TASK_POOL=[];TASK_OFFSETS=[];TASK_COUNTS=[]
 for pool in TASK_POOLS:
     TASK_OFFSETS.append(len(TASK_POOL)+1)
