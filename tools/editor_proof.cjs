@@ -38,7 +38,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   await tile('01 Hallo Blau').waitFor({state:'attached',timeout:loadTimeout});
   console.log('EDITOR LOAD MS',Date.now()-loadStart);
   const names=await page.evaluate(()=>[...document.querySelectorAll('[class*="sprite-selector-item_sprite-name"]')].map(e=>e.textContent));
-  const workNames=['Blau','Rot'].flatMap(c=>['Mein Geist','Mein Schild','Mein Werk'].map(n=>n+' '+c));
+  const workNames=['Blau','Rot'].flatMap(c=>['Mein Geist','Mein Schild','Mein Stab','Mein Werk'].map(n=>n+' '+c));
   const heroNames=['08 Held Blau','08 Held Rot'],magicNames=['09 Schild Blau','09 Schild Rot','10 Stab Blau','10 Stab Rot'];
   const duelNames=['11 Duell Blau','11 Duell Rot'],gooseNames=['12 Gans Blau','12 Gans Rot'];
   const expected=[...workNames,...['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)),...heroNames,...magicNames,...duelNames,...gooseNames];
@@ -369,9 +369,20 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       assert(clone?.visible&&clone.asset===painted.asset,'Actual painted native clone stationed');
       await page.screenshot({path:path.join(output,'work-stationed.png')});
       // Native saving and reopening must preserve the personally authored
-      // code and costume, not merely the generated template.
+      // code and costume, not merely the generated template. Stop the
+      // running game first, just as a learner can before saving.
+      const stop=page.locator('img[class*="stop-all_stop-all"],img[title="Stop"],img[alt="Stop"]').first();
+      await stop.click({timeout:15000});
+      await sleep(350);
       await page.getByRole('button',{name:'File menu'}).click();
-      const [download]=await Promise.all([page.waitForEvent('download',{timeout:120000}),page.getByText('Save to your computer',{exact:true}).click()]);
+      let download;
+      try{
+        [download]=await Promise.all([page.waitForEvent('download',{timeout:180000}),page.getByText('Save to your computer',{exact:true}).click()]);
+      }catch(e){
+        await page.screenshot({path:path.join(output,'work-save-failed.png')});
+        console.log('SAVE FAILURE UI',(await page.locator('body').innerText()).slice(0,2000));
+        throw e;
+      }
       const saved=path.join(output,'authored-work.sb3');await download.saveAs(saved);
       const sz=await JSZip.loadAsync(fs.readFileSync(saved)),raw=await sz.file('project.json').async('string');
       assert(Buffer.byteLength(raw)<5000000);
