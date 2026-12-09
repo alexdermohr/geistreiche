@@ -1,16 +1,16 @@
-# Geistreiche – wider die Entgeisterung
+# Geistreiche – trotzt der Entgeisterung!
 
 **Eine programmierbare Fantasy-Lernspielwelt für die Grundschule (zunächst Klasse 4). Wissen macht die Welt lebendig.**
 
-Antibald der Drölfte (den Titel hat er sich selbst verliehen: Drölf ist eine unbestimmt hohe Zahl, ganz nach seinem Ego) will das Tal der Wissenskrone entgeistern. Er verdreht Regeln, bringt die Stätten durcheinander und verwandelt ihre Schutzgeister in Ungeister. Die Kinder erkunden die Welt, lösen Herausforderungen, erschaffen und programmieren eigene Schutzgeister und begeistern entgeisterte Stätten wieder. Die Karte ist das Spiel; Lernen, Programmieren, logisches Denken und Reparieren sind die Handlungsmöglichkeiten, keine Belohnungsquizze neben dem Spiel.
+Antibald der Drölfte (den Titel hat er sich selbst verliehen: Drölf ist eine unbestimmt hohe Zahl, ganz nach seinem Ego) will die Geistreiche entgeistern. Er verdreht Regeln, bringt die Stätten durcheinander und verwandelt ihre Schutzgeister in Ungeister. Die Kinder erkunden die Welt, lösen Herausforderungen, erschaffen und programmieren eigene Schutzgeister und begeistern entgeisterte Stätten wieder. Die Karte ist das Spiel; Lernen, Programmieren, logisches Denken und Reparieren sind die Handlungsmöglichkeiten, keine Belohnungsquizze neben dem Spiel.
 
 [Spiel öffnen (SB3)](Geistreiche.sb3) · [Spielstand und Prüfnachweise](SPIELSTAND.md) · [Entwicklungsplan](ENTWICKLUNGSPLAN.md) · [Geistermechanik](SCHUTZGEISTER.md)
 
 ## 1. Die Welt und ihr Ziel
 
-Zwei Burgen (Morgenfeder und Krawallkamm), 28 einnehmbare Lernstätten, 38 Wege und die neutrale Buchstabiene bilden eine gemeinsame Fantasykarte. Einnehmen, beschützen und begeistern sind die drei miteinander verbundenen strategischen Handlungen. Die Wissenskrone erhält, wer die gegnerische Burg einnimmt oder nach 16 Runden mehr Stätten besitzt. Die Schulmission endet nach vier Runden mit einem Gebietsvergleich; Burgangriffe sind dort gesperrt.
+Zwei Burgen (Morgenfeder und Krawallkamm), 28 einnehmbare Lernstätten, 38 Wege und die neutrale Buchstabiene bilden eine gemeinsame Fantasykarte. Einnehmen, beschützen und begeistern sind die drei miteinander verbundenen strategischen Handlungen. Wer die gegnerische Burg einnimmt oder nach 16 Runden mehr Stätten besitzt, gewinnt. Gegen Antibald gilt es, die Entgeisterung aufzuhalten; nur im Mehrspielermodus wird um die Wissenskrone gewetteifert. Die Schulmission endet nach vier Runden mit einem Gebietsvergleich; Burgangriffe sind dort gesperrt.
 
-Solo gegen Antibald (drei Gegnerstärken), lokaler Hotseat für zwei Menschen oder Schulmission. Alle Modi verwenden dieselbe Karte und dieselbe native Regie. Im Hotseat spielen beide Seiten symmetrisch; die Entgeisterung gehört ausdrücklich zu Antibalds Rolle, nicht automatisch zur roten Spielerfarbe.
+Solo gegen Antibald (drei Gegnerstärken), lokaler Hotseat für zwei Menschen oder Schulmission. Die Geschichte von Antibald erscheint erst nach der Wahl des Gegners; im Hotseat geht es direkt auf die Karte. Nur die Mehrspielerergebnisse zeigen die Wissenskrone. Alle Modi verwenden dieselbe Karte und dieselbe native Regie. Im Hotseat spielen beide Seiten symmetrisch; die Entgeisterung gehört ausdrücklich zu Antibalds Rolle, nicht automatisch zur roten Spielerfarbe.
 
 ## 2. Die Schmiede – eigene Werke von Grund auf
 
@@ -106,7 +106,7 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm test
 ```
 
-Der Python-Generator arbeitet ausschließlich zur Build-Zeit; alle Spielhandlungen laufen nativ in Scratch. Ein maßgebliches Weltmodell, eine gemeinsame Regie, ein reproduzierbares SB3. Linux: `python3 tools/install.py` (TurboWarp Desktop vorhanden), danach `~/.local/share/geistreiche/Geistreiche.sb3` und der Startmenüeintrag Geistreiche – wider die Entgeisterung.
+Der Python-Generator arbeitet ausschließlich zur Build-Zeit; alle Spielhandlungen laufen nativ in Scratch. Ein maßgebliches Weltmodell, eine gemeinsame Regie, ein reproduzierbares SB3. Linux: `python3 tools/install.py` (TurboWarp Desktop vorhanden), danach `~/.local/share/geistreiche/Geistreiche.sb3` und der Startmenüeintrag Geistreiche – trotzt der Entgeisterung!
 
 ## 7. Weiterentwicklung
 
