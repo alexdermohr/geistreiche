@@ -4,7 +4,7 @@ const fs=require('fs'),assert=require('assert/strict');
 const MEMBER_GROUPS=[[/^Logik Karte (\d+)$/,'Logik Karten','Kartennr',0],[/^Duellbefehl (\d+)$/,'Duellbefehle','Schritt',0],
   [/^Duellrückblick Blau (\d+)$/,'Duellrückblick','Feld',0],[/^Duellrückblick Rot (\d+)$/,'Duellrückblick','Feld',5],[/^Wortzeichen (\d+)$/,'Wortzeichen','Zeichen',0],[/^Muffinportion (\d+)$/,'Muffinportionen','Portionsnr',0],[/^Muffinduell Korbbesitz (\d+)$/,'Muffinduell Korbbesitz','Korbnr',0],
   [/^Geist Antwort (\d+)$/,'Geist Antworten','Antwortnr',0],[/^Ungeist Testzahl (\d+)$/,'Ungeist Testzahlen','Testzahlnr',0],[/^Blütenblatt ([1-6])$/,'Blütenblätter','Blattnr',0],
-  [/^Gansenduell Richtung (\d+)$/,'Gansenduell Richtungen','Richtungsnr',0],[/^Gansenduell Gans (\d+)$/,'Gansenduell Gänse','Gansnr',0],[/^Gansenduell Brief (\d+)$/,'Gansenduell Briefe','Briefnr',0]];
+  [/^Gansenduell Feld (\d+)$/,'Gansenduell Felder','Feldnr',0],[/^Gansenduell Gans (\d+)$/,'Gansenduell Gänse','Gansnr',0],[/^Gansenduell Brief (\d+)$/,'Gansenduell Briefe','Briefnr',0]];
 const memberNumber=(t,local)=>Number(Object.values(t.variables).find(v=>v.name===local)?.value);
 const findTarget=(rt,n)=>{
   for(const [re,sprite,local,off] of MEMBER_GROUPS){const m=re.exec(n);
@@ -110,26 +110,67 @@ const muffinBest=(rest,por,diff,att)=>{
   for(const m of muffinMoves(rest,por)){const x=muffinScore(rest,por,diff,att,m);if(att?x>value:x<value){value=x;best=m}}
   return best;
 };
-// Gansenpost-Duell test oracle (independent of the native bank): public rules
-// and a simple greedy walker (nearest free letter, then home). Tests only.
-const GANS_LAGEN=[{rocks:[[0,0],[4,2],[2,0],[2,2]],letters:[[1,0],[3,2],[2,1]]},{rocks:[[1,1],[3,1]],letters:[[2,0],[2,2],[2,1]]}];
-const GANS_DIRS=[[0,-1],[1,0],[0,1],[-1,0],[0,0]],GANS_HOME=[[0,1],[4,1]];
-const gansFree=(lage,side,[x,y])=>x>=0&&x<5&&y>=0&&y<3&&!GANS_LAGEN[lage-1].rocks.some(([a,b])=>a===x&&b===y)&&!(x===GANS_HOME[2-side][0]&&y===GANS_HOME[2-side][1]);
-const gansStep=(pos,d)=>[pos[0]+GANS_DIRS[d-1][0],pos[1]+GANS_DIRS[d-1][1]];
-const gansMoves=(lage,pos,side)=>[1,2,3,4,5].filter(d=>{const t=gansStep(pos[side-1],d),o=pos[2-side];return d===5||(gansFree(lage,side,t)&&!(t[0]===o[0]&&t[1]===o[1]))});
-const gansApply=(lage,pos,letters,side,d)=>{
-  const p=pos.map(q=>q.slice()),l=letters.slice();if(d===5)return [p,l];
-  const [x,y]=p[side-1]=gansStep(p[side-1],d);
-  if(!l.includes(side)){const j=GANS_LAGEN[lage-1].letters.findIndex(([a,b],k)=>l[k]===0&&a===x&&b===y);if(j>=0)l[j]=side}
-  const c=l.indexOf(side);if(c>=0&&x===GANS_HOME[side-1][0]&&y===GANS_HOME[side-1][1])l[c]=side+2;
-  return [p,l]};
-const gansDist=(lage,side,from,goals)=>{const seen=new Set([from.join()]);let front=[from];for(let d=0;front.length;d++){if(front.some(c=>goals.some(g=>g[0]===c[0]&&g[1]===c[1])))return d;const next=[];for(const c of front)for(let k=1;k<5;k++){const t=gansStep(c,k);if(gansFree(lage,side,t)&&!seen.has(t.join())){seen.add(t.join());next.push(t)}}front=next}return 99};
-const gansGreedy=(lage,pos,letters,side)=>{
-  const goals=letters.includes(side)?[GANS_HOME[side-1]]:GANS_LAGEN[lage-1].letters.filter((_,k)=>letters[k]===0);
-  if(!goals.length)return 5;
-  let best=5,val=gansDist(lage,side,pos[side-1],goals);
-  for(const d of gansMoves(lage,pos,side)){const v=gansDist(lage,side,gansStep(pos[side-1],d),goals);if(d<5&&v<val){val=v;best=d}}
-  return best};
+// Independent public flight oracle: enumerate paths on the 5x3 board.
+const GANS_ROCKS=[[0,0],[4,2]],GANS_LETTERS=[[1,0],[3,2],[2,1]];
+const GANS_DIRS=[[0,-1],[1,0],[0,1],[-1,0]],GANS_HOME=[[0,1],[4,1]];
+const gansEq=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+const gansField=([x,y])=>1+x+5*y;
+const gansCoord=n=>[(n-1)%5,Math.floor((n-1)/5)];
+const gansFree=(side,[x,y])=>x>=0&&x<5&&y>=0&&y<3&&!GANS_ROCKS.some(p=>gansEq(p,[x,y]))&&!gansEq(GANS_HOME[2-side],[x,y]);
+const gansStep=(pos,d)=>[pos[0]+d[0],pos[1]+d[1]];
+const gansMoves=(pos,side,wind)=>{
+  const out=[gansField(pos[side-1])];
+  for(const d of GANS_DIRS){
+    let t=pos[side-1];
+    for(let i=0;i<wind;i++){
+      t=gansStep(t,d);
+      if(!gansFree(side,t)||gansEq(t,pos[2-side]))break;
+      out.push(gansField(t));
+    }
+  }
+  return out;
+};
+const gansApply=(pos,letters,side,wind,n)=>{
+  assert(gansMoves(pos,side,wind).includes(n),'oracle legal field '+n);
+  const p=pos.map(q=>q.slice()),l=letters.slice(),goal=gansCoord(n);
+  const d=[Math.sign(goal[0]-p[side-1][0]),Math.sign(goal[1]-p[side-1][1])];
+  while(!gansEq(p[side-1],goal)){
+    const t=p[side-1]=gansStep(p[side-1],d);
+    if(!l.includes(side)){const j=GANS_LETTERS.findIndex((q,k)=>l[k]===0&&gansEq(q,t));if(j>=0)l[j]=side}
+    const c=l.indexOf(side);if(c>=0&&gansEq(t,GANS_HOME[side-1]))l[c]=side+2;
+  }
+  return [p,l];
+};
+const gansDist=(side,from,goals)=>{const seen=new Set([from.join()]);let front=[from];for(let d=0;front.length;d++){if(front.some(c=>goals.some(g=>gansEq(g,c))))return d;const next=[];for(const c of front)for(const delta of GANS_DIRS){const t=gansStep(c,delta);if(gansFree(side,t)&&!seen.has(t.join())){seen.add(t.join());next.push(t)}}front=next}return 99};
+const gansPts=(letters,side)=>letters.filter(x=>x===side+2).length;
+const gansDone=letters=>Math.max(gansPts(letters,1),gansPts(letters,2))>=2;
+const gansValueSide=(pos,letters,side)=>20*gansPts(letters,side)+(letters.includes(side)?10-gansDist(side,pos[side-1],[GANS_HOME[side-1]]):letters.includes(0)?-gansDist(side,pos[side-1],GANS_LETTERS.filter((_,k)=>letters[k]===0)):0);
+const gansGreedy=(wind,pos,letters,side)=>{
+  let best=gansField(pos[side-1]),value=-Infinity;
+  for(const n of gansMoves(pos,side,wind)){
+    const [p,l]=gansApply(pos,letters,side,wind,n),v=gansValueSide(p,l,side)-gansValueSide(p,l,3-side);
+    if(v>value){best=n;value=v}
+  }
+  return best;
+};
+// Exact wind-tail winner counts, independently using the JS flight oracle.
+// Only the test reads this solver; no generated policy is exposed to humans.
+const gansMemo=new Map();
+const gansWin=letters=>Number(gansPts(letters,1)>gansPts(letters,2));
+const gansOptScore=(pos,letters,side,r,w,n)=>{
+  const [p,l]=gansApply(pos,letters,side,w,n);
+  if(side===1)return gansOpt(p,l,2,r,w);
+  if(r===1)return gansWin(l);
+  return gansOpt(p,l,1,r-1,2)+gansOpt(p,l,1,r-1,3);
+};
+const gansOpt=(pos,letters,side,r,w)=>{
+  if(gansDone(letters))return gansWin(letters)*2**(r-1);
+  const key=pos.flat().join('')+letters.join('')+'|'+side+r+w;
+  if(gansMemo.has(key))return gansMemo.get(key);
+  const values=gansMoves(pos,side,w).map(n=>gansOptScore(pos,letters,side,r,w,n));
+  const value=(side===1?Math.max:Math.min)(...values);gansMemo.set(key,value);return value;
+};
+const gansMirror=(pos,letters)=>[[[4-pos[1][0],2-pos[1][1]],[4-pos[0][0],2-pos[0][1]]],[letters[1],letters[0],letters[2]].map(n=>[0,2,1,4,3][n])];
 // Development-only policies. Compare the public threat distance with the
 // actual return route, including the native two-owned-edge travel rule.
 // No advice or computed distance is exposed to the human player.
@@ -317,7 +358,7 @@ async function game(hotseat,school=false){
       }
       await click('Logik prüfen');
     }else await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));
-    await wait(()=>['Ungeist','GeistDuell','Feedback'].includes(get('Phase')));
+    await wait(()=>['Ungeist','GeistDuell','GeistTextDuell','Feedback'].includes(get('Phase')));
   };
   const solveSpirit=async()=>{
     if(get('Phase')==='Ungeist'){
@@ -382,41 +423,50 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('DuellSieger')),blue>red?1:red>blue?2:3-att,'More baskets win, tie goes to the defender');
     return botMoves;
   };
-  const gansState=()=>{const p=get('GansDuellPos').map(Number);return [Number(get('GansDuellLage')),[[p[0],p[1]],[p[2],p[3]]],get('GansDuellBriefe').map(Number)]};
+  const gansState=()=>{const p=get('GansDuellPos').map(Number);return [Number(get('GansDuellWind')),[[p[0],p[1]],[p[2],p[3]]],get('GansDuellBriefe').map(Number)]};
   const gansSnapshot=()=>JSON.stringify([gansState(),get('GansDuellAmZug'),get('GansDuellRest'),get('DuellBlauPunkte'),get('DuellRotPunkte')]);
   const gansSettled=()=>wait(()=>{const a=Number(get('OrtsduellAnzeige')),solo=Number(get('Hotseat'))===0?4:0;
     return Number(get('GansDuellEnde'))===1?a===2+Number(get('DuellSieger'))+solo:a===Number(get('GansDuellAmZug'))+solo});
-  // One tap of a direction button; a legal step must match the independent oracle.
-  const gansTap=async d=>{
-    const [lage,pos,letters]=gansState(),side=Number(get('GansDuellAmZug')),rest=Number(get('GansDuellRest'));
-    assert(gansMoves(lage,pos,side).includes(d),'oracle: legal');
-    await click('Gansenduell Richtung '+d);await wait(()=>Number(get('GansDuellRest'))<rest);await gansSettled();
-    const [p,l]=gansApply(lage,pos,letters,side,d),[,pos2,letters2]=gansState();
-    assert.deepEqual([pos2,letters2],[p,l],'native move equals oracle');assert.equal(Number(get('GansDuellLetzter')),side*10+d);
-  };
-  // Every blocked direction of the side to move is rejected without penalty.
-  const gansBlocked=async()=>{
-    const [lage,pos]=gansState(),side=Number(get('GansDuellAmZug')),legal=gansMoves(lage,pos,side);let n=0;
-    for(const d of [1,2,3,4].filter(d=>!legal.includes(d))){
-      const before=gansSnapshot();vars.GansDuellMeldung.value='';
-      await click('Gansenduell Richtung '+d);await wait(()=>get('GansDuellMeldung')==='Dort kann die Gans nicht hin.');
-      assert.equal(gansSnapshot(),before,'blocked step changes nothing');n++;
+  const gansTap=async(n,waitButton=false)=>{
+    const [wind,pos,letters]=gansState(),side=Number(get('GansDuellAmZug')),rest=Number(get('GansDuellRest'));
+    assert(gansMoves(pos,side,wind).includes(n),'legal public flight');
+    if(waitButton)assert.equal(n,gansField(pos[side-1]));
+    await click(waitButton?'Gansenduell warten':'Gansenduell Feld '+n);
+    await wait(()=>Number(get('GansDuellRest'))<rest);await gansSettled();
+    // In solo the bot may already have replied. The dedicated solo test below
+    // verifies both transitions using its exact settled post-state.
+    if(Number(get('Hotseat'))===1){
+      assert.equal(Number(get('GansDuellRest')),rest-1);
+      const [p,l]=gansApply(pos,letters,side,wind,n),[,pos2,letters2]=gansState();
+      assert.deepEqual([pos2,letters2],[p,l]);
+      const distance=Math.abs(p[side-1][0]-pos[side-1][0])+Math.abs(p[side-1][1]-pos[side-1][1]);
+      assert.equal(Number(get('GansDuellLetzter')),side*10+distance);
+      assert.equal(Number(get('GansDuellAmZug')),3-side);
+      if(side===Number(get('DuellAngreifer'))||Number(get('GansDuellEnde'))===1)assert.equal(Number(get('GansDuellWind')),wind);
     }
-    vars.GansDuellMeldung.value='';return n;
+  };
+  const gansBlocked=async fields=>{
+    const [wind,pos]=gansState(),side=Number(get('GansDuellAmZug')),legal=gansMoves(pos,side,wind);
+    for(const n of fields){
+      assert(!legal.includes(n),'test field must be illegal');
+      const before=gansSnapshot();vars.GansDuellMeldung.value='';
+      await click('Gansenduell Feld '+n);await wait(()=>get('GansDuellMeldung')==='Dort kann die Gans nicht hin.');
+      assert.equal(gansSnapshot(),before,'blocked flight changes nothing, even on an earlier intermediate field');
+    }
+    vars.GansDuellMeldung.value='';
   };
   const gansCheckEnd=()=>{
     const [,,letters]=gansState(),blue=Number(get('DuellBlauPunkte')),red=Number(get('DuellRotPunkte')),att=Number(get('DuellAngreifer'));
-    assert(Number(get('GansDuellRest'))===0||letters.every(x=>x>=3),'Duel ends only after all moves or all letters');
-    assert.equal(blue,letters.filter(x=>x===3).length);assert.equal(red,letters.filter(x=>x===4).length);
-    assert.equal(Number(get('DuellSieger')),blue>red?1:red>blue?2:3-att,'More letters win, tie goes to the defender');
+    assert(Number(get('GansDuellRest'))===0||gansDone(letters),'End at 14 actions or two deliveries');
+    assert.equal(blue,gansPts(letters,1));assert.equal(red,gansPts(letters,2));
+    assert.equal(Number(get('DuellSieger')),blue>red?1:red>blue?2:3-att,'More letters win; defender tie');
   };
-  // Plays the human side(s) greedily until the Gansenpost-Duell is over.
   const playGans=async(choose)=>{
     while(true){
       await wait(()=>get('Phase')==='GansenDuell'&&(Number(get('GansDuellEnde'))===1||Number(get('Hotseat'))===1||Number(get('GansDuellAmZug'))===1));await gansSettled();
       if(Number(get('GansDuellEnde'))===1)break;
-      const [lage,pos,letters]=gansState(),side=Number(get('GansDuellAmZug'));
-      await gansTap((choose||gansGreedy)(lage,pos,letters,side));
+      const [wind,pos,letters]=gansState(),side=Number(get('GansDuellAmZug'));
+      await gansTap((choose||gansGreedy)(wind,pos,letters,side));
     }
     gansCheckEnd();
   };
@@ -879,85 +929,116 @@ async function game(hotseat,school=false){
     console.log('PASS Muffin-Duell solo: both roles, permuted layouts, public key, independent expectiminimax, legal refill, no hidden future, result and continuation');return;
   }
   if(school==='gans-duel'||school==='gans-duel-solo'){
-    // Kampfmechanik 3.0, second site-bound duel kind (Issue #42, P2).
-    const rnd=rt._primitives.operator_random;let forced=0;
-    rt._primitives.operator_random=(a,u)=>forced&&Number(a.FROM)===1&&Number(a.TO)===2&&Number(get('DuellAktiv'))===1&&!['MuffinDuell','GansenDuell'].includes(get('Phase'))?forced:rnd(a,u);
-    const target=n=>findTarget(rt,n);
-    const costume=n=>target(n).getCostumes()[target(n).currentCostume].name;
+    const rnd=rt._primitives.operator_random;
+    let winds=[3,2,3,2,3,2,3],draws=[];
+    rt._primitives.operator_random=(a,u)=>{
+      if(Number(a.FROM)===2&&Number(a.TO)===3&&Number(get('DuellAktiv'))===1&&Number(get('Ziel'))===8){
+        const w=winds[draws.length%winds.length];draws.push(w);return w;
+      }
+      return rnd(a,u);
+    };
+    const target=n=>findTarget(rt,n),costume=n=>target(n).getCostumes()[target(n).currentCostume].name;
     const setup=(blue,red,owners)=>{vars.Ort.value=[blue,red];vars.Besitz.value=[1,2,...Array(28).fill(0)];for(const [n,o] of owners)vars.Besitz.value[n-1]=o};
     const start=[[[0,1],[4,1]],[0,0,0]];
+    const passing=async()=>{const [,p]=gansState(),side=Number(get('GansDuellAmZug'));await gansTap(gansField(p[side-1]),true)};
     if(school==='gans-duel'){
-      assert(hotseat);forced=1;setup(10,8,[]);await refresh();
-      await click(dest(8));await phase('GansenDuell');
+      assert(hotseat);setup(10,8,[]);await refresh();
+      await click(dest(8));await phase('GansenDuell');await gansSettled();
       assert.equal(Number(get('DuellAngreifer')),1);assert.equal(Number(get('GansDuellAmZug')),1);
-      assert.deepEqual(gansState(),[1,...start]);assert.equal(Number(get('GansDuellRest')),24);
-      await gansSettled();assert.equal(Number(get('OrtsduellAnzeige')),1);
-      await wait(()=>target('Gansenduell Gans 2').visible&&target('Gansenduell Brief 3').visible&&target('Gansenduell Richtung 5').visible);
-      assert(!target('Duellrune 1').visible&&!target('Duell planen').visible&&!target('12 Gans Blau').visible,'No rune arena and no learning goose in the duel');
-      assert.equal(Number(get('GansDuellRunden')),12);
-      // Into a rock and off the board: rejected without penalty.
-      assert.equal(await gansBlocked(),2);
-      await gansTap(2);assert.deepEqual(gansState()[1],[[1,1],[4,1]]);
-      await gansTap(4);await gansTap(2);assert.deepEqual(gansState(),[1,[[2,1],[3,1]],[0,0,1]],'Blue picks up the middle letter');
+      assert.deepEqual(gansState(),[3,...start]);assert.equal(Number(get('GansDuellRest')),14);
+      await wait(()=>target('Gansenduell Gans 2').visible&&target('Gansenduell Brief 3').visible&&target('Gansenduell Feld 15').visible);
+      assert(!target('Duellrune 1').visible&&!target('Duell planen').visible&&!target('12 Gans Blau').visible);
+      assert.equal(Number(get('GansDuellRunden')),7);
+      await gansBlocked([1,2,10]); // rock, diagonal, opposing station
+      await gansTap(9);assert.deepEqual(gansState(),[3,[[3,1],[4,1]],[0,0,1]]);
       await wait(()=>costume('Gansenduell Brief 3')==='Brief klein');
-      // Red is blocked by the blue goose.
-      assert.equal(await gansBlocked(),1);
-      await gansTap(5);assert.equal(Number(get('GansDuellLetzter')),25);
-      await gansTap(4);await gansTap(3);await gansTap(4);
-      assert.deepEqual(gansState(),[1,[[0,1],[3,2]],[0,2,3]],'Blue delivers, red picks up');
-      assert.deepEqual([Number(get('DuellBlauPunkte')),Number(get('DuellRotPunkte'))],[1,0]);
-      // The foreign station is closed: put blue next to the red station (test-only state change).
-      const saved=get('GansDuellPos').slice();vars.GansDuellPos.value=[3,1,0,2];
-      assert.equal(Number(get('GansDuellAmZug')),2);await gansTap(5);
-      assert(!gansMoves(1,[[3,1],[0,2]],1).includes(2));
-      const before=gansSnapshot();await click('Gansenduell Richtung 2');await wait(()=>get('GansDuellMeldung')==='Dort kann die Gans nicht hin.');assert.equal(gansSnapshot(),before);
-      vars.GansDuellPos.value=saved;vars.GansDuellMeldung.value='';
-      // Both sides walk greedily to the end of the duel.
-      await playGans();
-      assert(target('Gansenduell weiter').visible&&!target('Gansenduell Richtung 1').visible);
-      // Greedy against greedy on layout 1: the attacker delivers more letters.
-      assert.equal(Number(get('DuellSieger')),1);
-      await click('Gansenduell weiter');await wait(()=>get('Phase')!=='GansenDuell');await phase('Gans');
-      assert.equal(Number(get('Ort')[0]),10);assert.notEqual(Number(get('Ort')[1]),8,'Defeated defender retreats');assert.equal(Number(get('Besitz')[7]),0,'Capture still needs the site task');
+      await gansBlocked([8,7]); // crossing the blue goose must reject the entire flight
+      assert.equal(draws.length,1);await passing();
+      assert.equal(Number(get('GansDuellWind')),2);assert.equal(draws.length,2);
+      await gansBlocked([6]); // now three fields would exceed shared wind 2
+      await gansTap(7);await passing();
+      await gansTap(6);assert.deepEqual(gansState()[2],[0,0,3]);await passing();
+      await gansTap(7);await passing();
+      await gansTap(2);assert.deepEqual(gansState()[2],[1,0,3]);await passing();
+      await gansTap(7);await passing();
+      await gansTap(6);await gansSettled();gansCheckEnd();
+      assert.equal(Number(get('GansDuellEnde')),1);assert.equal(Number(get('GansDuellRest')),1);
+      assert.equal(Number(get('DuellSieger')),1);assert.equal(draws.length,7);
+      await wait(()=>target('Gansenduell weiter').visible&&!target('Gansenduell Feld 1').visible);
+      await click('Gansenduell weiter');await phase('Gans');
+      assert.equal(Number(get('Ort')[0]),10);assert.notEqual(Number(get('Ort')[1]),8);assert.equal(Number(get('Besitz')[7]),0);
       await click('Gans aufgeben');await phase('Feedback');await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
-      // Second layout, red attacks blue.
-      forced=2;setup(8,10,[]);assert.equal(Number(get('Spieler')),2);await refresh();
-      await click(dest(8));await phase('GansenDuell');
-      assert.equal(Number(get('DuellAngreifer')),2);assert.equal(Number(get('GansDuellAmZug')),2);assert.deepEqual(gansState(),[2,...start]);
-      await playGans();
-      console.log('PASS Gansenpost-Duell hotseat: public layouts, blocked steps (edge, rock, goose, foreign station) without penalty, pickup, carrying, delivery, oracle-equal moves, end and winner rule, continuation');return;
+      draws=[];setup(8,10,[]);assert.equal(Number(get('Spieler')),2);await refresh();
+      await click(dest(8));await phase('GansenDuell');await gansSettled();
+      assert.equal(Number(get('DuellAngreifer')),2);assert.deepEqual(gansState(),[3,...start]);
+      await gansTap(7);assert.deepEqual(gansState()[2],[0,0,2]);
+      while(Number(get('GansDuellEnde'))===0)await passing();
+      await gansSettled();gansCheckEnd();assert.equal(Number(get('DuellSieger')),1);
+      assert.equal(Number(get('GansDuellRest')),0);assert.equal(draws.length,7);
+      console.log('PASS Gansenpost-Wind hotseat: shared wind, entire flight validation, pickup en route, delivery, early majority, mirror, wait/tie and regular task');return;
     }
-    vars.GegnerStufe.value=3;
-    const bank=()=>({keys:get('GansBankSchlüssel').map(String),moves:get('GansBankZug').map(String)});
-    const checkBot=(lage,pos,letters)=>{
-      const B=bank(),k=B.keys.indexOf(String(lage)+pos.flat().join('')+letters.join(''));assert(k>=0,'state in public bank');
-      const code=Number(get('GansDuellLetzter'));assert.equal(Math.floor(code/10),2);
-      assert(B.moves[k*3+2].includes(String(code%10)),'Antibald chose a public hard-bank move');
-      assert(gansMoves(lage,pos,2).includes(code%10));
-    };
+    const keys=get('GansBankSchlüssel').map(String),rows=get('GansBankZug').map(String);
+    assert.equal(keys.length,6238);assert(rows.every(r=>r.length===40));
+    assert.equal(gansOpt(...start,1,7,2),16);assert.equal(gansOpt(...start,1,7,3),48);
     let botMoves=0;
-    // Antibald attacks the human Gansenpost on both layouts, then the human attacks.
-    for(const [lage,human] of [[1,false],[2,false],[1,true]]){
-      forced=lage;
-      if(human){setup(10,8,[[10,1],[8,2]]);await refresh();await click(dest(8));await phase('GansenDuell');assert.equal(Number(get('DuellAngreifer')),1)}
-      else{setup(8,10,[[8,1],[10,2],[30,2]]);await refresh();await click('Passen');
-        await wait(()=>get('Phase')==='GansenDuell'&&Number(get('GansDuellRest'))===23);await gansSettled();
-        assert.equal(Number(get('DuellAngreifer')),2);checkBot(lage,...start);botMoves++}
-      assert.equal(Number(get('GansDuellLage')),lage);
-      while(Number(get('GansDuellEnde'))===0){
-        const [,pos,letters]=gansState(),rest=Number(get('GansDuellRest'));
-        const d=gansGreedy(lage,pos,letters,1),[p,l]=gansApply(lage,pos,letters,1,d);
-        await gansTap(d);
-        await wait(()=>Number(get('GansDuellEnde'))===1||(Number(get('GansDuellAmZug'))===1&&Number(get('GansDuellRest'))===rest-2));
-        if(Number(get('GansDuellRest'))===rest-2){checkBot(lage,p,l);botMoves++}
+    const checkBot=(wind,pos,letters,rest,att,level)=>{
+      const actual=Number(get('GansDuellZielFeld')),r=Math.ceil(rest/2),side=att===1?2:1;
+      const [p,l]=att===1?[pos,letters]:gansMirror(pos,letters),n=att===1?actual:16-actual;
+      const key='G'+p.flat().join('')+l.join(''),idx=keys.indexOf(key);assert(idx>=0,'public key '+key);
+      assert.equal(Number(get('GansDuellIndex')),idx+1);assert.equal(get('GansDuellSchlüssel'),key);
+      const row=rows[idx],off=((side-1)*2+wind-2)*3,mask=parseInt(row.slice(off,off+3),36);
+      const hard=parseInt(row[12+((r-1)*2+wind-2)*2+side-1],36);
+      assert(gansMoves(pos,2,wind).includes(actual),'bot target legal');
+      if(level===1)assert(mask&(1<<(n-1)),'light mask');
+      if(level===2)assert(n===hard||(mask&(1<<(n-1))),'normal mixes only the two public policies');
+      if(level===3){assert.equal(n,hard);assert.equal(gansOptScore(p,l,side,r,wind,n),gansOpt(p,l,side,r,wind),'independent exact wind-tail optimum')}
+      const expected=gansApply(pos,letters,2,wind,actual),[,pos2,letters2]=gansState();
+      assert.deepEqual([pos2,letters2],expected);
+      botMoves++;
+    };
+    for(const [level,human] of [[1,true],[2,false],[2,true],[3,false],[3,true],[1,false]]){
+      vars.GegnerStufe.value=level;draws=[];winds=human?[3,2,3,2,3,2,3]:[2,3,2,3,2,3,2];
+      if(human){
+        setup(10,8,[[10,1],[8,2]]);await refresh();await click(dest(8));await phase('GansenDuell');await gansSettled();
+        assert.equal(Number(get('DuellAngreifer')),1);assert.deepEqual(gansState(),[winds[0],...start]);
+      }else{
+        setup(8,10,[[8,1],[10,2],[30,2]]);await refresh();await click('Passen');
+        await wait(()=>get('Phase')==='GansenDuell'&&Number(get('GansDuellRest'))===13);await gansSettled();
+        assert.equal(Number(get('DuellAngreifer')),2);checkBot(winds[0],...start,14,2,level);
       }
-      await gansSettled();gansCheckEnd();
+      while(Number(get('GansDuellEnde'))===0){
+        assert.equal(Number(get('GansDuellAmZug')),1);
+        const [wind,pos,letters]=gansState(),rest=Number(get('GansDuellRest')),att=Number(get('DuellAngreifer'));
+        const n=gansGreedy(wind,pos,letters,1),[p,l]=gansApply(pos,letters,1,wind,n),before=draws.length;
+        await click('Gansenduell Feld '+n);
+        if(gansDone(l)||rest===1){
+          await wait(()=>Number(get('GansDuellEnde'))===1&&Number(get('GansDuellRest'))===rest-1);await gansSettled();
+          assert.deepEqual(gansState().slice(1),[p,l]);
+        }else{
+          const nextWind=att===2?winds[before%winds.length]:wind;
+          await wait(()=>Number(get('GansDuellRest'))===rest-2);await gansSettled();
+          checkBot(nextWind,p,l,rest-1,att,level);
+        }
+      }
+      gansCheckEnd();const win=Number(get('DuellSieger'));
+      const repair=Number(get('ReparaturAufgabe')[7]);
       await click('Gansenduell weiter');await wait(()=>get('Phase')!=='GansenDuell');
-      if(human){if(Number(get('DuellSieger'))===1){await wait(()=>['Brief','Gans'].includes(get('Phase')))}}
-      else await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1);
+      if(human&&win===1){
+        // The current repair rotation, not the duel kind, decides the
+        // actual next task. The duel itself never transfers ownership.
+        const scene=Number(get('LogikAnzahl')[repair-1])>0?'Logical':repair===8?'Gans':'Aufgabe';
+        await phase(scene);assert.equal(Number(get('Ziel')),8);
+        assert.equal(Number(get('Aufgabe')),repair);
+        assert.equal(Number(get('Besitz')[7]),2);
+        // Complete the genuine learning challenge using the shared solver.
+        await solveScene();await solveSpirit();
+        assert.equal(Number(get('Besitz')[7]),1);
+        await click('Nächster Zug');
+      }
+      await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1);
     }
-    assert(botMoves>=20);
-    console.log('PASS Gansenpost-Duell solo: Antibald attacks on both public layouts and defends, every move is a legal public hard-bank move, result and continuation');return;
+    assert(botMoves>=24);
+    console.log('PASS Gansenpost-Wind solo: both roles and all three difficulties, shared draw, canonical bank key, exact hard decisions, every flight and continuation');return;
   }
   if(school==='duel-solo'){
     const originalRandom=rt._primitives.operator_random;
@@ -1052,7 +1133,7 @@ async function game(hotseat,school=false){
   if(school==='heldenwerkstatt'){
     const blue=rt.targets.find(t=>t.getName()==='08 Held Blau'),red=rt.targets.find(t=>t.getName()==='08 Held Rot'),bot=rt.targets.find(t=>t.getName()==='Antibald');
     assert(blue&&red&&bot);
-    assert.deepEqual(rt.targets.filter(t=>t.isOriginal).slice(21,23).map(t=>t.getName()),['08 Held Blau','08 Held Rot']);
+    assert.deepEqual(rt.targets.filter(t=>t.isOriginal).slice(23,25).map(t=>t.getName()),['08 Held Blau','08 Held Rot']);
     const costume=t=>t.getCostumes()[t.currentCostume].name;
     await wait(()=>blue.visible&&(hotseat?red.visible&&!bot.visible:bot.visible&&!red.visible));
     const gameState=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Runde'),get('Spieler'),get('Honige'),get('GeistArtAmOrt')]);
@@ -1476,7 +1557,7 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('BlumenNr')),2);assert.equal(Number(get('Honig')),2);
     console.log('PASS independent flower selection, new word, duplicates, required centre, editable input');return;
   }
-  if(hotseat&&school==='own-works'){
+  if(['own-works','own-works-more','own-works-solo','own-works-wind'].includes(school)){
     const original=n=>rt.targets.find(t=>t.isOriginal&&t.getName()===n);
     const def=(t,name)=>Object.values(t.blocks._blocks).find(b=>b.opcode==='procedures_definition'&&t.blocks._blocks[b.inputs.custom_block.block].mutation.proccode===name);
     let serial=0;
@@ -1510,9 +1591,162 @@ async function game(hotseat,school=false){
     const returnMap=async()=>{await click('Werk zurück');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte')};
     const next=async()=>{await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
     const pass=async()=>{await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
-    const workNames=['Blau','Rot'].flatMap(c=>['Mein Geist','Mein Schild','Mein Werk'].map(n=>n+' '+c));
-    assert.deepEqual(rt.targets.filter(t=>t.isOriginal).slice(1,7).map(t=>t.getName()),workNames);
+    const workNames=['Blau','Rot'].flatMap(c=>['Mein Geist','Mein Schild','Mein Stab','Mein Werk'].map(n=>n+' '+c));
+    assert.deepEqual(rt.targets.filter(t=>t.isOriginal).slice(1,9).map(t=>t.getName()),workNames);
     for(const n of workNames){const t=original(n);assert.equal(t.getCostumes().length,1);assert(t.getCostumes()[0].name.startsWith('Leer'));const d=Object.values(t.blocks._blocks).find(x=>x.opcode==='procedures_definition');assert.equal(d.next,null)}
+    if(school==='own-works-wind'){
+      assert(hotseat);
+      // Map setup is the only injected game state. Create the guarding
+      // puzzle and shield via actual new native code and ordinary controls.
+      vars.Ort.value=[8,10];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[7]=1;vars.Besitz.value[9]=2;
+      await refresh();
+      const before=owned(),ghost=original('Mein Geist Blau'),gd=def(ghost,'Mein Geist');
+      const plus=node(ghost,'operator_add',{}, {NUM1:input('NUM1',number(ghost,3)),NUM2:input('NUM2',number(ghost,4))});
+      attach(ghost,gd,[call(ghost,'Plus %s + %s Lösung %s',[number(ghost,3),number(ghost,4),plus])]);
+      ghost.getCostumes().push({...original('08 Held Blau').getCostumes()[0],name:'Mein Windwächter'});ghost.currentCostume=1;
+      await open('Werk Geist');await phase('WerkGeist');await click('Werk einsetzen');await phase('GeistPlatz');await click(dest(8));await phase('Karte');
+      const guard=()=>rt.targets.find(t=>!t.isOriginal&&t.getName()==='Mein Geist Blau'&&memberNumber(t,'Werkort')===8);
+      await wait(()=>guard()?.visible);
+      assert.equal(Number(get('GeistWerkAmOrt')[7]),1);assert.equal(Number(get('GeistArtAmOrt')[7]),1);
+      const shield=original('Mein Schild Blau'),sd=def(shield,'Mein Schild %s');
+      const danger=node(shield,'argument_reporter_string_number',field('VALUE','Gefahr'));
+      const condition=node(shield,'operator_gt',{}, {OPERAND1:input('OPERAND1',danger),OPERAND2:input('OPERAND2',number(shield,1))});
+      attach(shield,sd,[call(shield,'Schütze wenn %b',[condition])]);
+      await open('Werk Gegenstand');await phase('WerkSchild');await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===6);await returnMap();
+      assert.equal(owned(),before);
+      assert.deepEqual(get('Ausgeruestet').map(Number),[2,0]);
+      await pass();assert.equal(Number(get('Spieler')),2);
+      await click(dest(8));await phase('GansenDuell');await gansSettled();
+      assert.equal(Number(get('DuellAngreifer')),2);
+      assert(!guard()?.visible&&!shield.visible,'Crafted guard and gear stay outside the wind board');
+      for(const field of [8,10,9,14,9,10]){
+        assert.equal(Number(get('GansDuellAmZug')),2);
+        await gansTap(field);
+        if(Number(get('GansDuellEnde'))===1)break;
+        const [,pos]=gansState();await gansTap(gansField(pos[0]),true);
+      }
+      gansCheckEnd();assert.equal(Number(get('DuellSieger')),2);
+      assert.equal(Number(get('DuellRotPunkte')),2);
+      assert.deepEqual(get('DuellMagieGenutzt').map(Number),[0,0]);
+      assert.deepEqual(get('Ausgeruestet').map(Number),[2,0]);
+      assert.equal(Number(get('Besitz')[7]),1);
+      await click('Gansenduell weiter');await solveScene();await phase('GeistDuell');
+      assert.equal(get('GeistFrage'),'3 + 4 = ?');assert.equal(Number(get('Besitz')[7]),1);
+      await click('Geist Antwort '+Number(get('GeistRichtig')));await phase('Feedback');
+      assert.equal(Number(get('Besitz')[7]),2);assert.equal(Number(get('GeistWerkAmOrt')[7]),0);
+      await next();await wait(()=>!guard());
+      assert.deepEqual(get('EigenerSchild').map(Number),[1,0]);
+      console.log('PASS integrated forge and wind: crafted guard and shield, actual red flight victory, no equipment cast, separate site challenge and authored puzzle before ownership, correct clone lifecycle');return;
+    }
+    if(school==='own-works-solo'){
+      assert(!hotseat);
+      await open('Werk Geist');await phase('WerkGeist');
+      for(const wanted of [4,8,0]){await click('Geist Ideen');await wait(()=>Number(get('WerkHilfe'))===wanted)}
+      const t=original('Mein Geist Blau');
+      attach(t,def(t,'Mein Geist'),[call(t,'Frage %s Antwort %s',[text(t,'Wer quakt?'),text(t,'Frosch')])]);
+      await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===13);
+      assert.equal(get('Phase'),'WerkGeist');assert.equal(Number(get('GeistTestRichtig')),0);
+      assert(get('GeistArtAmOrt').every(x=>Number(x)===0));
+      console.log('PASS own works solo: public ideas only, arbitrary authored text guards rejected');return;
+    }
+    if(school==='own-works-more'){
+      assert(hotseat);
+      vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];for(const n of [3,4,7])vars.Besitz.value[n-1]=1;vars.Besitz.value[4]=2;
+      await refresh();
+      const t=original('Mein Geist Blau'),d=def(t,'Mein Geist');
+      const disconnect=(target,definition)=>{
+        if(definition.next){const old=target.blocks._blocks[definition.next];old.parent=null;old.topLevel=true;definition.next=null;target.blocks.resetCache()}
+      };
+      t.getCostumes().push({...original('08 Held Blau').getCostumes()[0],name:'Mein selbst gezeichneter Geist'});t.currentCostume=1;
+      const specs=[
+        {site:3,type:4,idea:4,proc:'Logik > %s und %s Lösung %s',values:[8,'gerade',10],wrong:[8,'gerade',9],params:[4,1],prompt:'Größer als 8 UND gerade',answer:10},
+        {site:4,type:5,idea:8,proc:'Muster %s Schritt %s Lösung %s',values:[2,3,11],wrong:[2,3,10],params:[2,3],prompt:'Tanz: 2, 5, 8, ?',answer:11},
+        {site:7,type:3,idea:12,proc:'Frage %s Antwort %s',values:['Wer quakt?','Frosch'],wrong:['?','Frosch'],params:[0,0],prompt:'Wer quakt?',answer:'Frosch'}
+      ];
+      const authored=(spec,values)=>{disconnect(t,d);attach(t,d,[call(t,spec.proc,values.map(v=>typeof v==='number'?number(t,v):text(t,v)))])};
+      for(const spec of specs){
+        await open('Werk Geist');await phase('WerkGeist');
+        for(let i=4;i<=spec.idea;i+=4){await click('Geist Ideen');await wait(()=>Number(get('WerkHilfe'))===i)}
+        await click('Werk Hilfe');await wait(()=>Number(get('WerkHilfe'))===spec.idea+1);
+        authored(spec,spec.wrong);await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===2);
+        assert.equal(get('Phase'),'WerkGeist');assert.equal(Number(get('GeistArtAmOrt')[spec.site-1]),0);
+        authored(spec,spec.values);await click('Werk testen');await wait(()=>Number(get('WerkMeldung'))===3);
+        assert.equal(Number(get('GeistArt')),spec.type);
+        if(spec.type!==3){assert.equal(get('GeistFrage'),spec.prompt);assert.equal(Number(get('GeistSoll')),spec.answer)}
+        else assert.equal(get('GeistTextfrage'),spec.prompt);
+        await click('Werk einsetzen');await phase('GeistPlatz');await click(dest(spec.site));await phase('Karte');
+        assert.equal(Number(get('GeistArtAmOrt')[spec.site-1]),spec.type);assert.equal(Number(get('GeistWerkAmOrt')[spec.site-1]),1);
+        assert.deepEqual([Number(get('GeistAAmOrt')[spec.site-1]),Number(get('GeistBAmOrt')[spec.site-1])],spec.params);
+        await wait(()=>rt.targets.some(x=>!x.isOriginal&&x.getName()===t.getName()&&memberNumber(x,'Werkort')===spec.site&&x.visible));
+      }
+      assert.equal(get('GeistFrageAmOrt')[6],'Wer quakt?');assert.equal(get('GeistLoesungAmOrt')[6],'Frosch');
+      // Own staff: actually construct expressions relative to the native
+      // parameter Start. A prior skill bit must not authorize stale code.
+      await open('Werk Stab');await phase('WerkStab');await click('Werk einsetzen');
+      await wait(()=>Number(get('WerkMeldung'))===15&&Number(get('ZauberFehler'))===2);
+      assert.equal(Number(get('Runenmagie')[0]),0);
+      const staff=original('Mein Stab Blau'),sd=def(staff,'Mein Stab %s'),sb=staff.blocks._blocks,nums=[];
+      const rune=(offset)=>{
+        const arg=node(staff,'argument_reporter_string_number',field('VALUE','Start'));
+        const n=number(staff,offset);nums.push(n);
+        const plus=node(staff,'operator_add',{}, {NUM1:input('NUM1',arg),NUM2:input('NUM2',n,n)});
+        return call(staff,'Rune %s',[plus]);
+      };
+      attach(staff,sd,[2,4,7].map(rune));
+      await click('Werk testen');await wait(()=>Number(get('LernCodeFertig'))===1&&Number(get('Folge')[2])===9);
+      assert.equal(Number(get('WerkMeldung')),15);
+      sb[nums[2]].fields.NUM.value='6';staff.blocks.resetCache();
+      await click('Werk testen');await wait(()=>Number(get('WerkMeldung'))===14);
+      assert.deepEqual(get('Folge').map(Number),[4,6,8]);
+      await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===16);
+      assert.deepEqual(get('EigenerStab').map(Number),[1,0]);assert.deepEqual(get('Ausgeruestet').map(Number),[3,0]);
+      staff.getCostumes().push({...original('08 Held Blau').getCostumes()[0],name:'Mein Zauberstab'});staff.currentCostume=1;
+      await returnMap();
+      const cast=async(bow,good)=>{
+        vars.Ort.value=[3,5];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;await refresh();
+        sb[nums[2]].fields.NUM.value=good?'6':'7';staff.blocks.resetCache();
+        await click(dest(5));await phase('DuellPlan');
+        if(bow){
+          const dt=original('11 Duell Blau'),dd=def(dt,'Mein Duellprogramm');
+          disconnect(dt,dd);
+          attach(dt,dd,[call(dt,'Runenbogen %s dann %s',[text(dt,'rechts'),text(dt,'rechts')])]);
+          await click('Duell Code');await phase('DuellCode');await click('Duell Code übernehmen');await phase('DuellPlan');
+          assert.deepEqual(get('DuellPlanBlau').map(Number),[5,bowCode(2,2)]);
+          await click('Duell planen');
+        }else await planDuel([2,11]);
+        await phase('DuellUebergabe');await click('Duell Übergabe');await phase('DuellPlan');await planDuel([5]);await phase('DuellErgebnis');
+        const start=bow?6:7;
+        assert.equal(Number(get('ZauberEingabe')),start);
+        assert.deepEqual(get('Folge').map(Number),[start+2,start+4,start+(good?6:7)]);
+        assert.equal(Number(get('DuellMagieGenutzt')[0]),1);
+        assert.equal(Number(get('DuellBlauPunkte')),good?1:0,'Live authored staff controls direct and bow effect');
+        assert.equal(Number(get('DuellSieger')),good?1:2);
+        assert.equal(Number(get('Besitz')[4]),2);
+        await click('Duell weiter');
+        if(good){await solveScene();await solveSpirit();await next()}
+        else {await phase('Uebergabe');await click('Übergabe');await phase('Karte')}
+        assert.equal(Number(get('Spieler')),2);
+        await pass();
+      };
+      await cast(false,false);await cast(false,true);await cast(true,false);await cast(true,true);
+      // The three snapshots remain independent of later edits to the one
+      // creator sprite. Challenge each from an adjacent map fixture.
+      await pass();assert.equal(Number(get('Spieler')),2);
+      for(const spec of specs){
+        const edge=get('KanteA').map(Number).map((a,i)=>[a,Number(get('KanteB')[i])]).find(e=>e.includes(spec.site)&&!e.includes(5));
+        assert(edge);
+        vars.Ort.value=[5,edge[0]===spec.site?edge[1]:edge[0]];await refresh();
+        await click(dest(spec.site));await phase('Brief');await click('Herausforderung beginnen');await solveScene();
+        if(spec.type===3){
+          await phase('GeistTextDuell');
+          let asked=false;const question=q=>{if(q===spec.prompt)asked=true};
+          rt.on('QUESTION',question);await click('Geist Text antworten');await wait(()=>asked);rt.emit('ANSWER',spec.answer);rt.removeListener('QUESTION',question);
+        }else{await phase('GeistDuell');assert.equal(get('GeistFrage'),spec.prompt);await click('Geist Antwort '+Number(get('GeistRichtig')))}
+        await phase('Feedback');assert.equal(Number(get('Besitz')[spec.site-1]),2);assert.equal(Number(get('GeistWerkAmOrt')[spec.site-1]),0);
+        await next();await pass();
+      }
+      console.log('PASS unified forge: native logic/pattern/text creation, independent snapshots and real captures, own live staff direct/bow rejected and restored, no additional lesson gate');return;
+    }
     vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;vars.Besitz.value[3]=1;await refresh();
     const before=owned();
     await open('Werk Geist');await phase('WerkGeist');await wait(()=>original('Mein Geist Blau').visible);
@@ -2075,5 +2309,5 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

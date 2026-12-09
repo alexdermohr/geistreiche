@@ -12,9 +12,9 @@ class SchmiedeTest(unittest.TestCase):
         cls.project = json.loads(cls.zip.read("project.json"))
 
     def test_leere_native_werke(self):
-        names = [f"{n} {c}" for c in ("Blau", "Rot") for n in ("Mein Geist", "Mein Schild", "Mein Werk")]
-        self.assertEqual([t["name"] for t in self.project["targets"][1:7]], names)
-        for t in self.project["targets"][1:7]:
+        names = [f"{n} {c}" for c in ("Blau", "Rot") for n in ("Mein Geist", "Mein Schild", "Mein Stab", "Mein Werk")]
+        self.assertEqual([t["name"] for t in self.project["targets"][1:9]], names)
+        for t in self.project["targets"][1:9]:
             definitions = [n for n in t["blocks"].values() if n["opcode"] == "procedures_definition"]
             first = next(n for n in definitions if (n["x"], n["y"]) == (24, 132))
             self.assertIsNone(first["next"], t["name"])
