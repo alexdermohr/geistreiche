@@ -2563,5 +2563,56 @@ async function game(hotseat,school=false){
   console.log('PASS',hotseat?'Hotseat complete including native route edit':'Solo complete');
  } finally {vm.stopAll();vm.quit()}
 }
-const scenarios={'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+// Native start and end regression: one VM, all modes and score outcomes.
+async function entryAndEnd(){
+  const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
+  try{
+    await vm.loadProject(fs.readFileSync(process.env.GEISTREICHE_SB3||__dirname+'/Geistreiche.sb3'));
+    const stage=rt.getTargetForStage(),vars=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
+    const get=n=>vars[n].value;
+    const scene=()=>stage.getCostumes()[stage.currentCostume].name;
+    const wait=async(f)=>{const end=Date.now()+15000;while(Date.now()<end){if(f())return;await sleep(10)}throw Error('start/end timeout '+get('Phase')+' / '+scene())};
+    const phase=async(p,c=p)=>wait(()=>get('Phase')===p&&scene()===c);
+    const click=async n=>{const t=findTarget(rt,n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
+    const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.025)},u);
+    vm.setTurboMode(true);vm.start();
+    for(const mode of ['solo','hotseat','school']){
+      const hot=mode==='hotseat',school=mode==='school',limit=school?4:16;
+      for(const [winner,blue,red] of [[1,3,1],[2,1,3],[3,2,2]]){
+        vm.greenFlag();await phase('Modus');
+        await wait(()=>findTarget(rt,'Einzelspieler').visible);
+        assert.equal(Number(get('Hotseat')),0);
+        assert.equal(Number(get('Schulmission')),0);
+        assert.equal(Number(get('Rundenlimit')),16);
+        await click(hot?'Zwei Spieler':school?'Schulmission':'Einzelspieler');
+        if(school){await phase('Schulstart');await click('Schule beginnen')}
+        if(!hot){
+          await phase('Gegnerwahl');
+          await click(['Gegner leicht','Gegner normal','Gegner schwer'][winner-1]);
+        }
+        await phase('Karte');await wait(()=>findTarget(rt,'Passen').visible);
+        assert.equal(Number(get('Hotseat')),Number(hot));
+        assert.equal(Number(get('Schulmission')),Number(school));
+        assert.equal(Number(get('Rundenlimit')),limit);
+        if(!hot)assert.equal(Number(get('GegnerStufe')),winner);
+        // Fixture the last turn with a coherent score/ownership state;
+        // the actual native Pass action must calculate the winner and select
+        // the mode-correct end backdrop, without a test-only dispatcher.
+        const owners=Array(30).fill(0);owners[0]=1;owners[1]=2;
+        for(let i=0;i<blue;i++)owners[2+i]=1;
+        for(let i=0;i<red;i++)owners[2+blue+i]=2;
+        vars.Besitz.value=owners;vars.Blau.value=blue;vars.Rot.value=red;
+        vars.Zug.value=2*limit;vars.Sieg.value=0;
+        await click('Passen');await phase('Ende',(hot?'Ende ':'Ende Antibald ')+winner);
+        assert.equal(Number(get('Sieg')),winner);
+        console.log('PASS start/end',mode,winner);
+      }
+    }
+    vm.greenFlag();await phase('Modus');
+    assert.equal(Number(get('Hotseat')),0);
+    assert.equal(Number(get('Schulmission')),0);
+    assert.equal(Number(get('Rundenlimit')),16);
+  }finally{vm.stopAll();vm.quit()}
+}
+const scenarios={'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

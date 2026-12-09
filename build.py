@@ -1576,14 +1576,52 @@ def goose_backdrop(color,mode):
         "".join(rect(51+x*58,114+y*45,57,44,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))+
         rock(1)+(rock(0) if repaired else "")+
         path("M300 198V163L330 173L300 184Z","#e6be58",INK,2)+text(312,195,"Ziel",13,INK,700))
+def start_backdrop():
+    return (rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)
+        +text(240,55,"Geistreiche",32,INK,700)
+        +text(240,85,"– trotzt der Entgeisterung!",22,INK,700)
+        +lines(240,122,"Erkunde die Geistreiche.|Löse Rätsel und erschaffe deine eigenen Geister.",15,20)
+        +text(322,242,"Um die Wissenskrone",12,INK))
+
+def antibald_intro():
+    # Story only after selecting the Antibald opponent (solo or school).
+    paragraphs=(
+        ("Antibald der Drölfte ist stinkwütend: Niemand",
+         "respektiert, dass er mindestens drölfmal so wichtig",
+         "ist wie alle anderen – zusammen. Dabei weiß er",
+         "nicht einmal, wie groß Drölf eigentlich ist.",
+         "Oder ob es überhaupt eine Zahl ist."),
+        ("Okay, zugegeben: Er weiß eigentlich gar nichts.",
+         "Nicht einmal, dass er nichts weiß. Schade, denn",
+         "das würde ihn sehr weise machen … Aber das alles",
+         "darf niemand wissen!"),
+        ("Wenn niemand seine drölffache Überlegenheit",
+         "anerkennt, muss er alle eben zu seinem Glück zwingen.",
+         "Seine völlig verdrehten Überzeugungskünste hinterlassen",
+         "eine Spur der Entgeisterung im ganzen Land."),
+        ("Wer kann ihn bloß aufhalten und seine Stadt – und damit",
+         "seine Wurzeln – begeistern, bevor er unsere Stadt einnimmt?"),
+    )
+    body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,36,"Antibald der Drölfte",22,INK,700)
+    y=58
+    for paragraph in paragraphs:
+        for row in paragraph:
+            body+=text(30,y,row,13.5,INK,500,"start")
+            y+=15
+        y+=4
+    return body+text(240,295,"Wie schwierig soll dein Gegner sein?",13.5,INK,700)
+
 BACKS=[
- backdrop("Modus",panel("Geistreiche – wider die Entgeisterung","Antibald der Drölfte hält sich für drölfmal wichtiger.|Erobere Stätten, erschaffe Schutzgeister|und begeistere die Welt wieder.")),
+ backdrop("Modus",start_backdrop()),
  backdrop("Schulstart",panel("Vier Runden gegen Antibald","Erobere möglichst viele Lernstätten.|Die Burgen bleiben geschützt.")+text(240,177,"4 Züge · 4 Gegenzüge",20,INK,700)+lines(240,207,"Löse Aufgaben und entdecke die Buchstabiene.|Am Ende zählt der Besitz.",14)) ,
  backdrop("Karte",terrain()),
  backdrop("GeistPlatz",terrain()+rect(0,308,480,22,"#e8dcb0")+text(240,323,"Wähle eine freie eigene Stätte",13,INK,700)),
  backdrop("Uebergabe",panel("Spielerwechsel","Gib das Gerät an den anderen Spieler.")),
  backdrop("Blume",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,42,"Buchstabiene",24,INK,700)+circle(240,173,94,"#dbe5b5","#c0c78a",2)+rect(134,290,212,23,"#f7edcf",7,"#b5ac86",1)) ,
- backdrop("Ende",panel("Die Wissenskrone","Das Spiel ist beendet.")),
+ backdrop("Ende",panel("Spielende","Das Spiel ist beendet.")),
+ backdrop("Ende Antibald 1",panel("Morgenfeder gewinnt!","Du hast dich gegen Antibald durchgesetzt.")+circle(240,190,43,BLUE,INK,2)+path("M240 160L247 182L270 190L247 198L240 220L233 198L210 190L233 182Z",GOLD,INK,2)),
+ backdrop("Ende Antibald 2",panel("Antibald gewinnt diese Partie!","Seine drölffache Überlegenheit ist damit|noch lange nicht bewiesen.")+circle(240,190,43,RED,INK,2)+text(240,207,"?!",45,PAPER,700)),
+ backdrop("Ende Antibald 3",panel("Unentschieden","Das Ringen gegen die Entgeisterung geht weiter.")+circle(218,190,36,BLUE,INK,2)+circle(262,190,36,RED,INK,2)+text(240,207,"=",42,PAPER,700)),
  backdrop("Ende 1",panel("Morgenfeder gewinnt!","Das blaue Reich erhält die Wissenskrone.")+circle(240,190,43,BLUE,INK,2)+path("M210 206L206 172L226 187L240 166L254 187L274 172L270 206Z",GOLD,INK,2)),
  backdrop("Ende 2",panel("Krawallkamm gewinnt!","Das rote Reich erhält die Wissenskrone.")+circle(240,190,43,RED,INK,2)+path("M210 206L206 172L226 187L240 166L254 187L274 172L270 206Z",GOLD,INK,2)),
  backdrop("Ende 3",panel("Unentschieden","Beide Reiche teilen sich die Wissenskrone.")+circle(218,190,36,BLUE,INK,2)+circle(262,190,36,RED,INK,2)+path("M218 206L214 172L230 187L240 166L250 187L266 172L262 206Z",GOLD,INK,2)),
@@ -1595,7 +1633,7 @@ BACKS=[
  *[mini_backdrop(art,i) for art in (ok.ZAHL,ok.WORT,ok.NATUR) for i in range(1,len(ok.GRUPPEN[art])+1)],
  backdrop("Muffins Rest",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Antibalds Paket-Murks",20,INK,700)+text(240,70,"Packe 11 Muffins: je 3 in jeden Korb.",15,INK)+text(240,88,"Übrige Muffins bleiben im Vorrat. Nutze + und −.",14,INK)),
  *[goose_backdrop(color,mode) for color in ("Blau","Rot") for mode in ("","Übung","Reparatur")],
- backdrop("Gegnerwahl",panel("Antibald der Drölfte","Drölf? Eine unbestimmt hohe Zahl – wie sein Ego.|Wähle, wie schwierig der Gegner sein soll.")),
+ backdrop("Gegnerwahl",antibald_intro()),
  *[backdrop("Heldenwerkstatt "+color,panel("Heldenwerkstatt","Wähle 08 Held "+color+" in der Figurenliste.|Kostüme zeichnen · Code: Mein Held · Testen")+
      rect(43,117,166,124,"#e8d9af",14,INK)+text(310,139,"Dein eigener Held",18,INK,700)+
      lines(310,165,"Zeichne ein Kostüm.|Ändere den Spruch.|Was passiert beim Test?",14,21)+
@@ -2223,7 +2261,9 @@ def logical_opponent():
 
 @native_routine("Spielende bestimmen")
 def end_game():
-    return [b.iff(eq("Sieg",0),[b.iff(b.gt(v("Blau"),v("Rot")),[setv("Sieg",1)],[b.iff(b.gt(v("Rot"),v("Blau")),[setv("Sieg",2)],[setv("Sieg",3)])])]),*screen("Ende",scene=b.join("Ende ",v("Sieg")))]
+    return [b.iff(eq("Sieg",0),[b.iff(b.gt(v("Blau"),v("Rot")),[setv("Sieg",1)],[b.iff(b.gt(v("Rot"),v("Blau")),[setv("Sieg",2)],[setv("Sieg",3)])])]),
+        b.iff(eq("Hotseat",1),screen("Ende",scene=b.join("Ende ",v("Sieg"))),
+            screen("Ende",scene=b.join("Ende Antibald ",v("Sieg"))))]
 @native_routine("Nächsten Zug beginnen")
 def next_turn():
     return [setv("GegnerAnzeige",0),b.iff(b.either(b.gt(v("Sieg"),0),b.gt(v("Zug"),b.minus(b.times(v("Rundenlimit"),2),1))),end_game(),[
@@ -3292,9 +3332,9 @@ targets += [
  button("Geist stationieren","Stationieren",84,155,-150,["GeistProbe","GeistTextProbe"],140,30,lambda q:q.both(q.eq(q.v("GeistTestRichtig"),1),q.eq(q.v("GeistTestFalsch"),1))),
  button("Tipp","Honig-Tipp",17,160,-135,["Aufgabe"],112,36,lambda q:q.both(ishuman(q),q.neg(entgeistert(q,lambda:q.v("Ziel"))))),
  button("Reparatur Tipp","Tipp (gratis)",17,160,-135,["Aufgabe"],112,36,lambda q:q.both(ishuman(q),entgeistert(q,lambda:q.v("Ziel")))),
- button("Gegner leicht","Leicht",31,-140,-38,["Gegnerwahl"],110,44),
- button("Gegner normal","Normal",32,0,-38,["Gegnerwahl"],110,44),
- button("Gegner schwer","Knifflig",33,140,-38,["Gegnerwahl"],110,44),
+ button("Gegner leicht","Leicht",31,-140,-140,["Gegnerwahl"],110,38),
+ button("Gegner normal","Normal",32,0,-140,["Gegnerwahl"],110,38),
+ button("Gegner schwer","Knifflig",33,140,-140,["Gegnerwahl"],110,38),
  button("Muffin prüfen","Prüfen",67,0,-146,["Muffins"],116,34),
  button("Muffin Blume","Blume",8,-161,-146,["Muffins"],88,34),
  button("Muffin Tipp","Honig-Tipp",17,163,-146,["Muffins"],111,34,lambda q:q.neg(entgeistert(q,lambda:q.v("Ziel")))),
