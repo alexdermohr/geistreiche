@@ -61,7 +61,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       id,name:b.opcode==='procedures_definition'?target.blocks[b.inputs.custom_block[1]].mutation.proccode:b.opcode
     }));
     if(!roots.length)return;
-    await page.locator('.blocklyBlockCanvas [data-id="'+roots[0].id+'"]').first().waitFor({state:'attached',timeout:30000});
+    await page.locator('.blocklyBlockCanvas [data-id="'+roots[0].id+'"]').first().waitFor({state:'attached',timeout:target.isStage?120000:30000});
     const result=await page.evaluate(roots=>{
       const canvas=document.querySelector('.blocklyBlockCanvas');
       const boxes=roots.map(r=>{
@@ -90,10 +90,15 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     audited.push(target.name);
   };
   if(!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')){
-  if(!duelOnly){// The click completes, but the German editor sometimes leaves a pending
-  // navigation (seen in CI); waiting for it timed out after a finished click.
-  await page.locator('[class*="stage-selector_stage-selector"]').first().click({noWaitAfter:true});
+  if(!duelOnly){
+  // The loaded sprite list does not guarantee that the large stage
+  // workspace has finished rendering. Slow software WebGL in CI can
+  // exceed the ordinary 30-second click limit during stage selection.
+  // Keep the real click and verify every native root; never skip the audit.
+  const stageSelectStart=Date.now();
+  await page.locator('[class*="stage-selector_stage-selector"]').first().click({noWaitAfter:true,timeout:120000});
   await auditTarget(project.targets[0]);
+  console.log('STAGE SELECTION AND AUDIT MS',Date.now()-stageSelectStart);
   await page.screenshot({path:path.join(output,'stage-code.png')});}
   const selected=[];
   for(const name of learnerNames){
@@ -435,6 +440,68 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await until(s=>Number(s.vars.Wegekunde[0])===1,'actual learned route');
       await page.screenshot({path:path.join(output,'goose-learned.png')});
       console.log('PASS official Scratch GUI: visible route, actual text parameter edit, movement and learned skill');
+      if(process.argv.includes('--goose-transfer')){
+        // Only map placement is a fixture here. No program writes by VM:
+        // the native test separately earns both captures and Antibald's.
+        const stack=[];let id=def.next;
+        while(id){stack.push(id);id=target.blocks[id].next}
+        assert.equal(stack.length,6);
+        const route=()=>page.evaluate(()=>{
+          const t=window.__editorProofVM.runtime.targets.find(t=>t.isOriginal&&t.getName()==='12 Gans Blau'),bs=t.blocks._blocks;
+          let n=Object.values(bs).find(x=>x.opcode==='procedures_definition'&&bs[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute').next;
+          const values=[];while(n){const x=bs[n];values.push(bs[Object.values(x.inputs)[0].block].fields.TEXT.value);n=x.next}
+          return values;
+        });
+        const north=['Norden','Osten','Osten','Osten','Osten','Süden'],south=['Süden','Osten','Osten','Osten','Osten','Norden'];
+        assert.deepEqual(await route(),north);
+        await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();await phase('Modus');await tap('Einzelspieler');await phase('Gegnerwahl');await tap('Gegner leicht');await phase('Karte');
+        await page.evaluate(()=>{
+          const s=window.__editorProofVM.runtime.getTargetForStage(),v=Object.fromEntries(Object.values(s.variables).map(v=>[v.name,v]));
+          v.Ort.value=[10,22];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[9]=1;v.Besitz.value[21]=2;v.Besitz.value[7]=2;v.ReparaturAufgabe.value[7]=8;
+        });
+        await tap('Geistschmiede');await phase('Schmiede');await tap('Schmiede zurück');await phase('Karte');
+        await tap('Ort 8 Gansenpost');await phase('Brief');await tap('Herausforderung beginnen');await phase('Gans');
+        const before=await observe();
+        await tap('Gans Programm');await until(s=>Number(s.vars.LernCodeFertig)===1&&Number(s.vars.GansFehler)===1&&Number(s.vars.GansX)===1&&Number(s.vars.GansY)===0,'same northern route meets additional rock');
+        await tap('Gans prüfen');await until(s=>String(s.vars.GansMeldung).includes('noch nicht'),'failed route cannot capture');
+        assert.equal(Number((await observe()).vars.Besitz[7]),2);assert.deepEqual(await route(),north);
+        await page.screenshot({path:path.join(output,'k1-north-fails.png')});
+        await tile(target.name).click();
+        for(const [id,oldValue,newValue] of [[stack[0],'Norden','Süden'],[stack[5],'Süden','Norden']]){
+          const block=page.locator('.blocklyBlockCanvas [data-id='+JSON.stringify(id)+']').first();
+          await block.locator('.blocklyEditableField').filter({hasText:new RegExp('^'+oldValue+'$')}).first().click({timeout:15000});
+          const field=page.locator('.blocklyHtmlInput').first();await field.fill(newValue);await field.press('Enter');
+        }
+        assert.deepEqual(await route(),south);
+        await tap('Gans Programm');await until(s=>Number(s.vars.LernCodeFertig)===1&&Number(s.vars.GansFehler)===0&&Number(s.vars.GansX)===4&&Number(s.vars.GansY)===1,'same own definition corrected');
+        assert.deepEqual((await observe()).vars.Besitz,before.vars.Besitz);
+        await page.screenshot({path:path.join(output,'k1-south-works.png')});
+        await tap('Gans prüfen');await phase('Feedback');
+        assert.equal(Number((await observe()).vars.Besitz[7]),1);assert.equal((await observe()).vars.WeltWandel,'Begeistert');
+        if(lang==='en'){
+          await page.locator('img[class*="stop-all_stop-all"],img[title="Stop"],img[alt="Stop"]').first().click();await sleep(350);
+          await page.getByRole('button',{name:'File menu'}).click();
+          const [download]=await Promise.all([page.waitForEvent('download',{timeout:180000}),page.getByText('Save to your computer',{exact:true}).click()]);
+          const saved=path.join(output,'personal-gansenroute.sb3');await download.saveAs(saved);
+          const z=await JSZip.loadAsync(fs.readFileSync(saved)),raw=await z.file('project.json').async('string');
+          assert(Buffer.byteLength(raw)<5000000);
+          const savedT=JSON.parse(raw).targets.find(t=>t.name==='12 Gans Blau');
+          const savedDef=Object.values(savedT.blocks).find(b=>b.opcode==='procedures_definition'&&savedT.blocks[b.inputs.custom_block[1]].mutation.proccode==='Meine Gansenroute');
+          const values=[];let n=savedDef.next;while(n){const x=savedT.blocks[n],v=Object.values(x.inputs)[0][1];values.push(Array.isArray(v)?v[1]:savedT.blocks[v].fields.TEXT[0]);n=x.next}
+          assert.deepEqual(values,south);
+          await page.getByRole('button',{name:'File menu'}).click();
+          const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Load from your computer',{exact:true}).click()]);await chooser.setFiles(saved);
+          await page.locator('[class*="loader_background"]').waitFor({state:'hidden',timeout:loadTimeout});
+          await tile('12 Gans Blau').waitFor({state:'attached',timeout:loadTimeout});
+          await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click({timeout:120000,noWaitAfter:true});
+          await phase('Modus');await tap('Zwei Spieler');await phase('Karte');await tap('08 Held Blau');await phase('Heldenwerkstatt');await tap('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');await tap('Wegekunde üben');await phase('Gans');
+          assert.deepEqual(await route(),south);
+          await tap('Gans Programm');await until(s=>Number(s.vars.LernCodeFertig)===1&&Number(s.vars.GansFehler)===0&&Number(s.vars.GansX)===4&&Number(s.vars.GansY)===1,'own repaired route after native reopening');
+          await tap('Gans prüfen');await phase('Ausruestung');
+          console.log('PASS K1 native Scratch save/reopen; personal corrected route still executes',Buffer.byteLength(raw));
+        }
+        console.log('PASS K1 native GUI: own northern route works, same program hits new rock, actual two field edits, successful restored site');
+      }
     }
     if(process.argv.includes('--heroes')||process.argv.includes('--heroes-only')){
       const before=await observe();

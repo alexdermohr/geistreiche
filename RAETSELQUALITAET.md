@@ -46,3 +46,16 @@ Die Kataloge `raetselvielfalt.py`, `raetselwerkstatt.py`, `entgeisterung.py`, `k
 - Stättenbriefe an die tatsächlichen Aufgaben angepasst (u. a. Stätten 4, 5, 6, 10, 12, 17, 19, 21, 23, 25).
 - `test_raetsel.py` prüft alle Kataloge: drei verschiedene Optionen, konkrete Tipps, kein Tipp mit der richtigen Option (sofern die Frage sie nicht ohnehin nennt), keine doppelten Fragen, Fehlerbild ohne Lösung. Die Basisaufgaben direkt in `build.py` deckt der Test nicht ab; sie wurden einmalig über die gebauten Pools geprüft.
 - Nicht erbracht: Kindererprobung und Lesbarkeitsabnahme der geänderten Texte auf Tablet.
+
+## Rätselabenteuer – 9. Dezember 2026
+
+- Kuratierte reguläre Besuchsfolge für alle 30 Orte und 167 Aufgabenplätze: einladender ortsbezogener Einstieg, dann unterschiedliche Denkhandlungen und anspruchsvollere Knobelei. Keine empirisch kalibrierte Schwierigkeit und kein neuer adaptiver Zustand. Die bisherige Rotation mit Fehlerwiederholung und Reparatur bleibt maßgeblich; nach einem Durchlauf beginnt die Folge wieder.
+- Native Mengen- und Gansenaufgaben bleiben am Anfang ihrer Stätten. Einfache Zuordnungsrätsel werden an passenden Orten früh angeboten (z. B. Kartenwald und Märcheneck); mehrschrittige Logik folgt später. Fragen mit echter Entscheidung, Fehlerdiagnose, Schluss oder Handlung statt bloßem Fantasy-Aufkleber bevorzugen; geeignete bestehende Rätsel erhalten.
+- Die Kuratierung ist keine Behauptung, alle 248 Aufgaben neu geschrieben oder mit Kindern erprobt zu haben. Reparaturpfade und Schutzgeister bleiben funktionsgleich; die mehrdeutige Schlüsselaufgabe ist präzisiert.
+
+## Denkspiele statt Quizpflicht
+
+- 28 bisherige Quizplätze werden zu Kartenaufträgen (Rechenwege, Zuordnungen, Reihenfolgen, Ausschluss), ohne neue IDs, Pflichtaufgaben oder zweiten Prüfer. Die Aufgabe bleibt auch für Antibald dieselbe öffentliche Regelprüfung. Der native Prüfer verarbeitet die sichtbaren Regeln, nicht eine gespeicherte Lösungsreihenfolge. Ein Fehlversuch nennt den ersten verletzten Hinweis; Karten bleiben korrigierbar.
+- 10 Muffins gleichmäßig auf drei Körbe verteilen und den Rest prüfen; die zweite Gansenroute nutzt denselben echten Bewegungsprüfer mit dem sichtbaren zusätzlichen Felsen. Beide neuen Spielhandlungen ersetzen je einen Auswahlplatz; der Bot behält für Mengen und Wege den thematisch entsprechenden Quiz-Ersatz.
+- Interaktive Aufgaben stehen an 23 der 30 Stätten direkt auf dem ersten Besuchsplatz, an den anderen Orten folgt die erste interaktive Aufgabe nach einer kurzen Einstiegsfrage. Die vier Runden der Schulmission nutzen dieselben Aufgaben. Die Lernziele, bestehenden 167 Rotationsplätze und 84 Reparaturplätze bleiben erhalten. Nicht jeder Sachkundebegriff muss als Sortierspiel getarnt werden; fachlich sinnvolle kurze Auswahlfragen bleiben.
+- Gemeinsame Kartenkostüme und eine native Regelprüfung halten die Editor-Lade- und Größenbudgets ein; Auswahl ist an Größe/Farbe erkennbar. Aussagen über Spielspaß bleiben bis zur Kindererprobung vorläufig.
