@@ -8,6 +8,11 @@
 - Ein besiegter Schutzgeist wird Ungeist, ohne seine Originalparameter zu verlieren. Die Rückeroberung erfordert auch seine Reparatur. Danach wird er wieder zum Schutzgeist. Antibald stellt keine eigenen Geister her.
 - Hotseat bleibt symmetrisch; der bisherige Geist wird beim erfolgreichen gegnerischen Besitzwechsel entfernt. Eigene Textfragen nur im Hotseat.
 
+## Eigener Geist aus der neuen Schmiede
+
+Die neue Werkbank startet mit einem wirklich leeren nativen Kostüm und einer leeren Definition Mein Geist je Farbe. Der Lernende zeichnet und setzt seine eigene Blockfolge zusammen. Plus-/Mal-Anschlüsse übernehmen nur die vom Kind gelieferten Zahlen und die gelieferte Lösung; die vorhandene Regie berechnet die erwartete Antwort unabhängig. Bei Einsetzen wird das Werk frisch ausgeführt und geprüft. Die vorhandenen Listen halten den validierten Rätselschnappschuss. Zusätzlich kennzeichnet GeistWerkAmOrt die Quelle der Darstellung (0 = bisheriges Beispiel, 1/2 = Werkfigur der Farbe); Besitz und Entgeisterung bleiben allein durch die bisherigen Regeln bestimmt. Der eigene native Kostümklon erscheint am Ort; bei Entgeisterung bleibt der Ungeistmarker sichtbar, der eigene Klon verbirgt sich bis zur Wiederherstellung. Bei endgültigem Entfernen der Wache verschwindet auch der Werkklon. Späteres Editieren der Vorlage ändert kein bereits stationiertes Rätsel. Die Klone teilen aber ihren Kostümsatz und sind keine unabhängigen neuen Quellprogramme. Logik-, Muster- und Textfragegeister sind weiterhin über freiwillige Beispiele verfügbar, bis die einheitliche Werkbank diese Rollen vollständig übernimmt.
+
+
 ## Logikgeist
 
 Professor Wennundsonst: „Größer als 8 UND gerade“. 8 erfüllt nur die zweite Bedingung, 9 nur die erste, 10 beide. 16 Regelparameterkombinationen und sechs Antwortreihenfolgen. Die native, editierbare Scratch-Vorlage verwendet eine Schleife mit UND-Bedingung. Die Spielregie validiert Parameter und Lösung; der Gegner berechnet aus der öffentlichen Regel.

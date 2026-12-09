@@ -38,18 +38,14 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   await tile('01 Hallo Blau').waitFor({state:'attached',timeout:loadTimeout});
   console.log('EDITOR LOAD MS',Date.now()-loadStart);
   const names=await page.evaluate(()=>[...document.querySelectorAll('[class*="sprite-selector-item_sprite-name"]')].map(e=>e.textContent));
-  console.log('SPRITE ORDER',JSON.stringify(names.slice(0,2*labels.length+1)));
-  assert.deepEqual(names.slice(0,2*labels.length),['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)));
-  const heroNames=['08 Held Blau','08 Held Rot'];
-  assert.deepEqual(names.slice(2*labels.length,2*labels.length+2),heroNames);
-  const magicNames=['09 Schild Blau','09 Schild Rot','10 Stab Blau','10 Stab Rot'];
-  assert.deepEqual(names.slice(2*labels.length+heroNames.length,2*labels.length+heroNames.length+magicNames.length),magicNames);
-  const duelNames=['11 Duell Blau','11 Duell Rot'];
-  assert.deepEqual(names.slice(2*labels.length+heroNames.length+magicNames.length,2*labels.length+heroNames.length+magicNames.length+2),duelNames);
-  const gooseNames=['12 Gans Blau','12 Gans Rot'];
-  assert.deepEqual(names.slice(22,24),gooseNames);
-  const learnerCount=2*labels.length+heroNames.length+magicNames.length+duelNames.length+gooseNames.length;
-  const transportOnly=process.argv.includes('--transport-only'),duelOnly=process.argv.includes('--duell-only'),gooseOnly=process.argv.includes('--goose-only'),learnerNames=transportOnly?[]:duelOnly?duelNames:gooseOnly?gooseNames:names.slice(0,learnerCount);
+  const workNames=['Blau','Rot'].flatMap(c=>['Mein Geist','Mein Schild','Mein Werk'].map(n=>n+' '+c));
+  const heroNames=['08 Held Blau','08 Held Rot'],magicNames=['09 Schild Blau','09 Schild Rot','10 Stab Blau','10 Stab Rot'];
+  const duelNames=['11 Duell Blau','11 Duell Rot'],gooseNames=['12 Gans Blau','12 Gans Rot'];
+  const expected=[...workNames,...['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)),...heroNames,...magicNames,...duelNames,...gooseNames];
+  console.log('SPRITE ORDER',JSON.stringify(names.slice(0,expected.length)));
+  assert.deepEqual(names.slice(0,expected.length),expected);
+  const learnerCount=expected.length;
+  const worksOnly=process.argv.includes('--works-only'),transportOnly=process.argv.includes('--transport-only'),duelOnly=process.argv.includes('--duell-only'),gooseOnly=process.argv.includes('--goose-only'),learnerNames=transportOnly?[]:worksOnly?workNames:duelOnly?duelNames:gooseOnly?gooseNames:expected;
   const audited=[];
   const gooseRepairVisible=async(name,width,height)=>{
     if(!gooseNames.includes(name))return;
@@ -93,7 +89,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     if(duelNames.includes(target.name))assert(result.extent.width<2000,'Duel helper overly wide: '+target.name);
     audited.push(target.name);
   };
-  if(!process.argv.includes('--heroes-only')){
+  if(!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')){
   if(!duelOnly){// The click completes, but the German editor sometimes leaves a pending
   // navigation (seen in CI); waiting for it timed out after a finished click.
   await page.locator('[class*="stage-selector_stage-selector"]').first().click({noWaitAfter:true});
@@ -102,15 +98,16 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   const selected=[];
   for(const name of learnerNames){
     const target=project.targets.find(t=>t.name===name);
-    const root=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===24)[0];
+    const root=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===(workNames.includes(name)?132:24))[0];
     const start=Date.now();
     await tile(name).click({timeout:30000});
     const block=page.locator('.blocklyBlockCanvas [data-id="'+root+'"]').first();
     await block.waitFor({state:'visible',timeout:30000});
+    await page.waitForTimeout(500);
     const bounds=await block.boundingBox();
     const viewport=await page.locator('.blocklySvg').first().boundingBox();
     console.log('EDITOR',name,JSON.stringify({elapsedMs:Date.now()-start,bounds,viewport}));
-    assert(bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2,'Main stack not in visible workspace: '+name);
+    if(!(bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2)){await page.screenshot({path:path.join(output,'clipped-'+name.replaceAll(' ','-')+'.png')});throw Error('Main stack not in visible workspace: '+name)}
     await gooseRepairVisible(name,1280,900);
     await auditTarget(target);
     selected.push(name);
@@ -121,10 +118,11 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     await page.setViewportSize({width,height});
     for(const name of learnerNames){
       const target=project.targets.find(t=>t.name===name);
-      const root=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===24)[0];
+      const root=Object.entries(target.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===(workNames.includes(name)?132:24))[0];
       await tile(name).click({timeout:30000});
       const block=page.locator('.blocklyBlockCanvas [data-id="'+root+'"]').first();
       await block.waitFor({state:'visible',timeout:30000});
+      await page.waitForTimeout(500);
       const bounds=await block.boundingBox(), viewport=await page.locator('.blocklySvg').first().boundingBox();
       console.log('SMALL EDITOR',width,height,name,JSON.stringify({bounds,viewport}),bounds&&viewport?'RIGHT MARGIN '+Math.round(viewport.x+viewport.width-bounds.x-bounds.width):'');
       const fits=(bounds,viewport)=>bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2;
@@ -152,14 +150,14 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   // Report every clipped stack before failing, not only the first one.
   assert.deepEqual(clipped,[],'Main stacks clipped ('+lang+'): '+clipped.join(', '));
   await page.setViewportSize({width:1280,height:900});
-  const others=transportOnly?['Ort 5 Runenwerk','Ort 8 Gansenpost']:duelOnly||gooseOnly?[]:process.argv.includes('--all-targets')?names.slice(learnerCount):names.slice(learnerCount,learnerCount+2);
+  const others=transportOnly?['Ort 5 Runenwerk','Ort 8 Gansenpost']:duelOnly||gooseOnly||worksOnly?[]:process.argv.includes('--all-targets')?names.slice(learnerCount):names.slice(learnerCount,learnerCount+2);
   for(const name of others){
     const target=project.targets.find(t=>t.name===name);
     await tile(name).click({timeout:30000});
     await auditTarget(target);
   }
   console.log('STACK AUDIT COUNT',audited.length);
-  if(!duelOnly&&!transportOnly){await tile('01 Hallo Blau').click();
+  if(!duelOnly&&!transportOnly&&!worksOnly){await tile('01 Hallo Blau').click();
   const greeting=project.targets.find(t=>t.name==='01 Hallo Blau');
   const sayId=Object.entries(greeting.blocks).find(([,b])=>b.opcode==='looks_say'&&b.parent&&greeting.blocks[b.parent].opcode==='procedures_definition')[0];
   const sayBlock=page.locator('.blocklyBlockCanvas [data-id="'+sayId+'"]').first();
@@ -187,7 +185,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});}
   }
-  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly){
+  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly||process.argv.includes('--author')){
     // No project/VM mutation via automation: only real flag, stage taps,
     // sprite selection and Blockly field edits. VM reads observe the result.
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -240,6 +238,157 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     };
     await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
     await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
+    if(process.argv.includes('--author')){
+      assert.equal(lang,'en','Authoring proof currently uses English editor controls');
+      // Entirely native authoring from the blank work frame. No VM writes,
+      // no test fixture replacing code or coordinates: real stage, paint,
+      // block palette, drag/drop, editable field inputs and native save.
+      await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
+      await phase('Brief');await tap('Herausforderung beginnen');await phase('Muffins');
+      for(let i=0;i<4;i++)for(let n=1;n<=3;n++){
+        await tap('Korb '+n);
+        await until(s=>Number(s.vars.Koerbe[n-1])===i+1,'muffin '+n);
+      }
+      await tap('Muffin prüfen');await phase('Feedback');await tap('Nächster Zug');await phase('Uebergabe');
+      await tap('Übergabe');await phase('Karte');await tap('Passen');await phase('Uebergabe');await tap('Übergabe');await phase('Karte');
+      await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Geist');await phase('WerkGeist');
+      const name='Mein Geist Blau',t=project.targets.find(t=>t.name===name);
+      const [rootId,root]=Object.entries(t.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===132);
+      assert.equal(root.next,null);
+      await tile(name).click();
+      const native=()=>page.evaluate(name=>{
+        const t=window.__editorProofVM.runtime.targets.find(t=>t.isOriginal&&t.getName()===name);
+        const bs=t.blocks._blocks;
+        return {asset:t.getCostumes()[t.currentCostume].assetId,blocks:JSON.parse(JSON.stringify(bs))};
+      },name);
+      const original=await native();
+      assert.equal(original.blocks[rootId].next,null);
+      await page.getByText('Costumes',{exact:true}).first().click();
+      const brush=page.locator('[title="Brush"],[aria-label="Brush"],img[alt="Brush"]').filter({visible:true}).first();
+      await brush.click({timeout:15000});
+      const paint=page.locator('canvas[class*="paper-canvas"],[class*="paper-canvas"] canvas').first();
+      const box=await paint.boundingBox({timeout:15000});assert(box&&box.width>100&&box.height>100);
+      // A new shape, not a duplicated or modified supplied costume.
+      await page.mouse.move(box.x+box.width*.46,box.y+box.height*.52);
+      await page.mouse.down();
+      for(const [x,y] of [[.46,.44],[.50,.40],[.54,.44],[.54,.52],[.52,.55],[.50,.52],[.48,.55],[.46,.52]])await page.mouse.move(box.x+box.width*x,box.y+box.height*y,{steps:4});
+      await page.mouse.up();
+      // Poll native asset identity (observation only).
+      let painted;
+      for(let i=0;i<100;i++){painted=await native();if(painted.asset&&painted.asset!==original.asset)break;await sleep(100)}
+      assert(painted.asset&&painted.asset!==original.asset,'New native costume is drawn');
+      await page.screenshot({path:path.join(output,'work-painted.png')});
+      await page.getByText('Code',{exact:true}).first().click();
+      const definition=page.locator('.blocklyBlockCanvas [data-id="'+rootId+'"]').first();
+      await definition.waitFor({state:'visible',timeout:30000});
+      await page.locator('#myBlocks.blocklyToolboxCategory').click();
+      const flyout=page.locator('.blocklyFlyout .blocklyDraggable').filter({hasText:/Plus.*Lösung/}).first();
+      await flyout.waitFor({state:'visible',timeout:15000});
+      // Real mouse input with a hit-tested source and exact connector
+      // alignment. Diagnose drag creation and connection separately.
+      const bounds=()=>flyout.boundingBox();
+      await sleep(900);
+      for(let i=0;i<5;i++){
+        const v=await bounds();assert(v);
+        if(v.y>=140&&v.y+v.height<810)break;
+        await page.mouse.move(150,450);await page.mouse.wheel(0,v.y-400);await sleep(600);
+      }
+      const hit=async(x,y)=>page.evaluate(({x,y})=>{
+        const el=document.elementFromPoint(x,y);
+        return el&&{outer:el.outerHTML.slice(0,350),group:el.closest('[data-id]')?.getAttribute('data-id'),class:el.getAttribute('class')};
+      },{x,y});
+      const source=await bounds(),d0=await definition.boundingBox();
+      assert(source&&source.y>=93&&source.y+source.height<=890,'Custom block in visible palette');
+      assert(d0&&d0.x>290&&d0.y>=93,'Native definition in workspace');
+      const sourceHit=await hit(source.x+20,source.y+18);
+      assert.equal(sourceHit?.group,await flyout.getAttribute('data-id'),'Actual flyout block hit');
+      const rootBefore=await native();
+      await page.screenshot({path:path.join(output,'before-drag.png')});
+      // Put new block first into the workspace, away from the definition.
+      // This separates failure to create a block from failure to snap.
+      const sx=source.x+20,sy=source.y+18;
+      await page.mouse.move(sx,sy);await page.mouse.down();
+      await page.mouse.move(sx+22,sy,{steps:5});await sleep(200);
+      await page.mouse.move(550,360,{steps:20});await sleep(350);await page.mouse.up();await sleep(750);
+      let authored=await native();
+      let calls=Object.values(authored.blocks).filter(b=>b.opcode==='procedures_call'&&b.mutation?.proccode==='Plus %s + %s Lösung %s'&&!rootBefore.blocks[b.id]);
+      await page.screenshot({path:path.join(output,'after-create.png')});
+      assert.equal(calls.length,1,'Real flyout drag must create a native block');
+      let call=calls[0];
+      // Connect the actual new block using its native SVG top/bottom
+      // connection geometry, observed via DOM. No VM or Blockly writes.
+      const loc=page.locator('.blocklyBlockCanvas [data-id='+JSON.stringify(call.id)+']').first();
+      let q=await loc.boundingBox();let d=await definition.boundingBox();
+      assert(q&&d);
+      assert.equal((await hit(q.x+20,q.y+18))?.group,call.id,'Actual new workspace block hit');
+      for(const dy of [-3,2,-9,8]){
+        if((await native()).blocks[rootId].next===call.id)break;
+        q=await loc.boundingBox();d=await definition.boundingBox();
+        await page.mouse.move(q.x+20,q.y+18);await page.mouse.down();
+        await page.mouse.move(q.x+25,q.y+18,{steps:4});
+        await page.mouse.move(d.x+20,d.y+d.height+18+dy,{steps:20});await sleep(350);await page.mouse.up();await sleep(600);
+      }
+      authored=await native();call=authored.blocks[authored.blocks[rootId].next];
+      await page.screenshot({path:path.join(output,'after-snap.png')});
+      assert(call?.opcode==='procedures_call'&&call.mutation?.proccode==='Plus %s + %s Lösung %s','New native block snapped to empty work definition');
+      const callLocator=page.locator('.blocklyBlockCanvas [data-id='+JSON.stringify(call.id)+']').first();
+      const fields=callLocator.locator('.blocklyEditableField');
+      assert.equal(await fields.count(),3);
+      for(const [i,value] of ['3','4','7'].entries()){
+        // An empty text field has no visible text bounding box. Click the
+        // actual surrounding Scratch input pill, which a person can see.
+        const f=fields.nth(i);
+        const info=await f.evaluate(e=>{
+          const g=e.closest('g.blocklyShadow');const p=g?.querySelector('path.blocklyPath');
+          const r=p?.getBoundingClientRect();
+          return {r:r&&{x:r.x,y:r.y,w:r.width,h:r.height}};
+        });
+        assert(info.r?.w>10&&info.r?.h>10);
+        const x=info.r.x+info.r.w/2,y=info.r.y+info.r.h/2;
+        await page.mouse.click(x,y);
+        const entry=page.locator('.blocklyHtmlInput').first();
+        if(!(await entry.isVisible())){
+          // Scratch sometimes attaches its editor to the shadow's text group
+          // only after a double-click. Both paths are ordinary GUI input.
+          await page.mouse.dblclick(x,y);await sleep(250);
+        }
+        await entry.waitFor({state:'visible',timeout:5000});
+        await entry.fill(value);await entry.press('Enter');await sleep(200);
+        const edited=await native();
+        const c=edited.blocks[call.id],id=Object.keys(c.inputs)[i];
+        assert(Object.values(edited.blocks[c.inputs[id].block].fields).some(f=>String(f.value)===value));
+      }
+      await page.screenshot({path:path.join(output,'work-authored-code.png')});
+      await tap('Werk testen');await until(s=>Number(s.vars.WerkMeldung)===3&&s.vars.GeistFrage==='3 + 4 = ?','Native authored puzzle');
+      await tap('Werk einsetzen');await phase('GeistPlatz');await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
+      await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.GeistWerkAmOrt[2])===1&&Number(s.vars.GeistAAmOrt[2])===3&&Number(s.vars.GeistBAmOrt[2])===4,'Own drawn guard on the map');
+      const clone=await page.evaluate(name=>{
+        const t=window.__editorProofVM.runtime.targets.find(t=>!t.isOriginal&&t.getName()===name&&Number(Object.values(t.variables).find(v=>v.name==='Werkort')?.value)===3);
+        return t&&{visible:t.visible,asset:t.getCostumes()[t.currentCostume].assetId};
+      },name);
+      assert(clone?.visible&&clone.asset===painted.asset,'Actual painted native clone stationed');
+      await page.screenshot({path:path.join(output,'work-stationed.png')});
+      // Native saving and reopening must preserve the personally authored
+      // code and costume, not merely the generated template.
+      await page.getByRole('button',{name:'File menu'}).click();
+      const [download]=await Promise.all([page.waitForEvent('download',{timeout:120000}),page.getByText('Save to your computer',{exact:true}).click()]);
+      const saved=path.join(output,'authored-work.sb3');await download.saveAs(saved);
+      const sz=await JSZip.loadAsync(fs.readFileSync(saved)),raw=await sz.file('project.json').async('string');
+      assert(Buffer.byteLength(raw)<5000000);
+      const savedTarget=JSON.parse(raw).targets.find(t=>t.name===name);
+      assert(savedTarget.costumes.some(c=>c.assetId===painted.asset));
+      const savedRoot=savedTarget.blocks[rootId];assert(savedRoot?.next);
+      assert.equal(savedTarget.blocks[savedRoot.next].mutation.proccode,'Plus %s + %s Lösung %s');
+      await page.getByRole('button',{name:'File menu'}).click();
+      const [reopen]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Load from your computer',{exact:true}).click()]);
+      await reopen.setFiles(saved);
+      await page.locator('[class*="loader_background"]').waitFor({state:'hidden',timeout:loadTimeout});
+      await tile(name).waitFor({state:'attached',timeout:loadTimeout});
+      await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click({timeout:120000,noWaitAfter:true});
+      await phase('Modus');await tap('Zwei Spieler');await phase('Karte');await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Geist');await phase('WerkGeist');await tap('Werk testen');
+      await until(s=>Number(s.vars.WerkMeldung)===3&&s.vars.GeistFrage==='3 + 4 = ?','Authored code works after native save and reopening');
+      console.log('PASS actual Scratch creation: blank native costume drawn, new block built, own guard placed, saved and reopened',Buffer.byteLength(raw));
+    }
     if(gooseOnly){
       await tap('08 Held Blau');await phase('Heldenwerkstatt');await tap('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
       await tap('Wegekunde üben');await phase('Gans');
@@ -259,7 +408,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     }
     if(process.argv.includes('--heroes')||process.argv.includes('--heroes-only')){
       const before=await observe();
-      await tap('Geistschmiede');await phase('Schmiede');
+      await tap('Geistschmiede');await phase('Schmiede');await tap('Schmiede Beispiele');await phase('SchmiedeBeispiele');
       await tap('Heldenwerkstatt öffnen');await phase('Heldenwerkstatt');
       const hero='08 Held Blau';
       const current=s=>s.targets.find(t=>t.name===hero);
@@ -384,7 +533,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     }
     await tap('Muffin prüfen');await phase('Feedback');await tap('Nächster Zug');await phase('Uebergabe');
     await tap('Übergabe');await phase('Karte');await tap('Passen');await phase('Uebergabe');await tap('Übergabe');await phase('Karte');
-    await tap('Geistschmiede');await phase('Schmiede');
+    await tap('Geistschmiede');await phase('Schmiede');await tap('Schmiede Beispiele');await phase('SchmiedeBeispiele');
     await tap('Schmiede Code');await phase('SchmiedeHallo');await tap('01 Hallo Blau');await phase('SchmiedeHallo');
     await tap('Geist Bewegung');await phase('SchmiedeBewegung');await tap('02 Bewegung Blau');
     await until(s=>Number(s.vars.GeistUebung)===1&&Number(s.vars.GeistUebungOK)===0,'initial movement failure');
@@ -409,6 +558,6 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     console.log('PASS actual Scratch GUI: capture, greeting, failed/successful movement and dance, arithmetic edit and stationing');
     }
   }
-  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, '+learnerNames.length+' inspected learner sprites, no overlapping native script stacks in '+audited.length+' targets'+(duelOnly||transportOnly?'':', native text literal edited in GUI'));
+  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, '+(process.argv.includes('--author-only')?0:learnerNames.length)+' inspected learner sprites, no overlapping native script stacks in '+audited.length+' targets'+(duelOnly||transportOnly||worksOnly?'':', native text literal edited in GUI'));
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
