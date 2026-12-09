@@ -351,7 +351,7 @@ async function game(hotseat,school=false){
       }
       await click('Muffin prüfen');
     }else if(get('Phase')==='Gans'){
-      const cursed=!Number(get('Hotseat'))&&Number(get('Besitz')[Number(get('Ziel'))-1])===2;
+      const cursed=Number(get('Aufgabe'))===60||(!Number(get('Hotseat'))&&Number(get('Besitz')[Number(get('Ziel'))-1])===2);
       const row=cursed?2:0;
       for(const [name,x,y] of [[cursed?'Süden':'Norden',0,row],['Osten',1,row],['Osten',2,row],['Osten',3,row],['Osten',4,row],[cursed?'Norden':'Süden',4,1]]){
         await click('Gans '+name);await wait(()=>Number(get('GansX'))===x&&Number(get('GansY'))===y);
@@ -359,8 +359,8 @@ async function game(hotseat,school=false){
       await click('Gans prüfen');
     }else if(get('Phase')==='Logical'){
       const solutions=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
-        'import json;from logicals import PUZZLES,validate;from korrumpierung import REPAIR_LOGICALS;print(json.dumps([validate(p)[0] for p in PUZZLES+REPAIR_LOGICALS]))'],{cwd:__dirname,encoding:'utf8'}));
-      const solution=solutions[Number(get('Aufgabe'))-(get('Loesung').length-solutions.length)-1];
+        'import json,sys;from logicals import PUZZLES,REPLACEMENTS,validate;from korrumpierung import REPAIR_LOGICALS;ps=PUZZLES+REPAIR_LOGICALS;start=int(sys.argv[1])-len(ps)+1;print(json.dumps({**{start+i:validate(p)[0] for i,p in enumerate(ps)},**{k:validate(p)[0] for k,p in REPLACEMENTS.items()}}))',String(get('Loesung').length)],{cwd:__dirname,encoding:'utf8'}));
+      const solution=solutions[Number(get('Aufgabe'))];
       assert.equal(solution.length,Number(get('LogikN')));
       for(let k=0;k<solution.length;k++){
         const order=get('LogikReihe').map(Number);if(order[k]===solution[k])continue;
@@ -1786,7 +1786,7 @@ async function game(hotseat,school=false){
     };
     const oldWait=rt._primitives.control_wait;
     const logicalSolutions=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
-      'import json;from logicals import PUZZLES,validate;from korrumpierung import REPAIR_LOGICALS;print(json.dumps([validate(p)[0] for p in PUZZLES+REPAIR_LOGICALS]))'],{cwd:__dirname,encoding:'utf8'}));
+      'import json,sys;from logicals import PUZZLES,REPLACEMENTS,validate;from korrumpierung import REPAIR_LOGICALS;ps=PUZZLES+REPAIR_LOGICALS;start=int(sys.argv[1])-len(ps)+1;print(json.dumps({**{start+i:validate(p)[0] for i,p in enumerate(ps)},**{k:validate(p)[0] for k,p in REPLACEMENTS.items()}}))',String(get('Loesung').length)],{cwd:__dirname,encoding:'utf8'}));
     rt._primitives.control_wait=(a,u)=>{
       if(active()){
         phases.push(get('Phase'));
@@ -1799,7 +1799,7 @@ async function game(hotseat,school=false){
           }
         }
         if(get('Phase')==='Logical'){
-          const solution=logicalSolutions[Number(get('Aufgabe'))-(get('Loesung').length-logicalSolutions.length)-1];
+          const solution=logicalSolutions[Number(get('Aufgabe'))];
           assert(solution); vars.LogikReihe.value=solution.slice();
           if(!wantSuccess)[vars.LogikReihe.value[0],vars.LogikReihe.value[1]]=[vars.LogikReihe.value[1],vars.LogikReihe.value[0]];
         }
@@ -2213,7 +2213,7 @@ async function game(hotseat,school=false){
       await click(dest(n));await wait(()=>['Brief','DuellPlan'].includes(get('Phase')));
       if(get('Phase')==='DuellPlan')await hotseatAttackerWins();
       else await click('Herausforderung beginnen');
-      await phase('Aufgabe');await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));
+      await solveScene();
     };
     const capture=async(n)=>{await task(n);await phase('Feedback');assert.equal(Number(get('Besitz')[n-1]),Number(get('Spieler')));await turn()};
     for(const n of [19,9,5,7,17,15,13,14])await capture(n);
@@ -2423,6 +2423,64 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('LernPruefungen')[taskCount+learned]),0);
     console.log('PASS native logical swaps, violated clue, retry, flower state, conquest, and learning evidence');return;
   }
+  if(hotseat&&school==='interactive-adventure'){
+    const ids=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
+      'import json;from logicals import REPLACEMENTS;print(json.dumps(list(REPLACEMENTS)))'],{cwd:__dirname,encoding:'utf8'}));
+    vars.Rundenlimit.value=80;
+    const run=async(task,side)=>{
+      const idx=pools.indexOf(task),site=offsets.findIndex((o,i)=>idx>=o-1&&idx<o-1+counts[i])+1;
+      assert(site>2);
+      const enemy=3-side;
+      const origin=Array.from({length:30},(_,i)=>i+1).find(n=>n!==enemy&&adjacent(n,site));
+      assert(origin);
+      vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[origin-1]=side;
+      vars.Ort.value=side===1?[origin,2]:[1,origin];
+      vars.Spieler.value=side;vars.Versuche.value[(side-1)*30+site-1]=idx-offsets[site-1]+1;
+      await refresh();await begin(site);
+      const phaseName=task===65?'Muffins':task===60?'Gans':'Logical';
+      await phase(phaseName);assert.equal(Number(get('Aufgabe')),task);
+      const learned=(side-1)*get('Loesung').length+task-1;
+      const old=Number(get('LernPruefungen')[learned]);
+      if(phaseName==='Logical'){
+        const cards=get('LogikReihe').map(Number);
+        assert.equal(new Set(cards).size,Number(get('LogikN')));
+        for(let i=1;i<=cards.length;i++){
+          const card=findTarget(rt,'Logik Karte '+i);
+          await wait(()=>card.visible);
+          const name='K'+get('LogikKarten')[(task-1)*4+cards[i-1]-1];
+          assert.equal(card.getCostumes()[card.currentCostume].name,name);
+        }
+        await click('Logik prüfen');await wait(()=>Number(get('LogikFehler'))>0&&Number(get('LernPruefungen')[learned])===old+1);
+        assert.equal(Number(get('Besitz')[site-1]),0);
+      }else if(phaseName==='Muffins'){
+        assert.equal(Number(get('MuffinVorrat')),10);
+        for(let i=1;i<=3;i++)for(let j=1;j<=2;j++){
+          await click('Korb '+i);await wait(()=>Number(get('Koerbe')[i-1])===j);
+        }
+        await click('Muffin prüfen');await wait(()=>Number(get('LernPruefungen')[learned])===old+1);
+        assert.equal(get('Phase'),'Muffins');assert.equal(Number(get('MuffinVorrat')),4);
+        await click('Muffin Blume');await phase('Blume');await click('Zurück');await phase('Muffins');
+        await wait(()=>stage.getCostumes()[stage.currentCostume].name==='Muffins Teilen');
+      }else{
+        await wait(()=>stage.getCostumes()[stage.currentCostume].name==='Gans Reparatur '+(side===1?'Blau':'Rot'));
+        await click('Gans Norden');await wait(()=>Number(get('GansY'))===0);
+        await click('Gans Osten');await wait(()=>Number(get('GansX'))===1);
+        await click('Gans Osten');await wait(()=>Number(get('GansFehler'))===1);
+        assert.equal(Number(get('GansX')),1);
+        await click('Gans prüfen');await wait(()=>Number(get('LernPruefungen')[learned])===old+1);
+        await click('Gans Neustart');await wait(()=>Number(get('GansX'))===0&&Number(get('GansY'))===1&&Number(get('GansFehler'))===0);
+      }
+      await solveScene();await phase('Feedback');
+      assert.equal(Number(get('Besitz')[site-1]),side);
+      assert.equal(Number(get('LernPruefungen')[learned]),old+2);
+      assert.equal(Number(get('LernErfolge')[learned]),1);
+      if(task===65)assert.equal(Number(get('MuffinVorrat')),1);
+      await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+      console.log('PASS adventure task',task,'site',site,'side',side);
+    };
+    for(const [i,task] of [...ids.filter(x=>x!==61&&x!==64),65,60].entries())await run(task,i%2+1);
+    console.log('PASS interactive adventure all 28 non-castle replacements, failure then valid solution');return;
+  }
   if(hotseat&&school==='humor'){
     const ids=[],scenes=[];
     const libraryCount=counts[3];
@@ -2475,9 +2533,12 @@ async function game(hotseat,school=false){
       const available=get('Eltern').map((x,i)=>Number(x)>0&&Number(get('Besitz')[i])!==1&&i>=2?i+1:0).filter(Boolean);
       assert(available.length>0);
       const n=turn<2&&available.includes(4)?4:(available.find(n=>n!==3&&n!==8)||available[0]);
-      await click(dest(n));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
-      const id=Number(get('Aufgabe'));seen.push([n,id]);const correct=Number(get('Loesung')[id-1]);
-      await click('Antwort '+(turn===0?correct%3+1:correct));await wait(()=>['Ungeist','GeistDuell','Feedback'].includes(get('Phase')));await solveSpirit();
+      await click(dest(n));await phase('Brief');await click('Herausforderung beginnen');
+      await wait(()=>['Aufgabe','Logical','Muffins','Gans'].includes(get('Phase')));
+      const id=Number(get('Aufgabe'));seen.push([n,id]);
+      if(turn===0){assert.equal(get('Phase'),'Aufgabe');const correct=Number(get('Loesung')[id-1]);await click('Antwort '+(correct%3+1));await wait(()=>['Ungeist','GeistDuell','Feedback'].includes(get('Phase')))}
+      else await solveScene();
+      await solveSpirit();
       assert.equal(Number(get('Richtig')),turn===0?0:1);
       await click('Nächster Zug');await wait(()=>get('Phase')==='Ende'||(get('Phase')==='Karte'&&Number(get('Spieler'))===1),25000);
     }
@@ -2682,5 +2743,5 @@ async function entryAndEnd(){
     assert.equal(Number(get('Rundenlimit')),16);
   }finally{vm.stopAll();vm.quit()}
 }
-const scenarios={'goose-transfer':()=>game(false,'goose-transfer'),'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'interactive-adventure':()=>game(true,'interactive-adventure'),'goose-transfer':()=>game(false,'goose-transfer'),'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

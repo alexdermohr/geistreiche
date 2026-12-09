@@ -9,7 +9,7 @@ RIDDLES = [
     [1,"Beim Fest sitzen 42 Gnome an Tischen mit je 6 Plätzen. Wie viele Tische braucht der König?",["6","7","8"],2,"42 : 6 = 7 Tische.","Welche Zahl mal 6 ergibt 42?",7],
     [2,"Antibald hat 96 Goldstücke. Ein Hut mit Hupe kostet ihn 38 Goldstücke. Wie viele bleiben ihm?",["48","68","58"],3,"96 − 40 + 2 = 58 Goldstücke.","Ziehe 40 ab und gib 2 zurück.",58],
     [2,"Drei Wachen haben je 7 Brokkoliköpfe. Ein Troll frisst 9 davon. Wie viele bleiben übrig?",["12","21","30"],1,"3 × 7 = 21. 21 − 9 = 12.","Berechne zuerst die Gesamtzahl.",12],
-    [3,"Vier Gänse teilen 17 ganze Muffins. Jede bekommt gleich viele, möglichst viele. Wie viele bleiben übrig?",["4","1","3"],2,"4 × 4 = 16. Ein Muffin bleibt übrig.","Wie viele ganze Muffins bekommt jede Gans höchstens?",1],
+    [3,"Drei Gänse teilen 10 ganze Muffins. Jede bekommt gleich viele, möglichst viele. Wie viele bleiben übrig?",["4","1","3"],2,"3 × 3 = 9. Ein Muffin bleibt übrig.","Wie viele ganze Muffins bekommt jede Gans höchstens?",1],
     [3,"Eine Box fasst 6 Muffins. Du hast 26 Muffins. Wie viele Boxen kannst du vollständig füllen?",["5","3","4"],3,"4 × 6 = 24. Zwei bleiben übrig.","Zähle volle Sechsergruppen.",4],
     [4,"Der Gnom schreibt: „Der Hun_ bellt.“ Mit welchem Wort hörst du den fehlenden Buchstaben deutlich?",["Hunde","Hut","Huhn"],1,"Hund wird zu Hunde. Dann hörst du das d.","Verlängere das Wort.","Hunde"],
     [4,"Der Bibliothekstroll lässt nur Besucher mit Feder hinein. Gans hat Federn, Gnom einen Hut. Wer darf hinein?",["Gnom","Gans","Beide"],2,"Die Gans trägt Federn, der Gnom nicht.","Lies genau: Wer trägt was?","Gans"],

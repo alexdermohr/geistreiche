@@ -193,15 +193,18 @@ for site,(name,*_) in enumerate(NODES,1):
 from korrumpierung import REPAIR_LOGICALS, add_quizzes, pack_pools
 REPAIR_QUIZ_IDS=add_quizzes(TASKS,question)
 PACK_TASK=REPAIR_QUIZ_IDS[3]
-GOOSE_TASK=8  # the only task that opens the goose scene
-from logicals import append_tasks as append_logicals, native_condition
+REST_TASK=65
+GOOSE_TASK=8
+GOOSE_DETOUR_TASK=60
+from logicals import append_tasks as append_logicals, native_condition, replace_quizzes
 LOGICALS=append_logicals(TASKS, TASK_POOLS, question)
 REPAIR_TASKS.update({3:3,8:8,5:next(t for t in TASK_POOLS[4] if t in LOGICALS)})
 assert set(REPAIR_TASKS)==set(range(3,N+1))
-# Keep all Logical task IDs contiguous at the end of TASKS for the test harness.
+# Keep legacy repair IDs stable; replacement puzzles use existing quiz IDs.
 REPAIR_CARD_POOLS=[[] for _ in NODES]
 REPAIR_CARD_TASKS=append_logicals(TASKS,REPAIR_CARD_POOLS,question,puzzles=REPAIR_LOGICALS)
 LOGICALS.update(REPAIR_CARD_TASKS)
+replace_quizzes(TASKS, TASK_POOLS, AI_VARIANTS, LOGICALS, question)
 REPAIR_POOLS=pack_pools(REPAIR_TASKS,REPAIR_QUIZ_IDS,{p["site"]:k for k,(p,_) in REPAIR_CARD_TASKS.items()},N)
 REPAIR_ALL={k for pool in REPAIR_POOLS for k in pool}
 REPAIR_BRIEFS={k:(site, REPAIR_DAMAGE[NODES[site-1][0]] if k==REPAIR_TASKS[site] else
@@ -241,7 +244,31 @@ LISTS={"Namen":[n[0] for n in NODES],"X":[n[1] for n in NODES],"Y":[n[2] for n i
        "Loesung":[t[2] for t in TASKS],"GegnerKandidaten":GEGNER_KANDIDATEN,"Tipp":[t[4] for t in TASKS],"Erklaerung":[bubble_text(t[3]) for t in TASKS],"Aufloesungstext":[resolution_text(t) for t in TASKS],"Option1":[t[1][0] for t in TASKS],"Option2":[t[1][1] for t in TASKS],"Option3":[t[1][2] for t in TASKS],"Wortliste":WORDS,"Funde1":[],"Funde2":[],"Koerbe":[0,0,0],"DistanzBlau":TO_BLUE,"Aufgabenpool":TASK_POOL,"Aufgabenoffset":TASK_OFFSETS,"Aufgabenzahl":TASK_COUNTS,"Versuche":[0]*(N*2),"GeistArtAmOrt":[0]*N,"GeistAAmOrt":[0]*N,"GeistBAmOrt":[0]*N,"GeistFrageAmOrt":[""]*N,"GeistLoesungAmOrt":[""]*N}
 VARS.update({"MuffinSoll":4,"MuffinRest":0})
 VARS.update({"LogikN":0,"LogikAuswahl":0,"LogikTausch":0,"LogikFehler":0,"LogikBotI":0,"LogikBotJ":0})
-LISTS.update({"LogikAnzahl":[len(LOGICALS[i][0]["labels"]) if i in LOGICALS else 0 for i in range(1,len(TASKS)+1)],"LogikReihe":[]})
+# Public rules, not a solution bank. One native checker handles all tasks.
+LOGIK_VISUALS=[]
+LOGIK_KARTEN=[]; LOGIK_START=[]; LOGIK_OFF=[]; LOGIK_COUNT=[]
+LOGIK_OP=[]; LOGIK_A=[]; LOGIK_B=[]
+for i in range(1,len(TASKS)+1):
+    LOGIK_OFF.append(len(LOGIK_OP)+1)
+    if i not in LOGICALS:
+        LOGIK_KARTEN.extend([0]*4); LOGIK_START.append(""); LOGIK_COUNT.append(0)
+        continue
+    puzzle,start=LOGICALS[i]
+    LOGIK_START.append("".join(map(str,start)))
+    LOGIK_COUNT.append(len(puzzle["clues"]))
+    for _,op,a,c in puzzle["clues"]:
+        LOGIK_OP.append(op); LOGIK_A.append(a); LOGIK_B.append(c)
+    for label in puzzle["labels"]:
+        motif={"Verrückte Häuserstraße":"house","Tränke gegen Schluckauf":"potion"}.get(puzzle["title"],"plain")
+        key=(label,motif)
+        if key not in LOGIK_VISUALS: LOGIK_VISUALS.append(key)
+        LOGIK_KARTEN.append(LOGIK_VISUALS.index(key)+1)
+    LOGIK_KARTEN.extend([0]*(4-len(puzzle["labels"])))
+VARS.update({n:0 for n in ("LogikRegelNr","LogikRegelIndex","LogikA","LogikB","LogikOp")})
+LISTS.update({"LogikAnzahl":[len(LOGICALS[i][0]["labels"]) if i in LOGICALS else 0 for i in range(1,len(TASKS)+1)],
+    "LogikReihe":[], "LogikKarten":LOGIK_KARTEN, "LogikStart":LOGIK_START,
+    "LogikRegelOffset":LOGIK_OFF,"LogikRegelZahl":LOGIK_COUNT,
+    "LogikRegelOp":LOGIK_OP,"LogikRegelA":LOGIK_A,"LogikRegelB":LOGIK_B})
 VARS.update({"WeltWandel":"","UngeistWahl":0,"UngeistIst":0,"UngeistOK":0,"BlumenNr":1,"LernFehlerAktuell":0,"LernHilfeAktuell":0,"GegnerAnzeige":0})
 LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerter":FLOWER_KEYS,
     "LernPruefungen":[0]*(2*len(TASKS)), "LernErfolge":[0]*(2*len(TASKS)),
@@ -249,7 +276,7 @@ LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerte
     "ReparaturAufgabe":[REPAIR_TASKS.get(i,0) for i in range(1,N+1)],
     "ReparaturPool":[k for pool in REPAIR_POOLS for k in pool],
     "ReparaturNaechste":[0]*N,
-    "LernArt":["logical" if i in LOGICALS else "muffins" if i in (3,PACK_TASK) else "gansenroute" if i==8 else "quiz" for i in range(1,len(TASKS)+1)]})
+    "LernArt":["logical" if i in LOGICALS else "muffins" if i in (3,PACK_TASK,REST_TASK) else "gansenroute" if i in (GOOSE_TASK,GOOSE_DETOUR_TASK) else "quiz" for i in range(1,len(TASKS)+1)]})
 # Movement: one point per turn, each uncontested own destination costs 1/2.
 VARS.update({"WegeStand":0,"WegeTraining":0,"WerkstattMeldung":"",
     "WegeZwischen":0,"WegeA":0,"WegeB":0,"WegeKante":0})
@@ -1201,33 +1228,37 @@ def option_art(value):
         return lines(56,44-9*(len(parts)-1),"|".join(parts),size,18)
     return text(56,47,value,25 if len(value)<6 else min(15,176/len(value)),INK,700)
 def logical_cards():
+    # Identical labels share one visual; selection uses native size/tint.
     cs=[]
-    for task,(puzzle,_) in LOGICALS.items():
-        for j,label in enumerate(puzzle["labels"],1):
-            for selected in (0,1):
-                body=rect(2,2,96,60,"#ead18d" if selected else PAPER,9,"#a76c2b" if selected else INK,3 if selected else 1.5)
-                colors={"Grün":"#66a578","Rot":"#ce6662","Gelb":"#e7bb55","Blau":"#6c9ccc","Lila":"#a68ac8"}
-                if label in colors and puzzle["title"]=="Verrückte Häuserstraße":
-                    body+=path("M34 22L50 9L66 22Z",colors[label],INK,1.3)+rect(37,22,26,15,colors[label],1,INK,1.2)+rect(48,28,6,9,PAPER,1,INK,.7)
-                elif label in colors and puzzle["title"]=="Tränke gegen Schluckauf":
-                    body+=path("M45 10H55V20L65 32Q65 37 60 38H40Q35 37 35 32L45 20Z",colors[label],INK,1.4)+rect(44,8,12,5,"#b38b5d",1,INK,.8)
-                else:
-                    body+=circle(50,18,8,"#b1c69b" if not selected else GOLD,INK,.8)
-                    body+=path("M46 18l3 3 6 -6","none",INK,1.4)
-                body+=text(50,53,label,min(16,86/max(1,len(label)*.57)),INK,700)
-                cs.append(costume(f"L{task}-{j}-{selected}",100,64,body))
+    colors={"Grün":"#66a578","Rot":"#ce6662","Gelb":"#e7bb55","Blau":"#6c9ccc","Lila":"#a68ac8"}
+    for i,(label,motif) in enumerate(LOGIK_VISUALS,1):
+        body=rect(2,2,96,60,PAPER,9,INK,1.5)
+        if label in colors and motif=="house":
+            body+=path("M34 22L50 9L66 22Z",colors[label],INK,1.3)+rect(37,22,26,15,colors[label],1,INK,1.2)+rect(48,28,6,9,PAPER,1,INK,.7)
+        elif label in colors and motif=="potion":
+            body+=path("M45 10H55V20L65 32Q65 37 60 38H40Q35 37 35 32L45 20Z",colors[label],INK,1.4)+rect(44,8,12,5,"#b38b5d",1,INK,.8)
+        elif label in colors:
+            body+=circle(50,21,12,colors[label],INK,1.2)
+        else:
+            body+=path("M50 10L60 20L50 30L40 20Z","#b1c69b",INK,1)
+        body+=text(50,53,label,min(16,86/max(1,len(label)*.57)),INK,700)
+        cs.append(costume(f"K{i}",100,64,body))
     def body(q,nr):
-        def card_name(selected):
-            return q.join("L",q.join(q.v("Aufgabe"),q.join("-",q.join(q.item("LogikReihe",nr()),"-"+str(selected)))))
+        def card_name():
+            return q.join("K",q.item("LogikKarten",q.plus(q.times(q.minus(q.v("Aufgabe"),1),4),q.item("LogikReihe",nr()))))
         def visible():
             return q.both(phase(q,"Logical"),q.gt(q.v("LogikN"),q.minus(nr(),1)))
+        def highlight(selected):
+            return [q.new("looks_setsizeto",{"SIZE":108 if selected else 100}),
+                    q.new("looks_seteffectto",{"VALUE":25 if selected else 0},{"EFFECT":["COLOR",None]})]
         q.recv("render",[q.iff(visible(),[
             q.go(q.minus(q.times(q.minus(nr(),1),110),q.times(q.minus(q.v("LogikN"),1),55)),-45),
-            q.iff(q.eq(q.v("LogikAuswahl"),nr()),[q.costume(card_name(1))],[q.costume(card_name(0))]),q.show()
+            q.costume(card_name()),
+            q.iff(q.eq(q.v("LogikAuswahl"),nr()),highlight(True),highlight(False)),q.show()
         ],[q.show(False)])])
         q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(visible(),ishuman(q))),[q.set("Klick",q.plus(200,nr()))])],y=160)
     return clone_group("Logik Karten",4,cs,"Kartennr",44,body,0,-45,
-        "Bis zu vier Logikkarten teilen sich diese Kostüme: Die Figur selbst ist Karte 1, jeder Klon merkt sich in „Kartennr“ seinen Platz in der Reihe.")
+        "Bis zu vier Logikkarten teilen sich Kostüme: Die Figur selbst ist Karte 1, jeder Klon merkt sich in „Kartennr“ seinen Platz in der Reihe.")
 
 def answer_sprite(i):
     b=Blocks();cs=[]
@@ -1418,7 +1449,7 @@ def goose(side):
         bad=b.either(bad,b.both(b.eq(nx(),2),b.eq(ny(),1)))
         # A visible extra rock closes the formerly valid northern passage in
         # cursed sites. Bot training always uses the ordinary board.
-        bad=b.either(bad,b.both(b.both(phase(b,"Gans"),entgeistert(b,lambda:b.v("Ziel"))),
+        bad=b.either(bad,b.both(b.both(phase(b,"Gans"),b.either(entgeistert(b,lambda:b.v("Ziel")),b.eq(b.v("Aufgabe"),GOOSE_DETOUR_TASK))),
             b.both(b.eq(nx(),2),b.eq(ny(),0))))
         b.procedure(name,[b.iff(b.eq(b.v("GansFehler"),0),[
             b.iff(bad,[b.set("GansFehler",1),b.set("GansMeldung","Weg gesperrt!")],
@@ -1635,6 +1666,7 @@ BACKS=[
  *[gans_duel_backdrop(lage) for lage in range(1,7)],
  kampflegende(),
  *[mini_backdrop(art,i) for art in (ok.ZAHL,ok.WORT,ok.NATUR) for i in range(1,len(ok.GRUPPEN[art])+1)],
+ backdrop("Muffins Teilen",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Rettet die Muffins!",20,INK,700)+text(240,70,"10 Muffins · 3 gleich volle Körbe",15,INK)+text(240,88,"Verteile möglichst viele. Der Rest bleibt im Vorrat.",14,INK)),
  backdrop("Muffins Rest",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Antibalds Paket-Murks",20,INK,700)+text(240,70,"Packe 11 Muffins: je 3 in jeden Korb.",15,INK)+text(240,88,"Übrige Muffins bleiben im Vorrat. Nutze + und −.",14,INK)),
  *[goose_backdrop(color,mode) for color in ("Blau","Rot") for mode in ("","Übung","Reparatur")],
  backdrop("Gegnerwahl",antibald_intro()),
@@ -1727,7 +1759,7 @@ for task,(site,damage) in REPAIR_BRIEFS.items():
 for task,(puzzle,_) in LOGICALS.items():
     n=len(puzzle["labels"])
     body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)
-    title=("Reparatur: " if task in REPAIR_CARD_TASKS else "Logik: ")+puzzle["title"]
+    title=("Reparatur: " if task in REPAIR_CARD_TASKS else "")+puzzle["title"]
     body+=text(198,45,title,min(21,345/max(1,len(title)*.57)),INK,700)
     for j,clue in enumerate(puzzle["clues"],1):
         label=f"{j}. {clue[0]}"
@@ -1736,7 +1768,7 @@ for task,(puzzle,_) in LOGICALS.items():
     body+=text(240,166,instruction,13,INK,700)
     for j,label in enumerate(puzzle["slots"]):
         x=240+(j-(n-1)/2)*110
-        body+=text(x,188,label,15,INK,700)
+        body+=text(x,188,label,min(15,100/max(1,len(label)*.59)),INK,700)
     BACKS.append(backdrop("Logical "+str(task),body))
 for k,t in enumerate(TASKS,1):
     if k in LOGICALS: continue
@@ -1894,9 +1926,16 @@ def map_screen():
 def reset_muffins():
 
     return [setv("MuffinSoll",4),setv("MuffinRest",0),setv("MuffinVorrat",12),*[b.replace("Koerbe",i,0) for i in range(1,4)],
-        b.iff(eq("Aufgabe",PACK_TASK),[
-            setv("MuffinSoll",3),setv("MuffinRest",2),setv("MuffinVorrat",0),b.replace("Koerbe",1,11)],
-            [b.iff(entgeistert(b,lambda:v("Ziel")),[setv("MuffinVorrat",0),b.replace("Koerbe",1,12)])])]
+        b.iff(eq("Aufgabe",REST_TASK),[setv("MuffinSoll",3),setv("MuffinRest",1),setv("MuffinVorrat",10)],[
+            b.iff(eq("Aufgabe",PACK_TASK),[
+                setv("MuffinSoll",3),setv("MuffinRest",2),setv("MuffinVorrat",0),b.replace("Koerbe",1,11)],
+                [b.iff(entgeistert(b,lambda:v("Ziel")),[setv("MuffinVorrat",0),b.replace("Koerbe",1,12)])])])]
+@native_routine("Muffinbrett anzeigen")
+def muffin_task_show():
+    return [b.iff(eq("Aufgabe",REST_TASK),show("Muffins Teilen"),[
+        b.iff(eq("Aufgabe",PACK_TASK),show("Muffins Rest"),show("Muffins"))])]
+def detour():
+    return b.either(eq("Aufgabe",GOOSE_DETOUR_TASK),entgeistert(b,lambda:v("Ziel")))
 @native_routine("Gans zurücksetzen")
 def reset_goose():
     return [setv("GansX",0),setv("GansY",1),setv("GansSchritte",0),setv("GansFehler",0),setv("GansMeldung","")]
@@ -1905,19 +1944,20 @@ def goose_show():
     def by_color(prefix):
         return [b.iff(eq("Spieler",1),show(prefix+" Blau"),show(prefix+" Rot"))]
     return [b.iff(eq("WegeTraining",1),by_color("Gans Übung"),[
-        b.iff(entgeistert(b,lambda:v("Ziel")),by_color("Gans Reparatur"),by_color("Gans"))])]
+        b.iff(detour(),by_color("Gans Reparatur"),by_color("Gans"))])]
 def goose_screen():
     return [setv("Klick",0),setv("Phase","Gans"),*goose_show()]
 @native_routine("Logical vorbereiten")
 def logical_reset():
     return [setv("LogikN",item("LogikAnzahl",v("Aufgabe"))),setv("LogikAuswahl",0),setv("LogikFehler",0),b.clear("LogikReihe"),
-        *[b.iff(eq("Aufgabe",task),[b.add("LogikReihe",i) for i in start]) for task,(_,start) in LOGICALS.items()],
+        setv("LogikRegelNr",1),b.repeat(v("LogikN"),[
+            b.add("LogikReihe",b.plus(b.letter(v("LogikRegelNr"),item("LogikStart",v("Aufgabe"))),0)),b.change("LogikRegelNr",1)]),
         *screen("Logical",scene=b.join("Logical ",v("Aufgabe")))]
 @native_routine("Aufgabenszene öffnen")
 def task_scene():
     return [b.iff(b.gt(item("LogikAnzahl",v("Aufgabe")),0),logical_reset(),[
-        b.iff(b.both(ishuman(b),b.either(eq("Aufgabe",3),eq("Aufgabe",PACK_TASK))),[*reset_muffins(),b.iff(eq("Aufgabe",PACK_TASK),screen("Muffins",scene="Muffins Rest"),screen("Muffins"))],[
-            b.iff(b.both(ishuman(b),eq("Aufgabe",GOOSE_TASK)),[*reset_goose(),*goose_screen()],[
+        b.iff(b.both(ishuman(b),b.either(eq("Aufgabe",3),b.either(eq("Aufgabe",PACK_TASK),eq("Aufgabe",REST_TASK)))),[*reset_muffins(),setv("Phase","Muffins"),setv("Klick",0),*muffin_task_show()],[
+            b.iff(b.both(ishuman(b),b.either(eq("Aufgabe",GOOSE_TASK),eq("Aufgabe",GOOSE_DETOUR_TASK))),[*reset_goose(),*goose_screen()],[
                 setv("Phase","Aufgabe"),*show(b.join("Aufgabe ",v("Aufgabe")))])])])]
 @native_routine("Zur Stätte reisen")
 def travel():
@@ -2228,12 +2268,20 @@ def answer(ok=None,action_name=None,record=True):
     failure=action_name+" Abbruch" if action_name else (v("Fehlerbild") if plain else "Falsch")
     return [*(retry_or_resolve() if plain else []),b.call(ANSWER,ok,success,failure,b.eq(1,1 if record else 0))]
 
-@native_routine("Logical prüfen")
+@native_routine("Logical prüfen",warp=True)
 def logical_check():
     b.logical_list_id=LID["LogikReihe"]
-    return [setv("LogikFehler",0),*[b.iff(eq("Aufgabe",task),[
-        b.iff(b.both(eq("LogikFehler",0),b.neg(native_condition(b,clue))),[setv("LogikFehler",j)])
-        for j,clue in enumerate(puzzle["clues"],1)]) for task,(puzzle,_) in LOGICALS.items()]]
+    # Rule fields are public and drawn from the same authored clues as the
+    # backdrop. No precomputed correct order is consulted at runtime.
+    return [setv("LogikFehler",0),setv("LogikRegelNr",1),setv("LogikRegelIndex",item("LogikRegelOffset",v("Aufgabe"))),
+        b.repeat(item("LogikRegelZahl",v("Aufgabe")),[
+            setv("LogikOp",item("LogikRegelOp",v("LogikRegelIndex"))),
+            setv("LogikA",item("LogikRegelA",v("LogikRegelIndex"))),
+            setv("LogikB",item("LogikRegelB",v("LogikRegelIndex"))),
+            b.iff(eq("LogikFehler",0),[
+                *[b.iff(b.both(eq("LogikOp",op),b.neg(native_condition(b,("",op,lambda:v("LogikA"),lambda:v("LogikB"))))),
+                    [setv("LogikFehler",v("LogikRegelNr"))]) for op in ("at","not_at","right","not_next","before")]]),
+            b.change("LogikRegelNr",1),b.change("LogikRegelIndex",1)])]
 def logical_select(i):
     return [b.iff(b.gt(v("LogikN"),i-1),[
         b.iff(eq("LogikAuswahl",0),[setv("LogikAuswahl",i)],[
@@ -2961,7 +3009,7 @@ def flower_check():
 @native_routine("Buchstabiene schließen")
 def close_flower():
     return [setv("Phase",v("RueckPhase")),
-            b.iff(b.both(p("Muffins"),eq("Aufgabe",PACK_TASK)),show("Muffins Rest"),[b.iff(p("Gans"),goose_show(),[b.iff(p("Karte","Muffins"),show(v("Phase")),[b.iff(p("Logical"),show(b.join("Logical ",v("Aufgabe"))),show(b.join("Aufgabe ",v("Aufgabe"))))])])])]
+            b.iff(p("Muffins"),muffin_task_show(),[b.iff(p("Gans"),goose_show(),[b.iff(p("Karte"),show(v("Phase")),[b.iff(p("Logical"),show(b.join("Logical ",v("Aufgabe"))),show(b.join("Aufgabe ",v("Aufgabe"))))])])])]
 # Dispatch click exactly once; actions are globally disjoint except context-specific answers.
 actions=[]
 action_groups=[]
@@ -2995,7 +3043,7 @@ when(b.both(eq("Aktion",16),p("Karte")),next_turn())
 when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
     b.iff(p("Gans"),[
         setv("GansMeldung",""),setv("HinweisGenutzt",1),*learning_hint(),
-        b.iff(entgeistert(b,lambda:v("Ziel")),[setv("Hinweis","Oben ist gesperrt. Plane um den neuen Felsen.")],
+        b.iff(detour(),[setv("Hinweis","Oben ist gesperrt. Plane um den neuen Felsen.")],
             [setv("Hinweis","Plane um den Felsen. Zähle die freien Felder.")]),b.send("render")],
         # Repairs and previously failed questions retain their free help.
         [b.iff(b.either(entgeistert(b,lambda:v("Ziel")),b.both(p("Aufgabe"),b.gt(b.minus(item("LernPruefungen",learning_index()),item("LernErfolge",learning_index())),0))),[
@@ -3006,14 +3054,14 @@ when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
 group("04 Muffinbank")
 for i in range(1,4):
     when(b.both(eq("Aktion",60+i),p("Muffins")),[
-        b.iff(b.gt(v("MuffinVorrat"),0),[b.change("MuffinVorrat",-1),b.replace("Koerbe",i,b.plus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Noch nicht gleichmäßig verteilt."),eq("Hinweis","Je 3 in jede Box. Prüfe auch den Rest.")),[setv("Hinweis","")]),b.send("render")])])
+        b.iff(b.gt(v("MuffinVorrat"),0),[b.change("MuffinVorrat",-1),b.replace("Koerbe",i,b.plus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Verteile möglichst viele gleichmäßig."),b.either(eq("Hinweis","Noch nicht gleichmäßig verteilt."),eq("Hinweis","Je 3 in jede Box. Prüfe auch den Rest."))),[setv("Hinweis","")]),b.send("render")])])
     when(b.both(eq("Aktion",63+i),p("Muffins")),[
-        b.iff(b.gt(item("Koerbe",i),0),[b.change("MuffinVorrat",1),b.replace("Koerbe",i,b.minus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Noch nicht gleichmäßig verteilt."),eq("Hinweis","Je 3 in jede Box. Prüfe auch den Rest.")),[setv("Hinweis","")]),b.send("render")])])
+        b.iff(b.gt(item("Koerbe",i),0),[b.change("MuffinVorrat",1),b.replace("Koerbe",i,b.minus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Verteile möglichst viele gleichmäßig."),b.either(eq("Hinweis","Noch nicht gleichmäßig verteilt."),eq("Hinweis","Je 3 in jede Box. Prüfe auch den Rest."))),[setv("Hinweis","")]),b.send("render")])])
 def muffins_ok():
     return b.both(b.eq(v("MuffinVorrat"),v("MuffinRest")),b.both(b.eq(item("Koerbe",1),v("MuffinSoll")),b.both(b.eq(item("Koerbe",2),v("MuffinSoll")),b.eq(item("Koerbe",3),v("MuffinSoll")))))
 when(b.both(eq("Aktion",67),p("Muffins")),[
     b.iff(muffins_ok(),answer(muffins_ok(),"Muffins"),[
-        *learning_check(False),b.iff(eq("Aufgabe",PACK_TASK),[setv("Hinweis","Je 3 in jede Box. Prüfe auch den Rest.")],[setv("Hinweis","Noch nicht gleichmäßig verteilt.")])])])
+        *learning_check(False),b.iff(eq("Aufgabe",PACK_TASK),[setv("Hinweis","Je 3 in jede Box. Prüfe auch den Rest.")],[b.iff(eq("Aufgabe",REST_TASK),[setv("Hinweis","Verteile möglichst viele gleichmäßig.")],[setv("Hinweis","Noch nicht gleichmäßig verteilt.")])])])])
 group("05 Gansenpost")
 for i in range(1,5):
     when(b.both(eq("Aktion",70+i),p("Gans")),[
@@ -3499,7 +3547,7 @@ targets += [
  hud_display("Wort-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Karte"],0,-164,168,21),
  hud_display("Blumenname","BlumenNr",range(1,len(FLOWERS)+1),["Blume"],0,111,220,34,lambda n:FLOWER_NAMES[n-1]+" · "+str(n)+"/"+str(len(FLOWERS))+"|Mitte ist Pflicht"),
  hud_display("Blumen-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Blume"],0,-98,200,22),
- hud_display("Aufgabenhinweis","Hinweis",["","Honig in der Blume sammeln.","Noch nicht gleichmäßig verteilt.","Je 3 in jede Box. Prüfe auch den Rest.",*[t[4] for k,t in enumerate(TASKS,1) if k not in LOGICALS]],["Aufgabe","Muffins"],0,-91,420,39,
+ hud_display("Aufgabenhinweis","Hinweis",["","Honig in der Blume sammeln.","Noch nicht gleichmäßig verteilt.","Je 3 in jede Box. Prüfe auch den Rest.","Verteile möglichst viele gleichmäßig.",*[t[4] for k,t in enumerate(TASKS,1) if k not in LOGICALS]],["Aufgabe","Muffins"],0,-91,420,39,
      places=[("Aufgabe",0,-91),("Muffins",0,-101)]),
  # Only task 8 opens the goose scene (task_scene, Wegekunde), so only its
  # hint can be shown here.

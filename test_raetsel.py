@@ -42,6 +42,10 @@ class RaetselInhaltTest(unittest.TestCase):
         self.assertEqual(POOL_ORDER[7][0], 8)
         self.assertEqual(POOL_ORDER[23][0], 217)
         self.assertEqual(POOL_ORDER[24][0], 219)
+        from logicals import REPLACEMENTS
+        interactive = set(REPLACEMENTS) | {3, 8, 60, 65, 213, 217, 219}
+        self.assertEqual(sum(p[0] in interactive for p in POOL_ORDER), 23)
+        self.assertTrue(all(any(t in interactive for t in p) for p in POOL_ORDER))
         pool = [list(reversed(p)) for p in POOL_ORDER]
         order_pools(pool)
         self.assertEqual(pool, POOL_ORDER)

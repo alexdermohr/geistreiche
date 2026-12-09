@@ -5,6 +5,7 @@ const output=process.env.GUI_EVIDENCE||path.join(__dirname,'..','gui-evidence');
 const file=path.resolve(process.env.GEISTREICHE_SB3||path.join(__dirname,'..','Geistreiche.sb3'));
 const uri='https://raw.githubusercontent.com/alexdermohr/geistreiche/local-test/Geistreiche.sb3';
 const flowerEditor=process.argv.includes('--flower-editor');
+const interactiveEditor=process.argv.includes('--interactive-editor');
 // Site taps follow the built project's authoritative coordinates.
 const sitePoints=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
  'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); print(json.dumps({int(t["name"].split()[1]):[240+t["x"],180-t["y"]] for t in p["targets"] if t["name"].startswith("Ort ")}))',
@@ -85,7 +86,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const tapSite=async(i)=>tap(...sitePoints[i]);
   const snap=async(name)=>{const b=await box();await page.screenshot({path:path.join(output,name+'.png'),clip:b});
     console.log('SCREEN',name,JSON.stringify(b),(await page.locator('body').first().innerText()).split('TurboWarp ist')[0].replace(/\n/g,' | ').slice(0,350))};
-  if(flowerEditor){
+  if(flowerEditor||interactiveEditor){
     page.on('dialog',d=>d.accept());
     await page.goto('https://scratch.mit.edu/projects/editor/',{waitUntil:'domcontentloaded',timeout:60000});
     await page.getByRole('button',{name:'File menu'}).click();
@@ -96,7 +97,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const flag=page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first();
   await flag.waitFor({state:'visible',timeout:60000});
   const full=page.locator('img[alt="Enter full screen mode"]').first();
-  if(!flowerEditor&&!(process.argv.includes('--entgeisterung')||process.argv.includes('--strategie'))&&await full.count()&&await full.isVisible()){await full.click();await sleep(500)}
+  if(!flowerEditor&&!interactiveEditor&&!(process.argv.includes('--entgeisterung')||process.argv.includes('--strategie'))&&await full.count()&&await full.isVisible()){await full.click();await sleep(500)}
   // Every mode waits for the loaded project; clicking the flag while the
   // player is still decoding costumes blocks the page.
   for(let i=0;i<600;i++){if(await state())break;await sleep(200)}
@@ -121,6 +122,79 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     console.log('STAGE INPUT',await page.evaluate(({x,y})=>{const el=document.elementFromPoint(x,y);return el?.outerHTML.slice(0,600)},{x:b.x+b.width*158/480,y:b.y+b.height*205/360}));
   }else await flag.click();
   await sleep(2500);await snap('01-start');
+  if(interactiveEditor){
+    const until=async(test)=>{for(let i=0;i<200;i++){const v=await state();if(v&&test(v))return v;await sleep(100)}throw Error('state timeout '+JSON.stringify(Object.fromEntries(Object.entries(await state()||{}).filter(([k,v])=>!Array.isArray(v)))))};
+    const target=async(name)=>{
+      for(let i=0;i<100;i++){
+        const pos=await page.evaluate(name=>{
+          const m=/^Logik Karte (\d+)$/.exec(name);
+          const t=window.__geistreicheVM.runtime.targets.find(t=>m?t.getName()==='Logik Karten'&&Number(Object.values(t.variables).find(v=>v.name==='Kartennr')?.value)===Number(m[1]):t.getName()===name);
+          return t&&t.visible?[240+t.x,180-t.y]:null;
+        },name);
+        if(pos){await tap(...pos);return}
+        await sleep(100);
+      }
+      throw Error('missing visible target '+name);
+    };
+    const start=async(site,task,scene)=>{
+      await flag.click();await until(v=>v.Phase==='Modus');
+      await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
+      // Only map location and visit rotation are fixture inputs. All puzzle
+      // cards, allocations, route moves, failures and successes use real touch.
+      await page.evaluate(({site,task})=>{
+        const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+        const adjacent=(a,b)=>v.KanteA.value.some((x,i)=>(Number(x)===a&&Number(v.KanteB.value[i])===b)||(Number(x)===b&&Number(v.KanteB.value[i])===a));
+        const origin=Array.from({length:30},(_,i)=>i+1).find(n=>n!==2&&adjacent(n,site));
+        const off=Number(v.Aufgabenoffset.value[site-1])-1,cnt=Number(v.Aufgabenzahl.value[site-1]);
+        const index=v.Aufgabenpool.value.slice(off,off+cnt).map(Number).indexOf(task);
+        if(!origin||index<0)throw Error('invalid fixture');
+        v.Ort.value=[origin,2];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[origin-1]=1;v.Versuche.value[site-1]=index;
+      },{site,task});
+      await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
+      await tapSite(site);await until(v=>v.Phase==='Brief');await target('Herausforderung beginnen');
+      const v=await until(v=>v.Phase===scene);assert.equal(Number(v.Aufgabe),task);
+      await snap('I'+task+'-start');return v;
+    };
+    for(const [site,task,solution] of [[4,67,[1,2,3]],[12,125,[1,2,3,4]]]){
+      const init=await start(site,task,'Logical');await geometry('Karten '+task);
+      assert.notDeepEqual(init.LogikReihe.map(Number),solution);
+      await target('Logik prüfen');await until(v=>Number(v.LogikFehler)>0);
+      assert.equal(Number((await state()).Besitz[site-1]),0);await snap('I'+task+'-fehler');
+      for(let i=0;i<solution.length;i++){
+        const current=(await state()).LogikReihe.map(Number);
+        if(current[i]===solution[i])continue;
+        const j=current.indexOf(solution[i]);
+        await target('Logik Karte '+(i+1));await until(v=>Number(v.LogikAuswahl)===i+1);
+        await geometry('Karte ausgewählt '+task);await snap('I'+task+'-auswahl');
+        await target('Logik Karte '+(j+1));await until(v=>Number(v.LogikAuswahl)===0&&Number(v.LogikReihe[i])===solution[i]);
+      }
+      await target('Logik prüfen');await until(v=>v.Phase==='Feedback');
+      assert.equal(Number((await state()).Besitz[site-1]),1);await snap('I'+task+'-erfolg');
+    }
+    const init=await start(3,65,'Muffins');assert.equal(Number(init.MuffinVorrat),10);
+    for(let i=1;i<=3;i++)for(let j=1;j<=2;j++){await target('Korb '+i);await until(v=>Number(v.Koerbe[i-1])===j)}
+    await target('Muffin prüfen');await until(v=>v.Hinweis==='Verteile möglichst viele gleichmäßig.');
+    await snap('I65-fehler');
+    await target('Muffin Blume');await until(v=>v.Phase==='Blume');
+    await target('Zurück');await until(v=>v.Phase==='Muffins');
+    await page.waitForFunction(()=>{const stage=window.__geistreicheVM.runtime.getTargetForStage();return stage.getCostumes()[stage.currentCostume].name==='Muffins Teilen'});
+    assert.deepEqual((await state()).Koerbe.map(Number),[2,2,2]);assert.equal(Number((await state()).MuffinVorrat),4);
+    await snap('I65-rueckkehr');
+    for(let i=1;i<=3;i++){await target('Korb '+i);await until(v=>Number(v.Koerbe[i-1])===3)}
+    assert.equal(Number((await state()).MuffinVorrat),1);
+    await target('Muffin prüfen');await until(v=>v.Phase==='Feedback');assert.equal(Number((await state()).Besitz[2]),1);await snap('I65-erfolg');
+    await start(8,60,'Gans');
+    await target('Gans Norden');await until(v=>Number(v.GansY)===0);
+    await target('Gans Osten');await until(v=>Number(v.GansX)===1);
+    await target('Gans Osten');await until(v=>Number(v.GansFehler)===1);await snap('I60-felsen');
+    await target('Gans Neustart');await until(v=>Number(v.GansX)===0&&Number(v.GansY)===1);
+    await target('Gans Süden');await until(v=>Number(v.GansY)===2);
+    for(let i=1;i<=4;i++){await target('Gans Osten');await until(v=>Number(v.GansX)===i)}
+    await target('Gans Norden');await until(v=>Number(v.GansY)===1);
+    await target('Gans prüfen');await until(v=>v.Phase==='Feedback');assert.equal(Number((await state()).Besitz[7]),1);await snap('I60-erfolg');
+    assert.deepEqual(errors,[]);console.log('PASS official Scratch editor touch: two new card tasks, rest distribution, detour and failures');return;
+  }
+
   if((process.argv.includes('--entgeisterung')||process.argv.includes('--strategie'))){
     const pattern=process.argv.includes('--mustergeist');
     const until=async(test)=>{for(let i=0;i<150;i++){const v=await state();if(v&&test(v))return v;await sleep(100)}throw Error('state timeout '+JSON.stringify(Object.fromEntries(Object.entries(await state()||{}).filter(([k,v])=>!Array.isArray(v)))))};
