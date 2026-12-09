@@ -61,7 +61,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       id,name:b.opcode==='procedures_definition'?target.blocks[b.inputs.custom_block[1]].mutation.proccode:b.opcode
     }));
     if(!roots.length)return;
-    await page.locator('.blocklyBlockCanvas [data-id="'+roots[0].id+'"]').first().waitFor({state:'attached',timeout:30000});
+    await page.locator('.blocklyBlockCanvas [data-id="'+roots[0].id+'"]').first().waitFor({state:'attached',timeout:target.isStage?120000:30000});
     const result=await page.evaluate(roots=>{
       const canvas=document.querySelector('.blocklyBlockCanvas');
       const boxes=roots.map(r=>{
@@ -90,10 +90,15 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     audited.push(target.name);
   };
   if(!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')){
-  if(!duelOnly){// The click completes, but the German editor sometimes leaves a pending
-  // navigation (seen in CI); waiting for it timed out after a finished click.
-  await page.locator('[class*="stage-selector_stage-selector"]').first().click({noWaitAfter:true});
+  if(!duelOnly){
+  // The loaded sprite list does not guarantee that the large stage
+  // workspace has finished rendering. Slow software WebGL in CI can
+  // exceed the ordinary 30-second click limit during stage selection.
+  // Keep the real click and verify every native root; never skip the audit.
+  const stageSelectStart=Date.now();
+  await page.locator('[class*="stage-selector_stage-selector"]').first().click({noWaitAfter:true,timeout:120000});
   await auditTarget(project.targets[0]);
+  console.log('STAGE SELECTION AND AUDIT MS',Date.now()-stageSelectStart);
   await page.screenshot({path:path.join(output,'stage-code.png')});}
   const selected=[];
   for(const name of learnerNames){
