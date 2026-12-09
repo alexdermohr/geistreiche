@@ -43,6 +43,10 @@ class Ladeumfang(unittest.TestCase):
             c = next(c for c in self.targets["Stage"]["costumes"] if c["name"] == name)
             return self.zip.read(c["md5ext"]).decode()
         mode, story = body("Modus"), body("Gegnerwahl")
+        # User decision: preserve Antibald\x27s entire introduction, not only keywords.
+        import hashlib
+        self.assertEqual(hashlib.sha256(story.encode()).hexdigest(),
+                         "1986464d1e0753d7bf796e01d2e4e2c4baee1e388f5d8c1ddf7b80236190ff47")
         self.assertIn("Geistreiche", mode)
         self.assertIn("trotzt der Entgeisterung!", mode)
         self.assertNotIn("Antibald", mode)
@@ -50,7 +54,13 @@ class Ladeumfang(unittest.TestCase):
         self.assertNotIn("Wissenskrone", story)
         for word in ("stinkwütend", "drölfmal", "dass er nichts weiß", "Überzeugungskünste", "seine Wurzeln", "unsere Stadt einnimmt"):
             self.assertIn(word, story)
-        for name in ("Ende", "Schulstart", *(f"Ende Antibald {i}" for i in (1, 2, 3))):
+        self.assertIn("16 Runden", mode)
+        self.assertIn("Burgen bleiben geschützt", mode)
+        self.assertNotIn("Schulstart", self.costume_names("Stage"))
+        self.assertFalse(any(name == "Brief" or name.startswith("Brief ") for name in self.costume_names("Stage")))
+        self.assertNotIn("Herausforderung beginnen", self.targets)
+        self.assertNotIn("Abbrechen", self.targets)
+        for name in ("Ende", *(f"Ende Antibald {i}" for i in (1, 2, 3))):
             self.assertNotIn("Wissenskrone", body(name))
             self.assertNotIn("M210 206L206 172", body(name))
         for i in (1, 2, 3):
