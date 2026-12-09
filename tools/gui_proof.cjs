@@ -522,8 +522,13 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         await target('Gans Blume');await until(v=>v.Phase==='Blume');await target('Zurück');await until(v=>v.Phase==='Gans');
         assert.equal(await scene(),'Gans Reparatur Blau','correct altered board restored after flower');
         await target('Gans Programm');await until(v=>Number(v.GansFehler)===1&&Number(v.LernCodeFertig)===1);
-        assert.equal(Number((await state()).GansX),1);assert.equal(Number((await state()).GansY),0);
-        await snap('gans-nordweg-blockiert');await geometry('Gans Nordweg blockiert');
+        assert.equal(Number((await state()).GansX),1);assert.equal(Number((await state()).GansY),1);
+        await snap('gans-eigener-weg-blockiert');await geometry('Gans eigener Weg blockiert');
+        const blocked=await state();
+        await target('Gans Tipp');await until(v=>v.GansMeldung===''&&v.Hinweis==='Oben ist gesperrt. Plane um den neuen Felsen.');
+        assert.equal(Number((await state()).GansFehler),1);assert.deepEqual((await state()).Honige,blocked.Honige);
+        await geometry('Gans kostenlose Hilfe');await snap('gans-kostenlose-hilfe');
+        await target('Gans prüfen');await until(v=>String(v.GansMeldung).includes('noch nicht'));assert.equal(Number((await state()).Besitz[7]),2);
         await target('Gans Neustart');await until(v=>Number(v.GansX)===0&&Number(v.GansY)===1);
         await target('Gans Süden');for(let i=0;i<4;i++)await target('Gans Osten');await target('Gans Norden');
         await until(v=>Number(v.GansX)===4&&Number(v.GansY)===1&&Number(v.GansFehler)===0);
@@ -531,7 +536,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         await target('Gans prüfen');await until(v=>v.Phase==='Feedback');
         assert.equal(Number((await state()).Besitz[7]),1);
         assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));
-        console.log('PASS actual touch: changed visible obstacle board, preserved after flower, north fails, south restores Gansenpost');return;
+        console.log('PASS actual touch: changed visible obstacle board, preserved after flower, personal default route fails, manual south restores Gansenpost');return;
       }
       if(process.argv.includes('--transport')){
         await target('Zwei Spieler');await until(v=>v.Phase==='Karte');

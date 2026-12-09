@@ -1432,9 +1432,11 @@ def goose(side):
     b.procedure("Meine Gansenroute",[b.call(direction,n) for n in ("Osten","Osten","Osten","Osten","Osten","Süden")],24,24)
     b.recv("gans_schritt",[b.iff(active(),[
         *[b.iff(b.eq(b.v("GansRichtung"),i),[b.call(name)]) for i,(name,dx,dy) in enumerate(dirs,1)]])],y=630)
+    # Optional reference: formerly valid northern route. Never switch to it
+    # when the map changes; the child's personal program stays authoritative.
     b.procedure("Antibalds Gansenroute",[b.call(direction,n) for n in ("Norden","Osten","Osten","Osten","Osten","Süden")],24,420)
     b.recv("gans_programm",[b.iff(active(),[
-        b.iff(entgeistert(b,lambda:b.v("Ziel")),[b.call("Antibalds Gansenroute")],[b.call("Meine Gansenroute")]),
+        b.call("Meine Gansenroute"),
         b.set("LernCodeFertig",1)])],y=790)
     stop=b.new("control_stop",fields={"STOP_OPTION":["other scripts in sprite",None]})
     b.d[stop]["mutation"]={"tagName":"mutation","children":[],"hasnext":"true"}
@@ -1568,11 +1570,11 @@ def terrain():
 def goose_backdrop(color,mode):
     repaired=mode=="Reparatur"
     title={"":"Paketgansenpost","Übung":"Wegekunde lernen","Reparatur":"Antibalds versperrter Weg"}[mode]
-    program="Antibalds Gansenroute" if repaired else "Meine Gansenroute"
+    program="Meine Gansenroute"
     name="Gans "+(mode+" " if mode else "")+color
     def rock(row):
         return f'<g transform="translate(0 {-45 if row==0 else 0})">'+path("M170 200L184 168L204 165L224 200Z","#929487",INK,2)+text(196,195,"X",15,"white",700)+"</g>"
-    return backdrop(name,panel(title,"Figur 12 Gans "+color+" · "+program+"|Bringe die Gans zum Ziel. Umgehe die Felsen." if repaired else "Figur 12 Gans "+color+" · "+program+"|Bringe die Gans zum Ziel. Umgehe den Felsen.")+
+    return backdrop(name,panel(title,"Figur 12 Gans "+color+" · "+program+"|Ein neuer Felsen! Passe deinen eigenen Weg an." if repaired else "Figur 12 Gans "+color+" · "+program+"|Sage den Weg voraus. Ändere, starte und prüfe.")+
         "".join(rect(51+x*58,114+y*45,57,44,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))+
         rock(1)+(rock(0) if repaired else "")+
         path("M300 198V163L330 173L300 184Z","#e6be58",INK,2)+text(312,195,"Ziel",13,INK,700))
@@ -2989,13 +2991,16 @@ when(b.both(eq("Aktion",14),p("Brief")),[
 when(b.both(eq("Aktion",15),p("Brief")),map_screen())
 when(b.both(eq("Aktion",16),p("Karte")),next_turn())
 when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
-    # Free hint at repairs and at a task this person already failed: the
-    # failure scene showed this hint, so selling it again for honey is unfair.
-    b.iff(b.either(entgeistert(b,lambda:v("Ziel")),b.both(p("Aufgabe"),b.gt(b.minus(item("LernPruefungen",learning_index()),item("LernErfolge",learning_index())),0))),[
-        setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],
-        [b.iff(b.both(eq("HinweisGenutzt",0),b.gt(item("Honige",v("Spieler")),0)),[
-        b.replace("Honige",v("Spieler"),b.minus(item("Honige",v("Spieler")),1)),setv("Honig",item("Honige",v("Spieler"))),setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],
-        [b.iff(eq("HinweisGenutzt",0),[setv("Hinweis","Honig in der Blume sammeln.")])])])])
+    b.iff(p("Gans"),[
+        setv("GansMeldung",""),setv("HinweisGenutzt",1),*learning_hint(),
+        b.iff(entgeistert(b,lambda:v("Ziel")),[setv("Hinweis","Oben ist gesperrt. Plane um den neuen Felsen.")],
+            [setv("Hinweis","Plane um den Felsen. Zähle die freien Felder.")]),b.send("render")],
+        # Repairs and previously failed questions retain their free help.
+        [b.iff(b.either(entgeistert(b,lambda:v("Ziel")),b.both(p("Aufgabe"),b.gt(b.minus(item("LernPruefungen",learning_index()),item("LernErfolge",learning_index())),0))),[
+            setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],
+            [b.iff(b.both(eq("HinweisGenutzt",0),b.gt(item("Honige",v("Spieler")),0)),[
+                b.replace("Honige",v("Spieler"),b.minus(item("Honige",v("Spieler")),1)),setv("Honig",item("Honige",v("Spieler"))),setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],
+                [b.iff(eq("HinweisGenutzt",0),[setv("Hinweis","Honig in der Blume sammeln.")])])])])])
 group("04 Muffinbank")
 for i in range(1,4):
     when(b.both(eq("Aktion",60+i),p("Muffins")),[
@@ -3345,12 +3350,11 @@ targets += [
  button("Gans Süden","↓",73,-42,-135,["Gans"],50,38),
  button("Gans Westen","←",74,16,-135,["Gans"],50,38),
  button("Gans Neustart","Neu",75,162,55,["Gans"],90,30),
- button("Gans Programm","Programm",76,162,17,["Gans"],95,32),
+ button("Gans Programm","Mein Code",76,162,17,["Gans"],95,32),
  button("Gans prüfen","Prüfen",77,162,-21,["Gans"],90,32),
  button("Gans aufgeben","Aufgeben",78,-181,137,["Gans"],84,32),
  button("Gans Blume","Blume",8,162,-135,["Gans"],96,32,lambda q:q.eq(q.v("WegeTraining"),0)),
- button("Gans Tipp","Honig-Tipp",17,162,-98,["Gans"],96,30,lambda q:q.both(q.eq(q.v("WegeTraining"),0),q.neg(entgeistert(q,lambda:q.v("Ziel"))))),
- button("Gans Reparatur Tipp","Tipp (gratis)",17,162,-98,["Gans"],96,30,lambda q:q.both(q.eq(q.v("WegeTraining"),0),entgeistert(q,lambda:q.v("Ziel"))))]
+ button("Gans Tipp","Tipp (gratis)",17,162,-98,["Gans"],96,30,lambda q:q.eq(q.v("WegeTraining"),0))]
 targets += [basket(i) for i in range(1,4)]
 def zahlen_duell_tafeln():
     cs=[costume("Z"+str(n),118,40,rect(1,1,116,38,PAPER,7,INK,1)+text(59,28,str(n),24,INK,700)) for n in range(1,31)]
@@ -3497,7 +3501,7 @@ targets += [
      places=[("Aufgabe",0,-91),("Muffins",0,-101)]),
  # Only task 8 opens the goose scene (task_scene, Wegekunde), so only its
  # hint can be shown here.
- hud_display("Gans-Hinweis","Hinweis",["","Honig in der Blume sammeln.",TASKS[GOOSE_TASK-1][4]],["Gans"],-54,-99,300,28,when=lambda q:q.eq(q.v("GansMeldung"),"")),
+ hud_display("Gans-Hinweis","Hinweis",["","Plane um den Felsen. Zähle die freien Felder.","Oben ist gesperrt. Plane um den neuen Felsen."],["Gans"],-54,-99,300,28,when=lambda q:q.eq(q.v("GansMeldung"),"")),
  hud_display("Gans-Rückmeldung","GansMeldung",["","Die Gans ist noch nicht am Ziel.","Weg gesperrt!","Richtung unbekannt.","Programm gestoppt. Prüfe Schleifen."],["Gans"],-54,-99,300,28),
  hud_display("Weltwandel","WeltWandel",["","Entgeistert","Begeistert"],["Feedback"],0,-72,340,25,
     lambda x:("Antibald entgeistert die Stätte." if x=="Entgeistert" else "Begeistert! Die Stätte lebt wieder." if x=="Begeistert" else "")),

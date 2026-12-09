@@ -1632,6 +1632,74 @@ async function game(hotseat,school=false){
     }
     console.log('PASS '+school+': real bot attack, failed attack preserves guard, corruption, failed repair, native operator test and restoration');return;
   }
+  if(!hotseat&&school==='goose-transfer'){
+    const t=rt.targets.find(x=>x.getName()==='12 Gans Blau'),bs=t.blocks._blocks;
+    const def=name=>Object.values(bs).find(x=>x.opcode==='procedures_definition'&&bs[x.inputs.custom_block.block].mutation.proccode===name);
+    const fields=name=>{
+      const r=[];let id=def(name).next;
+      while(id){const b=bs[id];r.push(bs[Object.values(b.inputs)[0].block].fields.TEXT);id=b.next}
+      return r;
+    };
+    const route=fields('Meine Gansenroute'),reference=fields('Antibalds Gansenroute');
+    assert.equal(route.length,6);assert.equal(reference.length,6);
+    const red=rt.targets.find(x=>x.getName()==='12 Gans Rot'),redBefore=JSON.stringify(red.blocks._blocks);
+    const refBefore=reference.map(f=>f.value);
+    const edit=(a,z)=>{route[0].value=a;route[5].value=z;t.blocks.resetCache()};
+    const board=()=>stage.getCostumes()[stage.currentCostume].name;
+    const owners=()=>get('Besitz').slice();
+    const snapshot=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Spieler')]);
+    const run=async(x,y,error)=>{
+      await click('Gans Programm');await wait(()=>Number(get('LernCodeFertig'))===1&&Number(get('GansX'))===x&&Number(get('GansY'))===y&&Number(get('GansFehler'))===error);
+      assert.equal(Number(get('LernCodeAbbruch')),0);
+    };
+    // The setup only selects legal starting positions. First actual
+    // ownership change is earned by the child's own executed program.
+    vars.Ort.value=[10,22];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[9]=1;vars.Besitz.value[21]=2;
+    await refresh();await begin(8);await phase('Gans');assert.equal(board(),'Gans Blau');
+    const before=snapshot();await run(1,1,1);assert.equal(snapshot(),before);
+    await click('Gans prüfen');await wait(()=>String(get('GansMeldung')).includes('noch nicht'));assert.equal(snapshot(),before);
+    // Free guidance must not consume honey or a strategic turn.
+    const honey=get('Honige').slice();await click('Gans Tipp');await wait(()=>get('Hinweis')==='Plane um den Felsen. Zähle die freien Felder.'&&get('GansMeldung')==='');assert.deepEqual(get('Honige'),honey);assert.equal(Number(get('GansFehler')),1);assert.equal(snapshot(),before);
+    edit('Norden','Süden');await run(4,1,0);assert.equal(Number(get('GansSchritte')),6);assert.equal(snapshot(),before);
+    await click('Gans prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[7]),1);
+    const learned=route.map(f=>f.value);
+    // A real Antibald turn captures the just-restored site. Move Blue's
+    // fixture position off the site so this checks the actual repair path
+    // without depending on a random wind-duel outcome.
+    vars.Ort.value=[10,22];vars.GegnerLetztesZiel.value=0;
+    const rng=rt._primitives.operator_random;
+    rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&Number(a.TO)===100?1:rng(a,u);
+    await click('Nächster Zug');await actorRound(2);
+    assert.equal(Number(get('Besitz')[7]),2);assert.equal(Number(get('Ort')[1]),8);
+    assert.equal(Number(get('ReparaturAufgabe')[7]),8);
+    assert.deepEqual(route.map(f=>f.value),learned);
+    // Arrange the heroes adjacent, without altering the curse or its task.
+    // The actual recapture now requires the existing native repair board.
+    vars.Ort.value[1]=22;await refresh();
+    const rotation=Number(get('ReparaturNaechste')[7]),repair=Number(get('ReparaturAufgabe')[7]);
+    await begin(8);await phase('Gans');assert.equal(board(),'Gans Reparatur Blau');
+    const cursed=snapshot();
+    // Deliberately break the unused reference: execution must use the
+    // personal northern route, failing at the new rock rather than the
+    // first reference instruction.
+    reference[0].value='Westen';t.blocks.resetCache();
+    await run(1,0,1);assert.equal(snapshot(),cursed);assert.deepEqual(route.map(f=>f.value),learned);
+    await click('Gans prüfen');await wait(()=>String(get('GansMeldung')).includes('noch nicht'));assert.equal(snapshot(),cursed);
+    assert.equal(Number(get('ReparaturNaechste')[7]),rotation);assert.equal(Number(get('ReparaturAufgabe')[7]),repair);
+    await click('Gans Tipp');await wait(()=>get('Hinweis')==='Oben ist gesperrt. Plane um den neuen Felsen.'&&get('GansMeldung')==='');assert.equal(Number(get('GansFehler')),1);assert.deepEqual(get('Honige'),honey);
+    edit('Süden','Norden');await run(4,1,0);assert.equal(Number(get('GansSchritte')),6);assert.equal(snapshot(),cursed);
+    await click('Gans prüfen');await phase('Feedback');
+    assert.equal(Number(get('Besitz')[7]),1);assert.equal(get('WeltWandel'),'Begeistert');
+    assert.equal(Number(get('ReparaturNaechste')[7]),rotation);
+    assert.deepEqual(route.map(f=>f.value),['Süden','Osten','Osten','Osten','Osten','Norden']);
+    assert.equal(reference[0].value,'Westen');assert.deepEqual(reference.slice(1).map(f=>f.value),refBefore.slice(1));
+    assert.equal(JSON.stringify(red.blocks._blocks),redBefore);
+    rt._primitives.operator_random=rng;
+    // New game clears only game state, not the personal native program.
+    vm.greenFlag();await phase('Modus');assert.deepEqual(route.map(f=>f.value),['Süden','Osten','Osten','Osten','Osten','Norden']);
+    assert.equal(JSON.stringify(red.blocks._blocks),redBefore);
+    console.log('PASS K1: own north route captures ordinary Gansenpost; actual Antibald capture; same code fails at new rock; own south route restores; free help, no failed capture, stable repair rotation, reference unused, personal code survives restart and other colour unchanged');return;
+  }
   if(!hotseat&&['repair-muffin','repair-goose','repair-runes'].includes(school)){
     const n={'repair-muffin':3,'repair-goose':8,'repair-runes':5}[school];
     vars.Ort.value[0]=({3:1,8:10,5:3})[n];vars.Besitz.value[vars.Ort.value[0]-1]=1;vars.Besitz.value[n-1]=2;
@@ -1643,10 +1711,10 @@ async function game(hotseat,school=false){
       await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Noch nicht gleichmäßig verteilt.');
     }else if(n===8){
       await phase('Gans');await click('Gans Programm');await wait(()=>Number(get('GansFehler'))===1);
-      // Correct the actual corrupted procedure in the native editor model.
+      // Correct the child's own route in the native editor model.
       const goose=rt.targets.find(t=>t.getName()==='12 Gans '+(Number(get('Spieler'))===1?'Blau':'Rot'));
       const blocks=goose.blocks._blocks;
-      const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Antibalds Gansenroute');
+      const def=Object.values(blocks).find(x=>x.opcode==='procedures_definition'&&blocks[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
       assert(def);let id=def.next;
       for(const name of ['nach Süden','nach Osten','nach Osten','nach Osten','nach Osten','nach Norden']){
         assert(id);blocks[Object.values(blocks[id].inputs)[0].block].fields.TEXT.value=name.replace('nach ','');id=blocks[id].next;
@@ -2614,5 +2682,5 @@ async function entryAndEnd(){
     assert.equal(Number(get('Rundenlimit')),16);
   }finally{vm.stopAll();vm.quit()}
 }
-const scenarios={'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'goose-transfer':()=>game(false,'goose-transfer'),'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
