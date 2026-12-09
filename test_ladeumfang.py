@@ -20,8 +20,8 @@ SB3 = Path(__file__).with_name("Geistreiche.sb3")
 # wurden je Figur erneut geladen; Rückmeldetexte sind Sprechblasen statt 624
 # Bühnenbilder). Neue Inhalte dürfen wachsen, aber nicht unbemerkt wieder um
 # Hunderte Bilder.
-TEXT_ASSET_BUDGET = 3310
-COSTUME_BUDGET = 3600
+TEXT_ASSET_BUDGET = 3450
+COSTUME_BUDGET = 3750
 # Der Editor lädt jedes Kostüm einzeln, auch wenn dasselbe Bild schon in einer
 # anderen Figur steckt. Gleichartige Anzeigen deshalb als Klone führen.
 DUPLICATE_COSTUME_BUDGET = 260
@@ -79,7 +79,8 @@ class Ladeumfang(unittest.TestCase):
                   "Muffinportionen": "Portionsnr", "Muffinduell Korbbesitz": "Korbnr",
                   "Geist Antworten": "Antwortnr", "Ungeist Testzahlen": "Testzahlnr", "Blütenblätter": "Blattnr",
                   "Gansenduell Felder": "Feldnr", "Gansenduell Gänse": "Gansnr",
-                  "Gansenduell Briefe": "Briefnr"}
+                  "Gansenduell Briefe": "Briefnr", "Mengen Behälter": "Behälternr",
+                  "Zahlenduell Tafeln": "Tafelnr", "Wortduell Teile": "Teilnr", "Naturduell Felder": "Beetnr"}
         for name, local in groups.items():
             target = self.targets[name]
             self.assertEqual([v[0] for v in target["variables"].values()], [local], name)
