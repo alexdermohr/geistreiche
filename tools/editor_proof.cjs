@@ -13,12 +13,22 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,headless:true,
    args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
-  const page=await browser.newPage({viewport:{width:1280,height:900},locale:'en-US',hasTouch:true});
+  // Children use the German editor (cookie scratchlanguage=de). German block
+  // labels are wider, so stack widths must also be audited in German.
+  const lang=(process.argv.find(a=>a.startsWith('--lang='))||'--lang=en').slice(7);
+  const context=await browser.newContext({viewport:{width:1280,height:900},locale:lang==='de'?'de-DE':'en-US',hasTouch:true});
+  if(lang!=='en')await context.addCookies([{name:'scratchlanguage',value:lang,domain:'.scratch.mit.edu',path:'/'}]);
+  const page=await context.newPage();
+  console.log('EDITOR LANGUAGE',lang);
   page.on('dialog',d=>d.accept());
   page.on('pageerror',e=>console.log('PAGE ERROR',String(e)));
   await page.goto('https://scratch.mit.edu/projects/editor/',{waitUntil:'domcontentloaded',timeout:60000});
-  await page.getByRole('button',{name:'File menu'}).click();
-  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Load from your computer',{exact:true}).click()]);
+  if(lang==='en')await page.getByRole('button',{name:'File menu'}).click();
+  else await page.locator('[class*="menu-bar_menu-bar-item"]').filter({hasText:/^\s*(Datei|File)\s*$/}).first().click();
+  const loadItem=lang==='en'?page.getByText('Load from your computer',{exact:true})
+    :page.locator('[class*="menu-bar_menu-bar-menu"] li, [class*="menu_menu-item"]').filter({hasText:/computer/i}).filter({hasNotText:/speichern|save/i}).first();
+  if(lang!=='en')console.log('FILE MENU',JSON.stringify(await page.locator('[class*="menu_menu-item"]').allTextContents()));
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),loadItem.click()]);
   // Loading time depends heavily on the machine (software WebGL in CI
   // containers is slow); it is measured and reported, not hidden.
   const loadTimeout=Number(process.env.EDITOR_LOAD_TIMEOUT_MS||600000);
@@ -84,7 +94,9 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     audited.push(target.name);
   };
   if(!process.argv.includes('--heroes-only')){
-  if(!duelOnly){await page.locator('[class*="stage-selector_stage-selector"]').first().click();
+  if(!duelOnly){// The click completes, but the German editor sometimes leaves a pending
+  // navigation (seen in CI); waiting for it timed out after a finished click.
+  await page.locator('[class*="stage-selector_stage-selector"]').first().click({noWaitAfter:true});
   await auditTarget(project.targets[0]);
   await page.screenshot({path:path.join(output,'stage-code.png')});}
   const selected=[];
@@ -104,6 +116,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     selected.push(name);
     if(name.endsWith('Blau'))await page.screenshot({path:path.join(output,name.replaceAll(' ','-')+'.png')});
   }
+  const clipped=[],smallStageLessons=['04 Rechnen','06 Logik'];
   for(const [width,height] of [[1024,768],[820,1180]]){
     await page.setViewportSize({width,height});
     for(const name of learnerNames){
@@ -113,11 +126,31 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const block=page.locator('.blocklyBlockCanvas [data-id="'+root+'"]').first();
       await block.waitFor({state:'visible',timeout:30000});
       const bounds=await block.boundingBox(), viewport=await page.locator('.blocklySvg').first().boundingBox();
-      console.log('SMALL EDITOR',width,height,name,JSON.stringify({bounds,viewport}));
-      assert(bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2,'Main stack clipped: '+name+' '+width+'x'+height);
+      console.log('SMALL EDITOR',width,height,name,JSON.stringify({bounds,viewport}),bounds&&viewport?'RIGHT MARGIN '+Math.round(viewport.x+viewport.width-bounds.x-bounds.width):'');
+      const fits=(bounds,viewport)=>bounds&&viewport&&bounds.x>=viewport.x-2&&bounds.y>=viewport.y-2&&bounds.x+bounds.width<=viewport.x+viewport.width+2&&bounds.y+bounds.height<=viewport.y+viewport.height+2;
+      if(!fits(bounds,viewport)){
+        // Decision Alex, 8 Dec 2026: in German, "setze GeistA auf Zufallszahl
+        // von … bis …" is too wide beside the large stage. The stage panel of
+        // these two lessons tells children to switch to the small stage; the
+        // stack must then fit completely. Every other stack must fit as is.
+        if(lang==='de'&&smallStageLessons.some(l=>name.startsWith(l))){
+          await page.getByRole('button',{name:/kleine Bühne|small stage/i}).first().click();
+          await page.waitForTimeout(500);
+          const b2=await block.boundingBox(),v2=await page.locator('.blocklySvg').first().boundingBox();
+          console.log('SMALL STAGE',width,height,name,JSON.stringify({bounds:b2,viewport:v2}),b2&&v2?'RIGHT MARGIN '+Math.round(v2.x+v2.width-b2.x-b2.width):'');
+          if(!fits(b2,v2))clipped.push(name+' '+width+'x'+height+' (kleine Bühne)');
+          await page.getByRole('button',{name:/große Bühne|large stage/i}).first().click();
+          await page.waitForTimeout(500);
+        }else{
+          clipped.push(name+' '+width+'x'+height);
+          await page.screenshot({path:path.join(output,'clipped-'+lang+'-'+width+'-'+name.replaceAll(' ','-')+'.png')});
+        }
+      }
       await gooseRepairVisible(name,width,height);
     }
   }
+  // Report every clipped stack before failing, not only the first one.
+  assert.deepEqual(clipped,[],'Main stacks clipped ('+lang+'): '+clipped.join(', '));
   await page.setViewportSize({width:1280,height:900});
   const others=transportOnly?['Ort 5 Runenwerk','Ort 8 Gansenpost']:duelOnly||gooseOnly?[]:process.argv.includes('--all-targets')?names.slice(learnerCount):names.slice(learnerCount,learnerCount+2);
   for(const name of others){
@@ -176,7 +209,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const stage=vm?.runtime?.getTargetForStage();
       if(!stage)return null;
       return {vars:Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])),
-        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,
+        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,
           costumes:t.getCostumes().map(c=>({name:c.name,asset:c.assetId||c.md5||c.asset?.assetId}))}))};
     });
     const until=async(test,label)=>{

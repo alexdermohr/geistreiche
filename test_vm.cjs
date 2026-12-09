@@ -3,6 +3,7 @@ const fs=require('fs'),assert=require('assert/strict');
 // Clone groups share one sprite; each member is identified by its local number.
 const MEMBER_GROUPS=[[/^Logik Karte (\d+)$/,'Logik Karten','Kartennr',0],[/^Duellbefehl (\d+)$/,'Duellbefehle','Schritt',0],
   [/^Duellrückblick Blau (\d+)$/,'Duellrückblick','Feld',0],[/^Duellrückblick Rot (\d+)$/,'Duellrückblick','Feld',5],[/^Wortzeichen (\d+)$/,'Wortzeichen','Zeichen',0],[/^Muffinportion (\d+)$/,'Muffinportionen','Portionsnr',0],[/^Muffinduell Korbbesitz (\d+)$/,'Muffinduell Korbbesitz','Korbnr',0],
+  [/^Geist Antwort (\d+)$/,'Geist Antworten','Antwortnr',0],[/^Ungeist Testzahl (\d+)$/,'Ungeist Testzahlen','Testzahlnr',0],[/^Blütenblatt ([1-6])$/,'Blütenblätter','Blattnr',0],
   [/^Gansenduell Richtung (\d+)$/,'Gansenduell Richtungen','Richtungsnr',0],[/^Gansenduell Gans (\d+)$/,'Gansenduell Gänse','Gansnr',0],[/^Gansenduell Brief (\d+)$/,'Gansenduell Briefe','Briefnr',0]];
 const memberNumber=(t,local)=>Number(Object.values(t.variables).find(v=>v.name===local)?.value);
 const findTarget=(rt,n)=>{
@@ -1337,7 +1338,7 @@ async function game(hotseat,school=false){
     const marker=rt.targets.find(t=>t.getName()==='Gegner-Ziel');
     const status=rt.targets.find(t=>t.getName()==='Gegner-Zugmeldung');
     assert(marker&&status);
-    const publicSprite=n=>/^(Ort \d+ |08 Held (Blau|Rot)$|Antibald$|Heldenzeichen (Blau|Rot)$|Wachen$|Zentrale Buchstabiene$|Blütenblatt \d+$|Rundenanzeige$|Reiseanzeige$|Blauer Besitz$|Roter Besitz$|Gegner-Ziel$|Gegner-Zugmeldung$)/.test(n);
+    const publicSprite=n=>/^(Ort \d+ |08 Held (Blau|Rot)$|Antibald$|Heldenzeichen (Blau|Rot)$|Wachen$|Zentrale Buchstabiene$|Blütenblatt 0$|Blütenblätter$|Rundenanzeige$|Reiseanzeige$|Blauer Besitz$|Roter Besitz$|Gegner-Ziel$|Gegner-Zugmeldung$)/.test(n);
     const active=()=>Number(get('GegnerAnzeige'))>0;
     const board=()=>stage.sprite.costumes[stage.currentCostume].name;
     let phases=[],publicFrames=[],caseName='',wantSuccess=true,wantGuardSuccess=true,attemptedInput=false;
@@ -1439,7 +1440,7 @@ async function game(hotseat,school=false){
       assert(attemptedInput);
       if(logical)assert(phases.includes('Logical'));
       if(guard)assert(phases.includes('GeistDuell'));
-      assert(!rt.targets.some(t=>t.visible&&/^Antwort \d+$|^Logik Karten$|^Geist Antwort /.test(t.getName())));
+      assert(!rt.targets.some(t=>t.visible&&/^Antwort \d+$|^Logik Karten$|^Geist Antworten$/.test(t.getName())));
       console.log('PASS private opponent '+name);
     };
     await run('owned movement',{owner:2});
@@ -1747,7 +1748,11 @@ async function game(hotseat,school=false){
           const honey=get('Honige')[0];await click('Tipp');await wait(()=>get('Hinweis')===get('Tipp')[id-1]);
           assert.equal(get('Honige')[0],honey);
         }
-        await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');scenes.push(scene());}
+        await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');scenes.push(scene());
+        // Generic feedback backdrop; the task-specific text is the native speech bubble.
+        const speaker=findTarget(rt,'Rückmeldung'),bubble=()=>speaker.getCustomState('Scratch.looks')?.text;
+        const said={Falsch:'Tipp: '+get('Tipp')[id-1],Aufloesung:get('Aufloesungstext')[id-1]}[scene()];
+        if(said){await wait(()=>speaker.visible&&bubble()===said);assert(said.length>8)}}
       assert.equal(Number(get('Richtig')),0);
       await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
       await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
@@ -1755,9 +1760,9 @@ async function game(hotseat,school=false){
     const want=[],wantScenes=[];
     for(const id of expected){
       if(scenes[ids.indexOf(id)]==='Logical'){want.push(id);wantScenes.push('Logical');}
-      else{want.push(id,id);wantScenes.push('Falsch '+id,'Aufloesung '+id);}
+      else{want.push(id,id);wantScenes.push('Falsch','Aufloesung');}
     }
-    want.push(expected[0]);wantScenes.push(wantScenes[0]==='Logical'?'Logical':'Aufloesung '+expected[0]);
+    want.push(expected[0]);wantScenes.push(wantScenes[0]==='Logical'?'Logical':'Aufloesung');
     assert.deepEqual(ids,want);assert.deepEqual(scenes,wantScenes);
     assert.deepEqual(expected.map(id=>[get('Option1')[id-1],get('Option2')[id-1],get('Option3')[id-1]]).filter(o=>o[1]==='Biene'),[['Bine','Biene','Bihne']]);
     console.log('PASS complete native library rotation with authored riddles and per-player cycle');return;
