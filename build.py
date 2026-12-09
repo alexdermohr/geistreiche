@@ -493,10 +493,14 @@ def button(name,label,action,x,y,phases,w=116,h=40,cond=None,duel=False,icon_pat
     if cond:clickable=b.both(clickable,cond(b))
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),clickable),[b.set("Klick",action)])],y=160)
     primary=name in ("Herausforderung beginnen","Nächster Zug","Muffin prüfen","Gans prüfen","Wort prüfen","Übergabe")
-    body=rect(1,1,w-2,h-2,"#41694d" if primary else PAPER,8,INK,1.5)
     if icon_path:
-        body+=f'<g transform="translate({w/2-12} {h/2-12})">'+path(icon_path,"none","#fff9e6" if primary else INK,2.7)+"</g>"
+        # Compact map controls: retain a faint full-size touch target, but
+        # draw only a small borderless medallion and a fine vector symbol.
+        body=f'<rect x="1" y="1" width="{w-2}" height="{h-2}" rx="7" fill="{PAPER}" fill-opacity=".06"/>'
+        body+=circle(w/2,h/2,9,PAPER)
+        body+=f'<g transform="translate({w/2} {h/2}) scale(.6) translate(-12 -12)">'+path(icon_path,"none","#41694d" if name=="Karte prüfen" else INK,2.7)+"</g>"
     else:
+        body=rect(1,1,w-2,h-2,"#41694d" if primary else PAPER,8,INK,1.5)
         body+=text(w/2,h/2+5,label,min(15,(w-10)/max(1,len(label)*.57)),"#fff9e6" if primary else INK,700)
     c=costume(name,w,h,body)
     return sprite(name,b,[c],x,y,layer=30)
@@ -2881,7 +2885,7 @@ targets += [
  button("Löschen","←",12,-165,-150,["Blume"],76,30),
  button("Herausforderung beginnen","Start",14,-76,-75,["Brief"]),button("Abbrechen","Zurück",15,76,-75,["Brief"]),
  button("Passen","Passen",16,185,-164,["Karte"],85,28,ishuman),
- # Local flower controls: 28px targets, clear of the petals and adjacent sites.
+ # Local flower controls: 18px visible discs in 28px touch targets, clear of petals and sites.
  # Restarting actions (clear all, next flower) sit above the flower; the
  # harmless pair (one letter back, check) below it, so × is never next to ✓.
  button("Karte neu","×",11,-14,57,["Karte"],28,28,ishuman,icon_path="M6 6L18 18M18 6L6 18"),
