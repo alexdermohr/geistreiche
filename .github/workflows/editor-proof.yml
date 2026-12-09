@@ -33,7 +33,12 @@ jobs:
       - name: Official editor import, layout and load time
         env:
           GUI_EVIDENCE: gui-evidence/editor-${{ matrix.lang }}
-        run: node tools/editor_proof.cjs --lang=${{ matrix.lang }}
+        run: |
+          if [ "${{ matrix.lang }}" = en ]; then
+            node tools/editor_proof.cjs --lang=en --author
+          else
+            node tools/editor_proof.cjs --lang=de
+          fi
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

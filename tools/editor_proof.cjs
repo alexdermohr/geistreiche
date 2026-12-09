@@ -239,6 +239,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
     await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
     if(process.argv.includes('--author')){
+      assert.equal(lang,'en','Authoring proof currently uses English editor controls');
       // Entirely native authoring from the blank work frame. No VM writes,
       // no test fixture replacing code or coordinates: real stage, paint,
       // block palette, drag/drop, editable field inputs and native save.
@@ -283,43 +284,79 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await page.locator('#myBlocks.blocklyToolboxCategory').click();
       const flyout=page.locator('.blocklyFlyout .blocklyDraggable').filter({hasText:/Plus.*Lösung/}).first();
       await flyout.waitFor({state:'visible',timeout:15000});
-      // Blockly scrolls to the selected category asynchronously; visible
-      // SVG nodes may still be far outside the viewport. Wait for the
-      // actual palette block to be inside the displayed flyout.
-      let source;
-      for(let i=0;i<60;i++){
-        source=await flyout.boundingBox();
-        if(source&&source.y>=100&&source.y+source.height<=890&&source.x>=0&&source.x+source.width<=1280)break;
-        await sleep(100);
+      // Real mouse input with a hit-tested source and exact connector
+      // alignment. Diagnose drag creation and connection separately.
+      const bounds=()=>flyout.boundingBox();
+      await sleep(900);
+      for(let i=0;i<5;i++){
+        const v=await bounds();assert(v);
+        if(v.y>=140&&v.y+v.height<810)break;
+        await page.mouse.move(150,450);await page.mouse.wheel(0,v.y-400);await sleep(600);
       }
-      if(!source||source.y<100||source.y+source.height>890){
-        // Native wheel input in the block palette, not a Blockly/VM write.
-        await page.mouse.move(145,480);
-        await page.mouse.wheel(0,source?source.y-250:4000);
-        await sleep(600);
-        source=await flyout.boundingBox();
+      const hit=async(x,y)=>page.evaluate(({x,y})=>{
+        const el=document.elementFromPoint(x,y);
+        return el&&{outer:el.outerHTML.slice(0,350),group:el.closest('[data-id]')?.getAttribute('data-id'),class:el.getAttribute('class')};
+      },{x,y});
+      const source=await bounds(),d0=await definition.boundingBox();
+      assert(source&&source.y>=93&&source.y+source.height<=890,'Custom block in visible palette');
+      assert(d0&&d0.x>290&&d0.y>=93,'Native definition in workspace');
+      const sourceHit=await hit(source.x+20,source.y+18);
+      assert.equal(sourceHit?.group,await flyout.getAttribute('data-id'),'Actual flyout block hit');
+      const rootBefore=await native();
+      await page.screenshot({path:path.join(output,'before-drag.png')});
+      // Put new block first into the workspace, away from the definition.
+      // This separates failure to create a block from failure to snap.
+      const sx=source.x+20,sy=source.y+18;
+      await page.mouse.move(sx,sy);await page.mouse.down();
+      await page.mouse.move(sx+22,sy,{steps:5});await sleep(200);
+      await page.mouse.move(550,360,{steps:20});await sleep(350);await page.mouse.up();await sleep(750);
+      let authored=await native();
+      let calls=Object.values(authored.blocks).filter(b=>b.opcode==='procedures_call'&&b.mutation?.proccode==='Plus %s + %s Lösung %s'&&!rootBefore.blocks[b.id]);
+      await page.screenshot({path:path.join(output,'after-create.png')});
+      assert.equal(calls.length,1,'Real flyout drag must create a native block');
+      let call=calls[0];
+      // Connect the actual new block using its native SVG top/bottom
+      // connection geometry, observed via DOM. No VM or Blockly writes.
+      const loc=page.locator('.blocklyBlockCanvas [data-id='+JSON.stringify(call.id)+']').first();
+      let q=await loc.boundingBox();let d=await definition.boundingBox();
+      assert(q&&d);
+      assert.equal((await hit(q.x+20,q.y+18))?.group,call.id,'Actual new workspace block hit');
+      for(const dy of [-3,2,-9,8]){
+        if((await native()).blocks[rootId].next===call.id)break;
+        q=await loc.boundingBox();d=await definition.boundingBox();
+        await page.mouse.move(q.x+20,q.y+18);await page.mouse.down();
+        await page.mouse.move(q.x+25,q.y+18,{steps:4});
+        await page.mouse.move(d.x+20,d.y+d.height+18+dy,{steps:20});await sleep(350);await page.mouse.up();await sleep(600);
       }
-      assert(source&&source.y>=93&&source.y+source.height<=900,'Custom block must be in visible palette');
-      const dest=await definition.boundingBox();
-      console.log('WORK DRAG',JSON.stringify({source,dest,label:await flyout.textContent()}));
-      assert(source&&dest);
-      await page.mouse.move(source.x+12,source.y+source.height/2);
-      await page.mouse.down();
-      await page.mouse.move(dest.x+12,dest.y+dest.height+source.height/2-3,{steps:24});
-      await sleep(350);await page.mouse.up();
-      let authored;
-      for(let i=0;i<100;i++){
-        authored=await native();if(authored.blocks[rootId].next)break;await sleep(100);
-      }
-      const call=authored.blocks[authored.blocks[rootId].next];
+      authored=await native();call=authored.blocks[authored.blocks[rootId].next];
+      await page.screenshot({path:path.join(output,'after-snap.png')});
       assert(call?.opcode==='procedures_call'&&call.mutation?.proccode==='Plus %s + %s Lösung %s','New native block snapped to empty work definition');
-      const callLocator=page.locator('.blocklyBlockCanvas [data-id="'+call.id+'"]').first();
+      const callLocator=page.locator('.blocklyBlockCanvas [data-id='+JSON.stringify(call.id)+']').first();
       const fields=callLocator.locator('.blocklyEditableField');
-      console.log('WORK FIELDS',await fields.allTextContents());
       assert.equal(await fields.count(),3);
       for(const [i,value] of ['3','4','7'].entries()){
-        await fields.nth(i).click({timeout:15000});
-        const entry=page.locator('.blocklyHtmlInput').first();await entry.fill(value);await entry.press('Enter');
+        // An empty text field has no visible text bounding box. Click the
+        // actual surrounding Scratch input pill, which a person can see.
+        const f=fields.nth(i);
+        const info=await f.evaluate(e=>{
+          const g=e.closest('g.blocklyShadow');const p=g?.querySelector('path.blocklyPath');
+          const r=p?.getBoundingClientRect();
+          return {r:r&&{x:r.x,y:r.y,w:r.width,h:r.height}};
+        });
+        assert(info.r?.w>10&&info.r?.h>10);
+        const x=info.r.x+info.r.w/2,y=info.r.y+info.r.h/2;
+        await page.mouse.click(x,y);
+        const entry=page.locator('.blocklyHtmlInput').first();
+        if(!(await entry.isVisible())){
+          // Scratch sometimes attaches its editor to the shadow's text group
+          // only after a double-click. Both paths are ordinary GUI input.
+          await page.mouse.dblclick(x,y);await sleep(250);
+        }
+        await entry.waitFor({state:'visible',timeout:5000});
+        await entry.fill(value);await entry.press('Enter');await sleep(200);
+        const edited=await native();
+        const c=edited.blocks[call.id],id=Object.keys(c.inputs)[i];
+        assert(Object.values(edited.blocks[c.inputs[id].block].fields).some(f=>String(f.value)===value));
       }
       await page.screenshot({path:path.join(output,'work-authored-code.png')});
       await tap('Werk testen');await until(s=>Number(s.vars.WerkMeldung)===3&&s.vars.GeistFrage==='3 + 4 = ?','Native authored puzzle');
@@ -521,6 +558,6 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     console.log('PASS actual Scratch GUI: capture, greeting, failed/successful movement and dance, arithmetic edit and stationing');
     }
   }
-  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, '+learnerNames.length+' inspected learner sprites, no overlapping native script stacks in '+audited.length+' targets'+(duelOnly||transportOnly||worksOnly?'':', native text literal edited in GUI'));
+  if(!process.argv.includes('--heroes-only'))console.log('PASS official Scratch import, '+(process.argv.includes('--author-only')?0:learnerNames.length)+' inspected learner sprites, no overlapping native script stacks in '+audited.length+' targets'+(duelOnly||transportOnly||worksOnly?'':', native text literal edited in GUI'));
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
