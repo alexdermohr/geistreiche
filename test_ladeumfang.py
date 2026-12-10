@@ -82,11 +82,8 @@ class Ladeumfang(unittest.TestCase):
             for row in rows:
                 bottom = float(row.attrib["y"]) + float(row.attrib["font-size"]) * .3
                 self.assertLess(bottom, top, (scene, row.text))
-        speaker = self.targets["Rückmeldung"]
         world = self.targets["Weltwandel"]
-        # A native bubble ends at the speaker's bottom. The world-change
-        # message has its own band; its painted rectangle is inset one pixel.
-        self.assertLess(180 - speaker["y"] + 28, 180 - world["y"] - 12.5)
+        # The world-change message and Weiter have separate painted rectangles.
         self.assertLess(180 - world["y"] + 12.5 - 1, 180 - self.targets["Nächster Zug"]["y"] - 20 + 1)
 
     def test_textbilder_im_budget(self):

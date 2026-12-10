@@ -6,6 +6,20 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const file=path.resolve(__dirname,'..','Geistreiche.sb3');
 const output=process.env.GUI_EVIDENCE||path.join(__dirname,'..','gui-evidence','feedback');
+const readBackdropText=async page=>page.evaluate(()=>{
+  const vm=window.__feedbackPreviewVM,stage=vm.runtime.getTargetForStage();
+  const c=stage.getCostumes()[stage.currentCostume];
+  const xml=new TextDecoder().decode(c.asset.data);
+  const el=document.importNode(new DOMParser().parseFromString(xml,'image/svg+xml').documentElement,true);
+  el.style.position='absolute';el.style.left='-10000px';el.style.top='0';el.style.visibility='hidden';
+  document.body.appendChild(el);
+  try{
+    return [...el.querySelectorAll(':scope > text')].map(t=>{
+      const b=t.getBBox();return {text:t.textContent,left:b.x-240,right:b.x+b.width-240,top:180-b.y,bottom:180-b.y-b.height};
+    });
+  }finally{el.remove()}
+});
+const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.top,b.top)-Math.max(a.bottom,b.bottom)>1;
 const cases=[['Richtig',44],['Falsch',90],['Aufloesung',44],['Aufloesung',25]];
 (async()=>{
   fs.mkdirSync(output,{recursive:true});
@@ -53,12 +67,46 @@ const cases=[['Richtig',44],['Falsch',90],['Aufloesung',44],['Aufloesung',25]];
         assert(Math.min(b.right,other.right)-Math.max(b.left,other.left)<=1||
           Math.min(b.top,other.top)-Math.max(b.bottom,other.bottom)<=1,'Bubble overlaps message or button '+JSON.stringify(evidence));
       }
+      for(const row of await readBackdropText(page)){
+        assert(!overlap(b,row),'Bubble covers backdrop text '+JSON.stringify([scene,task,b,row]));
+      }
       console.log('VISIBLE FEEDBACK',scene,task,JSON.stringify(evidence));
       const canvas=(await page.locator('canvas').all())[0];
       const png=await canvas.screenshot({path:path.join(output,`${scene}-${task}.png`)});
       // Artifact storage may be unreachable for reviewers; the log carries the image too.
       if(process.env.PREVIEW_BASE64)console.log('PNG64',`${scene}-${task}`,png.toString('base64'));
       console.log('PREVIEW',scene,task);
+    }
+    // Force the opaque workshop feedback that previously hid instructions.
+    for(const scene of ['Gegnerwahl','SchmiedeCode','SchmiedeCodeFrei','SchmiedeLogik','SchmiedeMuster']){
+      await page.evaluate(scene=>{
+        const vm=window.__feedbackPreviewVM,stage=vm.runtime.getTargetForStage();
+        const set=(n,v)=>{Object.values(stage.variables).find(x=>x.name===n).value=v};
+        set('Phase',scene==='SchmiedeCodeFrei'?'SchmiedeCode':scene);
+        set('GeistMeldung','Programm gestoppt. Prüfe deine Schleifen.');
+        stage.setCostume(stage.getCostumeIndexByName(scene));
+        vm.runtime.startHats('event_whenbroadcastreceived',{BROADCAST_OPTION:'render'});
+      },scene);
+      await page.waitForTimeout(600);
+      const rows=await readBackdropText(page);
+      assert(rows.length>0,'Missing backdrop text '+scene);
+      const boxes=await page.evaluate(()=>{
+        const vm=window.__feedbackPreviewVM;
+        return vm.runtime.targets.filter(t=>t.visible&&!t.isStage&&(
+          t.getName()==='Geist-Code-Rückmeldung'||t.getName().startsWith('Gegner ')
+        )).map(t=>{
+          const b=vm.runtime.renderer.getBounds(t.drawableID);
+          return {name:t.getName(),left:b.left,right:b.right,top:b.top,bottom:b.bottom};
+        });
+      });
+      assert(boxes.length>0,'Expected visible controls '+scene);
+      for(const row of rows){
+        assert(row.left>=-239&&row.right<=239&&row.top<=179&&row.bottom>=-179,'Clipped backdrop text '+JSON.stringify([scene,row]));
+        for(const box of boxes)assert(!overlap(row,box),'Text covered '+JSON.stringify([scene,row,box]));
+      }
+      const canvas=(await page.locator('canvas').all())[0];
+      await canvas.screenshot({path:path.join(output,`${scene}.png`)});
+      console.log('VISIBLE BACKDROP',scene,rows.length,JSON.stringify(boxes));
     }
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -1160,15 +1160,15 @@ def ungeist_testzahlen():
         "Drei Testzahlen teilen sich diese Kostüme; „Testzahlnr“ wählt GeistWahl1–3.")
 def feedback_speaker():
     """Native explanation bubble; its lower edge stays above the world-change HUD."""
-    # Scratch anchors the bottom of the bubble at the sprite's bottom.
-    # Reserve the bottom band for Weltwandel and Weiter; show before saying.
+    # Keep the native bubble below the header and above Weltwandel;
+    # the real renderer's text bounds are checked in feedback_preview.cjs.
     b=Blocks()
     scene=lambda:("rep",b.new("looks_backdropnumbername",fields={"NUMBER_NAME":["name",None]}))
     texts={"Richtig":"Erklaerung","Falsch":"Tipp","Aufloesung":"Aufloesungstext"}
     shown=[b.iff(b.eq(scene(),kind),[b.costume(kind),b.say(b.join("Tipp: ",b.item(lst,b.v("Aufgabe"))) if kind=="Falsch" else b.item(lst,b.v("Aufgabe")))]) for kind,lst in texts.items()]
     known=b.either(b.either(b.eq(scene(),"Richtig"),b.eq(scene(),"Falsch")),b.eq(scene(),"Aufloesung"))
-    b.recv("render",[b.iff(b.both(phase(b,"Feedback"),known),[b.go(-200,-17),b.show(),*shown],[b.say(""),b.show(False)])])
-    return sprite("Rückmeldung",b,[costume(k,56,56,art) for k,art in FEEDBACK_ICONS.items()],-200,-17,layer=60)
+    b.recv("render",[b.iff(b.both(phase(b,"Feedback"),known),[b.go(-200,-50),b.show(),*shown],[b.say(""),b.show(False)])])
+    return sprite("Rückmeldung",b,[costume(k,56,56,art) for k,art in FEEDBACK_ICONS.items()],-200,-50,layer=60)
 
 def map_hint():
     # The same free HUD slot is used by word feedback. Derive guidance from
