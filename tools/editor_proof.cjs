@@ -211,7 +211,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       }
       const stage=vm?.runtime?.getTargetForStage();
       if(!stage)return null;
-      return {vars:Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])),
+      return {scene:stage.getCostumes()[stage.currentCostume].name,vars:Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])),
         targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,speech:t.getCustomState('Scratch.looks')?.text||'',
           costumes:t.getCostumes().map(c=>({name:c.name,asset:c.assetId||c.md5||c.asset?.assetId}))}))};
     });
@@ -336,7 +336,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
         }
       }
       await rawTap(name);
-      if(name==='Zwei Spieler'||/^Gegner (leicht|normal|schwer)$/.test(name))await finishHeroStart();
+      if(name==='Zwei Spieler'||/^Gegner (leicht|normal|schwer|verhext)$/.test(name))await finishHeroStart();
     };
     const liveJubelEvidence=async color=>{
       const edit=jubelEdits.get(color);assert(edit,'No native jubel edit for '+color);
@@ -404,16 +404,39 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await until(s=>s.vars.Phase==='Feedback'&&Number(s.vars.Besitz[2])===1,'first capture');
       await snapshot('07-captured');
       await tap('Nächster Zug');await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Spieler)===1&&Number(s.vars.Runde)===2,'first opponent turn');
-      await until(s=>!s.targets.some(t=>t.name==='Kartenhinweis'),'initial hint disappears');
+      await hint('Wache');
       await gameMapEvidence('solo-after-first-capture');
       await captureQuiz(5);await liveJubelEvidence('Blau');
       await tap('Nächster Zug');await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Spieler)===1&&Number(s.vars.Runde)===3,'second opponent turn');
       await gameMapEvidence('solo-after-replayed-jubel');
-      await restart();await tap('Schulmission');await phase('Gegnerwahl');await tap('Gegner leicht');await phase('Karte');await marks(true);
+      await restart();await tap('Schulmission');await phase('Gegnerwahl');
+      const schoolMenu=await until(s=>s.targets.some(t=>t.name==='Gegner leicht'),'school menu');
+      assert(!schoolMenu.targets.some(t=>t.name==='Gegner verhext'),'Verhext is not a four-round school difficulty');
+      await tap('Gegner leicht');await phase('Karte');await marks(true);
       assert.equal(Number((await observe()).vars.Rundenlimit),4);await snapshot('08-school');
       await restart();await tap('Zwei Spieler');await phase('Karte');await marks(false);
       assert.equal(Number((await observe()).vars.Hotseat),1);await snapshot('09-hotseat');
-      console.log('PASS actual Scratch GUI: solo, unchanged story, first map, flower hint, direct task, capture, Antibald turn, school and hotseat with native hero start and first jubel');
+      await restart();await tap('Einzelspieler');await phase('Gegnerwahl');
+      const menu=await until(s=>s.targets.filter(t=>/^Gegner (leicht|normal|schwer|verhext)$/.test(t.name)).length===4,'four real difficulty buttons');
+      await snapshot('10-four-difficulties');
+      await rawTap('Gegner verhext');
+      await until(s=>s.vars.Phase==='Heldenstart'&&s.scene==='Heldenstart Verhext'&&s.targets.some(t=>t.name==='Heldenstart fertig'),'native hard-mode instructions');
+      await snapshot('11-verhext-intro');await finishHeroStart();
+      const cursed=await hint('BannWerk');
+      assert.equal(Number(cursed.vars.GegnerStufe),4);assert.equal(Number(cursed.vars.Rot),15);assert.equal(Number(cursed.vars.Blau),8);
+      assert.equal(cursed.vars.Besitz.slice(2).filter(n=>Number(n)===0).length,5);
+      await snapshot('12-verhext-world');
+      const beforeWard=JSON.stringify([cursed.vars.Ort,cursed.vars.Besitz,cursed.vars.Zug,cursed.vars.Versuche]);
+      await tap(project.targets.find(t=>t.name.startsWith('Ort 4 ')).name);
+      const blocked=await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.BannMeldung)===1,'actual first cursed route blocked without own code');
+      assert.equal(JSON.stringify([blocked.vars.Ort,blocked.vars.Besitz,blocked.vars.Zug,blocked.vars.Versuche]),beforeWard);
+      await hint('BannWerk');await snapshot('12a-verhext-ward-blocked');
+      await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Gegenstand');await phase('WerkSchild');
+      await tap('Werk einsetzen');await until(s=>Number(s.vars.WerkMeldung)===5,'blank native shield is insufficient');
+      await snapshot('13-verhext-shield-feedback');
+      await tap('Werk zurück');await phase('Schmiede');await tap('Schmiede zurück');await phase('Karte');await hint('BannWerk');
+      assert.equal(Number((await observe()).vars.Zug),1);
+      console.log('PASS actual Scratch GUI: solo, unchanged story, first map, flower hint, direct task, capture, Antibald turn, school, hotseat, Verhext briefing, red world and blank shield rejection');
       return;
     }
     await tap('Zwei Spieler');await phase('Karte');

@@ -74,6 +74,16 @@ NODES=[
 EDGES=[(1, 3), (1, 4), (3, 5), (4, 6), (2, 9), (7, 9), (2, 10), (8, 10), (3, 11), (12, 13), (13, 14), (7, 15), (14, 15), (9, 16), (15, 16), (5, 17), (13, 17), (7, 18), (1, 19), (5, 19), (6, 19), (17, 20), (18, 21), (2, 22), (7, 22), (8, 22), (20, 23), (8, 24), (21, 24), (4, 25), (6, 26), (23, 27), (26, 27), (24, 28), (27, 28), (28, 29), (10, 30), (29, 30)]
 assert len(NODES)==30 and len(EDGES)==38
 N=len(NODES)
+# Verhext is a campaign position, not a fourth index into three-level
+# opponent strategy banks. Spread the curse across both banks: the contiguous
+# east-side variant let Antibald rush via two-owned-edge routes too early.
+# The enemy castle's exits are neutral; blue can immediately try a real ward.
+BANN_BLUE=(5,6,17,19,20,23,26,27)
+BANN_START=(4,8,11,12,13,14,15,16,18,21,24,25,28,29,30)
+assert len(BANN_START)==15 and len(set(BANN_START))==15
+assert len(BANN_BLUE)==8 and len(set(BANN_BLUE))==8 and not set(BANN_BLUE)&set(BANN_START)
+assert all(a not in BANN_START for edge in EDGES if 2 in edge for a in edge)
+assert 3 not in BANN_START and 4 in BANN_START
 assert len({(x,y) for _,x,y,_ in NODES})==N
 def distances(start):
     d={start:0};q=[start]
@@ -407,7 +417,7 @@ LISTS.update({"DuellOrtArt":list(_ortarten),"DuellOrtVariante":list(_ortvariante
     "NaturBankSchlüssel":_nk,"NaturLeicht":_nue,"NaturSchwer":_nuh,"NaturLeichtRef":_ner,"NaturSchwerRef":_nhr})
 # The authored works use the same guard/equipment rule authority as the old
 # examples. Only source/visibility state is added; no second inventory.
-VARS.update({"WerkArt":0,"WerkSeite":1,"WerkHilfe":0,"WerkMeldung":0,"WerkPlatz":0})
+VARS.update({"WerkArt":0,"WerkSeite":1,"WerkHilfe":0,"WerkMeldung":0,"WerkPlatz":0,"BannMeldung":0})
 LISTS.update({"GeistWerkAmOrt":[0]*N,"EigenerSchild":[0,0],"EigenesWerk":[0,0],"EigenerStab":[0,0],"JubelBereit":[0,0]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
@@ -556,6 +566,18 @@ def phase(b,*names,internal=False):
     return b.either(result,b.gt(b.v("GegnerAnzeige"),0)) if "Reise" in names else result
 def ishuman(b):
     return b.either(b.eq(b.v("Hotseat"),1),b.eq(b.v("Spieler"),1))
+def verhext(q):
+    return q.both(q.eq(q.v("GegnerStufe"),4),q.both(q.eq(q.v("Hotseat"),0),q.eq(q.v("Schulmission"),0)))
+def own_spell_ready(q,side,kind):
+    return q.both(spell_available(q,side,kind),q.eq(q.item("EigenerSchild" if kind==2 else "EigenerStab",side()),1))
+def bann_required(q,site):
+    return q.both(verhext(q),q.both(q.eq(q.v("Spieler"),1),q.eq(q.item("Besitz",site()),2)))
+def bann_route_ready(q):
+    return q.both(verhext(q),q.both(q.eq(q.v("Spieler"),1),q.either(own_spell_ready(q,lambda:1,2),own_spell_ready(q,lambda:1,3))))
+def staff_task(q):
+    return q.either(q.eq(q.v("Aufgabe"),21),q.eq(q.v("Aufgabe"),163))
+STAFF_HINTS=("Mein Stab: Erzeuge drei Runen ab Start, jeweils +2.",
+             "Dein Stab: 10, 12, 14. Bei welchem zweiten Wechsel blinkt die Lampe?")
 def conquest_cheer(q):
     # settle_body sets Richtig only for a completed conquest, after any guard.
     # Own movement and the private bot turn never qualify.
@@ -568,11 +590,12 @@ def entgeistert(b,index):
     # No separate persistent curse flag: a non-castle site owned by Antibald
     # is cursed in solo mode, never merely because a human plays red.
     return b.both(b.eq(b.v("Hotseat"),0),b.both(b.gt(index(),2),b.eq(b.item("Besitz",index()),2)))
-def button(name,label,action,x,y,phases,w=116,h=40,cond=None,duel=False,icon_path=None):
+def button(name,label,action,x,y,phases,w=116,h=40,cond=None,duel=False,icon_path=None,solo_x=None):
     b=Blocks()
     visible=phase(b,*phases)
     if cond:visible=b.both(visible,cond(b))
-    b.recv("render",[b.iff(visible,[b.show()],[b.show(False)])])
+    move=[b.iff(b.eq(b.v("Schulmission"),0),[b.go(solo_x,y)],[b.go(x,y)])] if solo_x is not None else []
+    b.recv("render",[b.iff(visible,[*move,b.show()],[b.show(False)])])
     if name in ("Geist Tanz","Geist Rechnen","Geist Muster weiter"):
         lesson_visible=b.both(phase(b,*phases),cond(b))
         b.recv("geist_uebung",[b.iff(lesson_visible,[b.show()],[b.show(False)])])
@@ -655,7 +678,7 @@ def site_sprite(index,node):
         b.iff(b.either(
             b.both(phase(b,"GeistPlatz"),guard_site_valid(b,lambda:index)),
             b.both(b.both(phase(b,"Karte"),ishuman(b)),legal_destination(b,lambda:index))),
-              [b.iff(entgeistert(b,lambda:index),[b.costume("2_1E")],[b.iff(b.both(phase(b,"Karte"),b.neg(b.eq(b.item("Eltern",index),b.v("Startort")))),[b.costume(b.join(b.item("Besitz",index),"_2"))],[b.costume(b.join(b.item("Besitz",index),"_1"))])])],
+              [b.iff(entgeistert(b,lambda:index),[b.iff(b.both(phase(b,"Karte"),b.neg(b.eq(b.item("Eltern",index),b.v("Startort")))),[b.costume("2_2E")],[b.costume("2_1E")])],[b.iff(b.both(phase(b,"Karte"),b.neg(b.eq(b.item("Eltern",index),b.v("Startort")))),[b.costume(b.join(b.item("Besitz",index),"_2"))],[b.costume(b.join(b.item("Besitz",index),"_1"))])])],
               [b.iff(entgeistert(b,lambda:index),[b.costume("2_0E")],[b.costume(b.join(b.item("Besitz",index),"_0"))])]),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),b.both(phase(b,"Karte","GeistPlatz"),ishuman(b))),[b.set("Klick",100+index)])],y=180)
     return sprite("Ort "+str(index)+" "+label,b,cs,x,y,layer=10)
@@ -938,8 +961,10 @@ def authored_work(side,kind):
         source,gear=("EigenerSchild",2) if kind==2 else ("EigenerStab",3)
         in_duel=lambda:q.both(phase(q,"DuellAuflösung","DuellErgebnis"),
             q.both(q.eq(q.item(source,side),1),spell_available(q,lambda:side,gear)))
+        cast_map=lambda:q.both(phase(q,"Karte"),q.both(active(),q.both(verhext(q),q.both(q.eq(q.v("BannMeldung"),3),own_spell_ready(q,lambda:side,gear)))))
         q.recv("render",[q.iff(preview(),[q.show(),q.iff(q.neg(q.eq(q.v("ZauberMeldung"),"")),[q.say(q.v("ZauberMeldung"))])],[
-            q.iff(in_duel(),[q.say(""),size(54),q.go(-198 if side==1 else 198,-74),q.show()],[q.show(False)])])])
+            q.iff(in_duel(),[q.say(""),size(54),q.go(-198 if side==1 else 198,-74),q.show()],[
+                q.iff(cast_map(),[q.say(""),size(42),q.go(q.plus(q.item("X",q.item("Ort",side)),9 if side==1 else -9),q.plus(q.item("Y",q.item("Ort",side)),30)),q.show()],[q.show(False)])])])])
     else:
         map_visible=lambda:q.both(phase(q,"Karte","Reise"),q.both(q.eq(q.item("EigenesWerk",side),1),active()))
         q.recv("render",[q.iff(preview(),[q.show()],[
@@ -1218,12 +1243,26 @@ def map_hint():
     # actual play, not a second tutorial state or a blocking overlay.
     q=Blocks()
     visible=q.both(q.both(phase(q,"Karte"),ishuman(q)),q.eq(q.v("Wortmeldung"),""))
+    here=lambda:q.item("Ort",q.v("Spieler"))
+    unguarded=lambda:q.both(guard_site_valid(q,here),q.eq(q.item("GeistArtAmOrt",here()),0))
+    guard_hint=lambda:[q.iff(unguarded(),[q.costume("Wache"),q.show()],[q.show(False)])]
+    def normal_hint():
+        return [q.iff(q.eq(q.v("Runde"),1),[q.costume("Weg"),q.show()],guard_hint())]
+    def bann_hint():
+        return [q.iff(q.eq(q.v("BannMeldung"),3),[q.costume("BannErfolg"),q.show()],[
+            q.iff(q.eq(q.v("BannMeldung"),2),[q.costume("BannFehler"),q.show()],[
+                q.iff(q.either(own_spell_ready(q,lambda:1,2),own_spell_ready(q,lambda:1,3)),
+                    [q.iff(unguarded(),[q.costume("Wache"),q.show()],[q.costume("BannBereit"),q.show()])],
+                    [q.costume("BannWerk"),q.show()])])])]
     q.recv("render",[q.iff(visible,[
-        q.iff(q.gt(q.strlen(q.v("Wort")),0),[q.costume("Blume"),q.show()],[
-            q.iff(q.eq(q.v("Runde"),1),[q.costume("Weg"),q.show()],[q.show(False)])])],
-        [q.show(False)])])
+        q.iff(q.both(verhext(q),q.gt(q.v("BannMeldung"),0)),bann_hint(),[
+            q.iff(q.gt(q.strlen(q.v("Wort")),0),[q.costume("Blume"),q.show()],[
+                q.iff(verhext(q),bann_hint(),normal_hint())])])],[q.show(False)])])
     cs=[costume(name,262,22,rect(1,1,260,20,"#f4e8c5",6,"#b5ac86",.8)+text(131,15,label,12,INK,700))
-        for name,label in (("Weg","Leuchtenden Ort antippen · Rätsel lösen"),("Blume","Mitte dabei · mindestens 3 Buchstaben"))]
+        for name,label in (("Weg","Leuchtenden Ort antippen · Rätsel lösen"),("Blume","Mitte dabei · mindestens 3 Buchstaben"),
+            ("Wache","Schmiede: Schutzgeist sichert deinen Ort"),
+            ("BannWerk","Bann: eigenen Schild oder Stab bauen"),("BannBereit","Zauber öffnet rote Ziele bis 2 Wege"),
+            ("BannFehler","Bann hält: verbessere dein Programm"),("BannErfolg","Dein Zauber bricht den Bann!"))]
     return sprite("Kartenhinweis",q,cs,0,-164,layer=65)
 
 FUNDE_MAX=99
@@ -1740,7 +1779,11 @@ BACKS=[
      rect(43,117,166,124,"#e8d9af",14,INK)+
      lines(318,143,"Ändere den Spruch.|Baue Bewegung ein.|Teste deinen Jubel!",14,22)+
      text(240,263,"Dein Jubel erscheint bei weiteren Eroberungen.",12,INK,700)) for color in ("Blau","Rot")],
- backdrop("Ausruestung",panel("Runenwerkstatt","Lerne Schild oder Stab durch dein Programm.|Ein Zauber nur im Burgduell, ein Werkzeug angelegt.")),
+ backdrop("Heldenstart Verhext",panel("Verhext · Gestalte deinen Helden","Wähle 08 Held Blau.|Öffne Kostüme im Scratch-Editor.")+
+     rect(43,117,166,124,"#e8d9af",14,INK)+
+     lines(321,130,"Antibald 15 · du 8.|Rote Orte und seine Burg|sind gebannt.|Schild oder Stab öffnet|bis zwei Wege zum Ziel.",13,20)+
+     text(240,263,"Zeichne deinen Helden. Dein eigener Code bricht den Bann.",11.5,INK,700)),
+ backdrop("Ausruestung",panel("Runenwerkstatt","Lerne Schild oder Stab durch dein Programm.|Burgduell: ein Zauber. Verhext: Bann brechen.")),
  backdrop("Zauber Schild",panel("9 · Schutzmagie","Wähle Figur 09 Schild deiner Farbe.|Ändere die Bedingung und prüfe alle Fälle.")+
      text(280,142,"Gefahr 0, 1: kein Schutz",14,INK,700)+text(280,175,"Gefahr 2, 3: Schutz",14,INK,700)+text(280,215,"Teste dein echtes Scratch-Programm.",12,INK)),
  backdrop("Zauber Stab",panel("10 · Runenmagie","Wähle Figur 10 Stab deiner Farbe.|Erzeuge drei nächste Zahlen im Abstand 2.")+
@@ -1753,7 +1796,7 @@ BACKS=[
  backdrop("DuellErgebnis",arena_backdrop("Das Duell ist entschieden","Mehr Runen gewinnen; Gleichstand: Verteidiger.|Unten: Plan Blau links, Plan Rot rechts.")),
  backdrop("DuellUebergabe",panel("Verdeckte Planung","Gib das Gerät an den anderen Spieler.|Die erste Route bleibt verborgen.")),
  backdrop("Schmiede",panel("Die Schmiede","Was möchtest du erschaffen?")+
-     text(95,227,"Stätte bewachen",13,INK)+text(240,227,"Nur im Burgduell",12,INK)+text(240,244,"Schule: nur zum Üben",11,INK)+text(385,227,"Eigener Begleiter",13,INK)+
+     text(95,227,"Stätte bewachen",13,INK)+text(240,227,"Burgduell · Verhext",12,INK)+text(240,244,"Stab: auch passende Rätsel",11,INK)+text(385,227,"Eigener Begleiter",13,INK)+
      text(240,275,"Zeichnen → Programmieren → Testen → Einsetzen",13,INK,700)),
  *[backdrop(scene,panel(WORK_NAMES[kind],"Figur "+WORK_NAMES[kind]+" deiner Farbe wählen.|Kostüme zeichnen · unter Code eigene Blöcke bauen.")+
      rect(27,128,162,126,"#fff9e6",8,"#9f977f",1.3)+text(108,249,"Dein Werk",11,INK)) for kind,scene in WORK_PHASES.items()],
@@ -1855,6 +1898,9 @@ def setv(n,a):return b.set(n,a)
 def item(n,i):return b.item(n,i)
 def p(*names):return phase(b,*names,internal=True)
 def eq(n,a):return b.eq(v(n),a)
+def bot_strength():
+    # 1/2/3 select the existing policy; 4 uses exactly the strong policy.
+    return b.minus(v("GegnerStufe"),("rep",b.new("operator_mathop",{"NUM":b.div(v("GegnerStufe"),4)},{"OPERATOR":["floor",None]})))
 # Parameters are real native Scratch custom-block inputs, not shared temporary variables.
 SHOW="Szene zeigen %s"
 SCREEN="Phase öffnen %s mit Szene %s"
@@ -1943,7 +1989,10 @@ def owned_unoccupied(node):
                   b.neg(b.eq(node(),item("Ort",b.minus(3,v("Spieler"))))))
 @native_routine("Erreichbare Wege berechnen")
 def paths():
-    # One direct edge costs at most one movement point. Two edges are legal only through uncontested own territory.
+    # Ordinary two-edge travel stays restricted to uncontested own territory.
+    # In Verhext an equipped native spell previews a two-edge attack on a
+    # red target via an unoccupied intermediate site; bann_attack must still
+    # execute and validate that spell before any actual travel.
     return [setv("Startort",item("Ort",v("Spieler"))),setv("I",1),
         b.repeat(N,[b.replace("Eltern",v("I"),0),b.change("I",1)]),
         b.clear("Queue"),b.clear("Route"),setv("J",1),
@@ -1955,7 +2004,7 @@ def paths():
             b.change("J",1)]),
         setv("WegeZwischen",1),b.repeat(N,[
                 b.iff(b.both(b.eq(item("Eltern",v("WegeZwischen")),v("Startort")),
-                    owned_unoccupied(lambda:v("WegeZwischen"))),[
+                    b.either(owned_unoccupied(lambda:v("WegeZwischen")),b.both(bann_route_ready(b),b.neg(b.eq(v("WegeZwischen"),item("Ort",2)))))),[
                     setv("WegeKante",1),b.repeat(len(EDGES),[
                         setv("WegeA",item("KanteA",v("WegeKante"))),
                         setv("WegeB",item("KanteB",v("WegeKante"))),
@@ -1964,20 +2013,20 @@ def paths():
                         b.iff(b.both(eq("WegeA",v("WegeZwischen")),
                             b.both(b.neg(eq("WegeB",v("Startort"))),
                                 b.both(b.eq(item("Eltern",v("WegeB")),0),
-                                    owned_unoccupied(lambda:v("WegeB"))))),
+                                    b.either(b.both(owned_unoccupied(lambda:v("WegeZwischen")),owned_unoccupied(lambda:v("WegeB"))),b.both(bann_route_ready(b),bann_required(b,lambda:v("WegeB"))))))),
                             [b.replace("Eltern",v("WegeB"),v("WegeZwischen"))]),
                         b.change("WegeKante",1)])]),b.change("WegeZwischen",1)])]
 def legal(target):
     return legal_destination(b,target)
 @native_routine("Karte anzeigen")
 def map_screen():
-    return [setv("Klick",0),*scores(),*paths(),
+    return [setv("Klick",0),setv("BannMeldung",0),*scores(),*paths(),
             setv("BlumenNr",item("Blumenwahl",v("Spieler"))),setv("Phase","Karte"),*show("Karte")]
 def hero_workshop(scene):
     return [b.iff(eq("Spieler",1),screen(scene,scene+" Blau"),screen(scene,scene+" Rot"))]
 @native_routine("Held vor dem ersten Zug gestalten")
 def hero_start():
-    return hero_workshop("Heldenstart")
+    return [b.iff(verhext(b),screen("Heldenstart","Heldenstart Verhext"),hero_workshop("Heldenstart"))]
 @native_routine("Heldenstart abschließen")
 def hero_start_done():
     return [b.iff(b.both(eq("Hotseat",1),eq("Spieler",1)),
@@ -2322,6 +2371,17 @@ def answer(ok=None,action_name=None,record=True):
     failure=action_name+" Abbruch" if action_name else (v("Fehlerbild") if plain else "Falsch")
     return [*(retry_or_resolve() if plain else []),b.call(ANSWER,ok,success,failure,b.eq(1,1 if record else 0))]
 
+@native_routine("Eigenen Stab für Lernaufgabe ausführen")
+def staff_learning():
+    return [setv("WerkArt",4),setv("WerkSeite",v("Spieler")),setv("ZauberEingabe",6),
+        b.iff(eq("Aufgabe",21),[setv("ZauberEingabe",8)]),
+        b.clear("Folge"),*werk_run(),setv("WerkArt",0),
+        b.iff(b.both(eq("LernCodeAbbruch",0),staff_sequence_valid()),[
+            # 21 is every SECOND watch change, not simply the next +2.
+            # The child's generator supplies the sequence, the child chooses.
+            b.iff(eq("Aufgabe",21),[*learning_hint(),setv("Hinweis",STAFF_HINTS[1])],
+                answer(b.eq(1,1)))],
+            [*learning_check(False),setv("Hinweis",STAFF_HINTS[0])])]
 @native_routine("Logical prüfen",warp=True)
 def logical_check():
     b.logical_list_id=LID["LogikReihe"]
@@ -2354,7 +2414,7 @@ def logical_hint():
 def logical_opponent():
     # The same public rules are checked on independently shuffled candidates.
     # No Loesung access or precomputed answer. Difficulty limits attempts.
-    return [*logical_check(),b.repeat(b.times(v("GegnerStufe"),4),[
+    return [*logical_check(),b.repeat(b.times(bot_strength(),4),[
         b.iff(b.gt(v("LogikFehler"),0),[
             setv("LogikBotI",v("LogikN")),
             b.repeat(b.minus(v("LogikN"),1),[
@@ -2381,12 +2441,12 @@ def opponent_attack():
     return [b.iff(b.eq(item("Besitz",v("Ziel")),2),[setv("GegnerAnzeige",2),*move_owned()],[
             setv("GegnerAnzeige",3),*begin_task(),b.wait(.6),b.iff(p("Logical"),logical_opponent(),[setv("Antwort",b.rand(1,3)),
             setv("GegnerKandidat",""),
-            b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
+            b.iff(b.lt(b.rand(1,100),b.times(bot_strength(),30)),[
                 setv("GegnerKandidat",item("GegnerKandidaten",v("Aufgabe"))),
                 *[b.iff(b.eq(item("Option"+str(i),v("Aufgabe")),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)] ]),
             *answer()]),b.iff(p("GeistDuell"),[
                 b.wait(.6),setv("Antwort",b.rand(1,3)),setv("GegnerKandidat",-1),
-                b.iff(b.lt(b.rand(1,100),b.times(v("GegnerStufe"),30)),[
+                b.iff(b.lt(b.rand(1,100),b.times(bot_strength(),30)),[
                     b.iff(eq("GeistArt",LOGIC_KIND),[
                         *[b.iff(logic_rule(b,lambda i=i:v("GeistWahl"+str(i))),[setv("Antwort",i)]) for i in range(1,4)]
                     ],[
@@ -2428,7 +2488,7 @@ def duel_bot_plan():
     return [b.clear("DuellPlanRot"),
         setv("DuellBankSchlüssel",b.plus(b.times(b.minus(v("DuellArena"),1),DUEL_BANKS_PER_ARENA),1)),
         b.iff(eq("GegnerStufe",2),[b.change("DuellBankSchlüssel",b.plus(1,role()))]),
-        b.iff(eq("GegnerStufe",3),[
+        b.iff(b.gt(v("GegnerStufe"),2),[
             b.iff(bot_spell_available(),
                 [b.change("DuellBankSchlüssel",b.plus(b.plus(5,b.times(role(),2)),b.minus(item("Ausgeruestet",2),2)))],
                 [b.change("DuellBankSchlüssel",b.plus(3,role()))])]),
@@ -2512,7 +2572,7 @@ def muffin_bot():
         setv("MuffinDuellSchlüssel",b.plus(0,v("MuffinDuellSchlüssel"))),
         setv("MuffinDuellIndex",lookup),setv("MuffinDuellKorb",0),
         b.iff(b.gt(v("MuffinDuellIndex"),0),[
-            setv("MuffinDuellI",b.plus(b.times(b.minus(v("MuffinDuellIndex"),1),3),v("GegnerStufe"))),
+            setv("MuffinDuellI",b.plus(b.times(b.minus(v("MuffinDuellIndex"),1),3),bot_strength())),
             setv("MiniKandidaten",item("MuffinBankZug",item("MuffinBankVerweis",v("MuffinDuellI")))),
             setv("MuffinDuellPortion",item("MuffinBankCodes",("rep",b.new("data_itemnumoflist",
                 {"ITEM":b.letter(b.rand(1,b.strlen(v("MiniKandidaten"))),v("MiniKandidaten"))},
@@ -2646,7 +2706,7 @@ def gans_bot():
         setv("GansDuellZielFeld",gans_field(lambda:2)),setv("GansDuellKandidat",0),
         b.iff(b.gt(v("GansDuellIndex"),0),[
             setv("GansDuellBankZeile",item("GansBankZug",item("GansBankVerweis",v("GansDuellIndex")))),
-            b.iff(b.either(eq("GegnerStufe",3),b.both(eq("GegnerStufe",2),b.eq(b.rand(1,2),2))),[
+            b.iff(b.either(b.gt(v("GegnerStufe"),2),b.both(eq("GegnerStufe",2),b.eq(b.rand(1,2),2))),[
                 setv("GansDuellBankPos",b.plus(gansenduell.MASKEN_BREITE+1,
                     b.plus(b.times(2,b.plus(b.times(2,b.minus(v("GansDuellRunden"),1)),w())),norm()))),
                 setv("GansDuellKandidat",digit(v("GansDuellBankPos")))],[
@@ -2818,7 +2878,7 @@ def mini_bot():
         def index(n):return item(n+"Ref",v("MiniBankIndex")) if n.startswith(("Zahlen","Natur")) else v("MiniBankIndex")
         return [b.iff(eq("MiniSchwer",1),[setv("MiniKandidaten",item(hard,index(hard)))],[setv("MiniKandidaten",item(easy,index(easy)))])]
     return [setv("MiniSchwer",0),
-        b.iff(b.either(eq("GegnerStufe",3),b.both(eq("GegnerStufe",2),b.eq(b.rand(1,2),2))),[setv("MiniSchwer",1)]),
+        b.iff(b.either(b.gt(v("GegnerStufe"),2),b.both(eq("GegnerStufe",2),b.eq(b.rand(1,2),2))),[setv("MiniSchwer",1)]),
         setv("MiniBankIndex",0),setv("MiniKandidaten",""),
         b.iff(eq("DuellArt",ok.ZAHL),[
             setv("MiniBankIndex",b.plus(b.times(b.minus(v("ZahlLage"),1),120),b.plus(b.times(b.minus(v("ZahlRest"),1),30),v("ZahlWert")))),
@@ -3022,7 +3082,7 @@ def bot_magic(kind):
 @native_routine("Antibald bereitet Ausrüstung vor")
 def bot_prepare():
     near=b.lt(item("Kartendistanzen",b.plus(b.times(b.minus(item("Ort",2),1),N),item("Ort",1))),3)
-    return [b.iff(b.both(eq("Schulmission",0),b.both(eq("GegnerStufe",3),b.both(near,owns_here()))),[
+    return [b.iff(b.both(eq("Schulmission",0),b.both(b.gt(v("GegnerStufe"),2),b.both(near,owns_here()))),[
         b.iff(b.eq(item("Runenmagie",2),1),bot_magic(3),[
             b.iff(b.eq(item("Schutzmagie",2),1),bot_magic(2),[
                 b.iff(b.eq(b.rand(1,2),1),bot_magic(2),bot_magic(3))])])])]
@@ -3064,6 +3124,26 @@ def flower_check():
 def close_flower():
     return [setv("Phase",v("RueckPhase")),
             b.iff(p("Muffins"),muffin_task_show(),[b.iff(p("Gans"),goose_show(),[b.iff(p("Karte"),show(v("Phase")),[b.iff(p("Logical"),show(b.join("Logical ",v("Aufgabe"))),show(b.join("Aufgabe ",v("Aufgabe"))))])])])]
+@native_routine("Menschliche Zielhandlung ausführen")
+def human_target():
+    return [b.iff(encounter(),duel_start(),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),begin_task())])]
+@native_routine("Bann durch eigenen Zauber brechen")
+def bann_attack():
+    # The ward is part of the world position: only Antibald's red territory
+    # (including his castle) is affected. A failed cast costs no turn and
+    # does not move a hero, start a duel, rotate a question or change ownership.
+    return [setv("BannMeldung",1),setv("Wortmeldung",""),setv("WerkSeite",1),
+        b.iff(own_spell_ready(b,lambda:1,2),[
+            setv("BannMeldung",2),setv("WerkArt",2),setv("ZauberEingabe",2),
+            b.iff(b.either(eq("Ziel",2),b.gt(item("GeistArtAmOrt",v("Ziel")),0)),[setv("ZauberEingabe",3)]),
+            setv("ZauberAntwort",-1),*werk_run(),
+            b.iff(b.both(eq("LernCodeAbbruch",0),eq("ZauberAntwort",1)),[setv("BannMeldung",3)])],
+            [b.iff(own_spell_ready(b,lambda:1,3),[
+                setv("BannMeldung",2),setv("WerkArt",4),setv("ZauberEingabe",v("Ziel")),
+                b.clear("Folge"),*werk_run(),
+                b.iff(b.both(eq("LernCodeAbbruch",0),staff_sequence_valid()),[setv("BannMeldung",3)])])]),
+        setv("WerkArt",0),b.send("render"),
+        b.iff(eq("BannMeldung",3),[b.wait(.65),setv("BannMeldung",0),*human_target()])]
 # Dispatch click exactly once; actions are globally disjoint except context-specific answers.
 actions=[]
 action_groups=[]
@@ -3076,6 +3156,9 @@ when(b.both(eq("Aktion",3),p("Modus")),[setv("Hotseat",0),*screen("Gegnerwahl")]
 when(b.both(eq("Aktion",19),p("Modus")),[setv("Schulmission",1),setv("Rundenlimit",4),setv("Hotseat",0),*screen("Gegnerwahl")])
 for level in range(1,4):
     when(b.both(eq("Aktion",30+level),p("Gegnerwahl")),[setv("GegnerStufe",level),*hero_start()])
+when(b.both(eq("Aktion",34),b.both(p("Gegnerwahl"),eq("Schulmission",0))),[
+    setv("GegnerStufe",4),*[b.replace("Besitz",i,1) for i in BANN_BLUE],*[b.replace("Besitz",i,2) for i in BANN_START],
+    *[b.replace("ReparaturNaechste",i,1) for i in BANN_START],*hero_start()])
 when(b.both(eq("Aktion",4),p("Modus")),[setv("Hotseat",1),*hero_start()])
 when(b.both(eq("Aktion",6),p("Uebergabe")),map_screen())
 when(b.both(eq("Aktion",344),b.both(p("Heldenstart"),ishuman(b))),hero_start_done())
@@ -3138,6 +3221,7 @@ when(b.both(eq("Aktion",206),b.both(p("Logical"),ishuman(b))),logical_hint())
 when(b.both(eq("Aktion",207),b.both(p("Logical"),ishuman(b))),answer(b.eq(1,0),"Logical",record=False))
 for i in range(1,4):
     when(b.both(eq("Aktion",20+i),b.both(p("Aufgabe"),ishuman(b))),[setv("Antwort",i),*answer()])
+when(b.both(eq("Aktion",347),b.both(p("Aufgabe"),b.both(ishuman(b),staff_task(b)))),staff_learning())
 group("07 Buchstaben auswählen")
 for i,l in enumerate("EKARTNS"):
     when(b.both(eq("Aktion",50+i),b.both(p("Blume","Karte"),ishuman(b))),[
@@ -3264,7 +3348,8 @@ def clicked_site():return b.minus(v("Aktion"),100)
 def site_click():return b.both(b.gt(v("Aktion"),100),b.lt(v("Aktion"),101+N))
 when(b.both(site_click(),b.both(p("GeistPlatz"),ishuman(b))),place_guard(clicked_site))
 when(b.both(site_click(),b.both(p("Karte"),ishuman(b))),[
-    b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),b.iff(encounter(),duel_start(),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),begin_task())])])])
+    b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),
+        b.iff(bann_required(b,lambda:v("Ziel")),bann_attack(),human_target())])])
 action_groups[-1][1].extend(actions); actions.clear()
 # Variables remain fully editable in Scratch, but developer monitors never cover the game.
 b.recv("render",[*[b.monitor(n,False) for n in ("Runde","Spieler","Blau","Rot","Sieg","Wort","Wortmeldung","Hinweis","Ziel","MuffinVorrat","GansMeldung","GeistFrage","GeistMeldung")]])
@@ -3431,9 +3516,11 @@ targets += [
  button("Geist ändern","Code ändern",83,-8,-150,["GeistProbe"],140,30,ishuman),
  button("Geist stationieren","Stationieren",84,155,-150,["GeistProbe"],140,30,lambda q:q.both(q.eq(q.v("GeistTestRichtig"),1),q.eq(q.v("GeistTestFalsch"),1))),
  button("Tipp","Tipp",17,160,-135,["Aufgabe"],112,36,ishuman),
- button("Gegner leicht","Leicht",31,-140,-140,["Gegnerwahl"],110,38),
- button("Gegner normal","Normal",32,0,-140,["Gegnerwahl"],110,38),
- button("Gegner schwer","Knifflig",33,140,-140,["Gegnerwahl"],110,38),
+ button("Gegner leicht","Leicht",31,-140,-140,["Gegnerwahl"],106,38,solo_x=-165),
+ button("Gegner normal","Normal",32,0,-140,["Gegnerwahl"],106,38,solo_x=-55),
+ button("Gegner schwer","Knifflig",33,140,-140,["Gegnerwahl"],106,38,solo_x=55),
+ button("Gegner verhext","Verhext",34,165,-140,["Gegnerwahl"],106,38,lambda q:q.eq(q.v("Schulmission"),0)),
+ button("Stab im Rätsel","Mein Stab",347,0,-135,["Aufgabe"],116,36,staff_task),
  button("Muffin prüfen","Prüfen",67,0,-146,["Muffins"],116,34),
  button("Muffin Blume","Blume",8,-161,-146,["Muffins"],88,34),
  button("Muffin Tipp","Tipp",17,163,-146,["Muffins"],111,34,ishuman),
@@ -3592,7 +3679,7 @@ targets += [
  hud_display("Wort-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Karte"],0,-164,168,21),
  hud_display("Blumenname","BlumenNr",range(1,len(FLOWERS)+1),["Blume"],0,111,220,34,lambda n:FLOWER_NAMES[n-1]+" · "+str(n)+"/"+str(len(FLOWERS))+"|Mitte dabei · mind. 3 Buchstaben"),
  hud_display("Blumen-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Blume"],0,-98,200,22),
- hud_display("Aufgabenhinweis","Hinweis",["","Alle Körbe gleich voll? Ist der Vorrat leer?","Zähle je drei Muffins pro Korb. Was bleibt übrig?","Gib jedem Korb reihum einen. Stoppe vor einer ungleichen Runde.",*[t[4] for k,t in enumerate(TASKS,1) if k not in LOGICALS]],["Aufgabe","Muffins"],0,-91,420,39,
+ hud_display("Aufgabenhinweis","Hinweis",["","Alle Körbe gleich voll? Ist der Vorrat leer?","Zähle je drei Muffins pro Korb. Was bleibt übrig?","Gib jedem Korb reihum einen. Stoppe vor einer ungleichen Runde.",*STAFF_HINTS,*[t[4] for k,t in enumerate(TASKS,1) if k not in LOGICALS]],["Aufgabe","Muffins"],0,-91,420,39,
      places=[("Aufgabe",0,-91),("Muffins",0,-101)],hint=True),
  # Shared route hints for Gansenpost and optional training.
  hud_display("Gans-Hinweis","Hinweis",["","Weiche aus. Plane bis zum Ziel.","Welche Reihe führt am Felsen vorbei?"],["Gans"],-54,-99,300,28,when=lambda q:q.eq(q.v("GansMeldung"),""),hint=True),
