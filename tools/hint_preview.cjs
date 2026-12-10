@@ -93,7 +93,7 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
           const h=get('Tipp')[i-1];
           cases.push({id:'Aufgabe '+i,group:'quiz',phase:'Aufgabe',backdrop:'Aufgabe '+i,
             sprite:'Aufgabenhinweis',costume:'V'+h,expected:h,vars:{Aufgabe:i,Hinweis:h,Ziel:4},
-            controls:['Antwort 1','Antwort 2','Antwort 3','Tipp','Reparatur Tipp']});
+            controls:['Antwort 1','Antwort 2','Antwort 3','Tipp']});
           cases.push({id:'Falsch '+i,group:'feedback',phase:'Feedback',backdrop:'Falsch',
             sprite:'Rückmeldung',expected:'Tipp: '+h,bubble:true,vars:{Aufgabe:i},
             controls:['Weltwandel','Nächster Zug']});
@@ -104,10 +104,10 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
         const extras=backdrop==='Muffins'?['Alle Körbe gleich voll? Ist der Vorrat leer?']:
           backdrop==='Muffins Teilen'?['Gib jedem Korb reihum einen. Stoppe vor einer ungleichen Runde.']:
           ['Zähle je drei Muffins pro Korb. Was bleibt übrig?'];
-        for(const hint of [h,...extras,'Honig in der Blume sammeln.']){
+        for(const hint of [h,...extras]){
           cases.push({id:backdrop+' '+hint,group:'muffin',phase:'Muffins',backdrop,
             sprite:'Aufgabenhinweis',costume:'V'+hint,expected:hint,vars:{Aufgabe:i,Hinweis:hint,Ziel:3,...(i===181?{Hotseat:0,Besitz:[1,2,2,...Array(27).fill(0)]}:{}),Koerbe:i===181?[11,0,0]:[0,0,0],MuffinVorrat:i===181?0:i===65?10:12,MuffinSoll:i===3?4:3,MuffinRest:i===181?2:i===65?1:0},
-            controls:['Muffin prüfen','Muffin Blume','Muffin Tipp','Muffin Reparatur Tipp','Muffin aufgeben',...Array.from({length:3},(_,j)=>'Korb plus '+(j+1)),...Array.from({length:3},(_,j)=>'Korb minus '+(j+1))]});
+            controls:['Muffin prüfen','Muffin Blume','Muffin Tipp','Muffin aufgeben',...Array.from({length:3},(_,j)=>'Korb plus '+(j+1)),...Array.from({length:3},(_,j)=>'Korb minus '+(j+1))]});
         }
       }
       for(const [i,h] of ['Weiche aus. Plane bis zum Ziel.','Welche Reihe führt am Felsen vorbei?'].entries()){
@@ -146,7 +146,7 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
             }
           }
           if(!inStage(b))fail(c,'hint outside stage',b);
-          if(c.group==='goose'&&target('Spielhonig').visible)fail(c,'free goose help must not show a honey badge over the task');
+          if(c.group==='goose'&&target('Wortsammlung').visible)fail(c,'free goose help must not show a word counter over the task');
           for(const control of c.controls)for(const other of targets(control)){
             if(!other.visible||other===t)continue;
             const ob=bounds(other.drawableID);
