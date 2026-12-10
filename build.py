@@ -1159,13 +1159,15 @@ def ungeist_testzahlen():
     return clone_group("Ungeist Testzahlen",3,cs,"Testzahlnr",65,body,-75,9,
         "Drei Testzahlen teilen sich diese Kostüme; „Testzahlnr“ wählt GeistWahl1–3.")
 def feedback_speaker():
-    """Generic feedback icon that says the task-specific explanation."""
+    """Native explanation bubble; its lower edge stays above the world-change HUD."""
+    # Keep the native bubble below the header and above Weltwandel;
+    # the real renderer's text bounds are checked in feedback_preview.cjs.
     b=Blocks()
     scene=lambda:("rep",b.new("looks_backdropnumbername",fields={"NUMBER_NAME":["name",None]}))
     texts={"Richtig":"Erklaerung","Falsch":"Tipp","Aufloesung":"Aufloesungstext"}
     shown=[b.iff(b.eq(scene(),kind),[b.costume(kind),b.say(b.join("Tipp: ",b.item(lst,b.v("Aufgabe"))) if kind=="Falsch" else b.item(lst,b.v("Aufgabe")))]) for kind,lst in texts.items()]
     known=b.either(b.either(b.eq(scene(),"Richtig"),b.eq(scene(),"Falsch")),b.eq(scene(),"Aufloesung"))
-    b.recv("render",[b.iff(b.both(phase(b,"Feedback"),known),[b.go(-200,-50),*shown,b.show()],[b.say(""),b.show(False)])])
+    b.recv("render",[b.iff(b.both(phase(b,"Feedback"),known),[b.go(-200,-50),b.show(),*shown],[b.say(""),b.show(False)])])
     return sprite("Rückmeldung",b,[costume(k,56,56,art) for k,art in FEEDBACK_ICONS.items()],-200,-50,layer=60)
 
 def map_hint():
@@ -1647,10 +1649,10 @@ def antibald_intro():
          "ist wie alle anderen – zusammen. Dabei weiß er",
          "nicht einmal, wie groß Drölf eigentlich ist.",
          "Oder ob es überhaupt eine Zahl ist."),
-        ("Okay, zugegeben: Er weiß eigentlich gar nichts.",
-         "Nicht einmal, dass er nichts weiß. Schade, denn",
-         "das würde ihn sehr weise machen … Aber das alles",
-         "darf niemand wissen!"),
+        ("Zugegeben: Antibald weiß eine ganze Menge.",
+         "Nur eines weiß er nicht: dass er nichts weiß.",
+         "Schade, denn genau das würde ihn sehr weise machen …",
+         "Aber er hält sich ja bereits für drölfmal weiser als alle anderen!"),
         ("Wenn niemand seine drölffache Überlegenheit",
          "anerkennt, muss er alle eben zu seinem Glück zwingen.",
          "Seine völlig verdrehten Überzeugungskünste hinterlassen",
@@ -1730,19 +1732,19 @@ BACKS=[
  backdrop("SchmiedeCode",panel("4 · Rechengeist","Figur 04 Rechnen deiner Farbe wählen.|1 = Plus, 2 = Mal. Ändere die Regel.")+
     rect(91,132,298,42,"#e58d31",7)+text(240,159,"setze GeistArt auf 2",17,"white",700)+
     text(240,194,"Mission: Der Geist soll multiplizieren.",16,INK,700)+
-    text(240,218,"Sage das Ergebnis voraus und teste es.",14,INK)+
-    text(240,240,"Oder schmiede frei mit eigenen Werten.",12,INK)+
-    text(240,264,SMALL_STAGE_HINT,11,INK)),
+    text(240,211,"Sage das Ergebnis voraus und teste es.",14,INK)+
+    text(240,229,"Oder schmiede frei mit eigenen Werten.",12,INK)+
+    text(240,245,SMALL_STAGE_HINT,11,INK)),
  backdrop("SchmiedeCodeFrei",panel("4 · Rechengeist frei schmieden","Figur 04 Rechnen deiner Farbe wählen.|Wähle Plus (1) oder Mal (2).")+
     rect(91,132,298,42,"#e58d31",7)+text(240,159,"setze GeistArt auf 1 oder 2",16,"white",700)+
     text(240,194,"Erfinde eigene Zahlen und Regeln.",16,INK,700)+
-    text(240,218,"Sage das Ergebnis voraus und teste es.",14,INK)+
-    text(240,264,SMALL_STAGE_HINT,11,INK)),
+    text(240,211,"Sage das Ergebnis voraus und teste es.",14,INK)+
+    text(240,245,SMALL_STAGE_HINT,11,INK)),
  backdrop("SchmiedeLogik",panel("6 · Professor Wennundsonst","Figur 06 Logik deiner Farbe wählen.|Nur Zahlen mit beiden Regeln kommen durch.")+
     rect(38,135,404,58,"#e6d9af",8,INK)+text(240,158,"Größer als 8 UND gerade",19,INK,700)+text(240,180,"8 ✗    9 ✗    10 ✓",16,INK)+
-    text(240,233,"Ändere die Zufallsgrenzen oder die Zahl für gerade/ungerade.",12,INK)+
-    text(240,259,"Die Schleife sucht eine Zahl, die beide Regeln erfüllt.",13,INK)+
-    text(240,282,SMALL_STAGE_HINT,11,INK)),
+    text(240,211,"Ändere die Zufallsgrenzen oder die Zahl für gerade/ungerade.",12,INK)+
+    text(240,229,"Die Schleife sucht eine Zahl, die beide Regeln erfüllt.",13,INK)+
+    text(240,245,SMALL_STAGE_HINT,11,INK)),
  backdrop("SchmiedeMuster",panel("7 · Tanzmuster schmieden","Figur 07 Muster deiner Farbe wählen.|Start und Schrittweite (1 bis 5) ändern.")+
     rect(60,125,360,47,"#e8ad29",8)+text(240,155,"2 → 5 → 8 → ?",23,INK,700)+
     text(240,207,"Sage voraus, welche Zahl als Nächstes kommt.",14,INK)+
