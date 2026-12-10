@@ -605,11 +605,12 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const saved=path.join(output,'authored-work.sb3');await download.saveAs(saved);
       const sz=await JSZip.loadAsync(fs.readFileSync(saved)),raw=await sz.file('project.json').async('string');
       assert(Buffer.byteLength(raw)<5000000);
-      const savedProject=JSON.parse(raw),savedTarget=savedProject.targets.find(t=>t.name===name);
+      const savedProject=JSON.parse(raw),savedTarget=savedProject.targets.find(t=>t.name===name),savedHeroes=[];
       for(const [color,edit] of jubelEdits){
-        const h=savedProject.targets.find(t=>t.name==='08 Held '+color);
-        assert(h.costumes.some(c=>c.assetId===paintedHeroes.get(color)),'Painted hero in native saved SB3 '+color);
+        const h=savedProject.targets.find(t=>t.name==='08 Held '+color),c=h.costumes[h.currentCostume];
+        assert.equal(c.assetId,paintedHeroes.get(color),'Selected painted hero in native saved SB3 '+color);
         assert(Object.values(h.blocks).some(b=>JSON.stringify(b).includes(edit.message)),'Edited jubel in native saved SB3 '+color);
+        savedHeroes.push({color,index:h.currentCostume,name:c.name,svg:await sz.file(c.md5ext).async('string')});
       }
       assert(savedTarget.costumes.some(c=>c.assetId===painted.asset));
       const savedRoot=savedTarget.blocks[rootId];assert(savedRoot?.next);
@@ -621,7 +622,55 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await tile(name).waitFor({state:'attached',timeout:loadTimeout});
       await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click({timeout:120000,noWaitAfter:true});
       await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
+      // Scratch's SVG import rewrites self-closing paths as explicit tags,
+      // changing MD5 even though every pixel is preserved. Require the same
+      // selected costume and exact pixel equivalence, then bind the newly
+      // imported asset to the renderer observation on the actual map.
+      const reimported=await page.evaluate(async savedHeroes=>{
+        const vm=window.__editorProofVM;
+        const raster=async svg=>{
+          const img=new Image(),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+          try{
+            img.src=url;await img.decode();
+            const c=document.createElement('canvas');c.width=c.height=128;
+            const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,128,128);
+            return {pixels:ctx.getImageData(0,0,128,128).data,w:img.naturalWidth,h:img.naturalHeight};
+          }finally{URL.revokeObjectURL(url)}
+        };
+        return Promise.all(savedHeroes.map(async e=>{
+          const t=vm.runtime.targets.find(t=>t.isOriginal&&t.getName()==='08 Held '+e.color),c=t.getCostumes()[t.currentCostume];
+          const a=await raster(e.svg),b=await raster(new TextDecoder().decode(c.asset.data));
+          let changed=0,painted=0;
+          for(let i=0;i<a.pixels.length;i+=4){
+            if(a.pixels[i+3])painted++;
+            if([0,1,2,3].some(j=>a.pixels[i+j]!==b.pixels[i+j]))changed++;
+          }
+          return {color:e.color,asset:c.assetId,index:t.currentCostume,name:c.name,expectedIndex:e.index,expectedName:e.name,expectedSize:[a.w,a.h],actualSize:[b.w,b.h],changed,painted};
+        }));
+      },savedHeroes);
+      for(const h of reimported){
+        assert.equal(h.index,h.expectedIndex);assert.equal(h.name,h.expectedName);
+        assert.deepEqual(h.actualSize,h.expectedSize);
+        assert(h.painted>0,'Expected costume is not empty');
+        assert.equal(h.changed,0,'Reimported painted hero differs in raster pixels '+h.color);
+        paintedHeroes.set(h.color,h.asset);
+        console.log('PASS native reimport pixel-identical costume',h.color,h.asset);
+      }
       await gameMapEvidence('reopened-authored-project');
+      // The reopened project must execute the previously edited program,
+      // not merely contain its literals.
+      await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
+      await phase('Muffins');
+      for(let i=0;i<4;i++)for(let n=1;n<=3;n++){
+        await tap('Korb '+n);await until(s=>Number(s.vars.Koerbe[n-1])===i+1,'reopened muffin '+n);
+      }
+      await tap('Muffin prüfen');await phase('Feedback');
+      await rawTap('Jubel gestalten');await phase('Jubelwerkstatt');await rawTap('Jubelwerkstatt testen');
+      const blueEdit=jubelEdits.get('Blau');
+      await until(s=>heroState(s,'Blau')?.speech===blueEdit.message&&heroState(s,'Blau')?.y===-6+blueEdit.delta-16,'saved native jubel executes after reimport');
+      await assertRendered('Blau');await page.screenshot({path:path.join(output,'reopened-jubel-executed.png')});
+      await rawTap('Jubelwerkstatt fertig');await handoff();await tap('Passen');await handoff();
+      await gameMapEvidence('after-reopened-jubel');
       await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Geist');await phase('WerkGeist');await tap('Werk testen');
       await until(s=>Number(s.vars.WerkMeldung)===3&&s.vars.GeistFrage==='3 + 4 = ?','Authored code works after native save and reopening');
       console.log('PASS actual Scratch creation: blank native costume drawn, new block built, own guard placed, saved and reopened',Buffer.byteLength(raw));
