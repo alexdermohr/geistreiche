@@ -194,7 +194,7 @@ PACK_TASK=REPAIR_QUIZ_IDS[3]
 REST_TASK=65
 GOOSE_TASK=8
 GOOSE_DETOUR_TASK=60
-from logicals import append_tasks as append_logicals, native_condition, replace_quizzes
+from logicals import append_tasks as append_logicals, native_condition, replace_quizzes, help_for
 LOGICALS=append_logicals(TASKS, TASK_POOLS, question)
 REPAIR_TASKS.update({3:3,8:8,5:next(t for t in TASK_POOLS[4] if t in LOGICALS)})
 assert set(REPAIR_TASKS)==set(range(3,N+1))
@@ -262,6 +262,7 @@ VARS.update({n:0 for n in ("LogikRegelNr","LogikRegelIndex","LogikA","LogikB","L
 LISTS.update({"LogikAnzahl":[len(LOGICALS[i][0]["labels"]) if i in LOGICALS else 0 for i in range(1,len(TASKS)+1)],
     "LogikReihe":[], "LogikKarten":LOGIK_KARTEN, "LogikStart":LOGIK_START,
     "LogikRegelOffset":LOGIK_OFF,"LogikRegelZahl":LOGIK_COUNT,
+    "LogikHilfe":[help_for(LOGICALS[i][0]) if i in LOGICALS else "" for i in range(1,len(TASKS)+1)],
     "LogikRegelOp":LOGIK_OP,"LogikRegelA":LOGIK_A,"LogikRegelB":LOGIK_B})
 VARS.update({"WeltWandel":"","UngeistWahl":0,"UngeistIst":0,"UngeistOK":0,"BlumenNr":1,"LernFehlerAktuell":0,"LernHilfeAktuell":0,"GegnerAnzeige":0})
 LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerter":FLOWER_KEYS,
@@ -1128,13 +1129,21 @@ def petals():
         petal_body(b,nr,lambda:trig("sin"),lambda:trig("cos"))
     return clone_group("Blütenblätter",6,petal_art(False),"Blattnr",47,body,0,64,
         "Sechs Blütenblätter teilen sich diese Buchstabenkostüme; „Blattnr“ ist das eigene Blatt (im Uhrzeigersinn ab oben).")
-def hud_display(name,var,values,phases,x,y,w,h,format_value=None,when=None,places=None):
+def hud_display(name,var,values,phases,x,y,w,h,format_value=None,when=None,places=None,hint=False):
     """Native costume-based information display; no Scratch developer monitors."""
     b=Blocks();cs=[]
     for val in dict.fromkeys(values):
         label=format_value(val) if format_value else str(val)
-        rows=label.split("|") if "|" in label else textwrap.wrap(label,width=max(8,int((w-12)/6.1)),break_long_words=True)
-        size=min(13, (h-6)/max(1,len(rows))/1.18, (w-12)/max(1,max((len(row)*.56 for row in rows),default=1)))
+        # A hint is read while the child is thinking and must not shrink to
+        # tiny HUD type. Wrap before sizing, using space instead of abbreviations.
+        if hint:
+            size=13
+            rows=[row for part in label.split("|") for row in
+                  (textwrap.wrap(part,width=int((w-14)/(size*.58)),break_long_words=False,break_on_hyphens=False) or [""])]
+            assert not label or len(rows)*size*1.18 <= h-5, (name,label,rows,w,h)
+        else:
+            rows=label.split("|") if "|" in label else textwrap.wrap(label,width=max(8,int((w-12)/6.1)),break_long_words=True)
+            size=min(13, (h-6)/max(1,len(rows))/1.18, (w-12)/max(1,max((len(row)*.56 for row in rows),default=1)))
         body=rect(1,1,w-2,h-2,"#f4e8c5",6,"#b5ac86",.8) if label else ""
         for j,row in enumerate(rows):
             body+=text(w/2,h/2+(j-(len(rows)-1)/2)*size*1.18+size*.35,row,size,INK,600)
@@ -1185,9 +1194,9 @@ def map_hint():
 
 def map_honey():
     b=Blocks()
-    b.recv("render",[b.iff(phase(b,"Karte","Blume","Aufgabe","Muffins","Gans"),[
+    b.recv("render",[b.iff(phase(b,"Karte","Blume","Aufgabe","Muffins"),[
         b.costume(b.join("H",b.v("Honig"))),
-        b.iff(phase(b,"Karte"),[b.go(190,-139)],[b.iff(phase(b,"Muffins"),[b.go(-179,69)],[b.iff(phase(b,"Gans"),[b.go(-179,81)],[b.go(-179,136)])])]),b.show()],[b.show(False)])])
+        b.iff(phase(b,"Karte"),[b.go(190,-139)],[b.iff(phase(b,"Muffins"),[b.go(-179,69)],[b.go(-179,136)])]),b.show()],[b.show(False)])])
     return sprite("Spielhonig",b,[costume("H"+str(i),78,23,rect(1,1,76,21,"#f5e5ad",5,"#a98c53")+circle(12,11,7,"#d4a84e",INK,.6)+text(46,15,"Honig "+str(i),12,INK,700)) for i in range(4)],190,-139,layer=65)
 
 FUNDE_MAX=99
@@ -1949,7 +1958,7 @@ def goose_screen():
     return [setv("Klick",0),setv("Phase","Gans"),*goose_show()]
 @native_routine("Logical vorbereiten")
 def logical_reset():
-    return [setv("LogikN",item("LogikAnzahl",v("Aufgabe"))),setv("LogikAuswahl",0),setv("LogikFehler",0),b.clear("LogikReihe"),
+    return [setv("LogikN",item("LogikAnzahl",v("Aufgabe"))),setv("LogikAuswahl",0),setv("LogikFehler",0),setv("Hinweis",""),b.clear("LogikReihe"),
         setv("LogikRegelNr",1),b.repeat(v("LogikN"),[
             b.add("LogikReihe",b.plus(b.letter(v("LogikRegelNr"),item("LogikStart",v("Aufgabe"))),0)),b.change("LogikRegelNr",1)]),
         *screen("Logical",scene=b.join("Logical ",v("Aufgabe")))]
@@ -2292,10 +2301,10 @@ def logical_select(i):
             setv("LogikAuswahl",0),setv("LogikFehler",0)]),b.send("render")])]
 @native_routine("Logical abschließen")
 def logical_finish():
-    return [*logical_check(),b.iff(eq("LogikFehler",0),answer(eq("LogikFehler",0),"Logical"),[*learning_check(False),b.send("render")])]
+    return [*logical_check(),b.iff(eq("LogikFehler",0),answer(eq("LogikFehler",0),"Logical"),[*learning_check(False),setv("Hinweis",item("LogikHilfe",v("Aufgabe"))),b.send("render")])]
 @native_routine("Logical-Hinweis geben")
 def logical_hint():
-    return [*learning_hint(),*logical_check(),b.iff(eq("LogikFehler",0),[setv("LogikFehler",5)]),b.send("render")]
+    return [*learning_hint(),*logical_check(),b.iff(eq("LogikFehler",0),[setv("LogikFehler",5),setv("Hinweis","")],[setv("Hinweis",item("LogikHilfe",v("Aufgabe")))]),b.send("render")]
 @native_routine("Antibald löst Logical")
 def logical_opponent():
     # The same public rules are checked on independently shuffled candidates.
@@ -3039,8 +3048,8 @@ when(b.both(eq("Aktion",16),p("Karte")),next_turn())
 when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
     b.iff(p("Gans"),[
         setv("GansMeldung",""),setv("HinweisGenutzt",1),*learning_hint(),
-        b.iff(detour(),[setv("Hinweis","Oben ist gesperrt. Plane um den neuen Felsen.")],
-            [setv("Hinweis","Plane um den Felsen. Zähle die freien Felder.")]),b.send("render")],
+        b.iff(detour(),[setv("Hinweis","Welche Reihe führt am Felsen vorbei?")],
+            [setv("Hinweis","Weiche aus. Plane bis zum Ziel.")]),b.send("render")],
         # Repairs and previously failed questions retain their free help.
         [b.iff(b.either(entgeistert(b,lambda:v("Ziel")),b.both(p("Aufgabe"),b.gt(b.minus(item("LernPruefungen",learning_index()),item("LernErfolge",learning_index())),0))),[
             setv("HinweisGenutzt",1),*learning_hint(),setv("Hinweis",item("Tipp",v("Aufgabe")))],
@@ -3050,14 +3059,14 @@ when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
 group("04 Muffinbank")
 for i in range(1,4):
     when(b.both(eq("Aktion",60+i),p("Muffins")),[
-        b.iff(b.gt(v("MuffinVorrat"),0),[b.change("MuffinVorrat",-1),b.replace("Koerbe",i,b.plus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Verteile möglichst viele gleichmäßig."),b.either(eq("Hinweis","Noch nicht gleichmäßig verteilt."),eq("Hinweis","Je 3 in jede Box. Prüfe auch den Rest."))),[setv("Hinweis","")]),b.send("render")])])
+        b.iff(b.gt(v("MuffinVorrat"),0),[b.change("MuffinVorrat",-1),b.replace("Koerbe",i,b.plus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Gib jedem Korb reihum einen. Stoppe vor einer ungleichen Runde."),b.either(eq("Hinweis","Alle Körbe gleich voll? Ist der Vorrat leer?"),eq("Hinweis","Zähle je drei Muffins pro Korb. Was bleibt übrig?"))),[setv("Hinweis","")]),b.send("render")])])
     when(b.both(eq("Aktion",63+i),p("Muffins")),[
-        b.iff(b.gt(item("Koerbe",i),0),[b.change("MuffinVorrat",1),b.replace("Koerbe",i,b.minus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Verteile möglichst viele gleichmäßig."),b.either(eq("Hinweis","Noch nicht gleichmäßig verteilt."),eq("Hinweis","Je 3 in jede Box. Prüfe auch den Rest."))),[setv("Hinweis","")]),b.send("render")])])
+        b.iff(b.gt(item("Koerbe",i),0),[b.change("MuffinVorrat",1),b.replace("Koerbe",i,b.minus(item("Koerbe",i),1)),b.iff(b.either(eq("Hinweis","Gib jedem Korb reihum einen. Stoppe vor einer ungleichen Runde."),b.either(eq("Hinweis","Alle Körbe gleich voll? Ist der Vorrat leer?"),eq("Hinweis","Zähle je drei Muffins pro Korb. Was bleibt übrig?"))),[setv("Hinweis","")]),b.send("render")])])
 def muffins_ok():
     return b.both(b.eq(v("MuffinVorrat"),v("MuffinRest")),b.both(b.eq(item("Koerbe",1),v("MuffinSoll")),b.both(b.eq(item("Koerbe",2),v("MuffinSoll")),b.eq(item("Koerbe",3),v("MuffinSoll")))))
 when(b.both(eq("Aktion",67),p("Muffins")),[
     b.iff(muffins_ok(),answer(muffins_ok(),"Muffins"),[
-        *learning_check(False),b.iff(eq("Aufgabe",PACK_TASK),[setv("Hinweis","Je 3 in jede Box. Prüfe auch den Rest.")],[b.iff(eq("Aufgabe",REST_TASK),[setv("Hinweis","Verteile möglichst viele gleichmäßig.")],[setv("Hinweis","Noch nicht gleichmäßig verteilt.")])])])])
+        *learning_check(False),b.iff(eq("Aufgabe",PACK_TASK),[setv("Hinweis","Zähle je drei Muffins pro Korb. Was bleibt übrig?")],[b.iff(eq("Aufgabe",REST_TASK),[setv("Hinweis","Gib jedem Korb reihum einen. Stoppe vor einer ungleichen Runde.")],[setv("Hinweis","Alle Körbe gleich voll? Ist der Vorrat leer?")])])])])
 group("05 Gansenpost")
 for i in range(1,5):
     when(b.both(eq("Aktion",70+i),p("Gans")),[
@@ -3509,8 +3518,9 @@ targets += [
     button("Logik Tipp","Tipp",206,-51,-151,["Logical"],96,36,ishuman),
     button("Logik Blume","Blume",8,51,-151,["Logical"],96,36,ishuman),
     button("Logik aufgeben","Aufgeben",207,153,-151,["Logical"],96,36,ishuman),
-    hud_display("Logik Rückmeldung","LogikFehler",range(6),["Logical"],0,-99,420,32,
-        lambda n:"" if n==0 else "Alle Hinweise passen. Prüfe jetzt!" if n==5 else "Schau dir Hinweis "+str(n)+" noch einmal an.")
+    hud_display("Logik Rückmeldung","LogikFehler",range(6),["Logical"],183,135,80,40,
+        lambda n:"" if n==0 else "Alles|passt!" if n==5 else "Prüfe|Regel "+str(n)),
+    hud_display("Logik Denkhilfe","Hinweis",["",*[help_for(p) for p,_ in LOGICALS.values()]],["Logical"],0,-104,420,48,hint=True)
 ]
 targets += [
  hud_display("Gegner-Zugmeldung","GegnerAnzeige",range(1,8),["Reise"],0,-164,420,28,
@@ -3542,11 +3552,11 @@ targets += [
  hud_display("Wort-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Karte"],0,-164,168,21),
  hud_display("Blumenname","BlumenNr",range(1,len(FLOWERS)+1),["Blume"],0,111,220,34,lambda n:FLOWER_NAMES[n-1]+" · "+str(n)+"/"+str(len(FLOWERS))+"|Mitte dabei · mind. 3 Buchstaben"),
  hud_display("Blumen-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Blume"],0,-98,200,22),
- hud_display("Aufgabenhinweis","Hinweis",["","Honig in der Blume sammeln.","Noch nicht gleichmäßig verteilt.","Je 3 in jede Box. Prüfe auch den Rest.","Verteile möglichst viele gleichmäßig.",*[t[4] for k,t in enumerate(TASKS,1) if k not in LOGICALS]],["Aufgabe","Muffins"],0,-91,420,39,
-     places=[("Aufgabe",0,-91),("Muffins",0,-101)]),
+ hud_display("Aufgabenhinweis","Hinweis",["","Honig in der Blume sammeln.","Alle Körbe gleich voll? Ist der Vorrat leer?","Zähle je drei Muffins pro Korb. Was bleibt übrig?","Gib jedem Korb reihum einen. Stoppe vor einer ungleichen Runde.",*[t[4] for k,t in enumerate(TASKS,1) if k not in LOGICALS]],["Aufgabe","Muffins"],0,-91,420,39,
+     places=[("Aufgabe",0,-91),("Muffins",0,-101)],hint=True),
  # Only task 8 opens the goose scene (task_scene, Wegekunde), so only its
  # hint can be shown here.
- hud_display("Gans-Hinweis","Hinweis",["","Plane um den Felsen. Zähle die freien Felder.","Oben ist gesperrt. Plane um den neuen Felsen."],["Gans"],-54,-99,300,28,when=lambda q:q.eq(q.v("GansMeldung"),"")),
+ hud_display("Gans-Hinweis","Hinweis",["","Weiche aus. Plane bis zum Ziel.","Welche Reihe führt am Felsen vorbei?"],["Gans"],-54,-99,300,28,when=lambda q:q.eq(q.v("GansMeldung"),""),hint=True),
  hud_display("Gans-Rückmeldung","GansMeldung",["","Die Gans ist noch nicht am Ziel.","Weg gesperrt!","Richtung unbekannt.","Programm gestoppt. Prüfe Schleifen."],["Gans"],-54,-99,300,28),
  hud_display("Weltwandel","WeltWandel",["","Entgeistert","Begeistert"],["Feedback"],0,-72,340,25,
     lambda x:("Antibald entgeistert die Stätte." if x=="Entgeistert" else "Begeistert! Die Stätte lebt wieder." if x=="Begeistert" else "")),

@@ -89,6 +89,8 @@ jobs:
         env:
           PREVIEW_BASE64: '1'
         run: node tools/feedback_preview.cjs
+      - name: All task-specific hints in the official German editor
+        run: node tools/hint_preview.cjs
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -108,5 +108,17 @@ class RaetselInhaltTest(unittest.TestCase):
         self.assertNotIn('"Falsch":"Erklaerung"', source)
 
 
+    def test_logicals_haben_individuelle_denkhilfen(self):
+        from logicals import PUZZLES, REPLACEMENTS, LOGICAL_HELP, help_for
+        puzzles = PUZZLES + list(REPLACEMENTS.values()) + korrumpierung.REPAIR_LOGICALS
+        self.assertEqual(len(puzzles), 68)
+        self.assertEqual(set(LOGICAL_HELP), {p["title"] for p in puzzles})
+        for puzzle in puzzles:
+            with self.subTest(title=puzzle["title"]):
+                hint = help_for(puzzle)
+                self.assertGreater(len(hint.split()), 3)
+                self.assertNotEqual(hint, "Schau dir den Hinweis noch einmal an.")
+        self.assertEqual(len(set(LOGICAL_HELP.values())), len(LOGICAL_HELP))
+
 if __name__ == "__main__":
     unittest.main()
