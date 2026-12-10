@@ -267,6 +267,10 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await tap('Karte neu');await hint('Weg');
       await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
       await phase('Muffins');
+      assert.equal((await observe()).vars.Funde1.length,0);
+      await tap('Muffin Tipp');
+      await until(s=>s.vars.Hinweis!==''&&Number(s.vars.LernHilfen[Number(s.vars.Aufgabe)-1])===1,'free hint without words');
+      await snapshot('06a-free-hint');
       await snapshot('06-task');
       for(let i=0;i<4;i++)for(let n=1;n<=3;n++){
         await tap('Korb '+n);
@@ -434,6 +438,13 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       },name);
       assert(clone?.visible&&clone.asset===painted.asset,'Actual painted native clone stationed');
       await page.screenshot({path:path.join(output,'work-stationed.png')});
+      await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Geist');await phase('WerkGeist');
+      await tap('Werk einsetzen');await phase('GeistPlatz');
+      await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
+      await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.GeistWerkAmOrt[2])===1,'replace owned guard');
+      const replaced=await page.evaluate(name=>window.__editorProofVM.runtime.targets.filter(t=>!t.isOriginal&&t.getName()===name&&Number(Object.values(t.variables).find(v=>v.name==='Werkort')?.value)===3).map(t=>({visible:t.visible,asset:t.getCostumes()[t.currentCostume].assetId})),name);
+      assert.equal(replaced.length,1);assert(replaced[0].visible&&replaced[0].asset===painted.asset);
+      await page.screenshot({path:path.join(output,'work-replaced.png')});
       // Native saving and reopening must preserve the personally authored
       // code and costume, not merely the generated template. Stop the
       // running game first, just as a learner can before saving.
@@ -589,7 +600,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await page.screenshot({path:path.join(output,'hero-preview.png')});
       await tap('Heldenwerkstatt zurück');await phase('Karte');
       const after=await until(s=>{const h=current(s);return h?.size<=31&&h.costumes[h.currentCostume]?.name==='Mein Drachenmantel'},'authored costume on actual map hero');
-      for(const key of ['Ort','Besitz','Zug','Runde','Spieler','Honige','GeistArtAmOrt'])assert.deepEqual(after.vars[key],before.vars[key],key+' changed in workshop');
+      for(const key of ['Ort','Besitz','Zug','Runde','Spieler','Funde1','Funde2','GeistArtAmOrt'])assert.deepEqual(after.vars[key],before.vars[key],key+' changed in workshop');
       await page.screenshot({path:path.join(output,'hero-map.png')});
       // Save and reopen through the native editor's File menu.
       await page.getByRole('button',{name:'File menu'}).click();

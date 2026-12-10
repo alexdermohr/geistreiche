@@ -369,7 +369,7 @@ async function game(hotseat,school=false){
       }
       await click('Logik prüfen');
     }else await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));
-    await wait(()=>['Ungeist','GeistDuell','GeistTextDuell','Feedback'].includes(get('Phase')));
+    await wait(()=>['Ungeist','GeistDuell','Feedback'].includes(get('Phase')));
   };
   const solveSpirit=async()=>{
     if(get('Phase')==='Ungeist'){
@@ -605,9 +605,9 @@ async function game(hotseat,school=false){
   };
   if(school==='world-duels'){
     assert(hotseat&&!bannRuleFixture);
-    const before=JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Spieler'),get('Honige')]);
+    const before=JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Spieler'),[get('Funde1'),get('Funde2')]]);
     await click('Kampfarten öffnen');await phase('Kampfarten');await click('Kampfarten zurück');await phase('Karte');
-    assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Spieler'),get('Honige')]),before);
+    assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Spieler'),[get('Funde1'),get('Funde2')]]),before);
     const expected=['','DuellPlan','MuffinDuell','GansenDuell','ZahlenDuell','WortDuell','NaturDuell'];
     for(let n=1;n<=30;n++){
       const actor=n===1?2:n===2?1:(n%2?1:2),origin=Array.from({length:30},(_,i)=>i+1).find(i=>adjacent(i,n));
@@ -1386,7 +1386,7 @@ async function game(hotseat,school=false){
     assert.deepEqual(rt.targets.filter(t=>t.isOriginal).slice(23,25).map(t=>t.getName()),['08 Held Blau','08 Held Rot']);
     const costume=t=>t.getCostumes()[t.currentCostume].name;
     await wait(()=>blue.visible&&(hotseat?red.visible&&!bot.visible:bot.visible&&!red.visible));
-    const gameState=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Runde'),get('Spieler'),get('Honige'),get('GeistArtAmOrt')]);
+    const gameState=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Runde'),get('Spieler'),[get('Funde1'),get('Funde2')],get('GeistArtAmOrt')]);
     const before=gameState();
     // Headless scratch-vm deliberately skips setSize without a renderer.
     // Observe the actual native size blocks; the official editor checks the visible scale.
@@ -1489,9 +1489,9 @@ async function game(hotseat,school=false){
     vars.Ort.value[0]=origin;vars.Besitz.value[origin-1]=1;vars.Besitz.value[n-1]=2;
     vars.ReparaturAufgabe.value[n-1]=ids[2];vars.ReparaturNaechste.value[n-1]=0;
     await refresh();await begin(n);await phase('Aufgabe');assert.equal(Number(get('Aufgabe')),ids[2]);
-    const honey=Number(get('Honig'));
-    await click('Reparatur Tipp');await wait(()=>get('Hinweis')!=='');
-    assert.equal(Number(get('Honig')),honey);
+    const finds=JSON.stringify([get('Funde1'),get('Funde2')]);
+    await click('Tipp');await wait(()=>get('Hinweis')!=='');
+    assert.equal(JSON.stringify([get('Funde1'),get('Funde2')]),finds);
     await solveScene();await phase('Feedback');assert.equal(Number(get('Besitz')[n-1]),1);
     const nextRound=Number(get('Runde'))+1;await click('Nächster Zug');await actorRound(nextRound);
     vars.Ort.value[0]=1;vars.Besitz.value[0]=1;vars.Besitz.value[2]=2;
@@ -1667,7 +1667,7 @@ async function game(hotseat,school=false){
     const before=snapshot();await run(1,1,1);assert.equal(snapshot(),before);
     await click('Gans prüfen');await wait(()=>String(get('GansMeldung')).includes('noch nicht'));assert.equal(snapshot(),before);
     // Free guidance must not consume honey or a strategic turn.
-    const honey=get('Honige').slice();await click('Gans Tipp');await wait(()=>get('Hinweis')==='Weiche aus. Plane bis zum Ziel.'&&get('GansMeldung')==='');assert.deepEqual(get('Honige'),honey);assert.equal(Number(get('GansFehler')),1);assert.equal(snapshot(),before);
+    const honey=JSON.stringify([get('Funde1'),get('Funde2')]);await click('Gans Tipp');await wait(()=>get('Hinweis')==='Weiche aus. Plane bis zum Ziel.'&&get('GansMeldung')==='');assert.equal(JSON.stringify([get('Funde1'),get('Funde2')]),honey);assert.equal(Number(get('GansFehler')),1);assert.equal(snapshot(),before);
     edit('Norden','Süden');await run(4,1,0);assert.equal(Number(get('GansSchritte')),6);assert.equal(snapshot(),before);
     await click('Gans prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[7]),1);
     const learned=route.map(f=>f.value);
@@ -1694,7 +1694,7 @@ async function game(hotseat,school=false){
     await run(1,0,1);assert.equal(snapshot(),cursed);assert.deepEqual(route.map(f=>f.value),learned);
     await click('Gans prüfen');await wait(()=>String(get('GansMeldung')).includes('noch nicht'));assert.equal(snapshot(),cursed);
     assert.equal(Number(get('ReparaturNaechste')[7]),rotation);assert.equal(Number(get('ReparaturAufgabe')[7]),repair);
-    await click('Gans Tipp');await wait(()=>get('Hinweis')==='Welche Reihe führt am Felsen vorbei?'&&get('GansMeldung')==='');assert.equal(Number(get('GansFehler')),1);assert.deepEqual(get('Honige'),honey);
+    await click('Gans Tipp');await wait(()=>get('Hinweis')==='Welche Reihe führt am Felsen vorbei?'&&get('GansMeldung')==='');assert.equal(Number(get('GansFehler')),1);assert.equal(JSON.stringify([get('Funde1'),get('Funde2')]),honey);
     edit('Süden','Norden');await run(4,1,0);assert.equal(Number(get('GansSchritte')),6);assert.equal(snapshot(),cursed);
     await click('Gans prüfen');await phase('Feedback');
     assert.equal(Number(get('Besitz')[7]),1);assert.equal(get('WeltWandel'),'Begeistert');
@@ -1872,19 +1872,19 @@ async function game(hotseat,school=false){
     for(const name of ['Karte Blüte wechseln','Karte neu','Karte löschen','Karte prüfen']){const t=rt.targets.find(t=>t.getName()===name);assert(t,name);await wait(()=>t.visible)}
     for(const name of ['Karte Blume'])assert(!rt.targets.some(t=>t.getName()===name),name);
     await enter('ENTE');await click('Karte prüfen');await wait(()=>get('Funde1').includes('ENTE')&&get('Wort')==='');
-    assert.equal(Number(get('Honig')),1);
-    await enter('ENTE');await click('Karte prüfen');await wait(()=>get('Wortmeldung')==='Schon gefunden'&&get('Wort')==='');assert.equal(Number(get('Honig')),1);
+    assert.equal(get('Funde1').length,1);
+    await enter('ENTE');await click('Karte prüfen');await wait(()=>get('Wortmeldung')==='Schon gefunden'&&get('Wort')==='');assert.equal(get('Funde1').length,1);
     await enter('EN');await click('Karte Blüte wechseln');await wait(()=>Number(get('BlumenNr'))===2&&get('Wort')==='');
     assert.equal(Number(get('Blumenwahl')[0]),2);
-    await enter('WALD');await click('Karte prüfen');await wait(()=>get('Funde1').includes('WALD')&&get('Wort')==='');assert.equal(Number(get('Honig')),2);
+    await enter('WALD');await click('Karte prüfen');await wait(()=>get('Funde1').includes('WALD')&&get('Wort')==='');assert.equal(get('Funde1').length,2);
     await enter('WELT');await click('Karte prüfen');await wait(()=>get('Wortmeldung')==='Mitte fehlt');assert.equal(get('Wort'),'WELT');
-    await click('Karte löschen');await wait(()=>get('Wort')==='WEL');
+    await click('Karte löschen');await wait(()=>get('Wort')==='WEL'&&get('Wortmeldung')==='');
     await click('Karte neu');await wait(()=>get('Wort')===''&&get('Wortmeldung')==='');
     await phase('Karte');assert.equal(Number(get('BlumenNr')),2);assert.equal(JSON.stringify([get('Zug'),get('Ort'),get('Besitz')]),before);
     await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
     assert.equal(Number(get('BlumenNr')),1);assert.deepEqual(get('Funde2'),[]);
     await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
-    assert.equal(Number(get('BlumenNr')),2);assert.equal(Number(get('Honig')),2);
+    assert.equal(Number(get('BlumenNr')),2);assert.equal(get('Funde1').length,2);
     console.log('PASS independent flower selection, new word, duplicates, required centre, editable input');return;
   }
   if(['own-works','own-works-more','own-works-solo','own-works-wind'].includes(school)){
@@ -1917,7 +1917,7 @@ async function game(hotseat,school=false){
     const say=rt._primitives.looks_say;
     rt._primitives.looks_say=(a,u)=>{if(u.target.getName().startsWith('Mein '))spoken.push([u.target.getName(),String(a.MESSAGE)]);return say(a,u)};
     const open=async(kind)=>{await click('Geistschmiede');await phase('Schmiede');await click(kind);};
-    const owned=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Spieler'),get('Honige')]);
+    const owned=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Spieler'),[get('Funde1'),get('Funde2')]]);
     const returnMap=async()=>{await click('Werk zurück');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte')};
     const next=async()=>{await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
     const pass=async()=>{await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
@@ -2000,16 +2000,16 @@ async function game(hotseat,school=false){
         await click('Werk Hilfe');await wait(()=>Number(get('WerkHilfe'))===spec.idea+1);
         authored(spec,spec.wrong);await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===2);
         assert.equal(get('Phase'),'WerkGeist');assert.equal(Number(get('GeistArtAmOrt')[spec.site-1]),0);
-        authored(spec,spec.values);await click('Werk testen');await wait(()=>Number(get('WerkMeldung'))===3);
+        authored(spec,spec.values);await click('Werk testen');await wait(()=>Number(get('WerkMeldung'))===(spec.type===3?19:3));
         assert.equal(Number(get('GeistArt')),spec.type);
         if(spec.type!==3){assert.equal(get('GeistFrage'),spec.prompt);assert.equal(Number(get('GeistSoll')),spec.answer)}
-        else assert.equal(get('GeistTextfrage'),spec.prompt);
-        await click('Werk einsetzen');await phase('GeistPlatz');await click(dest(spec.site));await phase('Karte');
+        else {assert.equal(get('GeistTextfrage'),spec.prompt);await click('Werk einsetzen');await wait(()=>Number(get('Aktion'))===336&&Number(get('WerkMeldung'))===19&&Number(get('LernCodeFertig'))===1);assert.equal(get('Phase'),'WerkGeist');assert.equal(Number(get('GeistArtAmOrt')[spec.site-1]),0);await returnMap();continue;}
+         await click('Werk einsetzen');await phase('GeistPlatz');await click(dest(spec.site));await phase('Karte');
         assert.equal(Number(get('GeistArtAmOrt')[spec.site-1]),spec.type);assert.equal(Number(get('GeistWerkAmOrt')[spec.site-1]),1);
         assert.deepEqual([Number(get('GeistAAmOrt')[spec.site-1]),Number(get('GeistBAmOrt')[spec.site-1])],spec.params);
         await wait(()=>rt.targets.some(x=>!x.isOriginal&&x.getName()===t.getName()&&memberNumber(x,'Werkort')===spec.site&&x.visible));
       }
-      assert.equal(get('GeistFrageAmOrt')[6],'Wer quakt?');assert.equal(get('GeistLoesungAmOrt')[6],'Frosch');
+      assert.equal(Number(get('GeistArtAmOrt')[6]),0);
       // Own staff: actually construct expressions relative to the native
       // parameter Start. A prior skill bit must not authorize stale code.
       await open('Werk Stab');await phase('WerkStab');await click('Werk einsetzen');
@@ -2066,7 +2066,7 @@ async function game(hotseat,school=false){
         await pass();
       };
       await cast(false,false);await cast(false,true);await cast(true,false);await cast(true,true);
-      // The three snapshots remain independent of later edits to the one
+      // The two snapshots remain independent of later edits to the one
       // creator sprite. Challenge each from an adjacent map fixture.
       await pass();assert.equal(Number(get('Spieler')),2);
       for(const spec of specs){
@@ -2074,15 +2074,11 @@ async function game(hotseat,school=false){
         assert(edge);
         vars.Ort.value=[5,edge[0]===spec.site?edge[1]:edge[0]];await refresh();
         await click(dest(spec.site));await solveScene();
-        if(spec.type===3){
-          await phase('GeistTextDuell');
-          let asked=false;const question=q=>{if(q===spec.prompt)asked=true};
-          rt.on('QUESTION',question);await click('Geist Text antworten');await wait(()=>asked);rt.emit('ANSWER',spec.answer);rt.removeListener('QUESTION',question);
-        }else{await phase('GeistDuell');assert.equal(get('GeistFrage'),spec.prompt);await click('Geist Antwort '+Number(get('GeistRichtig')))}
-        await phase('Feedback');assert.equal(Number(get('Besitz')[spec.site-1]),2);assert.equal(Number(get('GeistWerkAmOrt')[spec.site-1]),0);
+                 if(spec.type!==3){await phase('GeistDuell');assert.equal(get('GeistFrage'),spec.prompt);await click('Geist Antwort '+Number(get('GeistRichtig')))}
+await phase('Feedback');assert.equal(Number(get('Besitz')[spec.site-1]),2);assert.equal(Number(get('GeistWerkAmOrt')[spec.site-1]),0);
         await next();await pass();
       }
-      console.log('PASS unified forge: native logic/pattern/text creation, independent snapshots and real captures, own live staff direct/bow rejected and restored, no additional lesson gate');return;
+      console.log('PASS unified forge: native logic/pattern guards and free text practice, independent snapshots and real captures, own live staff direct/bow rejected and restored, no additional lesson gate');return;
     }
     vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;vars.Besitz.value[3]=1;await refresh();
     const before=owned();
@@ -2119,7 +2115,14 @@ async function game(hotseat,school=false){
     bs[a].fields.NUM.value='5';bs[plus].fields.NUM.value='5';ghost.blocks.resetCache();
     await open('Werk Geist');await phase('WerkGeist');await click('Werk einsetzen');await phase('GeistPlatz');await click(dest(4));await phase('Karte');
     assert.equal(Number(get('GeistAAmOrt')[2]),3);assert.equal(Number(get('GeistAAmOrt')[3]),5);
-    assert.equal(owned(),before);
+     bs[a].fields.NUM.value='6';bs[plus].fields.NUM.value='6';ghost.blocks.resetCache();
+     ghost.getCostumes().push({...original('08 Held Blau').getCostumes()[0],name:'Mein verbesserter Geist'});ghost.currentCostume=2;
+     await open('Werk Geist');await phase('WerkGeist');await click('Werk einsetzen');await phase('GeistPlatz');await click(dest(4));await phase('Karte');
+     assert.equal(Number(get('GeistAAmOrt')[2]),3);assert.equal(Number(get('GeistAAmOrt')[3]),6);
+     const updated=()=>rt.targets.filter(t=>!t.isOriginal&&t.getName()==='Mein Geist Blau'&&memberNumber(t,'Werkort')===4);
+     await wait(()=>updated().length===1&&updated()[0].visible);
+     assert.equal(updated()[0].getCostumes()[updated()[0].currentCostume].name,'Mein verbesserter Geist');
+     assert.equal(owned(),before);
     // Timeout on an actual newly assembled forever loop cannot produce a
     // successful test, and the same empty-body frame can be edited again.
     const old=gd.next,loop=node(ghost,'control_forever');gd.next=loop;bs[loop].parent=gd.id;ghost.blocks.resetCache();
@@ -2299,7 +2302,7 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('GeistTestRichtig')),0);
     await click('Geist Antwort '+correct);await wait(()=>Number(get('GeistTestRichtig'))===1);
     await click('Geist stationieren');await phase('GeistPlatz');
-    await click(dest(14));await wait(()=>Number(get('Aktion'))===114&&get('GeistMeldung')==='Wähle eine eigene unbewachte Lernstätte.');assert.equal(Number(get('GeistArtAmOrt')[13]),0);
+    await click(dest(14));await wait(()=>Number(get('Aktion'))===114&&get('GeistMeldung')==='Wähle eine eigene Lernstätte.');assert.equal(Number(get('GeistArtAmOrt')[13]),0);
     await click(dest(13));await phase('Karte');assert.equal(Number(get('Zug')),turnBefore);assert.equal(Number(get('GeistArtAmOrt')[12]),2);
     await pass();
     await task(13);await phase('GeistDuell');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistSoll')),a*b);
@@ -2328,9 +2331,8 @@ async function game(hotseat,school=false){
     };
     await openLogic();await click('Geist stationieren');await phase('GeistPlatz');
     const occupiedGuard=guards().find(t=>guardIndex(t)===13);assert(occupiedGuard.visible);rt.startHats('event_whenthisspriteclicked',null,occupiedGuard);
-    await wait(()=>Number(get('Aktion'))===113&&get('GeistMeldung')==='Wähle eine eigene unbewachte Lernstätte.');
-    assert.equal(Number(get('GeistArtAmOrt')[12]),2);
-    await click(dest(17));await phase('Karte');assert.equal(Number(get('GeistArtAmOrt')[16]),4);
+    await phase('Karte');assert.equal(Number(get('GeistArtAmOrt')[12]),4);
+     await openLogic();await click('Geist stationieren');await phase('GeistPlatz');await click(dest(17));await phase('Karte');assert.equal(Number(get('GeistArtAmOrt')[16]),4);
     assert.equal(Number(get('GeistAAmOrt')[16]),4);assert.equal(Number(get('GeistBAmOrt')[16]),2);
     await openLogic();await click('Geist stationieren');await phase('GeistPlatz');await click(dest(5));await phase('Karte');
     await openLogic();await click('Geist stationieren');await phase('GeistPlatz');await click(dest(19));await phase('Karte');
@@ -2357,18 +2359,13 @@ async function game(hotseat,school=false){
     rt.on('QUESTION',onQuestion);
     await click('Geist Text testen');await wait(()=>asked);rt.emit('ANSWER','Weiß');
     await wait(()=>Number(get('GeistTestRichtig'))===1);rt.removeListener('QUESTION',onQuestion);
-    await click('Geist stationieren');await phase('GeistPlatz');await click(dest(13));await phase('Karte');
-    assert.equal(Number(get('GeistArtAmOrt')[12]),3);assert.equal(get('GeistFrageAmOrt')[12],'Welche Farbe hat Schnee?');
-    await pass();
-    // Blue was repelled to its nearest own site in the first encounter.
-    // The failed guard attack did not undo that duel result.
-    assert.equal(Number(get('Ort')[0]),17);
-    await task(13);await phase('GeistTextDuell');assert.equal(Number(get('Besitz')[12]),2);
-    asked=false;rt.on('QUESTION',onQuestion);await click('Geist Text antworten');await wait(()=>asked);rt.emit('ANSWER','Weiß');
-    await phase('Feedback');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),0);
-    rt.removeListener('QUESTION',onQuestion);
-    console.log('PASS authored native text guardian, typed answer and real conquest');
-    await turn();await task(13);await phase('Feedback');await turn();await pass();await task(17);await phase('GeistDuell');
+         assert.equal(Number(get('GeistArtAmOrt')[12]),0);
+     assert(!rt.targets.find(x=>x.getName()==='Geist stationieren').visible);
+     await click('Zur Werkstatt');await phase('SchmiedeBeispiele');await click('Beispiele zurück');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte');
+     await pass();assert.equal(Number(get('Ort')[0]),17);
+     await task(13);await phase('Feedback');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),0);
+     console.log('PASS native text exercise, typed answer and no blocking guard');
+await turn();await task(13);await phase('Feedback');await turn();await pass();await task(17);await phase('GeistDuell');
     assert.equal(Number(get('GeistArt')),4);assert.equal(get('GeistFrage'),'Größer als 8 UND ungerade');
     assert.equal(Number(get('Besitz')[16]),1);assert.equal(Number(get('GeistA')),4);assert.equal(Number(get('GeistB')),2);
     await click('Geist Antwort '+Number(get('GeistRichtig')));await phase('Feedback');
@@ -2520,8 +2517,8 @@ async function game(hotseat,school=false){
       else{
         if(ids.slice(0,-1).includes(id)){
           // A retried failed task: its hint is free, it was already shown.
-          const honey=get('Honige')[0];await click('Tipp');await wait(()=>get('Hinweis')===get('Tipp')[id-1]);
-          assert.equal(get('Honige')[0],honey);
+          const honey=JSON.stringify([get('Funde1'),get('Funde2')]);await click('Tipp');await wait(()=>get('Hinweis')===get('Tipp')[id-1]);
+          assert.equal(JSON.stringify([get('Funde1'),get('Funde2')]),honey);
         }
         await click('Antwort '+(Number(get('Loesung')[id-1])%3+1));await phase('Feedback');scenes.push(scene());
         // Generic feedback backdrop; the task-specific text is the native speech bubble.
@@ -2558,7 +2555,7 @@ async function game(hotseat,school=false){
       await click(dest(n));
       await wait(()=>['Aufgabe','Logical','Muffins','Gans'].includes(get('Phase')));
       const id=Number(get('Aufgabe'));seen.push([n,id]);
-      if(turn===0){assert.equal(get('Phase'),'Aufgabe');const correct=Number(get('Loesung')[id-1]);await click('Antwort '+(correct%3+1));await wait(()=>['Ungeist','GeistDuell','Feedback'].includes(get('Phase')))}
+      if(turn===0){assert.equal(get('Phase'),'Aufgabe');assert.equal(get('Funde1').length,0);await click('Tipp');await wait(()=>get('Hinweis')===get('Tipp')[id-1]);assert.equal(Number(get('LernHilfen')[id-1]),1);const correct=Number(get('Loesung')[id-1]);await click('Antwort '+(correct%3+1));await wait(()=>['Ungeist','GeistDuell','Feedback'].includes(get('Phase')))}
       else await solveScene();
       await solveSpirit();
       assert.equal(Number(get('Richtig')),turn===0?0:1);
@@ -2566,6 +2563,7 @@ async function game(hotseat,school=false){
     }
     await phase('Ende');assert.equal(Number(get('Expeditionen')),4);assert.equal(Number(get('Zug')),8);
     assert.equal(seen[0][0],4);assert.equal(seen[1][0],4);assert.equal(seen[0][1],seen[1][1]);
+     assert.equal(Number(get('LernSelbst')[seen[0][1]-1]),0);assert.equal(Number(get('LernErfolge')[seen[0][1]-1]),1);
     assert.deepEqual(get('Besitz').slice(0,2).map(Number),[1,2]);
     console.log('PASS school four expeditions, protected castles, retry of a failed task');return;
   }
@@ -2573,13 +2571,13 @@ async function game(hotseat,school=false){
   assert.equal(get('Phase'),'Karte');assert.equal(get('Besitz').length,30);
   const indices=[1,2,3,4,0]; // KARTE
   for(const i of indices){let old=String(get('Wort'));await click('Blütenblatt '+i);await wait(()=>String(get('Wort')).length===old.length+1)}
-  await click('Karte prüfen');await wait(()=>Number(get('Honig'))===1);
+  await click('Karte prüfen');await wait(()=>get('Funde1').length===1);
   await phase('Karte');assert.equal(Number(get('Spieler')),1);
   const owners=JSON.stringify(get('Besitz'));
   await click(dest(7));await sleep(150);assert.equal(get('Phase'),'Karte');assert.equal(JSON.stringify(get('Besitz')),owners);
   await click(dest(3));await phase('Muffins');
   {
-    await click('Muffin Tipp');await wait(()=>Number(get('Honige')[0])===0);
+    await click('Muffin Tipp');await wait(()=>get('Hinweis')!=='');assert.equal(get('Funde1').length,1);
     await click('Korb plus 1');await wait(()=>Number(get('Koerbe')[0])===1);
     await click('Korb minus 1');await wait(()=>Number(get('Koerbe')[0])===0);
     await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Alle Körbe gleich voll? Ist der Vorrat leer?');
@@ -2591,7 +2589,7 @@ async function game(hotseat,school=false){
   await phase('Feedback');assert.equal(Number(get('Besitz')[2]),1);assert.equal(Number(get('Ort')[0]),3);
   await click('Nächster Zug');
   if(hotseat){await phase('Uebergabe');assert.equal(Number(get('Spieler')),2);await click('Übergabe');await phase('Karte');
-   assert.equal(Number(get('Honige')[1]),0);await click(dest(9));await phase('Aufgabe');
+   assert.equal(get('Funde2').length,0);await click(dest(9));await phase('Aufgabe');
    const wrong=Number(get('Loesung')[Number(get('Aufgabe'))-1])%3+1;
    await click('Antwort '+wrong);await phase('Feedback');assert.equal(Number(get('Besitz')[8]),0);assert.equal(Number(get('Ort')[1]),2);
    await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');

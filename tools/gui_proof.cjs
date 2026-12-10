@@ -230,7 +230,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
             await target('Kampfarten öffnen');await until(v=>v.Phase==='Kampfarten');
             await geometry('Kartenlegende');await snap('O00-kampfarten');
             await target('Kampfarten zurück');await until(v=>v.Phase==='Karte');
-            unchanged(before,await state(),['Ort','Besitz','Zug','Runde','Spieler','Honige']);
+            unchanged(before,await state(),['Ort','Besitz','Zug','Runde','Spieler','Funde1','Funde2']);
             await snap('O01-karte');
           }
           await page.evaluate(({site,origin})=>{
@@ -392,7 +392,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       if(process.argv.includes('--schmiede')){
         await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
         const base=await state();
-        const unchanged=v=>assert.deepEqual([v.Ort,v.Besitz,v.Zug,v.Runde,v.Spieler,v.Honige],[base.Ort,base.Besitz,base.Zug,base.Runde,base.Spieler,base.Honige]);
+        const unchanged=v=>assert.deepEqual([v.Ort,v.Besitz,v.Zug,v.Runde,v.Spieler,v.Funde1,v.Funde2],[base.Ort,base.Besitz,base.Zug,base.Runde,base.Spieler,base.Funde1,base.Funde2]);
         await target('Geistschmiede');await until(v=>v.Phase==='Schmiede');
         await geometry('Neue Schmiede');await snap('W01-drei-werke');
         for(const [button,phase,kind,error] of [['Werk Geist','WerkGeist',1,2],['Werk Gegenstand','WerkSchild',2,5],['Werk Stab','WerkStab',4,15],['Werk Frei','WerkFrei',3,0]]){
@@ -600,7 +600,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         await snap('gans-eigener-weg-blockiert');await geometry('Gans eigener Weg blockiert');
         const blocked=await state();
         await target('Gans Tipp');await until(v=>v.GansMeldung===''&&v.Hinweis==='Oben ist gesperrt. Plane um den neuen Felsen.');
-        assert.equal(Number((await state()).GansFehler),1);assert.deepEqual((await state()).Honige,blocked.Honige);
+        assert.equal(Number((await state()).GansFehler),1);assert.deepEqual((await state()).Funde1,blocked.Funde1);assert.deepEqual((await state()).Funde2,blocked.Funde2);
         await geometry('Gans kostenlose Hilfe');await snap('gans-kostenlose-hilfe');
         await target('Gans prüfen');await until(v=>String(v.GansMeldung).includes('noch nicht'));assert.equal(Number((await state()).Besitz[7]),2);
         await target('Gans Neustart');await until(v=>Number(v.GansX)===0&&Number(v.GansY)===1);
@@ -758,7 +758,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await waitText('KARTE');await snap('06-wort');
   await tap(flowerEditor?267:256,237);await waitText('Neues Wort');await snap('07-honig');
   await tap(flowerEditor?273:262,123);const afterFlower=await state();assert.equal(Number(afterFlower.BlumenNr),Number(beforeFlower.BlumenNr)%12+1);
-  assert.equal(afterFlower.Phase,'Karte');assert.equal(afterFlower.Zug,beforeFlower.Zug);assert.deepEqual(afterFlower.Ort,beforeFlower.Ort);assert.deepEqual(afterFlower.Besitz,beforeFlower.Besitz);assert.equal(Number(afterFlower.Honig),1);await snap('07a-bluetenwechsel');
+  assert.equal(afterFlower.Phase,'Karte');assert.equal(afterFlower.Zug,beforeFlower.Zug);assert.deepEqual(afterFlower.Ort,beforeFlower.Ort);assert.deepEqual(afterFlower.Besitz,beforeFlower.Besitz);assert.equal(afterFlower.Funde1.length,1);await snap('07a-bluetenwechsel');
   if(flowerEditor){console.log('PASS official Scratch editor: all four compact flower touch targets, including their faint margins');assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));return;}
   await waitText('Runde');await tapSite(3);await snap('08-brief');
   await tap(164,255,1700);await waitText('MuffinVorrat');await snap('09-aufgabe');await geometry();

@@ -6,7 +6,7 @@
 - Misslungene Angriffe verändern Besitz und Geist nicht.
 - Solo und Schulmission: roter Besitz einer Lernstätte bedeutet entgeistert; die Einnahme durch das Kind begeistert sie wieder. Kein weiterer dauerhafter Weltzustand.
 - Ein besiegter Schutzgeist wird Ungeist, ohne seine Originalparameter zu verlieren. Die Rückeroberung erfordert auch seine Reparatur. Danach wird er wieder zum Schutzgeist. Antibald stellt keine eigenen Geister her.
-- Hotseat bleibt symmetrisch; der bisherige Geist wird beim erfolgreichen gegnerischen Besitzwechsel entfernt. Eigene Textfragen nur im Hotseat.
+- Hotseat bleibt symmetrisch; der bisherige Geist wird beim erfolgreichen gegnerischen Besitzwechsel entfernt. Eigene Textfragen nur als native Hotseat-Übung ohne blockierende Schutzwirkung.
 
 ## Eigener Geist aus der neuen Schmiede
 
@@ -33,3 +33,4 @@ Native VM-Szenarien prüfen unbegrenzte Stationierung, erfolglose und erfolgreic
 ## Programmierwerkstatt und Code-Navigation
 
 Sieben Lernfiguren je Farbe: 01 Hallo, 02 Bewegung, 03 Tanz, 04 Rechnen, 05 Frage, 06 Logik, 07 Muster. Hauptprogramm oben links; eigene Antwortprüfungen in Rechen-, Frage-, Logik- und Musterfigur. Die Bühne nennt die aktuelle Figur, die Kinder wählen sie selbst im Scratch-Editor. Die Bewegungsübung prüft die tatsächliche Endposition, die Tanzübung fünf beobachtete obere Positionen mit anschließender Landung. Geführtes Weitergehen verlangt einen erfolgreichen Test. In der Rechenmission muss der Geist multiplizieren; freies Schmieden und ein Schnelleinstieg bleiben zugänglich. Die ersten drei Figuren vermitteln Grundlagen, sie werden nicht direkt stationiert; 07 Muster überträgt das Schleifenprinzip auf eine spielwirksame Folge. Beide falschen Zahlenoptionen und die richtige werden geprüft; vor Stationierung wird der aktuelle Antwortprüfer nochmals ausgeführt. Die geprüften Parameter der vier Geisttypen bleiben unabhängig von den Vorlagen erhalten. 28 Wachen werden als native, anklickbare Klone mit lokalem Ortsindex dargestellt. Verbindliche Regeln: [AGENTS.md](AGENTS.md).
+Eine erneute gültige Stationierung auf einer eigenen Lernstätte ersetzt gezielt die dortige Wache; andere Rätselschnappschüsse bleiben erhalten.
