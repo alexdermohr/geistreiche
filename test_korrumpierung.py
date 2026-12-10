@@ -7,8 +7,8 @@ class KorrumpierungTest(unittest.TestCase):
         validate_catalog()
         for p in REPAIR_LOGICALS:
             solution, start = validate(p)
-            self.assertTrue(all(holds(solution,c) for c in p["clues"]))
-            self.assertFalse(all(holds(start,c) for c in p["clues"]))
+            self.assertTrue(all(holds(solution,c,p["labels"]) for c in p["clues"]))
+            self.assertFalse(all(holds(start,c,p["labels"]) for c in p["clues"]))
     def test_pools(self):
         first={i:i for i in range(3,31)}
         cards={i:i+30 for i in first}
