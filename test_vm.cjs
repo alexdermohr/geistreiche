@@ -333,7 +333,6 @@ async function game(hotseat,school=false){
   const dest=i=>rt.targets.find(t=>t.getName().startsWith('Ort '+i+' ')).getName();
   const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.025)},u);
   vm.setTurboMode(true);vm.start();vm.greenFlag();await phase('Modus');await click(school===true?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
-  if(school===true){await phase('Schulstart');await click('Schule beginnen')}
   if(!hotseat){await phase('Gegnerwahl');await click(probe?['Gegner leicht','Gegner normal','Gegner schwer'][probe.level-1]:'Gegner leicht')}
   await phase('Karte');
   if(probe)vars.Rundenlimit.value=probe.limit;
@@ -381,7 +380,7 @@ async function game(hotseat,school=false){
     }else if(get('Phase')==='GeistDuell')await click('Geist Antwort '+Number(get('GeistRichtig')));
     await phase('Feedback');
   };
-  const begin=async(n)=>{await click(dest(n));await wait(()=>['Brief','DuellPlan',...siteDuelPhases].includes(get('Phase')));if(siteDuelPhases.includes(get('Phase'))){const repairNature=['entgeisterung','mustergeist'].includes(school)&&n===22;await playSiteDuel(repairNature?z=>{assert.equal(z.k,'NaturDuell');assert.equal(z.seed,1);return [0,7,4,5][z.r]}:undefined);assert.equal(Number(get('DuellSieger')),Number(get('DuellAngreifer')),'Tested capture must win its encounter')}else if(get('Phase')==='DuellPlan'){assert(!hotseat);await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);await click('Duell weiter')}else await click('Herausforderung beginnen')};
+  const begin=async(n)=>{await click(dest(n));await wait(()=>['Aufgabe','Muffins','Gans','Logical','DuellPlan',...siteDuelPhases].includes(get('Phase')));if(siteDuelPhases.includes(get('Phase'))){const repairNature=['entgeisterung','mustergeist'].includes(school)&&n===22;await playSiteDuel(repairNature?z=>{assert.equal(z.k,'NaturDuell');assert.equal(z.seed,1);return [0,7,4,5][z.r]}:undefined);assert.equal(Number(get('DuellSieger')),Number(get('DuellAngreifer')),'Tested capture must win its encounter')}else if(get('Phase')==='DuellPlan'){assert(!hotseat);await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);await click('Duell weiter')}};
   const refresh=async()=>{await click('Geistschmiede');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte')};
   const actorRound=async(round)=>{await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===round);assertMap()};
   const siteCostume=n=>rt.targets.find(t=>t.getName()===dest(n)).getCostumes()[rt.targets.find(t=>t.getName()===dest(n)).currentCostume].name;
@@ -2058,7 +2057,7 @@ async function game(hotseat,school=false){
         const edge=get('KanteA').map(Number).map((a,i)=>[a,Number(get('KanteB')[i])]).find(e=>e.includes(spec.site)&&!e.includes(5));
         assert(edge);
         vars.Ort.value=[5,edge[0]===spec.site?edge[1]:edge[0]];await refresh();
-        await click(dest(spec.site));await phase('Brief');await click('Herausforderung beginnen');await solveScene();
+        await click(dest(spec.site));await solveScene();
         if(spec.type===3){
           await phase('GeistTextDuell');
           let asked=false;const question=q=>{if(q===spec.prompt)asked=true};
@@ -2165,7 +2164,7 @@ async function game(hotseat,school=false){
     vars.Ort.value=[1,5];vars.Besitz.value[4]=2;await refresh();
     await open('Werk Geist');await phase('WerkGeist');
     assert.equal(def(original('Mein Geist Rot'),'Mein Geist').next,null);await returnMap();
-    await click(dest(3));await phase('Brief');await click('Herausforderung beginnen');await solveScene();await phase('GeistDuell');
+    await click(dest(3));await solveScene();await phase('GeistDuell');
     assert.equal(get('GeistFrage'),'3 + 4 = ?');await click('Geist Antwort '+Number(get('GeistRichtig')));await phase('Feedback');
     assert.equal(Number(get('Besitz')[2]),2);assert.equal(Number(get('GeistWerkAmOrt')[2]),0);
     await wait(()=>!ownGuard());
@@ -2210,9 +2209,8 @@ async function game(hotseat,school=false){
     const turn=async()=>{await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
     const pass=async()=>{await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
     const task=async(n)=>{
-      await click(dest(n));await wait(()=>['Brief','DuellPlan'].includes(get('Phase')));
+      await click(dest(n));await wait(()=>['Aufgabe','Muffins','Gans','Logical','DuellPlan'].includes(get('Phase')));
       if(get('Phase')==='DuellPlan')await hotseatAttackerWins();
-      else await click('Herausforderung beginnen');
       await solveScene();
     };
     const capture=async(n)=>{await task(n);await phase('Feedback');assert.equal(Number(get('Besitz')[n-1]),Number(get('Spieler')));await turn()};
@@ -2360,7 +2358,7 @@ async function game(hotseat,school=false){
     const capture=async n=>{
       const actor=Number(get('Spieler')),from=Number(get('Ort')[actor-1]);
       assert(adjacent(from,n));
-      await click(dest(n));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+      await click(dest(n));await phase('Aufgabe');
       assert.deepEqual(get('Route').map(Number),[n]);
       await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));await phase('Feedback');
       assert.equal(Number(get('Ort')[actor-1]),n);
@@ -2382,20 +2380,18 @@ async function game(hotseat,school=false){
     await pass();
     await click(dest(1));await handoff();assert.equal(Number(get('Ort')[0]),1);await pass();
     const before=Number(get('Zug'));
-    await click(dest(4));await phase('Brief');await click('Abbrechen');await phase('Karte');
-    assert.equal(Number(get('Zug')),before);assert.equal(Number(get('Ort')[0]),1);
-    await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+    await click(dest(4));await phase('Aufgabe');
     await click('Antwort '+(Number(get('Loesung')[Number(get('Aufgabe'))-1])%3+1));await phase('Feedback');
     assert.equal(Number(get('Ort')[0]),1);await click('Nächster Zug');await handoff();
     assert.equal(Number(get('Zug')),before+1);
-    console.log('PASS one destination per turn; legal owned transit, distant rejection, double-click, flower, cancellation and failure');return;
+    console.log('PASS one destination per turn; legal owned transit, distant rejection, double-click, flower and failure');return;
   }
   if(hotseat&&school==='logical'){
     // Set up the first logical rotation slot, then use only actual sprite clicks.
     const expected=pools.slice(offsets[3]-1,offsets[3]-1+counts[3]);
     const index=expected.findIndex(id=>Number(get('LogikAnzahl')[id-1])===4);
     assert(index>=0);get('Versuche')[3]=index;
-    await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');await phase('Logical');
+    await click(dest(4));await phase('Logical');
     const beforeTurn=Number(get('Zug')), beforeOwner=Number(get('Besitz')[3]);
     const learned=Number(get('Aufgabe'))-1, taskCount=get('Loesung').length;
     assert.equal(Number(get('LernPruefungen')[learned]),0);
@@ -2491,7 +2487,7 @@ async function game(hotseat,school=false){
     const firstRounds=()=>scenes[0]==='Logical'?1:2;
     for(let guard=0;guard<libraryCount*2+2;guard++){
       if(new Set(ids).size===libraryCount&&ids.filter(x=>x===expected[0]).length>firstRounds())break;
-      await click(dest(4));await phase('Brief');await click('Herausforderung beginnen');
+      await click(dest(4));
       await wait(()=>['Aufgabe','Logical'].includes(get('Phase')));
       const id=Number(get('Aufgabe'));ids.push(id);
       if(get('Phase')==='Logical'){await click('Logik aufgeben');await phase('Feedback');scenes.push('Logical');}
@@ -2533,7 +2529,7 @@ async function game(hotseat,school=false){
       const available=get('Eltern').map((x,i)=>Number(x)>0&&Number(get('Besitz')[i])!==1&&i>=2?i+1:0).filter(Boolean);
       assert(available.length>0);
       const n=turn<2&&available.includes(4)?4:(available.find(n=>n!==3&&n!==8)||available[0]);
-      await click(dest(n));await phase('Brief');await click('Herausforderung beginnen');
+      await click(dest(n));
       await wait(()=>['Aufgabe','Logical','Muffins','Gans'].includes(get('Phase')));
       const id=Number(get('Aufgabe'));seen.push([n,id]);
       if(turn===0){assert.equal(get('Phase'),'Aufgabe');const correct=Number(get('Loesung')[id-1]);await click('Antwort '+(correct%3+1));await wait(()=>['Ungeist','GeistDuell','Feedback'].includes(get('Phase')))}
@@ -2555,8 +2551,7 @@ async function game(hotseat,school=false){
   await phase('Karte');assert.equal(Number(get('Spieler')),1);
   const owners=JSON.stringify(get('Besitz'));
   await click(dest(7));await sleep(150);assert.equal(get('Phase'),'Karte');assert.equal(JSON.stringify(get('Besitz')),owners);
-  await click(dest(3));await phase('Brief');await click('Abbrechen');await phase('Karte');assert.equal(JSON.stringify(get('Besitz')),owners);
-  await click(dest(3));await phase('Brief');await click('Herausforderung beginnen');await phase('Muffins');
+  await click(dest(3));await phase('Muffins');
   {
     await click('Muffin Tipp');await wait(()=>Number(get('Honige')[0])===0);
     await click('Korb plus 1');await wait(()=>Number(get('Koerbe')[0])===1);
@@ -2570,7 +2565,7 @@ async function game(hotseat,school=false){
   await phase('Feedback');assert.equal(Number(get('Besitz')[2]),1);assert.equal(Number(get('Ort')[0]),3);
   await click('Nächster Zug');
   if(hotseat){await phase('Uebergabe');assert.equal(Number(get('Spieler')),2);await click('Übergabe');await phase('Karte');
-   assert.equal(Number(get('Honige')[1]),0);await click(dest(9));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+   assert.equal(Number(get('Honige')[1]),0);await click(dest(9));await phase('Aufgabe');
    const wrong=Number(get('Loesung')[Number(get('Aufgabe'))-1])%3+1;
    await click('Antwort '+wrong);await phase('Feedback');assert.equal(Number(get('Besitz')[8]),0);assert.equal(Number(get('Ort')[1]),2);
    await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
@@ -2587,10 +2582,10 @@ async function game(hotseat,school=false){
    console.log('PASS beginner workshop: observe, answer, station without editor');
    // Player 1 passes; player 2 can take Wasserwerk then reach Gansenpost.
    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
-   await click(dest(10));await phase('Brief');await click('Herausforderung beginnen');await phase('Aufgabe');
+   await click(dest(10));await phase('Aufgabe');
    await click('Antwort '+Number(get('Loesung')[Number(get('Aufgabe'))-1]));await phase('Feedback');await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
-   await click(dest(8));await phase('Brief');await click('Herausforderung beginnen');await phase('Gans');
+   await click(dest(8));await phase('Gans');
    await click('Gans Programm');await wait(()=>Number(get('GansFehler'))===1);assert.equal(Number(get('GansX')),1);
    await click('Gans prüfen');await wait(()=>String(get('GansMeldung')).includes('noch nicht'));assert.equal(Number(get('Besitz')[7]),0);
    const target=rt.targets.find(t=>t.getName()==='12 Gans '+(Number(get('Spieler'))===1?'Blau':'Rot'));
@@ -2679,7 +2674,6 @@ async function game(hotseat,school=false){
         won=Number(get('DuellSieger'))===1;recordProbeDuel();await click('Duell weiter');}
       }
       if(!own&&won){
-        if(!encounter){await phase('Brief');await click('Herausforderung beginnen')}
         await solveScene();await solveSpirit();assert.equal(Number(get('Besitz')[target-1]),1);
         await click('Nächster Zug');
       }
@@ -2714,7 +2708,6 @@ async function entryAndEnd(){
         assert.equal(Number(get('Schulmission')),0);
         assert.equal(Number(get('Rundenlimit')),16);
         await click(hot?'Zwei Spieler':school?'Schulmission':'Einzelspieler');
-        if(school){await phase('Schulstart');await click('Schule beginnen')}
         if(!hot){
           await phase('Gegnerwahl');
           await click(['Gegner leicht','Gegner normal','Gegner schwer'][winner-1]);
@@ -2724,6 +2717,14 @@ async function entryAndEnd(){
         assert.equal(Number(get('Schulmission')),Number(school));
         assert.equal(Number(get('Rundenlimit')),limit);
         if(!hot)assert.equal(Number(get('GegnerStufe')),winner);
+        await wait(()=>findTarget(rt,'Kartenhinweis').visible);
+        const actor=Number(get('Spieler')),origin=Number(get('Startort'));
+        for(let i=1;i<=30;i++){
+          const parent=Number(get('Eltern')[i-1]),owner=Number(get('Besitz')[i-1]);
+          const reach=parent&&i!==origin&&(!school||i>2||owner===actor)?(parent===origin?1:2):0;
+          const t=rt.targets.find(t=>t.getName().startsWith('Ort '+i+' '));
+          assert.equal(t.getCostumes()[t.currentCostume].name,owner+'_'+reach);
+        }
         // Fixture the last turn with a coherent score/ownership state;
         // the actual native Pass action must calculate the winner and select
         // the mode-correct end backdrop, without a test-only dispatcher.

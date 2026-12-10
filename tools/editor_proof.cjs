@@ -89,7 +89,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     if(duelNames.includes(target.name))assert(result.extent.width<2000,'Duel helper overly wide: '+target.name);
     audited.push(target.name);
   };
-  if(!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')){
+  if(!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')&&!process.argv.includes('--onboarding')){
   if(!duelOnly){
   // The loaded sprite list does not guarantee that the large stage
   // workspace has finished rendering. Slow software WebGL in CI can
@@ -190,7 +190,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});}
   }
-  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly||process.argv.includes('--author')){
+  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly||process.argv.includes('--author')||process.argv.includes('--onboarding')){
     // No project/VM mutation via automation: only real flag, stage taps,
     // sprite selection and Blockly field edits. VM reads observe the result.
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -242,14 +242,56 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await input.fill(String(newValue));await input.press('Enter');
     };
     await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
-    await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
+    await phase('Modus');
+    if(process.argv.includes('--onboarding')){
+      const restart=async()=>{
+        await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
+        await until(s=>s.vars.Phase==='Modus'&&s.targets.some(t=>t.name==='Einzelspieler'),'fresh start');
+      };
+      const snapshot=async n=>page.screenshot({path:path.join(output,'onboarding-'+n+'.png')});
+      const hint=async label=>until(s=>s.targets.some(t=>t.name==='Kartenhinweis'&&t.costumes[t.currentCostume]?.name===label),'map hint '+label);
+      const marks=async school=>{
+        const s=await hint('Weg'),origin=Number(s.vars.Startort),actor=Number(s.vars.Spieler);
+        for(let i=1;i<=30;i++){
+          const parent=Number(s.vars.Eltern[i-1]),owner=Number(s.vars.Besitz[i-1]);
+          const reach=parent&&i!==origin&&(!school||i>2||owner===actor)?(parent===origin?1:2):0;
+          const t=s.targets.find(t=>t.name.startsWith('Ort '+i+' '));
+          assert.equal(t?.costumes[t.currentCostume]?.name,owner+'_'+reach);
+        }
+      };
+      await snapshot('01-start');
+      await tap('Einzelspieler');await phase('Gegnerwahl');await snapshot('02-antibald');
+      await tap('Gegner leicht');await phase('Karte');await marks(false);await snapshot('03-map');
+      // Touch a real petal and check that help takes the feedback slot.
+      await tap('Blütenblatt 0');await hint('Blume');await snapshot('04-flower');
+      await tap('Karte neu');await hint('Weg');
+      await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
+      await phase('Muffins');
+      await snapshot('06-task');
+      for(let i=0;i<4;i++)for(let n=1;n<=3;n++){
+        await tap('Korb '+n);
+        await until(s=>Number(s.vars.Koerbe[n-1])===i+1,'muffin '+n);
+      }
+      await tap('Muffin prüfen');
+      await until(s=>s.vars.Phase==='Feedback'&&Number(s.vars.Besitz[2])===1,'first capture');
+      await snapshot('07-captured');
+      await tap('Nächster Zug');await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Spieler)===1&&Number(s.vars.Runde)===2,'first opponent turn');
+      await until(s=>!s.targets.some(t=>t.name==='Kartenhinweis'),'initial hint disappears');
+      await restart();await tap('Schulmission');await phase('Gegnerwahl');await tap('Gegner leicht');await phase('Karte');await marks(true);
+      assert.equal(Number((await observe()).vars.Rundenlimit),4);await snapshot('08-school');
+      await restart();await tap('Zwei Spieler');await phase('Karte');await marks(false);
+      assert.equal(Number((await observe()).vars.Hotseat),1);await snapshot('09-hotseat');
+      console.log('PASS actual Scratch GUI: solo, unchanged story, first map, flower hint, direct task, capture, Antibald turn, school without extra screen, hotseat');
+      return;
+    }
+    await tap('Zwei Spieler');await phase('Karte');
     if(process.argv.includes('--author')){
       assert.equal(lang,'en','Authoring proof currently uses English editor controls');
       // Entirely native authoring from the blank work frame. No VM writes,
       // no test fixture replacing code or coordinates: real stage, paint,
       // block palette, drag/drop, editable field inputs and native save.
       await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
-      await phase('Brief');await tap('Herausforderung beginnen');await phase('Muffins');
+      await phase('Muffins');
       for(let i=0;i<4;i++)for(let n=1;n<=3;n++){
         await tap('Korb '+n);
         await until(s=>Number(s.vars.Koerbe[n-1])===i+1,'muffin '+n);
@@ -460,7 +502,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
           v.Ort.value=[10,22];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[9]=1;v.Besitz.value[21]=2;v.Besitz.value[7]=2;v.ReparaturAufgabe.value[7]=8;
         });
         await tap('Geistschmiede');await phase('Schmiede');await tap('Schmiede zurück');await phase('Karte');
-        await tap('Ort 8 Gansenpost');await phase('Brief');await tap('Herausforderung beginnen');await phase('Gans');
+        await tap('Ort 8 Gansenpost');await phase('Gans');
         const before=await observe();
         await tap('Gans Programm');await until(s=>Number(s.vars.LernCodeFertig)===1&&Number(s.vars.GansFehler)===1&&Number(s.vars.GansX)===1&&Number(s.vars.GansY)===0,'same northern route meets additional rock');
         await tap('Gans prüfen');await until(s=>String(s.vars.GansMeldung).includes('noch nicht'),'failed route cannot capture');
@@ -623,7 +665,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     }
     if(process.argv.includes('--guided')){
     await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
-    await phase('Brief');await tap('Herausforderung beginnen');await phase('Muffins');
+    await phase('Muffins');
     for(let i=0;i<4;i++)for(let n=1;n<=3;n++){
       await tap('Korb '+n);
       await until(s=>Number(s.vars.Koerbe[n-1])===i+1,'muffin '+n);

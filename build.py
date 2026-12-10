@@ -183,11 +183,9 @@ from entgeisterung import REPAIR_ENCOUNTERS, PILOT_DAMAGE
 assert set(REPAIR_ENCOUNTERS)|set(PILOT_DAMAGE)=={n[0] for n in NODES[2:]}
 assert not set(REPAIR_ENCOUNTERS)&set(PILOT_DAMAGE)
 REPAIR_TASKS={}
-REPAIR_DAMAGE=dict(PILOT_DAMAGE)
 for site,(name,*_) in enumerate(NODES,1):
     if name not in REPAIR_ENCOUNTERS:continue
-    damage,task=REPAIR_ENCOUNTERS[name]
-    REPAIR_DAMAGE[name]=damage
+    _,task=REPAIR_ENCOUNTERS[name]
     assert len(set(task[1]))==3 and 1<=task[2]<=3
     TASKS.append(task);REPAIR_TASKS[site]=len(TASKS)
 from korrumpierung import REPAIR_LOGICALS, add_quizzes, pack_pools
@@ -207,10 +205,6 @@ LOGICALS.update(REPAIR_CARD_TASKS)
 replace_quizzes(TASKS, TASK_POOLS, AI_VARIANTS, LOGICALS, question)
 REPAIR_POOLS=pack_pools(REPAIR_TASKS,REPAIR_QUIZ_IDS,{p["site"]:k for k,(p,_) in REPAIR_CARD_TASKS.items()},N)
 REPAIR_ALL={k for pool in REPAIR_POOLS for k in pool}
-REPAIR_BRIEFS={k:(site, REPAIR_DAMAGE[NODES[site-1][0]] if k==REPAIR_TASKS[site] else
-                  "Antibald hat die Zuordnung verdreht. "+LOGICALS[k][0]["title"] if k in REPAIR_CARD_TASKS else
-                  "Antibald hat eine Regel verfälscht. Finde den Fehler.")
-               for site,pool in enumerate(REPAIR_POOLS,1) for k in pool}
 from raetselwerkstatt import order_pools
 order_pools(TASK_POOLS)
 TASK_POOL=[];TASK_OFFSETS=[];TASK_COUNTS=[]
@@ -575,7 +569,7 @@ def button(name,label,action,x,y,phases,w=116,h=40,cond=None,duel=False,icon_pat
     clickable=b.both(phase(b,*phases),b.either(b.eq(b.v("Hotseat"),1),b.eq(b.v("DuellPlaner"),1)) if duel else ishuman(b))
     if cond:clickable=b.both(clickable,cond(b))
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),clickable),[b.set("Klick",action)])],y=160)
-    primary=name in ("Herausforderung beginnen","Nächster Zug","Muffin prüfen","Gans prüfen","Wort prüfen","Übergabe")
+    primary=name in ("Nächster Zug","Muffin prüfen","Gans prüfen","Wort prüfen","Übergabe")
     if icon_path:
         # Compact map controls: retain a faint full-size touch target, but
         # draw only a small borderless medallion and a fine vector symbol.
@@ -604,6 +598,13 @@ def building(kind,color):
     if kind=="water":
         return path("M33 3Q10 29 18 42Q33 57 48 42Q56 28 33 3Z","#75b8d7",INK,2)
     return rect(14,22,39,26,"#f1deb0",2,INK)+path("M7 23L33 2L60 23Z",color,INK,2)+rect(27,32,12,16,INK,2)+(rect(42,29,8,8,"#a4ced9",1) if kind=="house" else path("M17 28L49 28L33 38Z","#f8efdb",INK))
+def legal_destination(q,target):
+    # One rule for the stage action and the destination markers.
+    return q.both(q.both(q.gt(q.item("Eltern",target()),0),
+                         q.neg(q.eq(target(),q.v("Startort")))),
+                  q.either(q.eq(q.v("Schulmission"),0),q.either(q.gt(target(),2),
+                         q.eq(q.item("Besitz",target()),q.v("Spieler")))))
+
 def site_sprite(index,node):
     label,x,y,kind=node
     cs=[]
@@ -617,7 +618,12 @@ def site_sprite(index,node):
                 body+='<ellipse cx="28" cy="27" rx="18" ry="5" fill="#546746" fill-opacity=".22"/>'
             body+=f'<g transform="translate(10 2) scale(.53)">{landmark(label,kind,color,building)}</g>'
             cursed=body+path("M8 24Q7 17 15 16Q12 10 23 10Q28 3 35 11Q46 9 48 18Q54 22 47 28H12Z","#746383","#483e57",.7).replace('fill="#746383"','fill="#746383" fill-opacity=".72"')+path("M25 9L30 17L26 21L33 27","none","#eed6f2",1.3)
-            # Only occupied sites carry a claim flag. The gold glow denotes a legal destination.
+            # The border remains visible even over the curse artwork.
+            if reach:
+                ring=path("M5 26Q3 15 13 10Q19 3 34 7Q48 5 51 20L47 30H8Z","none","#3294b6" if reach==2 else "#d49b20",2.5)
+                body+=ring
+                cursed+=ring
+            # Only occupied sites carry a claim flag. Gold: direct; blue: two own free edges.
             if owner:
                 flag="M41 3H52V12H41Z" if owner==1 else "M41 3H52L47 7L52 12H41Z"
                 flagart=path("M41 2V17","none",INK,1.4)+path(flag,color,INK,.8)
@@ -635,8 +641,8 @@ def site_sprite(index,node):
     b.recv("render",[b.iff(phase(b,"Karte","Reise","GeistPlatz"),[
         b.iff(b.either(
             b.both(phase(b,"GeistPlatz"),b.both(b.gt(index,2),b.both(b.eq(b.item("Besitz",index),b.v("Spieler")),b.eq(b.item("GeistArtAmOrt",index),0)))),
-            b.both(phase(b,"Karte","Reise"),b.both(b.both(b.gt(b.item("Eltern",index),0),b.neg(b.eq(index,b.v("Startort")))),b.either(b.eq(b.v("Schulmission"),0),b.either(b.gt(index,2),b.eq(b.item("Besitz",index),b.v("Spieler"))))))),
-              [b.iff(entgeistert(b,lambda:index),[b.costume("2_1E")],[b.iff(b.both(phase(b,"Karte","Reise"),b.neg(b.eq(b.item("Eltern",index),b.v("Startort")))),[b.costume(b.join(b.item("Besitz",index),"_2"))],[b.costume(b.join(b.item("Besitz",index),"_1"))])])],
+            b.both(b.both(phase(b,"Karte"),ishuman(b)),legal_destination(b,lambda:index))),
+              [b.iff(entgeistert(b,lambda:index),[b.costume("2_1E")],[b.iff(b.both(phase(b,"Karte"),b.neg(b.eq(b.item("Eltern",index),b.v("Startort")))),[b.costume(b.join(b.item("Besitz",index),"_2"))],[b.costume(b.join(b.item("Besitz",index),"_1"))])])],
               [b.iff(entgeistert(b,lambda:index),[b.costume("2_0E")],[b.costume(b.join(b.item("Besitz",index),"_0"))])]),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),b.both(phase(b,"Karte","GeistPlatz"),ishuman(b))),[b.set("Klick",100+index)])],y=180)
     return sprite("Ort "+str(index)+" "+label,b,cs,x,y,layer=10)
@@ -1162,6 +1168,19 @@ def feedback_speaker():
     b.recv("render",[b.iff(b.both(phase(b,"Feedback"),known),[b.go(-200,-50),*shown,b.show()],[b.say(""),b.show(False)])])
     return sprite("Rückmeldung",b,[costume(k,56,56,art) for k,art in FEEDBACK_ICONS.items()],-200,-50,layer=60)
 
+def map_hint():
+    # The same free HUD slot is used by word feedback. Derive guidance from
+    # actual play, not a second tutorial state or a blocking overlay.
+    q=Blocks()
+    visible=q.both(q.both(phase(q,"Karte"),ishuman(q)),q.eq(q.v("Wortmeldung"),""))
+    q.recv("render",[q.iff(visible,[
+        q.iff(q.gt(q.strlen(q.v("Wort")),0),[q.costume("Blume"),q.show()],[
+            q.iff(q.eq(q.v("Runde"),1),[q.costume("Weg"),q.show()],[q.show(False)])])],
+        [q.show(False)])])
+    cs=[costume(name,262,22,rect(1,1,260,20,"#f4e8c5",6,"#b5ac86",.8)+text(131,15,label,12,INK,700))
+        for name,label in (("Weg","Leuchtenden Ort antippen · Rätsel lösen"),("Blume","Mitte dabei · mind. 3 · Honig für Tipps"))]
+    return sprite("Kartenhinweis",q,cs,0,-164,layer=65)
+
 def map_honey():
     b=Blocks()
     b.recv("render",[b.iff(phase(b,"Karte","Blume","Aufgabe","Muffins","Gans"),[
@@ -1424,7 +1443,7 @@ def gans_duel_backdrop(lage):
     body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,34,ort+" – Windflug",20,INK,700)
     body+=text(240,51,"Tippe ein Zielfeld: geradeaus, höchstens so weit wie der Wind.",12,INK)
     body+=text(240,65,fracht+" aufnehmen und zur eigenen Station bringen.",12,INK)
-    body+=text(240,79,"Felsen und Gänse sperren. Zwei Lieferungen gewinnen.",12,"#6a6a55")
+    body+=text(240,79,"Felsen und Gänse sperren. 2 Lieferungen oder nach 7 Runden mehr.",12,"#6a6a55")
     body+="".join(rect(*cell(x,y),57,44,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))
     for (x,y),color,name in ((gansenduell.STATIONEN[0],BLUE,"Blau"),(gansenduell.STATIONEN[1],RED,"Rot")):
         cx,cy=cell(x,y)
@@ -1492,9 +1511,9 @@ def mengen_duel_backdrop(variant):
     return backdrop(name,rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+
         text(240,40,ort+" – Mengen-Duell",20,INK,700)+text(240,62,gut+": Wähle eine Portion und einen Behälter.",13,INK)+
         text(240,80,"Genau 10: gesichert. Mehr Behälter gewinnen.",13,INK)+
-        text(240,98,"Zufälliger Nachschub · Schild und Stab ruhen.",12,"#6a6a55")+text(83,341,"Nachschub:",13,INK,700))
+        text(240,98,"Gleichstand: Der Verteidiger gewinnt.",12,"#6a6a55")+text(83,341,"Nachschub:",13,INK,700))
 def kampflegende():
-    body=panel("Duellarten","Buchstaben an den Stätten zeigen den Kampftyp.|Eigene Wege ½, sonst 1 Bewegungspunkt.")
+    body=panel("Duellarten","Buchstaben zeigen die Duellart.|Gold: ein Weg · Blau: zwei eigene freie Wege.")
     rows={ok.BANN:"Burg: Runen und Zauber",ok.MENGE:"Mengen: genau 10 füllen",ok.WIND:"Windflug: Fracht transportieren",
           ok.ZAHL:"Zahlen: gemeinsame Maschine",ok.WORT:"Sprache: Auftragswörter bilden",ok.NATUR:"Natur: passende Beete verbinden"}
     for i,art in enumerate(range(1,7)):
@@ -1597,7 +1616,7 @@ def arena_review_slots():
 def terrain():
     s=landscape(NODES,EDGES)
     s+=rect(0,308,480,52,"#294b40")+rect(0,308,480,22,"#e8dcb0")
-    s+=text(7,323,"Wort:",11,INK,700,"start")
+    s+=text(7,323,"Buchstabiene:",11,INK,700,"start")
     s+=rect(0,0,480,25,"#294b40")
     return s
 def goose_backdrop(color,mode):
@@ -1616,7 +1635,9 @@ def start_backdrop():
         +text(240,55,"Geistreiche",32,INK,700)
         +text(240,85,"– trotzt der Entgeisterung!",22,INK,700)
         +lines(240,122,"Erkunde die Geistreiche.|Löse Rätsel und erschaffe deine eigenen Geister.",15,20)
-        +text(322,242,"Um die Wissenskrone",12,INK))
+        +text(240,166,"Burg erobern oder nach 16 Runden mehr Orte besitzen.",12,INK,700)
+        +text(322,242,"Um die Wissenskrone",12,INK)
+        +text(240,312,"Mehr Orte sammeln · Burgen bleiben geschützt.",12,INK))
 
 def antibald_intro():
     # Story only after selecting the Antibald opponent (solo or school).
@@ -1648,11 +1669,10 @@ def antibald_intro():
 
 BACKS=[
  backdrop("Modus",start_backdrop()),
- backdrop("Schulstart",panel("Vier Runden gegen Antibald","Erobere möglichst viele Lernstätten.|Die Burgen bleiben geschützt.")+text(240,177,"4 Züge · 4 Gegenzüge",20,INK,700)+lines(240,207,"Löse Aufgaben und entdecke die Buchstabiene.|Am Ende zählt der Besitz.",14)) ,
  backdrop("Karte",terrain()),
  backdrop("GeistPlatz",terrain()+rect(0,308,480,22,"#e8dcb0")+text(240,323,"Wähle eine freie eigene Stätte",13,INK,700)),
  backdrop("Uebergabe",panel("Spielerwechsel","Gib das Gerät an den anderen Spieler.")),
- backdrop("Blume",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,42,"Buchstabiene",24,INK,700)+circle(240,173,94,"#dbe5b5","#c0c78a",2)+rect(134,290,212,23,"#f7edcf",7,"#b5ac86",1)) ,
+ backdrop("Blume",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,42,"Buchstabiene",24,INK,700)+circle(240,173,94,"#dbe5b5","#c0c78a",2)+rect(134,290,212,23,"#f7edcf",7,"#b5ac86",1)+text(61,70,"Für Rätseltipps",10,INK,700)) ,
  backdrop("Ende",panel("Spielende","Das Spiel ist beendet.")),
  backdrop("Ende Antibald 1",panel("Morgenfeder gewinnt!","Du hast dich gegen Antibald durchgesetzt.")+circle(240,190,43,BLUE,INK,2)+path("M240 160L247 182L270 190L247 198L240 220L233 198L210 190L233 182Z",GOLD,INK,2)),
  backdrop("Ende Antibald 2",panel("Antibald gewinnt diese Partie!","Seine drölffache Überlegenheit ist damit|noch lange nicht bewiesen.")+circle(240,190,43,RED,INK,2)+text(240,207,"?!",45,PAPER,700)),
@@ -1660,7 +1680,6 @@ BACKS=[
  backdrop("Ende 1",panel("Morgenfeder gewinnt!","Das blaue Reich erhält die Wissenskrone.")+circle(240,190,43,BLUE,INK,2)+path("M210 206L206 172L226 187L240 166L254 187L274 172L270 206Z",GOLD,INK,2)),
  backdrop("Ende 2",panel("Krawallkamm gewinnt!","Das rote Reich erhält die Wissenskrone.")+circle(240,190,43,RED,INK,2)+path("M210 206L206 172L226 187L240 166L254 187L274 172L270 206Z",GOLD,INK,2)),
  backdrop("Ende 3",panel("Unentschieden","Beide Reiche teilen sich die Wissenskrone.")+circle(218,190,36,BLUE,INK,2)+circle(262,190,36,RED,INK,2)+path("M218 206L214 172L230 187L240 166L250 187L266 172L262 206Z",GOLD,INK,2)),
- backdrop("Brief",panel("Eine Lernstätte ruft","Starte die Herausforderung oder kehre zurück.")),
  backdrop("Muffins",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Muffinbank · Gänsefest",20,INK,700)+text(240,70,"Verteile 12 Muffins gerecht auf drei Körbe.",15,INK)+text(240,88,"Tippe auf einen Korb oder benutze + und −.",15,INK)),
  *[mengen_duel_backdrop(i) for i in range(1,7)],
  *[gans_duel_backdrop(lage) for lage in range(1,7)],
@@ -1739,23 +1758,6 @@ BACKS=[
  backdrop("GeistErfolg",panel("Schutzgeist bezwungen!","Beide Aufgaben sind gelöst. Die Stätte gehört dir.")+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)),
  backdrop("GeistAbwehr",panel("Der Schutzgeist hält stand","Die Stätte bleibt beim bisherigen Besitzer.|Der Schutzgeist bleibt bei seiner Stätte.")+f'<g transform="translate(212 135)">{spirit_art("#dbc2ef")}</g>'),
 ]
-SITE_DESCRIPTIONS=[
- ("Die Burg der blauen Seite","Stelle dich einer Rechenaufgabe."),
- ("Die Burg der roten Seite","Stelle dich einer Rechenaufgabe."),
- ("Verteile gerecht","Hier geht es um Mengen und Rechnen."),
- ("Entdecke die Schrift","Hier geht es um Rechtschreibung und Logik."),
- ("Entschlüssele die Runen","Hier geht es um Rechnen, Technik und Logik."),
- ("Verändere Wörter","Hier geht es um Wörter, Sätze und Logik."),
- ("Erforsche den Himmel","Hier geht es um die Natur und den Weltraum."),
- ("Hilf der Paketgans","Hier geht es um Wege und Programmieren."),
- ("Pflege den Zaubergarten","Hier geht es um Pflanzen und Natur."),
- ("Betritt das Wasserwerk","Hier geht es um Liter und Milliliter.")]+[(title,desc) for title,desc,*_ in EXTRA_CONTENT]
-for i,(node,(title,desc)) in enumerate(zip(NODES,SITE_DESCRIPTIONS),1):
-    BACKS.append(backdrop("Brief "+str(i),panel(node[0],title+"|"+desc)+f'<g transform="translate(207 122)">{building(node[3],GOLD)}</g>'))
-
-for task,(site,damage) in REPAIR_BRIEFS.items():
-    node=NODES[site-1]
-    BACKS.append(backdrop("Brief R "+str(task),panel("Entgeistert: "+node[0],damage)+f'<g transform="translate(207 122)">{building(node[3],"#87728f")}</g>'))
 for task,(puzzle,_) in LOGICALS.items():
     n=len(puzzle["labels"])
     body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)
@@ -1772,18 +1774,18 @@ for task,(puzzle,_) in LOGICALS.items():
     BACKS.append(backdrop("Logical "+str(task),body))
 for k,t in enumerate(TASKS,1):
     if k in LOGICALS: continue
-    BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_ALL and k not in (3,8) else "Die Herausforderung",t[0])))
+    BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_ALL and k not in (3,8) else "Rätsel lösen, Ort erobern!",t[0])))
 # One generic backdrop per feedback kind. The task-specific explanation is a
 # native speech bubble of the "Rückmeldung" sprite (lists Erklaerung, Tipp,
 # Aufloesungstext): 624 text backdrops made up a third of the editor load time.
 FEEDBACK_ICONS={"Richtig":circle(28,28,26,"#84b57f",INK,2)+path("M13 29l10 10 20 -22","none","white",6),
     "Falsch":circle(28,28,26,"#edcc76",INK,2)+text(28,38,"?",30,INK,700),
     "Aufloesung":circle(28,28,26,"#a9c7e8",INK,2)+text(28,38,"!",30,INK,700)}
-BACKS.append(backdrop("Richtig",panel("Geschafft!")))
+BACKS.append(backdrop("Richtig",panel("Ort erobert!")))
 BACKS.append(backdrop("Falsch",panel("Noch nicht gelöst","Du kannst es hier noch einmal versuchen.")))
 BACKS.append(backdrop("Aufloesung",panel("Auflösung")))
 for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht."),("Logical","Alle Hinweise passen. Gut kombiniert!")]:
-    BACKS.append(backdrop(name+" Erfolg",panel("Geschafft!",desc)+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
+    BACKS.append(backdrop(name+" Erfolg",panel("Ort erobert!",desc)+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
     BACKS.append(backdrop(name+" Abbruch",panel("Später noch einmal","Die Stätte bleibt unverändert.|Du kannst in einem späteren Zug zurückkehren.")))
 # Native stage controller
 b=Blocks()
@@ -1913,11 +1915,7 @@ def paths():
                             [b.replace("Eltern",v("WegeB"),v("WegeZwischen"))]),
                         b.change("WegeKante",1)])]),b.change("WegeZwischen",1)])]
 def legal(target):
-    # The origin itself is not a destination; school mode protects both castles.
-    return b.both(b.both(b.gt(item("Eltern",target()),0),
-                         b.neg(b.eq(target(),v("Startort")))),
-                  b.either(eq("Schulmission",0),b.either(b.gt(target(),2),
-                         b.eq(item("Besitz",target()),v("Spieler")))))
+    return legal_destination(b,target)
 @native_routine("Karte anzeigen")
 def map_screen():
     return [setv("Klick",0),*scores(),*paths(),setv("Honig",item("Honige",v("Spieler"))),
@@ -3019,8 +3017,7 @@ def group(name):
 def when(c,seq):actions.append(b.iff(b.both(b.eq(v("Phase"),v("AktionPhase")),c),seq))
 group("01 Spielstart und Zug")
 when(b.both(eq("Aktion",3),p("Modus")),[setv("Hotseat",0),*screen("Gegnerwahl")])
-when(b.both(eq("Aktion",19),p("Modus")),[setv("Schulmission",1),setv("Rundenlimit",4),setv("Hotseat",0),*screen("Schulstart")])
-when(b.both(eq("Aktion",34),p("Schulstart")),[*screen("Gegnerwahl")])
+when(b.both(eq("Aktion",19),p("Modus")),[setv("Schulmission",1),setv("Rundenlimit",4),setv("Hotseat",0),*screen("Gegnerwahl")])
 for level in range(1,4):
     when(b.both(eq("Aktion",30+level),p("Gegnerwahl")),[setv("GegnerStufe",level),*map_screen()])
 when(b.both(eq("Aktion",4),p("Modus")),[setv("Hotseat",1),*map_screen()])
@@ -3036,9 +3033,6 @@ for action,delta in ((208,-1),(209,1)):
 when(b.both(eq("Aktion",12),b.both(p("Blume","Karte"),ishuman(b))),[b.iff(b.gt(b.strlen(v("Wort")),0),[
     setv("Temp",""),setv("I",1),b.repeat(b.minus(b.strlen(v("Wort")),1),[setv("Temp",b.join(v("Temp"),b.letter(v("I"),v("Wort")))),b.change("I",1)]),setv("Wort",v("Temp"))])])
 group("03 Herausforderung und Hinweise")
-when(b.both(eq("Aktion",14),p("Brief")),[
-    b.iff(legal(lambda:v("Ziel")),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),begin_task())],map_screen())])
-when(b.both(eq("Aktion",15),p("Brief")),map_screen())
 when(b.both(eq("Aktion",16),p("Karte")),next_turn())
 when(b.both(eq("Aktion",17),p("Aufgabe","Muffins","Gans")),[
     b.iff(p("Gans"),[
@@ -3219,7 +3213,7 @@ def clicked_site():return b.minus(v("Aktion"),100)
 def site_click():return b.both(b.gt(v("Aktion"),100),b.lt(v("Aktion"),101+N))
 when(b.both(site_click(),b.both(p("GeistPlatz"),ishuman(b))),place_guard(clicked_site))
 when(b.both(site_click(),b.both(p("Karte"),ishuman(b))),[
-    b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),b.iff(encounter(),duel_start(),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),[b.iff(entgeistert(b,clicked_site),screen("Brief",scene=b.join("Brief R ",item("ReparaturAufgabe",v("Ziel")))),screen("Brief",scene=b.join("Brief ",v("Ziel"))))])])])])
+    b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),b.iff(encounter(),duel_start(),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),begin_task())])])])
 action_groups[-1][1].extend(actions); actions.clear()
 # Variables remain fully editable in Scratch, but developer monitors never cover the game.
 b.recv("render",[*[b.monitor(n,False) for n in ("Runde","Spieler","Blau","Rot","Sieg","Wort","Wortmeldung","Honig","Hinweis","Ziel","MuffinVorrat","GansMeldung","GeistFrage","GeistMeldung")]])
@@ -3294,9 +3288,8 @@ stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.ite
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
 targets=[stage,*[authored_work(side,kind) for side in (1,2) for kind in (1,2,4,3)],*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],hero(1),hero(2),*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(1),goose(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),map_honey(),spirit_markers(),spirit_choices(),feedback_speaker()]
 targets += [
- button("Einzelspieler","Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
- button("Schulmission","Schulmission",19,0,-94,["Modus"],180,40),
- button("Schule beginnen","Weiter",34,0,-105,["Schulstart"],140),
+ button("Einzelspieler","Gegen Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
+ button("Schulmission","Schulmission · 4 Runden",19,0,-94,["Modus"],210,40),
  button("Übergabe","Bereit",6,0,-85,["Uebergabe"]),
  button("Nächster Zug","Weiter",7,0,-104,["Feedback"],cond=ishuman),
  button("Blume öffnen","Blume",8,-161,-135,["Aufgabe"],88,36,ishuman),
@@ -3306,7 +3299,6 @@ targets += [
  button("Blume vorher","← Blüte",208,-174,-45,["Blume"],96,32,ishuman),
  button("Blume nachher","Blüte →",209,174,-45,["Blume"],96,32,ishuman),
  button("Löschen","←",12,-165,-150,["Blume"],76,30),
- button("Herausforderung beginnen","Start",14,-76,-75,["Brief"]),button("Abbrechen","Zurück",15,76,-75,["Brief"]),
  button("Passen","Passen",16,185,-164,["Karte"],85,28,ishuman),
  # Local flower controls: 18px visible discs in 28px touch targets, clear of petals and sites.
  # Restarting actions (clear all, next flower) sit above the flower; the
@@ -3544,8 +3536,9 @@ targets += [
  hud_display("Roter Besitz","Rot",range(N-1),["Karte","Reise"],139,167,64,22,lambda n:"Rot "+str(n)),
  hud_display("Endergebnis Blau","Blau",range(N-1),["Ende"],-85,-78,134,30,lambda n:"Blau: "+str(n)+" Orte"),
  hud_display("Endergebnis Rot","Rot",range(N-1),["Ende"],85,-78,134,30,lambda n:"Rot: "+str(n)+" Orte"),
+ map_hint(),
  hud_display("Wort-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Karte"],0,-164,168,21),
- hud_display("Blumenname","BlumenNr",range(1,len(FLOWERS)+1),["Blume"],0,111,220,34,lambda n:FLOWER_NAMES[n-1]+" · "+str(n)+"/"+str(len(FLOWERS))+"|Mitte ist Pflicht"),
+ hud_display("Blumenname","BlumenNr",range(1,len(FLOWERS)+1),["Blume"],0,111,220,34,lambda n:FLOWER_NAMES[n-1]+" · "+str(n)+"/"+str(len(FLOWERS))+"|Mitte dabei · mind. 3 Buchstaben"),
  hud_display("Blumen-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Blume"],0,-98,200,22),
  hud_display("Aufgabenhinweis","Hinweis",["","Honig in der Blume sammeln.","Noch nicht gleichmäßig verteilt.","Je 3 in jede Box. Prüfe auch den Rest.","Verteile möglichst viele gleichmäßig.",*[t[4] for k,t in enumerate(TASKS,1) if k not in LOGICALS]],["Aufgabe","Muffins"],0,-91,420,39,
      places=[("Aufgabe",0,-91),("Muffins",0,-101)]),
