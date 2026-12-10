@@ -449,20 +449,20 @@ async function game(hotseat,school=false){
     assert.equal(stage.getCostumes()[stage.currentCostume].name,'Jubelwerkstatt Rot');
     await wait(()=>red.visible&&!blue.visible);editCheer(red,'Rot hat es geschafft!',true);
     await rawClick('Jubelwerkstatt testen');await wait(()=>said.some(x=>x[0]==='08 Held Rot'&&x[1]==='Rot hat es geschafft!'));
-    await wait(()=>costume(red)==='Mein Held Rot');
-    await rawClick('Jubelwerkstatt fertig');await next();assert.deepEqual(get('JubelBereit').map(Number),[0,1]);
+    await wait(()=>costume(red)==='Reise'&&!rt.threads.some(t=>t.target===red&&rt.isActiveThread(t)));
+    await rawClick('Jubelwerkstatt fertig');await next();assert.deepEqual(get('JubelBereit').map(Number),[0,1]);assert.equal(costume(red),'Mein Held Rot');
     // Blue's first actual conquest and its independently edited jubel.
     await capture(3);await rawClick('Jubel gestalten');await phase('Jubelwerkstatt');
     assert.equal(Number(get('Spieler')),1);assert.equal(Number(get('Zug')),3);
     await wait(()=>blue.visible&&!red.visible);
     const d=editCheer(blue,'Blauer Muffinjubel!',true);
     await rawClick('Jubelwerkstatt testen');await wait(()=>said.some(x=>x[0]==='08 Held Blau'&&x[1]==='Blauer Muffinjubel!'));
-    await wait(()=>costume(blue)==='Mein Held Blau');
+    await wait(()=>costume(blue)==='Reise'&&!rt.threads.some(t=>t.target===blue&&rt.isActiveThread(t)));
     // A nonterminating native jubel cannot trap the turn transition.
     const bs=blue.blocks._blocks,original=d.next,loop='native-cheer-forever';
     blue.blocks.createBlock({id:loop,opcode:'control_forever',inputs:{SUBSTACK:{name:'SUBSTACK',block:original,shadow:null}},fields:{},next:null,parent:d.id,topLevel:false,shadow:false});
     d.next=loop;bs[original].parent=loop;blue.blocks.resetCache();
-    await rawClick('Jubelwerkstatt testen');await wait(()=>rt.threads.some(t=>t.target===blue&&t.status!==4));
+    await rawClick('Jubelwerkstatt testen');await wait(()=>Number(get('Klick'))===0&&rt.threads.some(t=>t.target===blue&&rt.isActiveThread(t)&&t.stack.includes(loop)));
     await rawClick('Jubelwerkstatt fertig');await next();await wait(()=>!rt.threads.some(t=>t.target===blue&&t.status!==4));
     d.next=original;bs[original].parent=d.id;delete bs[loop];blue.blocks.resetCache();
     assert.deepEqual(get('JubelBereit').map(Number),[1,1]);assert.equal(costume(blue),'Mein Held Blau');
@@ -470,6 +470,8 @@ async function game(hotseat,school=false){
     const before=said.filter(x=>x[0]==='08 Held Blau'&&x[1]==='Blauer Muffinjubel!').length;
     await capture(5);
     await wait(()=>said.filter(x=>x[0]==='08 Held Blau'&&x[1]==='Blauer Muffinjubel!').length>before);
+    await wait(()=>blue.visible&&costume(blue)==='Reise');
+    assert.equal(get('Phase'),'Feedback');
     await wait(()=>findTarget(rt,'Nächster Zug').visible);assert(!findTarget(rt,'Jubel gestalten').visible);
     await click('Nächster Zug');await next();assert.equal(costume(blue),'Mein Held Blau');
     assert.equal(costume(red),'Mein Held Rot');assert.deepEqual(get('JubelBereit').map(Number),[1,1]);

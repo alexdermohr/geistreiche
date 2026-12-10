@@ -1077,9 +1077,9 @@ def hero(side, bot=False):
             return b.both(active(),b.either(phase(b,"Jubelwerkstatt"),b.both(phase(b,"Feedback"),repeat_cheer(b))))
         b.recv("jubel_test",[b.iff(cheer_visible(),[
             stop_preview(),*restore_jubel(),b.say(""),
-            b.iff(phase(b,"Jubelwerkstatt"),[size(180),b.go(-106,-6)],[size(70),b.go(172,47)]),
+            b.iff(phase(b,"Jubelwerkstatt"),[size(180),b.go(-106,-6)],[size(100),b.go(166,42)]),
             b.show(),save_costume(("rep",b.new("looks_costumenumbername",fields={"NUMBER_NAME":["number",None]}))),
-            b.call("Mein Jubel"),*restore_jubel()])],y=460)
+            b.call("Mein Jubel")])],y=460)
         b.recv("jubel_stop",[b.iff(active(),[stop_preview(),*restore_jubel(),b.say("")])],y=590)
         b.hat("event_whenflagclicked",restore_jubel(),y=720)
         b.hat("event_whenthisspriteclicked",[b.iff(b.both(active(),b.eq(b.v("Klick"),0)),[
@@ -1094,7 +1094,7 @@ def hero(side, bot=False):
     else:
         b.recv("render",[b.say(""),b.iff(shown,map_view(),[
             b.iff(arena(),arena_view(),[b.iff(b.both(phase(b,"Heldenwerkstatt","Heldenstart","Jubelwerkstatt"),active()),[size(180),b.go(-106,-6),b.show()],
-                [b.iff(b.both(phase(b,"Feedback"),b.both(active(),repeat_cheer(b))),[size(70),b.go(172,47),b.show()],[b.show(False)])])])])])
+                [b.iff(b.both(phase(b,"Feedback"),b.both(active(),repeat_cheer(b))),[size(100),b.go(166,42),b.show()],[b.show(False)])])])])])
     b.recv("reise",[b.iff(active(),[
         b.set("RouteIndex",b.length("Route")),b.until(b.lt(b.v("RouteIndex"),1),[
             b.glide(b.plus(b.item("X",b.item("Route",b.v("RouteIndex"))),-19 if side==1 else 19),b.plus(b.item("Y",b.item("Route",b.v("RouteIndex"))),14)),

@@ -232,9 +232,37 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     };
     // The ordinary paths confirm the new native editing scenes through actual
     // stage taps. The authoring path really paints both heroes and edits jubel.
-    let startPainted=false,jubelEdited=false;
-    const paintedHeroes=new Map();
+    let startPainted=false;
+    const paintedHeroes=new Map(),jubelEdits=new Map();
     const heroState=(s,color)=>s.targets.find(t=>t.name==='08 Held '+color);
+    // Read the actual Scratch renderer drawable, not only the selected
+    // costume in the costume editor or an offstage original sprite.
+    const renderedHero=async color=>page.evaluate(color=>{
+      const rt=window.__editorProofVM.runtime,r=rt.renderer;
+      const t=rt.targets.find(t=>t.isOriginal&&t.getName()==='08 Held '+color);
+      const b=r.getBounds(t.drawableID),d=r._allDrawables[t.drawableID];
+      return {asset:t.getCostumes()[t.currentCostume].assetId,x:t.x,y:t.y,size:t.size,
+        visible:t.visible&&!!d?.getVisible(),bounds:{left:b.left,right:b.right,top:b.top,bottom:b.bottom},
+        speech:t.getCustomState('Scratch.looks')?.text||''};
+    },color);
+    const assertRendered=async color=>{
+      const h=await renderedHero(color),b=h.bounds;
+      assert(h.visible&&b.right>b.left&&b.top>b.bottom,'Hero has a visible renderer drawable '+color);
+      assert(b.left>=-241&&b.right<=241&&b.top<=181&&b.bottom>=-181,'Hero stays within the actual stage '+color);
+      if(paintedHeroes.has(color))assert.equal(h.asset,paintedHeroes.get(color),'Actual rendered costume is the painted asset '+color);
+      return h;
+    };
+    const gameMapEvidence=async label=>{
+      const s=await until(s=>s.vars.Phase==='Karte'&&s.targets.some(t=>t.name==='Passen'),'real map '+label);
+      for(const color of ['Blau',...(Number(s.vars.Hotseat)?['Rot']:[])]){
+        const h=await assertRendered(color),side=color==='Blau'?0:1,site=Number(s.vars.Ort[side])-1;
+        assert.equal(h.x,Number(s.vars.X[site])+(side===0?-19:19));
+        assert.equal(h.y,Number(s.vars.Y[site])+14);
+        assert.equal(h.size,31);
+      }
+      await page.screenshot({path:path.join(output,'live-map-'+label+'.png')});
+      console.log('PASS actual map uses independently painted hero assets',label);
+    };
     const paintStartHero=async color=>{
       const name='08 Held '+color;
       await tile(name).click({timeout:30000});
@@ -270,6 +298,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       if(!startPainted){
         for(const [color,asset] of paintedHeroes){const h=heroState(map,color);assert.equal(h?.costumes[h.currentCostume].asset,asset,'painted hero appears on map '+color)}
         startPainted=true;
+        if(paintedHeroes.size)await gameMapEvidence('initial');
       }
     };
     const editFirstJubel=async()=>{
@@ -281,24 +310,50 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const field=page.locator('.blocklyBlockCanvas [data-id="'+def.next+'"] .blocklyEditableField').first();
       await field.waitFor({state:'visible',timeout:30000});await field.click();
       const input=page.locator('.blocklyHtmlInput').first();
-      await input.fill('Mein eigener Jubel!');await input.press('Enter');
+      const message=color+' jubelt!',delta=color==='Blau'?28:24;
+      await input.fill(message);await input.press('Enter');
+      // Change an actual motion-block input as well as the speech. Its
+      // final position (delta minus the original 16) must remain visible.
+      const hop=t.blocks[def.next].next;
+      assert.equal(t.blocks[hop].opcode,'motion_changeyby');
+      const hopField=page.locator('.blocklyBlockCanvas [data-id="'+hop+'"] .blocklyEditableField').first();
+      await hopField.click({timeout:15000});
+      await input.fill(String(delta));await input.press('Enter');
       await rawTap('Jubelwerkstatt testen');
-      await until(s=>heroState(s,color)?.speech==='Mein eigener Jubel!','actual native jubel text executed');
+      await until(s=>heroState(s,color)?.speech===message&&heroState(s,color)?.y===-6+delta-16,'native edited speech and motion executed');
+      await assertRendered(color);
       await page.screenshot({path:path.join(output,'first-jubel-edited-'+color+'.png')});
-      jubelEdited=true;
+      jubelEdits.set(color,{message,delta});
     };
     const tap=async name=>{
       if(name==='Nächster Zug'){
         const s=await until(s=>s.vars.Phase==='Feedback'&&s.targets.some(t=>t.name==='Nächster Zug'||t.name==='Jubel gestalten'),'capture feedback control');
         if(s.targets.some(t=>t.name==='Jubel gestalten')){
           await rawTap('Jubel gestalten');await phase('Jubelwerkstatt');
-          if(!jubelEdited&&(process.argv.includes('--author')||process.argv.includes('--onboarding')))await editFirstJubel();
+          const color=Number(s.vars.Spieler)===1?'Blau':'Rot';
+          if(!jubelEdits.has(color)&&(process.argv.includes('--author')||process.argv.includes('--onboarding')))await editFirstJubel();
           await rawTap('Jubelwerkstatt fertig');return;
         }
       }
       await rawTap(name);
       if(name==='Zwei Spieler'||/^Gegner (leicht|normal|schwer)$/.test(name))await finishHeroStart();
     };
+    const liveJubelEvidence=async color=>{
+      const edit=jubelEdits.get(color);assert(edit,'No native jubel edit for '+color);
+      const s=await until(s=>s.vars.Phase==='Feedback'&&Number(s.vars.Richtig)===1&&heroState(s,color)?.speech===edit.message&&heroState(s,color)?.y===42+edit.delta-16,'automatic edited jubel after a real capture '+color);
+      assert(s.targets.some(t=>t.name==='Nächster Zug')&&!s.targets.some(t=>t.name==='Jubel gestalten'));
+      const h=await assertRendered(color);assert.equal(h.size,100);
+      assert.equal(h.speech,edit.message);
+      await page.screenshot({path:path.join(output,'live-capture-jubel-'+color+'.png')});
+      console.log('PASS automatic jubel on real conquest',color,JSON.stringify({asset:h.asset,message:h.speech,y:h.y,size:h.size}));
+    };
+    const captureQuiz=async site=>{
+      await tap(project.targets.find(t=>t.name.startsWith('Ort '+site+' ')).name);
+      const task=await phase('Aufgabe'),side=Number(task.vars.Spieler);
+      await tap('Antwort '+Number(task.vars.Loesung[Number(task.vars.Aufgabe)-1]));
+      await until(s=>s.vars.Phase==='Feedback'&&Number(s.vars.Besitz[site-1])===side&&Number(s.vars.Richtig)===1,'real quiz conquest '+site);
+    };
+    const handoff=async()=>{await phase('Uebergabe');await tap('Übergabe');await phase('Karte')};
     const change=async(name,opcode,oldValue,newValue,fieldName)=>{
       const target=project.targets.find(t=>t.name===name);
       const [id]=Object.entries(target.blocks).find(([,b])=>b.opcode===opcode&&(!fieldName||b.fields?.VARIABLE?.[0]===fieldName));
@@ -350,6 +405,10 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await snapshot('07-captured');
       await tap('Nächster Zug');await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Spieler)===1&&Number(s.vars.Runde)===2,'first opponent turn');
       await until(s=>!s.targets.some(t=>t.name==='Kartenhinweis'),'initial hint disappears');
+      await gameMapEvidence('solo-after-first-capture');
+      await captureQuiz(5);await liveJubelEvidence('Blau');
+      await tap('Nächster Zug');await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Spieler)===1&&Number(s.vars.Runde)===3,'second opponent turn');
+      await gameMapEvidence('solo-after-replayed-jubel');
       await restart();await tap('Schulmission');await phase('Gegnerwahl');await tap('Gegner leicht');await phase('Karte');await marks(true);
       assert.equal(Number((await observe()).vars.Rundenlimit),4);await snapshot('08-school');
       await restart();await tap('Zwei Spieler');await phase('Karte');await marks(false);
@@ -369,8 +428,22 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
         await tap('Korb '+n);
         await until(s=>Number(s.vars.Koerbe[n-1])===i+1,'muffin '+n);
       }
-      await tap('Muffin prüfen');await phase('Feedback');await tap('Nächster Zug');await phase('Uebergabe');
-      await tap('Übergabe');await phase('Karte');await tap('Passen');await phase('Uebergabe');await tap('Übergabe');await phase('Karte');
+      await tap('Muffin prüfen');await phase('Feedback');await tap('Nächster Zug');await handoff();
+      await gameMapEvidence('hotseat-blue-first');
+      // Red's first site and separate native edit. Both later conquests
+      // occur naturally on the existing map, with no fixture writes.
+      await captureQuiz(10);await tap('Nächster Zug');await handoff();
+      await gameMapEvidence('hotseat-red-first');
+      await captureQuiz(5);await liveJubelEvidence('Blau');await tap('Nächster Zug');await handoff();
+      await gameMapEvidence('hotseat-blue-replayed');
+      await tap(project.targets.find(t=>t.name.startsWith('Ort 8 ')).name);await phase('Gans');
+      for(const [name,x,y] of [['Norden',0,0],['Osten',1,0],['Osten',2,0],['Osten',3,0],['Osten',4,0],['Süden',4,1]]){
+        await tap('Gans '+name);
+        await until(s=>Number(s.vars.GansX)===x&&Number(s.vars.GansY)===y,'actual red goose step '+x+','+y);
+      }
+      await tap('Gans prüfen');await until(s=>s.vars.Phase==='Feedback'&&Number(s.vars.Besitz[7])===2,'red second actual conquest');
+      await liveJubelEvidence('Rot');await tap('Nächster Zug');await handoff();
+      await gameMapEvidence('hotseat-red-replayed');
       await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Geist');await phase('WerkGeist');
       const name='Mein Geist Blau',t=project.targets.find(t=>t.name===name);
       const [rootId,root]=Object.entries(t.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===132);
@@ -532,7 +605,12 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const saved=path.join(output,'authored-work.sb3');await download.saveAs(saved);
       const sz=await JSZip.loadAsync(fs.readFileSync(saved)),raw=await sz.file('project.json').async('string');
       assert(Buffer.byteLength(raw)<5000000);
-      const savedTarget=JSON.parse(raw).targets.find(t=>t.name===name);
+      const savedProject=JSON.parse(raw),savedTarget=savedProject.targets.find(t=>t.name===name);
+      for(const [color,edit] of jubelEdits){
+        const h=savedProject.targets.find(t=>t.name==='08 Held '+color);
+        assert(h.costumes.some(c=>c.assetId===paintedHeroes.get(color)),'Painted hero in native saved SB3 '+color);
+        assert(Object.values(h.blocks).some(b=>JSON.stringify(b).includes(edit.message)),'Edited jubel in native saved SB3 '+color);
+      }
       assert(savedTarget.costumes.some(c=>c.assetId===painted.asset));
       const savedRoot=savedTarget.blocks[rootId];assert(savedRoot?.next);
       assert.equal(savedTarget.blocks[savedRoot.next].mutation.proccode,'Plus %s + %s Lösung %s');
@@ -542,7 +620,9 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await page.locator('[class*="loader_background"]').waitFor({state:'hidden',timeout:loadTimeout});
       await tile(name).waitFor({state:'attached',timeout:loadTimeout});
       await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click({timeout:120000,noWaitAfter:true});
-      await phase('Modus');await tap('Zwei Spieler');await phase('Karte');await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Geist');await phase('WerkGeist');await tap('Werk testen');
+      await phase('Modus');await tap('Zwei Spieler');await phase('Karte');
+      await gameMapEvidence('reopened-authored-project');
+      await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Geist');await phase('WerkGeist');await tap('Werk testen');
       await until(s=>Number(s.vars.WerkMeldung)===3&&s.vars.GeistFrage==='3 + 4 = ?','Authored code works after native save and reopening');
       console.log('PASS actual Scratch creation: blank native costume drawn, new block built, own guard placed, saved and reopened',Buffer.byteLength(raw));
     }
