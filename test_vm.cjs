@@ -2026,8 +2026,8 @@ async function game(hotseat,school=false){
         const plus=node(staff,'operator_add',{}, {NUM1:input('NUM1',arg),NUM2:input('NUM2',n,n)});
         return call(staff,'Rune %s',[plus]);
       };
-      attach(staff,sd,[2,4,7].map(rune));
-      await click('Werk testen');await wait(()=>Number(get('ZauberEingabe'))===6&&Number(get('WerkMeldung'))===15);
+      disconnect(staff,sd);attach(staff,sd,[2,4,7].map(rune));
+      await click('Werk testen');await wait(()=>Number(get('ZauberEingabe'))===6&&Number(get('ZauberFehler'))===2&&Number(get('WerkMeldung'))===15);
       assert.equal(Number(get('Folge')[2]),11);
       sb[nums[2]].fields.NUM.value='6';staff.blocks.resetCache();
       await click('Werk testen');await wait(()=>Number(get('WerkMeldung'))===14);
