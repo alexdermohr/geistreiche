@@ -46,7 +46,7 @@ class Ladeumfang(unittest.TestCase):
         # User decision: preserve Antibald\x27s entire introduction, not only keywords.
         import hashlib
         self.assertEqual(hashlib.sha256(story.encode()).hexdigest(),
-                         "1986464d1e0753d7bf796e01d2e4e2c4baee1e388f5d8c1ddf7b80236190ff47")
+                         "257c16364c2b602d63d40906ad3acd95fb29282cd73e1e9bb2358d429c35e571")
         self.assertIn("Geistreiche", mode)
         self.assertIn("trotzt der Entgeisterung!", mode)
         self.assertNotIn("Antibald", mode)
@@ -70,6 +70,24 @@ class Ladeumfang(unittest.TestCase):
         self.assertLessEqual(max(float(row.attrib["y"]) for row in rows), 295)
         for name in ("Gegner leicht", "Gegner normal", "Gegner schwer"):
             self.assertEqual(self.targets[name]["y"], -140)
+
+    def test_erklaerungen_haben_eigenen_platz(self):
+        import xml.etree.ElementTree as ET
+        hud = self.targets["Geist-Code-Rückmeldung"]
+        # The opaque feedback strip must not cover the backdrop instructions.
+        top = 180 - hud["y"] - 12
+        for scene in ("SchmiedeCode", "SchmiedeCodeFrei", "SchmiedeLogik", "SchmiedeMuster"):
+            c = next(c for c in self.targets["Stage"]["costumes"] if c["name"] == scene)
+            rows = ET.fromstring(self.zip.read(c["md5ext"])).iter("{http://www.w3.org/2000/svg}text")
+            for row in rows:
+                bottom = float(row.attrib["y"]) + float(row.attrib["font-size"]) * .3
+                self.assertLess(bottom, top, (scene, row.text))
+        speaker = self.targets["Rückmeldung"]
+        world = self.targets["Weltwandel"]
+        # A native bubble ends at the speaker's bottom. The world-change
+        # message has its own band; its painted rectangle is inset one pixel.
+        self.assertLess(180 - speaker["y"] + 28, 180 - world["y"] - 12.5)
+        self.assertLess(180 - world["y"] + 12.5 - 1, 180 - self.targets["Nächster Zug"]["y"] - 20 + 1)
 
     def test_textbilder_im_budget(self):
         seen, text_assets = set(), 0
