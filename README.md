@@ -55,7 +55,7 @@ Die Buchstabiene besitzt zwölf persönlich wechselbare Buchstabenblüten. Auf d
 
 ### Runenwerkstatt und ortsgebundene Duelle
 
-Besitz verbessert direkt die Beweglichkeit; es gibt keine strategische Währung und keine Kaufmechanik. Gansenroute und Wegekunde bleiben eine freiwillige native Lernhandlung, nicht Voraussetzung der Bewegung.
+Besitz verbessert direkt die Beweglichkeit; es gibt keine strategische Währung und keine Kaufmechanik. Die Gansenroute bleibt eine freiwillige native Lernhandlung; sie schaltet keine Bewegung frei.
 
 Unter **Ausrüstung** in der Heldenwerkstatt lernst du Schild und Stab durch native Programme: In 09 Schild erkennst du Gefahr 2 und 3 richtig und 0 und 1 nicht. In 10 Stab erzeugt deine Schleife drei nächste Zahlen im Abstand 2 für zwei Startwerte. Nach bestandener Prüfung kannst du das gelernte Werkzeug auf eigener Stätte an- und ablegen; nur ein Werkzeug ist gleichzeitig aktiv. Schild und Stab wirken nur in den beiden Burg-Bann-Duellen, dort ein Zauber pro Duell: Schild ermöglicht einen Schritt durch ein Fluchfeld (Kollision bleibt); Stab zieht die benachbarte Rune ohne Bewegung heran. Bei gleichzeitiger Fernbeanspruchung bekommt sie niemand; tatsächliche Ankunft hat Vorrang.
 
@@ -80,7 +80,7 @@ Eine Begegnung mit dem anderen Helden auf dem Zielort eröffnet im Hauptspiel ei
 
 **Wort-Duell:** Bilde ein sichtbares Auftragswort aus einem Anfang und einem Ende. Jede Karte ist pro Runde nur einmal verwendbar. Mehr gebildete Wörter gewinnen den Rundenpunkt; bei gleich vielen hält der Verteidiger. Zwei Rundenpunkte gewinnen das Duell. Die sieben Sprachstätten haben eigene Wortpakete. Jede Runde zeigt eine neue Auftragsauswahl und gemischte Karten. Andere deutsche Wörter sind nicht automatisch falsch, sondern nicht Teil des aktuellen Auftrags.
 
-**Natur-Duell:** Pflanze Sonnenblumen auf Sonnenbeete und Farne auf Schattenbeete. Je Runde erhalten beide Seiten dieselbe zufällig bestimmte Saat. Ein freies passendes Beet gibt einen Punkt, jede orthogonale Verbindung zu einer eigenen Pflanze einen weiteren Spielpunkt. Passen ist nur zulässig, wenn kein passendes freies Beet vorhanden ist. Nach drei Runden zählen die Punkte, Gleichstand Verteidiger. Die drei Naturstätten haben unterschiedliche Lichtverteilungen. Das Modell vereinfacht Pflanzenbedürfnisse; Verbundpunkte sind eine Spielregel.
+**Natur-Duell:** Pflanze Sonnenblumen auf Sonnenbeete und Farne auf Schattenbeete. Je Runde erhalten beide Seiten dieselbe zufällig bestimmte Saat. Ein freies passendes Beet gibt einen Punkt, jede orthogonale Verbindung zu einer eigenen Pflanze einen weiteren Spielpunkt. Passen ist nur zulässig, wenn kein passendes freies Beet vorhanden ist. Nach drei Runden zählen die Punkte, Gleichstand Verteidiger. Die drei Naturstätten haben unterschiedliche Lichtverteilungen; am Pilzgarten wird auf einer Waldlichtung gepflanzt, nicht in einem Pilzbeet. Das Modell vereinfacht Pflanzenbedürfnisse; Verbundpunkte sind eine Spielregel.
 
 Alle fünf Lernkampfarten sind offen, ohne verdeckte Übergabe innerhalb des Duells. Ungültige Eingaben verbrauchen keinen Zug. Schild und Stab ruhen außerhalb der Burgen. Antibald entscheidet nur anhand des öffentlichen Zustands; bei Zahlen, Wörtern und Natur verwendet Leicht eine unmittelbare, Schwer eine exakt berechnete optimale Strategie, Normal eine zufällige Mischung beider. Künftige Zufallsziehungen sind ihm unbekannt. Die mathematische Balance und technische Abnahme ersetzen keine Erprobung mit Kindern.
 

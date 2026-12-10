@@ -687,7 +687,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
       await target('Wegekunde üben');await until(v=>v.Phase==='Gans');await snap('S02-wegekunde');await geometry('Wegkunde');
       await target('Gans Norden');for(let i=0;i<4;i++)await target('Gans Osten');await target('Gans Süden');
-      await target('Gans prüfen');await until(v=>v.Phase==='Ausruestung'&&Number(v.Wegekunde[0])===1);
+      await target('Gans prüfen');await until(v=>v.Phase==='Ausruestung'&&v.WerkstattMeldung==='Gans am Ziel!'&&Number(v.WegeTraining)===0);
       await target('Ausrüstung zurück');await target('Heldenwerkstatt zurück');await until(v=>v.Phase==='Karte');
       assert(!Object.hasOwn(await state(),'Funken'));
       // Scenario fixture: two neighbouring heroes, an owned route.

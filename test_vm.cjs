@@ -1332,15 +1332,15 @@ async function game(hotseat,school=false){
     await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1);
     await wait(()=>get('GansMeldung')==='Programm gestoppt. Prüfe Schleifen.',12000);
     assert.equal(Number(get('GansFehler')),1);
-    assert.equal(Number(get('Wegekunde')[0]),0);
+    assert(!Object.hasOwn(vars,'Wegekunde')&&!Object.hasOwn(vars,'WegeStand'));
     assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug')]),before);
     await wait(()=>!rt.threads.some(x=>x.target===t&&x.status!==4));
     await click('Gans prüfen');await wait(()=>get('GansMeldung').includes('noch nicht'));
     tail.next=null;delete bs[id];t.blocks.resetCache();
     await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1&&Number(get('LernCodeFertig'))===1);
-    await click('Gans prüfen');await phase('Ausruestung');assert.equal(Number(get('Wegekunde')[0]),1);
+    await click('Gans prüfen');await phase('Ausruestung');await wait(()=>get('WerkstattMeldung')==='Gans am Ziel!'&&Number(get('WegeTraining'))===0);
     assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug')]),before);
-    console.log('PASS native goose forever after reaching goal cannot learn skill; corrected code recovers without restart');return;
+    console.log('PASS native goose forever after reaching goal cannot pass route check; corrected code recovers without restart');return;
   }
   if(hotseat&&school==='transport'){
     const parents=()=>get('Eltern').map(Number);
@@ -1350,7 +1350,7 @@ async function game(hotseat,school=false){
     for(const i of [3,5,19])vars.Besitz.value[i-1]=1;
     for(const i of [8,10,22])vars.Besitz.value[i-1]=2;
     await refresh();assert.equal(parents()[0],3);assert.equal(siteCostume(1),'1_2');
-    assert.deepEqual(get('Wegekunde').map(Number),[0,0]);
+    assert(!Object.hasOwn(vars,'Wegekunde')&&!Object.hasOwn(vars,'WegeStand'));
     vars.Besitz.value[18]=0;vars.Ort.value[1]=3;await refresh();assert.equal(parents()[0],0,'occupied intermediate blocks service');
     vars.Ort.value[1]=8;vars.Besitz.value[2]=0;await refresh();assert.equal(parents()[0],0,'neutral intermediate cannot be skipped');
     vars.Besitz.value[2]=2;await refresh();assert.equal(parents()[0],0,'enemy intermediate cannot be skipped');
@@ -1376,7 +1376,7 @@ async function game(hotseat,school=false){
     await click('Passen');await handoff();
     assert.equal(Number(get('Eltern')[0]),3);assert.equal(siteCostume(1),'1_2');
     await click(dest(1));await handoff();assert.equal(Number(get('Ort')[0]),1);
-    vm.greenFlag();await phase('Modus');assert.deepEqual(get('Wegekunde').map(Number),[0,0]);assert.deepEqual(get('Ausgeruestet').map(Number),[0,0]);
+    vm.greenFlag();await phase('Modus');assert(!Object.hasOwn(vars,'Wegekunde')&&!Object.hasOwn(vars,'WegeStand'));assert.deepEqual(get('Ausgeruestet').map(Number),[0,0]);
     console.log('PASS real captures expand free movement, no economy variables or purchase targets, clean reset');return;
   }
   if(school==='heldenwerkstatt'){

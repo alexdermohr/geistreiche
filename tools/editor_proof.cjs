@@ -479,9 +479,9 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await input.fill('Norden');await input.press('Enter');
       await tap('Gans Programm');await until(s=>Number(s.vars.GansX)===4&&Number(s.vars.GansY)===1&&Number(s.vars.LernCodeFertig)===1,'native route reaches goal');
       await tap('Gans prüfen');await phase('Ausruestung');
-      await until(s=>Number(s.vars.Wegekunde[0])===1,'actual learned route');
+      await until(s=>s.vars.WerkstattMeldung==='Gans am Ziel!'&&Number(s.vars.WegeTraining)===0,'successful route');
       await page.screenshot({path:path.join(output,'goose-learned.png')});
-      console.log('PASS official Scratch GUI: visible route, actual text parameter edit, movement and learned skill');
+      console.log('PASS official Scratch GUI: visible route, actual text parameter edit, movement and successful route');
       if(process.argv.includes('--goose-transfer')){
         // Only map placement is a fixture here. No program writes by VM:
         // the native test separately earns both captures and Antibald's.

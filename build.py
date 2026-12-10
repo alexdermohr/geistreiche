@@ -94,7 +94,7 @@ TASKS=[
  ("3-mal 4 Schritte.|Wie viele Schritte?",["7","12","9"],2,"3 mal 4 = 12.","4 + 4 + 4"),
  ("Aus Maus wird Haus.|Welcher Buchstabe ändert sich?",["H","A","S"],1,"M wird durch H ersetzt.","Schau auf den Anfang."),
  ("Warum gibt es Tag und Nacht?",["Mond dreht sich","Erde dreht sich","Sonne erlischt"],2,"Die Erde dreht sich.","Denk an die Erdrotation."),
- ("Die Paketgans soll 4 Felder vorgehen.|Ihr Programm: wiederhole 3-mal „gehe 1 Feld“.|Was musst du ändern?",["3 durch 4 ersetzen","1 durch 0 ersetzen","nichts ändern"],1,"Mit 4 Wiederholungen geht sie 4 Felder.","Wie viele Felder geht sie mit dem Programm?"),
+ ("Ein Felsen versperrt den geraden Weg.|Das Ziel liegt vier Felder östlich.|N=Nord, O=Ost, S=Süd. Welcher Weg passt?",["S, 4×O, N","4×O, S, N","S, 4×O, S"],1,"Nach Süden ausweichen, viermal nach Osten, dann nach Norden.","Plane die Schritte auf einem Raster. Ende wieder in der mittleren Reihe."),
  ("Was braucht eine Pflanze?|Wähle die passende Antwort.",["Licht + Wasser","Nur Steine","Kein Wasser"],1,"Pflanzen brauchen Licht und Wasser.","Pflanzen sind lebendig."),
  ("3 Liter + 500 Milliliter = ?",["350 ml","3500 ml","3005 ml"],2,"3 Liter = 3000 ml; + 500 = 3500 ml.","1 Liter = 1000 ml"),
 ]
@@ -224,7 +224,7 @@ assert all(set(w)<=set("EKARTNS") and "E" in w and len(w)>=3 for w in WORDS)
 VARS={"Phase":"Modus","Klick":0,"Aktion":0,"AktionPhase":"Modus","Spieler":1,"Hotseat":0,"Runde":1,"Zug":1,"Ziel":0,"Aufgabe":0,"Startort":0,"AktuellerOrt":0,"I":0,"J":0,"Nachbar":0,"Kopf":0,"Temp":0,"Andere":0,"Sieg":0,"Blau":0,"Rot":0,"BesteWahl":0,"BesterWert":-1,"Wert":0,"Antwort":0,"Richtig":0,"RouteIndex":0,"RueckPhase":"","Wort":"","Honig":0,"Hinweis":"","HinweisGenutzt":0,"Wortmeldung":"","MuffinVorrat":12,"GansX":0,"GansY":1,"GansSchritte":0,"GansFehler":0,"GansRichtung":0,"GansMeldung":"","GegnerStufe":2,"GegnerKandidat":"","GegnerLetztesZiel":0,"Schulmission":0,"Rundenlimit":16,"BasisAufgabe":0,"VersuchIndex":0,"Fehlerbild":"Falsch","Expeditionen":0,"LernCodeFertig":0,"LernCodeAbbruch":0,"LernCodeWartezeit":0,"GeistMission":0,"GeistA":0,"GeistB":0,"GeistArt":0,"GeistErwartet":0,"GeistSoll":0,"GeistAntwortZahl":0,"GeistProgramOK":0,"GeistTestRichtig":0,"GeistTestFalsch":0,"GeistFrage":"","GeistMeldung":"","GeistWahl1":0,"GeistWahl2":0,"GeistWahl3":0,"GeistRichtig":0,"GeistTextfrage":"","GeistTextloesung":"","GeistUebung":0,"GeistUebungOK":0,"GeistSpruenge":0,"GeistOben":0,"GeistPruefwert":0,"GeistPruefOK":0,"Grenze":0,"Parität":0,"Zahl":0,"Rest":0}
 # Antibald's public answer candidate per task ("" = none, he then guesses).
 # One native list instead of one comparison block per task.
-_BASE_CANDIDATES={1:27,2:9,3:4,4:"Wasser",5:12,6:"H",7:"Erde dreht sich",8:"3 durch 4 ersetzen",9:"Licht + Wasser",10:"3500 ml"}
+_BASE_CANDIDATES={1:27,2:9,3:4,4:"Wasser",5:12,6:"H",7:"Erde dreht sich",8:"S, 4×O, N",9:"Licht + Wasser",10:"3500 ml"}
 GEGNER_KANDIDATEN=[str(AI_VARIANTS.get(k,_BASE_CANDIDATES.get(k,""))) for k in range(1,len(TASKS)+1)]
 assert all(c=="" or c in map(str,TASKS[k][1]) for k,c in enumerate(GEGNER_KANDIDATEN))
 def bubble_text(text):
@@ -274,9 +274,9 @@ LISTS.update({"Blumenwahl":[1,1],"BlumenBuchstaben":FLOWER_LETTERS,"BlumenWoerte
     "ReparaturNaechste":[0]*N,
     "LernArt":["logical" if i in LOGICALS else "muffins" if i in (3,PACK_TASK,REST_TASK) else "gansenroute" if i in (GOOSE_TASK,GOOSE_DETOUR_TASK) else "quiz" for i in range(1,len(TASKS)+1)]})
 # Movement: one point per turn, each uncontested own destination costs 1/2.
-VARS.update({"WegeStand":0,"WegeTraining":0,"WerkstattMeldung":"",
+VARS.update({"WegeTraining":0,"WerkstattMeldung":"",
     "WegeZwischen":0,"WegeA":0,"WegeB":0,"WegeKante":0})
-LISTS.update({"Wegekunde":[0,0],"Ausgeruestet":[0,0]})
+LISTS.update({"Ausgeruestet":[0,0]})
 # Public 5x3 arenas (duellarenen.py). Each map site has one fixed arena;
 # curses differ, the three runes always stand in the middle column.
 # Antibald's routes are precomputed public banks per arena, role and level
@@ -1543,7 +1543,7 @@ def mini_backdrop(art,variant):
       ok.NATUR:("Pflanze auf einem passenden freien Beet.","Spielpunkte: Pflanze +1, eigene Seiten-Nachbarn +1.","Drei Runden. Gleichstand: Verteidiger.")
     }[art]
     body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)
-    body+=text(240,33,ort+" – "+ok.NAMEN[art],20,INK,700)
+    body+=text(240,33,("Pilzgarten · Waldlichtung" if art==ok.NATUR and ort=="Pilzgarten" else ort+" – "+ok.NAMEN[art]),20,INK,700)
     body+="".join(text(240,49+14*i,r,12,INK) for i,r in enumerate(rules))
     if art==ok.ZAHL:
         for x,label,col in ((92,"Blaues Ziel",BLUE),(240,"Gemeinsame Zahl",INK),(388,"Rotes Ziel",RED)):
@@ -1633,7 +1633,7 @@ def terrain():
     return s
 def goose_backdrop(color,mode):
     repaired=mode=="Reparatur"
-    title={"":"Paketgansenpost","Übung":"Wegekunde lernen","Reparatur":"Antibalds versperrter Weg"}[mode]
+    title={"":"Paketgansenpost","Übung":"Gansenroute üben","Reparatur":"Antibalds versperrter Weg"}[mode]
     program="Meine Gansenroute"
     name="Gans "+(mode+" " if mode else "")+color
     def rock(row):
@@ -1841,8 +1841,7 @@ def scores():
 @native_routine("Werkstatt anzeigen")
 def equipment_display():
     return [*[setv(status,item(skill,v("Spieler"))) for status,skill in (("SchildStand","Schutzmagie"),("StabStand","Runenmagie"))],
-        *[b.iff(b.eq(item("Ausgeruestet",v("Spieler")),kind),[setv(status,2)]) for kind,status in ((2,"SchildStand"),(3,"StabStand"))],
-        setv("WegeStand",item("Wegekunde",v("Spieler")))]
+        *[b.iff(b.eq(item("Ausgeruestet",v("Spieler")),kind),[setv(status,2)]) for kind,status in ((2,"SchildStand"),(3,"StabStand"))]]
 def owns_here():
     return b.eq(item("Besitz",item("Ort",v("Spieler"))),v("Spieler"))
 def open_equipment():
@@ -3086,7 +3085,7 @@ when(b.both(eq("Aktion",76),p("Gans")),[*reset_goose(),setv("LernCodeFertig",0),
 def goose_ok():return b.both(b.both(eq("GansX",4),eq("GansY",1)),eq("GansFehler",0))
 when(b.both(eq("Aktion",77),p("Gans")),[
     b.iff(eq("WegeTraining",1),[
-        b.iff(goose_ok(),[b.replace("Wegekunde",v("Spieler"),1),setv("WegeTraining",0),*open_equipment(),setv("WerkstattMeldung","Wegekunde gelernt!"),b.send("render")],
+        b.iff(goose_ok(),[setv("WegeTraining",0),*open_equipment(),setv("WerkstattMeldung","Gans am Ziel!"),b.send("render")],
             [setv("GansMeldung","Die Gans ist noch nicht am Ziel.")])],
         [b.iff(goose_ok(),answer(goose_ok(),"Gans"),[
             *learning_check(False),setv("GansMeldung","Die Gans ist noch nicht am Ziel.")])])])
@@ -3241,7 +3240,7 @@ def reset_list(name):
     if values and all(value==values[0] for value in values):
         return [b.clear(name),b.repeat(len(values),[b.add(name,values[0])])]
     return [b.clear(name),*[b.add(name,value) for value in values]]
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","GeistWerkAmOrt","EigenerSchild","EigenesWerk","EigenerStab","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Wegekunde","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schutzmagie","Runenmagie","Folge","DuellMagieGenutzt","DuellZauberZiel","DuellEntwurf","MuffinDuellRest","MuffinDuellBesitz","MuffinDuellPortionen","GansDuellPos","GansDuellBriefe") for x in reset_list(name)],*screen("Modus")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Honige","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistFrageAmOrt","GeistLoesungAmOrt","GeistWerkAmOrt","EigenerSchild","EigenesWerk","EigenerStab","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schutzmagie","Runenmagie","Folge","DuellMagieGenutzt","DuellZauberZiel","DuellEntwurf","MuffinDuellRest","MuffinDuellBesitz","MuffinDuellPortionen","GansDuellPos","GansDuellBriefe") for x in reset_list(name)],*screen("Modus")]
 stage_sections=[]
 stage_sections.append(b.procedure("Spiel vorbereiten",init,24,24))
 stage_sections.append(b.procedure("Antibald spielt",opponent(),24,24))
@@ -3549,7 +3548,7 @@ targets += [
   hud_display("Schildstatus","SchildStand",range(3),["Ausruestung"],-112,8,200,40,lambda n:["Runenschild|Noch nicht gelernt","Runenschild|Gelernt","Runenschild|Angelegt"][n]),
   hud_display("Stabstatus","StabStand",range(3),["Ausruestung"],112,8,200,40,lambda n:["Runenstab|Noch nicht gelernt","Runenstab|Gelernt","Runenstab|Angelegt"][n]),
   hud_display("Zaubertest","ZauberMeldung",["","Gelernt! Alle Testfälle stimmen.",*[f"Prüfe Gefahr {i}" for i in range(4)],"Prüfe die Folge ab 2","Prüfe die Folge ab 4"],["ZauberSchule"],0,-79,400,34),
-  hud_display("Werkstatt Rückmeldung","WerkstattMeldung",["","Ausrüstung gewechselt.","Erst lernen. Wechsel auf eigenen Stätten.","Wegekunde gelernt!"],["Ausruestung"],-112,-113,200,30),
+  hud_display("Werkstatt Rückmeldung","WerkstattMeldung",["","Ausrüstung gewechselt.","Erst lernen. Wechsel auf eigenen Stätten.","Gans am Ziel!"],["Ausruestung"],-112,-113,200,30),
  hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-106,167,96,22,lambda n:"Blau am Zug" if n==1 else "Rot am Zug"),
  hud_display("Reiseanzeige","Spieler",[1,2],["Reise"],-106,167,96,22,lambda n:"Blau zieht" if n==1 else "Rot zieht"),
  hud_display("Blauer Besitz","Blau",range(N-1),["Karte","Reise"],69,167,64,22,lambda n:"Blau "+str(n)),
@@ -3562,8 +3561,7 @@ targets += [
  hud_display("Blumen-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mitte fehlt","Nicht in unserer Wortliste"],["Blume"],0,-98,200,22),
  hud_display("Aufgabenhinweis","Hinweis",["","Honig in der Blume sammeln.","Alle Körbe gleich voll? Ist der Vorrat leer?","Zähle je drei Muffins pro Korb. Was bleibt übrig?","Gib jedem Korb reihum einen. Stoppe vor einer ungleichen Runde.",*[t[4] for k,t in enumerate(TASKS,1) if k not in LOGICALS]],["Aufgabe","Muffins"],0,-91,420,39,
      places=[("Aufgabe",0,-91),("Muffins",0,-101)],hint=True),
- # Only task 8 opens the goose scene (task_scene, Wegekunde), so only its
- # hint can be shown here.
+ # Shared route hints for Gansenpost and optional training.
  hud_display("Gans-Hinweis","Hinweis",["","Weiche aus. Plane bis zum Ziel.","Welche Reihe führt am Felsen vorbei?"],["Gans"],-54,-99,300,28,when=lambda q:q.eq(q.v("GansMeldung"),""),hint=True),
  hud_display("Gans-Rückmeldung","GansMeldung",["","Die Gans ist noch nicht am Ziel.","Weg gesperrt!","Richtung unbekannt.","Programm gestoppt. Prüfe Schleifen."],["Gans"],-54,-99,300,28),
  hud_display("Weltwandel","WeltWandel",["","Entgeistert","Begeistert"],["Feedback"],0,-72,340,25,
