@@ -17,7 +17,7 @@ REPAIR_ENCOUNTERS = {'Bibliothek': ('Antibald hat die Bibliotheksschilder verpfu
  'Sternenturm': ('Antibald hat die Erklärung für Tag und Nacht vertauscht.',
                  ('Antibald behauptet: Die Sonne geht abends aus.|Welche Erklärung repariert das '
                   'Sternenbuch?',
-                  ['Die Erde dreht sich.', 'Der Mond verdeckt sie jede Nacht.', 'Die Sonne wird kalt.'],
+                  ['Die Erde dreht sich.', 'Die Sonne kreist täglich.', 'Der Mond verdeckt sie.'],
                   1,
                   'Die Erdrotation lässt Tag und Nacht entstehen.',
                   "Halte eine Lampe vor eine Kugel. Drehe die Kugel, ohne die Lampe zu bewegen.")),
@@ -53,7 +53,7 @@ REPAIR_ENCOUNTERS = {'Bibliothek': ('Antibald hat die Bibliotheksschilder verpfu
                 "Prüfe, wie viel Zeit zwischen zwei Wechseln liegt. Gehe genauso weiter.")),
  'Frostturm': ('Antibald hat Schmelzen und Gefrieren verwechselt.',
                ('Antibald legt Eis auf eine warme Fensterbank.|Was passiert nach einiger Zeit?',
-                ['Es schmilzt.', 'Es gefriert weiter.', 'Es wird zu Salz.'],
+                ['Es schmilzt.', 'Es bleibt fest.', 'Es verdunstet sofort.'],
                 1,
                 'Wärme lässt Eis schmelzen.',
                 "Beobachte in Gedanken einen Eiswürfel bei Raumtemperatur.")),

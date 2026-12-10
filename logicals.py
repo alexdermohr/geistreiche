@@ -19,8 +19,11 @@ PUZZLES = [
     {"site":25,"title":"Geister in der Warteschlange","labels":["Fips","Buhu","Spuk","Murks"],"slots":["1","2","3","4"],"clues":[["Buhu steht ganz links.","at",2,1],["Fips steht direkt rechts von Spuk.","right",1,3],["Murks steht nicht neben Buhu.","not_next",4,2]]},
 ]
 
-def holds(order, clue):
+def holds(order, clue, labels=None):
     _, op, a, b = clue
+    if op == "double":
+        # a and b are slot indices; test the actual numbers on the cards.
+        return int(labels[order[a-1]-1]) == 2 * int(labels[order[b-1]-1])
     x = order.index(a) + 1
     if op == "at": return x == b
     if op == "not_at": return x != b
@@ -37,10 +40,12 @@ def validate(puzzle):
     assert 2 <= len(puzzle["clues"]) <= 4
     for clue in puzzle["clues"]:
         assert 1 <= clue[2] <= n and 1 <= clue[3] <= n
+        if clue[1] == "double":
+            assert all(label.isdecimal() and int(label) > 0 for label in puzzle["labels"])
     orders = list(permutations(range(1, n+1)))
-    solutions = [p for p in orders if all(holds(p, c) for c in puzzle["clues"])]
+    solutions = [p for p in orders if all(holds(p, c, puzzle["labels"]) for c in puzzle["clues"])]
     assert len(solutions) == 1, (puzzle["title"], solutions)
-    assert all(sum(holds(p, c) for p in orders) > 1 for c in puzzle["clues"])
+    assert all(sum(holds(p, c, puzzle["labels"]) for p in orders) > 1 for c in puzzle["clues"])
     # Avoid starting with an already completed puzzle.
     start = tuple(range(n, 0, -1))
     if start == solutions[0]:
@@ -64,6 +69,12 @@ def append_tasks(tasks, pools, question, puzzles=PUZZLES):
 def native_condition(b, clue):
     _, op, a, c = clue
     def val(i): return i() if callable(i) else i
+    if op == "double":
+        def number_at(i):
+            card = b.item("LogikReihe", val(i))
+            visual = b.item("LogikKarten", b.plus(b.times(b.minus(b.v("Aufgabe"), 1), 4), card))
+            return b.item("LogikZahl", visual)
+        return b.eq(number_at(a), b.times(2, number_at(c)))
     def pos(i):
         return ("rep", b.new("data_itemnumoflist", {"ITEM": val(i)}, {"LIST": ["LogikReihe", b.logical_list_id]}))
     if op == "at": return b.eq(pos(a), val(c))
@@ -105,18 +116,9 @@ REPLACEMENTS = {
         "Ergänze: Ich ... heute auf dem Thron.",
         "Ergänze: Du ... heute mit dem Troll.",
         "Ergänze: Die Gänse ... heute im Kreis."]),
-    16: dict(site=7,title="Lichtreise zum Mond",labels=["Sonne","Mond","Auge"],slots=["1","2","3"],
-        clues=[["Ein Stern sendet das Licht aus.","at",1,1],
-               ["Der Mond reflektiert das Sternenlicht.","right",2,1],
-               ["Erst im Auge kannst du das Licht sehen.","right",3,2]]),
-    46: matching(9,"Tierhotel in Aufruhr",["Igel","Fledermaus","Amsel"],["Stacheln","Milch","Federn"],[
-        "Rollt sich bei Gefahr zur stacheligen Kugel.",
-        "Fliegt und säugt seine Jungen mit Milch.",
-        "Ist ein Vogel und baut ein Nest."]),
-    79: matching(10,"Die Limo-Tankstelle",["250 ml","500 ml","1000 ml"],["1 Flasche","2 Flaschen","4 Flaschen"],[
-        "Eine Flasche fasst einen Viertelliter.",
-        "Fülle zwei gleich große Flaschen.",
-        "Wie viel Limo passt in vier Flaschen?"]),
+    16: {"site":7,"title":"Lichtreise zum Mond","labels":["Sonne","Mond","Auge"],"slots":["1","2","3"],"clues":[["Ohne das erste Teil bleibt der Mond dunkel.","at",1,1],["Das letzte Teil ist kein Himmelskörper.","at",3,3]]},
+    46: {"site":9,"title":"Tierhotel in Aufruhr","labels":["Igel","Fledermaus","Amsel"],"slots":["Stacheln","Milch","Federn"],"clues":[["Welches Tier schützt sich durch Einrollen?","at",1,1],["Welches fliegende Tier ist ein Säugetier?","at",2,2],["Welches Tier besitzt Federn statt Fell?","at",3,3]]},
+    79: {"site":10,"title":"Die Limo-Tankstelle","labels":["250 ml","500 ml","1000 ml"],"slots":["1 Flasche","2 Flaschen","4 Flaschen"],"clues":[["Eine Flasche fasst einen Viertelliter.","at",1,1],["Wie viel füllen zwei gleich große Flaschen?","at",2,2],["Wie viel Limo passt in vier Flaschen?","at",3,3]]},
     124: matching(11,"Rettet das Brot-Fest",["2","4","6"],["1 kg","2 kg","3 kg"],[
         "Ein Brot braucht 500 g Mehl. Wie viele aus 1 kg?",
         "Wie viele ganze Brote kann man aus 2 kg backen?",
@@ -134,10 +136,7 @@ REPLACEMENTS = {
         "Drei Grad unter null zeigt das Thermometer zuerst.",
         "Die Temperatur steigt danach um drei Grad.",
         "Anschließend wird es noch zwei Grad wärmer."]),
-    130: dict(site=15,title="Schatten am Himmel",labels=["Sonne","Mond","Erde"],slots=["1","2","3"],
-        clues=[["Licht kommt zuerst von unserem Stern.","at",1,1],
-               ["Der Mond steht zwischen Stern und Planet.","right",2,1],
-               ["Der Schatten des Mondes trifft unseren Planeten.","right",3,2]]),
+    130: {"site":15,"title":"Schatten am Himmel","labels":["Sonne","Mond","Erde"],"slots":["Lichtquelle","verdeckt","Standort"],"clues":[["Welcher Stern strahlt bei einer Sonnenfinsternis?","at",1,1],["Welcher Körper verdeckt dabei die Lichtquelle?","at",2,2],["Auf welchem Körper steht der Beobachter?","at",3,3]]},
     91: matching(16,"Das Glockenkonzert",["2 min","3 min","6 min","12 min"],["A zuerst","B zuerst","1. beide","2. beide"],[
         "A läutet ab jetzt alle 2 Minuten.",
         "B läutet ab jetzt alle 3 Minuten.",
@@ -164,26 +163,18 @@ REPLACEMENTS = {
         "Finde einen Reim auf Haus.",
         "Finde einen Reim auf Mut.",
         "Finde einen Reim auf gern."]),
-    104: dict(site=22,title="Pollenpost der Biene",labels=["Mohn A","Biene","Mohn B"],slots=["1","2","3"],
-        clues=[["Der Pollen stammt von der ersten Mohnblüte.","at",1,1],
-               ["Die Biene nimmt Pollen aus der Blüte mit.","right",2,1],
-               ["Die andere Blüte empfängt den Pollen.","right",3,2]]),
-    106: matching(23,"Der englische Farbcode",["Grün","Rot","Gelb","Blau"],["green","red","yellow","blue"],[
-        "Übersetze grass is green.",
-        "Übersetze a red apple.",
-        "Übersetze a yellow banana.",
-        "Übersetze a blue sky."]),
+    104: {"site":22,"title":"Pollenpost der Biene","labels":["Mohn A","Biene","Mohn B"],"slots":["Quelle","Transport","Ziel"],"clues":[["Bei Blüte A bleibt zunächst Pollen am Tier haften.","at",1,1],["Wer kann fliegen und Pollen mitnehmen?","at",2,2],["Wohin kann der Pollen von Blüte A gelangen?","at",3,3]]},
+    106: {"site":23,"title":"Der englische Farbcode","labels":["Grün","Rot","Gelb","Blau"],"slots":["duck","fox","frog","owl"],"clues":[["The fox has a red hat.","at",2,2],["The owl has a blue hat.","at",4,4],["The frog has no yellow hat.","not_at",3,3]]},
     108: matching(24,"Günthers Flugkarte",["100 m","200 m","400 m"],["1 cm","2 cm","4 cm"],[
         "Maßstab: 1 cm auf der Karte entspricht 100 m.",
         "Wie weit fliegt Günther bei 2 cm auf der Karte?",
         "Wie weit fliegt er bei 4 cm auf der Karte?"]),
-    110: dict(site=25,title="Gänserennen: Siegerehrung",labels=["Gans","Fuchs","Gnom"],slots=["Gold","Silber","Bronze"],
-        clues=[["Die Gans kam vor dem Fuchs an.","before",1,2],
-               ["Der Fuchs kam vor dem Gnom an.","before",2,3]]),
-    111: matching(26,"Die drei kaputten Schilder",["d","t","g"],["Wal_","Mu_","Ta_"],[
-        "Verlängere das erste Wort zu Wälder.",
-        "Verlängere das zweite Wort zu mutig.",
-        "Verlängere das dritte Wort zu Tage."]),
+    110: dict(site=25,title="Gänserennen: Siegerehrung",labels=["Gans","Fuchs","Gnom","Eule"],slots=["1","2","3","4"],
+        clues=[["Der Fuchs gewinnt das Rennen nicht.","not_at",2,1],
+               ["Die Gans kommt direkt nach dem Fuchs ins Ziel.","right",1,2],
+               ["Der Gnom ist schneller als die Eule.","before",3,4],
+               ["Die Eule kommt nicht als Letzte ins Ziel.","not_at",4,4]]),
+    111: {"site":26,"title":"Die drei kaputten Schilder","labels":["d","t","g"],"slots":["Wal_","Mu_","Ta_"],"clues":[["Viele große Baumgebiete: Sprich die Mehrzahl.","at",1,1],["Wie ist jemand, der Mu_ hat? Verlängere das Wort.","at",2,2],["Die Woche hat sieben ... Sprich die Mehrzahl.","at",3,3]]},
     114: matching(27,"Die Schatzteilung",["15","30","45","60"],["Viertel","Hälfte","3 Viertel","Ganz"],[
         "Der Schatz enthält 60 Münzen; teile durch 4.",
         "Wie viele Münzen sind die Hälfte des Schatzes?",
@@ -238,14 +229,14 @@ LOGICAL_HELP = {
     "Schilder im Wortlabor": "Sprich die verlängerten Wörter. Höre auf den Laut direkt vor der Endung.",
     "Runenautomat: Start 5": "Berechne jede Verdopplung erst, wenn der Wert davor feststeht.",
     "Das Geisterkonzert": "Sprich jeden Satz mit seiner Person. Achte auf die Endung des Verbs.",
-    "Lichtreise zum Mond": "Unterscheide Lichtquelle, beleuchteten Körper und Empfänger des Lichts.",
+    "Lichtreise zum Mond": "Denke an eine Lampe und eine Kugel im dunklen Zimmer. Verfolge den Weg des Lichts bis zum Betrachter.",
     "Tierhotel in Aufruhr": "Prüfe jedes Tier: Wie sieht es aus, wie ernährt es seine Jungen?",
     "Die Limo-Tankstelle": "Rechne in Viertellitern. Zwei Flaschen sind doppelt so viel wie eine.",
     "Rettet das Brot-Fest": "Ein Kilogramm sind 1000 g. Berechne, wie viele 500-g-Portionen hineinpassen.",
     "Knack das Zifferntor": "Null darf nicht vorn stehen. Vergleiche die übrigen Ziffern.",
     "Wachwechsel um Mittag": "Gehe auf dem Zifferblatt in gleich großen Viertelstunden weiter.",
     "Die Frosttreppe": "Zeichne eine Temperaturskala. Gehe von unten nach oben in den angegebenen Schritten.",
-    "Schatten am Himmel": "Zeichne einen Lichtstrahl. Der Körper in der Mitte wirft den Schatten.",
+    "Schatten am Himmel": "Zeichne eine Lichtquelle, einen Körper davor und jemanden im Schatten. Denke an eine Sonnenfinsternis.",
     "Das Glockenkonzert": "Schreibe die beiden Zeitreihen nebeneinander und suche ihre gemeinsamen Werte.",
     "Silben-Schlagzeug": "Sprich jedes Wort getrennt. Klatsche einmal pro Sprechsilbe.",
     "Die Riesen-Steinmauer": "Verdopple die Steinzahl immer dann, wenn sich die Zahl der Reihen verdoppelt.",
@@ -253,42 +244,42 @@ LOGICAL_HELP = {
     "Der Truhen-Detektiv": "Ordne erst die zwei sicheren Truhen zu. Nutze den Ausschluss für die anderen.",
     "Reim-DJ": "Vergleiche die Wortklänge ab dem betonten Vokal; nicht den ersten Laut.",
     "Pollenpost der Biene": "Verfolge den Pollen von der ersten zur zweiten Blüte. Wer trägt ihn?",
-    "Der englische Farbcode": "Denk an Gras, einen blauen Himmel, eine Zitrone und Feuer.",
+    "Der englische Farbcode": "Übersetze die Farben und das Wort no. Streiche den verbotenen Hut.",
     "Günthers Flugkarte": "Rechne für jeden Zentimeter auf der Karte weitere 100 m.",
-    "Gänserennen: Siegerehrung": "Zeichne drei Plätze und nutze beide Aussagen über die Reihenfolge.",
-    "Die drei kaputten Schilder": "Höre in der verlängerten Form auf den letzten Laut des Wortstamms.",
+    "Gänserennen: Siegerehrung": "Behandle Fuchs und Gans als Zweierblock. Prüfe, wo Gnom und Eule Platz haben.",
+    "Die drei kaputten Schilder": "Sprich die verlängerten Wörter laut. Höre auf den Laut vor der neuen Endung.",
     "Die Schatzteilung": "Teile den Vorrat in vier gleiche Teile. Zähle für jeden Anteil passende Teile.",
     "Zaunbau für Kristallgärten": "Skizziere jedes Rechteck. Die beiden gegenüberliegenden Seiten sind gleich lang.",
     "Nahrungsdetektive im Wald": "Vergleiche, wie Pilz, Baum und Fuchs ihre Nahrung bekommen.",
     "Professor Murks und die Wolke": "Was geschieht mit Wasser beim Erhitzen? Was beim Abkühlen?",
-    "Die vertauschten Muffinpakete": "Rechne pro Box sechs Muffins. Multipliziere mit der Zahl der Boxen.",
-    "Antibalds verdrehte Bücher": "Vergleiche, welches Buch Orte zeigt, Begriffe erklärt oder Geschichten enthält.",
+    "Die vertauschten Muffinpakete": "Suche zwei Paketgrößen, die zusammen 24 ergeben. Vergleiche dann die beiden Mengen.",
+    "Antibalds verdrehte Bücher": "Vergleiche, ob du eine Karte, eine Worterklärung oder eine Geschichte brauchst.",
     "Das Runen-Fließband": "Verschiebe die zusammenhängenden Arbeitsschritte gemeinsam. Beachte den letzten Platz.",
     "Wortfamilien im Mixer": "Suche in den Wörtern den gleichen Wortstamm. Achte auf ä und a.",
     "Kosmische Verwechslung": "Unterscheide selbst leuchtende Sterne, umkreisende Planeten und ihre Begleiter.",
     "Günthers Lieferzettel": "Packen, Fliegen und Abgeben bilden einen Dreierblock. Prüfe die übrige Handlung.",
-    "Eimer statt Sonnenhut": "Ordne jeder Stelle zu, welchen Stoff oder welche Energie die Pflanze dort erhält.",
+    "Eimer statt Sonnenhut": "Prüfe für jeden Topf Licht und Wasser getrennt. Nur ein Topf hat beides.",
     "Falsche Tanketiketten": "Wandle erst einen Liter in Milliliter um. Halbiere oder verdopple danach.",
     "Die Mühle schläft zu lang": "Setze zuerst die feste Uhrzeit. Prüfe die Reihenfolge der beiden übrigen Handlungen.",
-    "Antibalds Zahlensalat": "Zeichne eine Stellenwerttafel; jede Spalte hat einen anderen Wert.",
-    "Die verdrehte Windrose": "Zeichne eine Windrose mit Norden oben und ordne die Gegenrichtungen zu.",
+    "Antibalds Zahlensalat": "Beginne mit Tausender und Einer. Vergleiche dann die zwei übrigen Ziffern.",
+    "Die verdrehte Windrose": "Drehe eine gezeichnete Windrose so, dass Nord nach rechts zeigt. Alle Richtungen drehen sich mit.",
     "Eis im Kochtopf": "Vergleiche einen Eiswürfel, ein Glas Wasser und Wasserdampf.",
-    "Die falschen Mondschilder": "Halte eine Kugel vor eine Lampe. Sieh von verschiedenen Seiten darauf.",
+    "Die falschen Mondschilder": "Leuchte mit einer Lampe auf eine Kugel. Betrachte sie von der hellen Seite, von der Seite und von hinten.",
     "Das verstimmte Glockenfest": "Kling–Klong–Dong ist ein zusammenhängender Block. Die Pause hat einen festen Platz.",
-    "Rote Frucht aus drei Silben": "Sprich das Wort für eine rote Frucht aus dem Garten. Klatsche die Silben.",
-    "Der falsche Rechenweg": "Zerlege 27 in 20 und 7. Ziehe die Teile nacheinander vom Startwert ab.",
+    "Rote Frucht aus drei Silben": "Sprich das Wort für die rote Frucht langsam und klatsche jede Silbe.",
+    "Der falsche Rechenweg": "30 sind einer mehr als 29. Ziehe zuerst 30 ab und mache den einen zu viel abgezogenen Stein rückgängig.",
     "Verlängerungswerkstatt": "Sprich jedes Wort in der Mehrzahl. Höre auf den Endlaut vor der neuen Endung.",
-    "Antibalds Geheimcode": "Prüfe die zwei zusammengehörenden Zahlenpaare und die feste Startzahl.",
+    "Antibalds Geheimcode": "Vergleiche bei der Vorlage nicht nur die Abstände. Was passiert mit der Zahl selbst?",
     "Reime aus der Tonne": "Sprich je zwei Wörter. Vergleiche den Klang ab dem betonten Vokal.",
     "Pflanzenbauplan verkehrt": "Überlege, wo die Pflanze Wasser aufnimmt und wie es zum Blatt gelangt.",
-    "Englische Wegweiser": "Stelle dir vor, du führst die drei englischen Richtungsbefehle aus.",
-    "Günthers falsche Route": "Setze den festen Start und verschiebe die beiden folgenden Richtungen gemeinsam.",
-    "Das Märchen rückwärts": "Unterscheide Ursache und Folge: Was muss geschehen, bevor du springen kannst?",
-    "Satzmaschine in Einzelteilen": "Lies die Karten als Satz laut. Prüfe, wer etwas tut und was er tut.",
-    "Die goldenen Preisschilder": "Teile jeden Gesamtpreis durch die Anzahl der gekauften Stücke.",
-    "Die falschen Zaunlängen": "Alle vier Seiten eines Quadrats sind gleich lang. Rechne viermal die Seitenlänge.",
+    "Englische Wegweiser": "First heißt zuerst, last zuletzt. Beachte das Wort not.",
+    "Günthers falsche Route": "Zeichne eine Windrose und führe beide Rechtsdrehungen nacheinander aus.",
+    "Drei Helfer im Dunkeln": "Streiche für jede Figur die Gegenstände, die ihre Aussage ausschließt.",
+    "Satzmaschine in Einzelteilen": "Im Aussagesatz steht das gebeugte Verb an zweiter Stelle. Frage danach: Wer trägt was?",
+    "Die goldenen Preisschilder": "Prüfe die möglichen Paare für fünf Gold. Welche Zahl ist dabei ungerade?",
+    "Die falschen Zaunlängen": "Alle Beete haben 12 Quadratmeter. Zeichne die Rechtecke und addiere je vier Seiten.",
     "Der Pilz im falschen Verein": "Vergleiche die drei Gruppen anhand ihrer Ernährung und Lebensweise.",
-    "Der Wasserkreislauf rückwärts": "Verfolge flüssiges Wasser, aufsteigenden Dampf und abkühlende feuchte Luft."
+    "Pfützenrennen": "Vergleiche bei A und B den Wind, bei B und C die Wärme. Sonst sind die Bedingungen gleich."
 }
 
 

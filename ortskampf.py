@@ -37,20 +37,21 @@ ZAHL_LAGEN=(
 )
 ZAHL_OPS=("+ 1","- 1","+ 3","× 2","÷ 2")
 # A curated closed set of assignments, not a purported complete dictionary.
-# In each pack the first two roots combine with all suffixes; the last
-# root has only the first suffix in the assignment. One commission card
-# additionally omits the second root's last compound. Other words are not
+# Each commission omits a different combination of the second root.
+# The two graphs are intentionally complementary under optimal play; graph
+# 119 has three winning opening moves rather than a single forced opening.
+# Other words are not
 # classified as incorrect German; they are simply not on this card.
 WORT_PAKETE=(
- (("Märchen","Kinder","Bilder"),("buch","film","geschichte")),
- (("Schul","Sport","Kinder"),("fest","tag","halle")),
+ (("Tier","Kinder","Bilder"),("buch","film","geschichte")),
+ (("Schul","Sport","Sommer"),("fest","tag","woche")),
  (("Sonnen","Mond","Kerzen"),("licht","schein","strahl")),
- (("Wasser","Tee","Kaffee"),("glas","kanne","flasche")),
+ (("Wasser","Milch","Tee"),("glas","kanne","flasche")),
  (("Winter","Sommer","Weihnachts"),("fest","ferien","wetter")),
  (("Apfel","Kirsch","Birnen"),("baum","kuchen","saft")),
  (("Garten","Schul","Baum"),("haus","tür","tor")),
 )
-WORT_GRAPH=(95,127)
+WORT_GRAPH=(95,119)
 NATUR_LAGEN=(47,122,173)
 NATUR_RUNDEN=3
 ALPHABET="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -177,7 +178,10 @@ def natur_opt(terrain,a,d,r,k,side):
 @memo(None)
 def natur_policies(terrain,a,d,r,k,side):
     m=natur_moves(terrain,a,d,k)
-    return (best(m,[natur_points(natur_step(a,d,side,i)[side]) for i in m]),
+    # A novice prefers corner beds before planning connected groups. This
+    # visibly fallible but always legal strategy gives children a learnable
+    # counterplay; normal mixes it with the unchanged optimal policy.
+    return (best(m,[int(i in (1,3,7,9)) for i in m]),
             best(m,[natur_value(terrain,a,d,r,k,side,i)*(1 if side==0 else -1) for i in m]))
 @memo(None)
 def natur_response(terrain,a,d,r,k,side,human,level):

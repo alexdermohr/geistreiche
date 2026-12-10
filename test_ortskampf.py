@@ -23,6 +23,25 @@ class OrtskampfTest(unittest.TestCase):
                 self.assertGreater(row[1],row[2],key)
                 self.assertEqual(row[2],F(1,2),key)
 
+    def test_word_openings_have_multiple_meaningful_choices(self):
+        losing, winning = o.WORT_GRAPH
+        self.assertEqual(o.wort_opt(losing,7,7,0),0)
+        self.assertEqual(o.wort_opt(winning,7,7,0),1)
+        legal, optimal = o.wort_policies(winning,7,7,0)
+        self.assertEqual(len(legal),6)
+        self.assertEqual(len(optimal),3)
+        self.assertTrue(set(optimal) < set(legal))
+
+    def test_nature_beginner_policy_and_opportunities(self):
+        for i,t in enumerate(o.NATUR_LAGEN,1):
+            for a,d,r,k,side in o.natur_states(i):
+                legal=o.natur_moves(t,a,d,k)
+                corners=tuple(m for m in legal if m in (1,3,7,9))
+                self.assertEqual(o.natur_policies(t,a,d,r,k,side)[0], corners or legal)
+            for human in (0,1):
+                chance=o.avg([o.natur_response(t,0,0,3,k,0,human,1) for k in (0,1)])
+                self.assertGreaterEqual(chance,F(7,8))
+
     def test_number(self):
         e,h=o.zahl_bank()
         self.assertEqual(len(e),len(o.ZAHL_LAGEN)*4*30)
