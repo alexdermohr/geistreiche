@@ -1,0 +1,181 @@
+// Load the canonical SB3 in the official Scratch editor. Preview every
+// reachable task-specific hint via the actual native render broadcast.
+// Gameplay click paths are independently tested by test_vm.cjs.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const arg=(name)=>{const i=process.argv.indexOf(name);return i<0?undefined:process.argv[i+1]};
+const {chromium}=require(arg('--playwright')||process.env.PLAYWRIGHT_MODULE||'playwright');
+const file=path.resolve(__dirname,'..','Geistreiche.sb3');
+const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','gui-evidence','hints');
+(async()=>{
+  fs.mkdirSync(out,{recursive:true});
+  const browser=await chromium.launch({executablePath:arg('--chromium')||process.env.CHROMIUM||undefined,
+    headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:900},locale:'de-DE',deviceScaleFactor:1});
+    await page.context().addCookies([{name:'scratchlanguage',value:'de',domain:'.scratch.mit.edu',path:'/'}]);
+    page.on('dialog',d=>d.accept());
+    await page.goto('https://scratch.mit.edu/projects/editor/',{waitUntil:'domcontentloaded',timeout:60000});
+    const menu=page.getByRole('button',{name:/Datei|File menu/i}).first();
+    await menu.click();
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByText(/^(Hochladen von deinem Computer|Von deinem Computer laden|Load from your computer)$/i).first().click()]);
+    await chooser.setFiles(file);
+    await page.locator('[class*="sprite-selector-item_sprite-name"]').and(page.getByText('01 Hallo Blau',{exact:true})).first().waitFor({state:'attached',timeout:600000});
+    console.log('HINT EDITOR IMPORT OK');
+    const result=await page.evaluate(async()=>{
+      let vm;
+      for(const canvas of document.querySelectorAll('canvas'))for(let el=canvas;el&&!vm;el=el.parentElement){
+        const key=Object.keys(el).find(k=>k.startsWith('__reactFiber'));
+        for(let f=el[key];f&&!vm;f=f.return)for(const p of [f.memoizedProps,f.stateNode?.props])if(p?.vm?.runtime?.getTargetForStage){vm=p.vm;break}
+      }
+      if(!vm)throw Error('Scratch VM not found');
+      const rt=vm.runtime,stage=rt.getTargetForStage(),renderer=rt.renderer;
+      const vars=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
+      const get=n=>vars[n].value,set=(n,v)=>{vars[n].value=v};
+      const targets=n=>rt.targets.filter(t=>t.getName()===n);
+      const target=n=>targets(n)[0];
+      const name=t=>t.getCostumes()[t.currentCostume].name;
+      const backdropNames=stage.getCostumes().map(c=>c.name);
+      const frame=()=>new Promise(r=>requestAnimationFrame(r));
+      const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+      const norm=s=>String(s).replace(/\|/g,' ').replace(/\s+/g,' ').trim();
+      const bounds=id=>{const b=renderer.getBounds(id);return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}};
+      const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.top,b.top)-Math.max(a.bottom,b.bottom)>1;
+      const finite=b=>Object.values(b).every(Number.isFinite)&&b.right>b.left&&b.top>b.bottom;
+      const inStage=b=>finite(b)&&b.left>=-241&&b.right<=241&&b.top<=181&&b.bottom>=-181;
+      const metrics=new Map();
+      function textMetrics(c){
+        if(metrics.has(c.assetId))return metrics.get(c.assetId);
+        const xml=new TextDecoder().decode(c.asset.data);
+        const el=document.importNode(new DOMParser().parseFromString(xml,'image/svg+xml').documentElement,true);
+        el.style.position='absolute';el.style.left='-10000px';el.style.top='0';el.style.visibility='hidden';
+        document.body.appendChild(el);
+        try{
+          const view=el.viewBox.baseVal;
+          const rows=[...el.querySelectorAll('text')].map(t=>{
+            const b=t.getBBox();
+            return {text:t.textContent,x:b.x,y:b.y,w:b.width,h:b.height,font:parseFloat(t.getAttribute('font-size'))};
+          });
+          const m={width:view.width||parseFloat(el.getAttribute('width')),height:view.height||parseFloat(el.getAttribute('height')),rows};
+          metrics.set(c.assetId,m);return m;
+        }finally{el.remove()}
+      }
+      let errors=[],counts={},minFont={},samples={};
+      const fail=(c,why,detail)=>errors.push({case:c.id,group:c.group,why,detail});
+      async function display(c){
+        set('Phase',c.phase);set('Spieler',1);set('Hotseat',1);set('GegnerAnzeige',0);
+        set('WeltWandel','');set('GeistFrage','');set('GansMeldung','');set('Klick',0);
+        for(const [k,v] of Object.entries(c.vars||{}))set(k,v);
+        if(c.backdrop){
+          const index=stage.getCostumeIndexByName(c.backdrop);
+          if(index<0)throw Error('missing backdrop '+c.backdrop);
+          stage.setCostume(index);
+        }
+        rt.startHats('event_whenbroadcastreceived',{BROADCAST_OPTION:'render'});
+        const t=target(c.sprite);
+        for(let i=0;i<30;i++){
+          await frame();
+          if(t?.visible&&(c.bubble?t.getCustomState('Scratch.looks')?.text===c.expected:name(t)===c.costume))break;
+        }
+        await frame();
+        renderer.draw();
+        return t;
+      }
+      const cases=[];
+      const n=get('Tipp').length;
+      for(let i=1;i<=n;i++){
+        if(Number(get('LogikAnzahl')[i-1])>0){
+          const h=get('LogikHilfe')[i-1];
+          cases.push({id:'Logical '+i,group:'logical',phase:'Logical',backdrop:'Logical '+i,
+            sprite:'Logik Denkhilfe',costume:'V'+h,expected:h,
+            vars:{Aufgabe:i,Hinweis:h,LogikFehler:1,LogikN:Number(get('LogikAnzahl')[i-1]),LogikReihe:String(get('LogikStart')[i-1]).split('').map(Number)},
+            controls:['Logik Karten','Logik Rückmeldung','Logik prüfen','Logik Tipp','Logik Blume','Logik aufgeben']});
+        }else{
+          const h=get('Tipp')[i-1];
+          cases.push({id:'Aufgabe '+i,group:'quiz',phase:'Aufgabe',backdrop:'Aufgabe '+i,
+            sprite:'Aufgabenhinweis',costume:'V'+h,expected:h,vars:{Aufgabe:i,Hinweis:h,Ziel:4},
+            controls:['Antwort 1','Antwort 2','Antwort 3','Tipp','Reparatur Tipp']});
+          cases.push({id:'Falsch '+i,group:'feedback',phase:'Feedback',backdrop:'Falsch',
+            sprite:'Rückmeldung',expected:'Tipp: '+h,bubble:true,vars:{Aufgabe:i},
+            controls:['Weltwandel','Nächster Zug']});
+        }
+      }
+      for(const [backdrop,ids] of [['Muffins',[3]],['Muffins Teilen',[65]],['Muffins Rest',[181]]]){
+        const i=ids[0],h=get('Tipp')[i-1];
+        const extras=backdrop==='Muffins'?['Alle Körbe gleich voll? Ist der Vorrat leer?']:
+          backdrop==='Muffins Teilen'?['Gib jedem Korb reihum einen. Stoppe vor einer ungleichen Runde.']:
+          ['Zähle je drei Muffins pro Korb. Was bleibt übrig?'];
+        for(const hint of [h,...extras,'Honig in der Blume sammeln.']){
+          cases.push({id:backdrop+' '+hint,group:'muffin',phase:'Muffins',backdrop,
+            sprite:'Aufgabenhinweis',costume:'V'+hint,expected:hint,vars:{Aufgabe:i,Hinweis:hint,Ziel:3,Koerbe:[0,0,0],MuffinVorrat:12,MuffinSoll:4,MuffinRest:0},
+            controls:['Muffin prüfen','Muffin Blume','Muffin Tipp','Muffin Reparatur Tipp','Muffin aufgeben',...Array.from({length:3},(_,j)=>'Korb plus '+(j+1)),...Array.from({length:3},(_,j)=>'Korb minus '+(j+1))]});
+        }
+      }
+      for(const [i,h] of ['Weiche aus. Plane bis zum Ziel.','Welche Reihe führt am Felsen vorbei?'].entries()){
+        const backdrop=backdropNames.find(n=>n===(i?'Gans Reparatur Blau':'Gans Blau'))||backdropNames.find(n=>n.startsWith('Gans'));
+        cases.push({id:'Gans '+i,group:'goose',phase:'Gans',backdrop,sprite:'Gans-Hinweis',costume:'V'+h,expected:h,
+          vars:{Aufgabe:i?60:8,Hinweis:h,Ziel:8,WegeTraining:0},
+          controls:['Gans Tipp','Gans Blume','Gans Norden','Gans Osten','Gans Süden','Gans Westen','Gans Neustart','Gans Programm','Gans prüfen','Gans aufgeben']});
+      }
+      for(const [i,phase] of ['WerkGeist','WerkSchild','WerkFrei','WerkStab'].entries()){
+        const sprite='Werk-Hilfe '+(i+1),t=target(sprite);
+        for(const [j,c] of t.getCostumes().entries())cases.push({id:sprite+' '+j,group:'workshop',phase,backdrop:phase,
+          sprite,costume:c.name,vars:{WerkHilfe:j,WerkArt:i+1},controls:[]});
+      }
+      // The project's full set of cards/clones is created by the native flag.
+      vm.greenFlag();await sleep(600);
+      window.__hintPreview={display,cases,target,bounds,name};
+      for(const c of cases){
+        try{
+          const t=await display(c);
+          if(!t?.visible){fail(c,'hint not visible');continue}
+          let b,m;
+          if(c.bubble){
+            const bubble=t.getCustomState('Scratch.looks');
+            if(bubble?.text!==c.expected||bubble?.drawableId==null){fail(c,'wrong or missing speech bubble',bubble?.text);continue}
+            b=bounds(bubble.drawableId);
+          }else{
+            if(name(t)!==c.costume){fail(c,'wrong hint costume',name(t));continue}
+            b=bounds(t.drawableID);m=textMetrics(t.getCostumes()[t.currentCostume]);
+            if(!m.rows.length)fail(c,'empty SVG text');
+            const displayed=norm(m.rows.map(r=>r.text).join(' '));
+            if(c.expected&&displayed!==norm(c.expected))fail(c,'text changed/truncated',{expected:c.expected,displayed});
+            for(const r of m.rows){
+              if(r.x<0||r.y<0||r.x+r.w>m.width||r.y+r.h>m.height)fail(c,'text clipped',{row:r,width:m.width,height:m.height});
+              if(r.font<12)fail(c,'font below 12 stage px',r);
+              minFont[c.group]=Math.min(minFont[c.group]??Infinity,r.font);
+            }
+          }
+          if(!inStage(b))fail(c,'hint outside stage',b);
+          for(const control of c.controls)for(const other of targets(control)){
+            if(!other.visible||other===t)continue;
+            const ob=bounds(other.drawableID);
+            if(finite(ob)&&overlap(b,ob))fail(c,'hint overlaps '+control,{hint:b,control:ob});
+          }
+          // Hints must not cover the backdrop's task text (actual browser glyph bounds).
+          const bm=textMetrics(stage.getCostumes()[stage.currentCostume]);
+          for(const r of bm.rows){
+            const rb={left:r.x-240,right:r.x+r.w-240,top:180-r.y,bottom:180-r.y-r.h};
+            if(overlap(b,rb))fail(c,'hint covers backdrop text',{text:r.text,hint:b,textBounds:rb});
+          }
+          counts[c.group]=(counts[c.group]||0)+1;
+          const length=(c.expected||'').length;
+          if(!samples[c.group]||length>samples[c.group].length)samples[c.group]={id:c.id,length};
+        }catch(e){fail(c,'exception',String(e))}
+      }
+      return {counts,minFont,samples,errors};
+    });
+    console.log('HINT COVERAGE',JSON.stringify({counts:result.counts,minFont:result.minFont,samples:result.samples}));
+    for(const error of result.errors.slice(0,40))console.error('HINT ERROR',JSON.stringify(error));
+    fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(result,null,2));
+    for(const [group,sample] of Object.entries(result.samples)){
+      for(const [device,viewport] of Object.entries({desktop:{width:1280,height:900},tablet:{width:820,height:1180}})){
+        await page.setViewportSize(viewport);
+        await page.evaluate(async id=>{const h=window.__hintPreview;await h.display(h.cases.find(c=>c.id===id))},sample.id);
+        const canvas=(await page.locator('canvas').all())[0];
+        await canvas.screenshot({path:path.join(out,group+'-'+device+'.png')});
+      }
+    }
+    assert.equal(result.errors.length,0,'Hint layout errors (see results.json): '+result.errors.length);
+    console.log('ALL HINTS RENDERED AND CHECKED');
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});

@@ -1497,7 +1497,7 @@ async function game(hotseat,school=false){
     vars.ReparaturAufgabe.value[2]=Number(get('ReparaturPool')[2]);
     await refresh();await begin(3);await phase('Muffins');
     assert.deepEqual(get('Koerbe').map(Number),[11,0,0]);
-    await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Verteile reihum. Prüfe, ob noch eine volle Runde möglich ist.');
+    await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Zähle je drei Muffins pro Korb. Was bleibt übrig?');
     await click('Muffin Blume');await phase('Blume');await click('Zurück');await phase('Muffins');
     assert.deepEqual(get('Koerbe').map(Number),[11,0,0]);
     await solveScene();await phase('Feedback');assert.deepEqual(get('Koerbe').map(Number),[3,3,3]);
@@ -1660,7 +1660,7 @@ async function game(hotseat,school=false){
     const before=snapshot();await run(1,1,1);assert.equal(snapshot(),before);
     await click('Gans prüfen');await wait(()=>String(get('GansMeldung')).includes('noch nicht'));assert.equal(snapshot(),before);
     // Free guidance must not consume honey or a strategic turn.
-    const honey=get('Honige').slice();await click('Gans Tipp');await wait(()=>get('Hinweis')==='Plane: ausweichen, vorbeigehen, zum Ziel zurück.'&&get('GansMeldung')==='');assert.deepEqual(get('Honige'),honey);assert.equal(Number(get('GansFehler')),1);assert.equal(snapshot(),before);
+    const honey=get('Honige').slice();await click('Gans Tipp');await wait(()=>get('Hinweis')==='Weiche aus. Plane bis zum Ziel.'&&get('GansMeldung')==='');assert.deepEqual(get('Honige'),honey);assert.equal(Number(get('GansFehler')),1);assert.equal(snapshot(),before);
     edit('Norden','Süden');await run(4,1,0);assert.equal(Number(get('GansSchritte')),6);assert.equal(snapshot(),before);
     await click('Gans prüfen');await phase('Feedback');assert.equal(Number(get('Besitz')[7]),1);
     const learned=route.map(f=>f.value);
@@ -1687,7 +1687,7 @@ async function game(hotseat,school=false){
     await run(1,0,1);assert.equal(snapshot(),cursed);assert.deepEqual(route.map(f=>f.value),learned);
     await click('Gans prüfen');await wait(()=>String(get('GansMeldung')).includes('noch nicht'));assert.equal(snapshot(),cursed);
     assert.equal(Number(get('ReparaturNaechste')[7]),rotation);assert.equal(Number(get('ReparaturAufgabe')[7]),repair);
-    await click('Gans Tipp');await wait(()=>get('Hinweis')==='Prüfe: Welche Reihe führt am Felsen vorbei?'&&get('GansMeldung')==='');assert.equal(Number(get('GansFehler')),1);assert.deepEqual(get('Honige'),honey);
+    await click('Gans Tipp');await wait(()=>get('Hinweis')==='Welche Reihe führt am Felsen vorbei?'&&get('GansMeldung')==='');assert.equal(Number(get('GansFehler')),1);assert.deepEqual(get('Honige'),honey);
     edit('Süden','Norden');await run(4,1,0);assert.equal(Number(get('GansSchritte')),6);assert.equal(snapshot(),cursed);
     await click('Gans prüfen');await phase('Feedback');
     assert.equal(Number(get('Besitz')[7]),1);assert.equal(get('WeltWandel'),'Begeistert');
@@ -1709,7 +1709,7 @@ async function game(hotseat,school=false){
     await begin(n);
     if(n===3){
       await phase('Muffins');assert.deepEqual(get('Koerbe').map(Number),[12,0,0]);assert.equal(Number(get('MuffinVorrat')),0);
-      await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Vergleiche die Körbe: Sind alle gleich voll und ist der Vorrat leer?');
+      await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Alle Körbe gleich voll? Ist der Vorrat leer?');
     }else if(n===8){
       await phase('Gans');await click('Gans Programm');await wait(()=>Number(get('GansFehler'))===1);
       // Correct the child's own route in the native editor model.
@@ -2412,6 +2412,7 @@ async function game(hotseat,school=false){
       const j=order.indexOf(i)+1;
       await click('Logik Karte '+i);await wait(()=>Number(get('LogikAuswahl'))===i);
       await click('Logik Karte '+j);await wait(()=>Number(get('LogikAuswahl'))===0&&Number(get('LogikReihe')[i-1])===i);
+      assert.equal(get('Hinweis'),get('LogikHilfe')[Number(get('Aufgabe'))-1]);
     }
     await click('Logik Tipp');await wait(()=>Number(get('LogikFehler'))===5);
     assert.equal(Number(get('Besitz')[3]),beforeOwner);
@@ -2560,10 +2561,10 @@ async function game(hotseat,school=false){
     await click('Muffin Tipp');await wait(()=>Number(get('Honige')[0])===0);
     await click('Korb plus 1');await wait(()=>Number(get('Koerbe')[0])===1);
     await click('Korb minus 1');await wait(()=>Number(get('Koerbe')[0])===0);
-    await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Vergleiche die Körbe: Sind alle gleich voll und ist der Vorrat leer?');
+    await click('Muffin prüfen');await wait(()=>get('Hinweis')==='Alle Körbe gleich voll? Ist der Vorrat leer?');
     assert.equal(get('Phase'),'Muffins');assert.equal(Number(get('Besitz')[2]),0);
     for(let i=1;i<=3;i++)for(let n=1;n<=4;n++){await click('Korb '+i);await wait(()=>Number(get('Koerbe')[i-1])===n)}
-    assert.notEqual(get('Hinweis'),'Vergleiche die Körbe: Sind alle gleich voll und ist der Vorrat leer?');await click('Muffin Blume');await phase('Blume');await click('Zurück');await phase('Muffins');assert.deepEqual(get('Koerbe').map(Number),[4,4,4]);
+    assert.notEqual(get('Hinweis'),'Alle Körbe gleich voll? Ist der Vorrat leer?');await click('Muffin Blume');await phase('Blume');await click('Zurück');await phase('Muffins');assert.deepEqual(get('Koerbe').map(Number),[4,4,4]);
     await click('Muffin prüfen');
   }
   await phase('Feedback');assert.equal(Number(get('Besitz')[2]),1);assert.equal(Number(get('Ort')[0]),3);
