@@ -82,7 +82,23 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     }
     console.log('LAYOUT GEOMETRY',scene,JSON.stringify(bounds));
   };
-  const tap=async(x,y,delay=650)=>{let b=await box();await page.touchscreen.tap(b.x+b.width*x/480,b.y+b.height*y/360);await sleep(delay)};
+  const rawTap=async(x,y,delay=650)=>{let b=await box();await page.touchscreen.tap(b.x+b.width*x/480,b.y+b.height*y/360);await sleep(delay)};
+  // Legacy play-path previews acknowledge the native editing steps by real
+  // touches. The editor authoring proof separately performs actual edits.
+  const tap=async(x,y,delay=650)=>{
+    await rawTap(x,y,delay);
+    for(let i=0;i<3;i++){
+      const v=await state();
+      if(!['Heldenstart','Jubelwerkstatt'].includes(v?.Phase))return;
+      const phase=v.Phase,side=v.Spieler;
+      await rawTap(240,330);
+      for(let j=0;j<100;j++){
+        const next=await state();if(next?.Phase!==phase||next?.Spieler!==side)break;
+        await sleep(100);
+      }
+    }
+    assert(!['Heldenstart','Jubelwerkstatt'].includes((await state())?.Phase),'Editing acknowledgement did not advance');
+  };
   const tapSite=async(i)=>tap(...sitePoints[i]);
   const snap=async(name)=>{const b=await box();await page.screenshot({path:path.join(output,name+'.png'),clip:b});
     console.log('SCREEN',name,JSON.stringify(b),(await page.locator('body').first().innerText()).split('TurboWarp ist')[0].replace(/\n/g,' | ').slice(0,350))};

@@ -212,7 +212,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const stage=vm?.runtime?.getTargetForStage();
       if(!stage)return null;
       return {vars:Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])),
-        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,
+        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,speech:t.getCustomState('Scratch.looks')?.text||'',
           costumes:t.getCostumes().map(c=>({name:c.name,asset:c.assetId||c.md5||c.asset?.assetId}))}))};
     });
     const until=async(test,label)=>{
@@ -221,7 +221,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       throw Error('Guided timeout '+label+' phase='+state?.vars.Phase+' action='+state?.vars.Aktion);
     };
     const phase=label=>until(s=>s.vars.Phase===label,label);
-    const tap=async name=>{
+    const rawTap=async name=>{
       const state=await until(s=>s.targets.some(t=>t.name===name),'visible '+name);
       const t=state.targets.find(t=>t.name===name);
       const boxes=(await Promise.all((await page.locator('canvas').all()).map(c=>c.boundingBox()))).filter(x=>x&&x.width>=240&&x.height>=180&&Math.abs(x.width/x.height-4/3)<.03);
@@ -229,6 +229,75 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const b=boxes.sort((a,b)=>b.width*b.height-a.width*a.height)[0];
       await page.touchscreen.tap(b.x+b.width*(240+t.x)/480,b.y+b.height*(180-t.y)/360);
       await sleep(250);
+    };
+    // The ordinary paths confirm the new native editing scenes through actual
+    // stage taps. The authoring path really paints both heroes and edits jubel.
+    let startPainted=false,jubelEdited=false;
+    const paintedHeroes=new Map();
+    const heroState=(s,color)=>s.targets.find(t=>t.name==='08 Held '+color);
+    const paintStartHero=async color=>{
+      const name='08 Held '+color;
+      await tile(name).click({timeout:30000});
+      await page.getByText(lang==='de'?'Kostüme':'Costumes',{exact:true}).first().click();
+      const before=await until(s=>!!heroState(s,color)?.costumes.length,'native hero visible');
+      const old=heroState(before,color),asset=old.costumes[old.currentCostume].asset;
+      const brushLabel=lang==='de'?'Pinsel':'Brush';
+      const brush=page.locator('[title="'+brushLabel+'"],[aria-label="'+brushLabel+'"],img[alt="'+brushLabel+'"]').filter({visible:true}).first();
+      await brush.click({timeout:15000});
+      const paint=page.locator('canvas[class*="paper-canvas"],[class*="paper-canvas"] canvas').first();
+      const box=await paint.boundingBox({timeout:15000});assert(box&&box.width>100&&box.height>100);
+      await page.mouse.move(box.x+box.width*.46,box.y+box.height*.48);
+      await page.mouse.down();
+      await page.mouse.move(box.x+box.width*.54,box.y+box.height*.54,{steps:10});
+      await page.mouse.up();
+      const changed=await until(s=>{const h=heroState(s,color);return h?.costumes[h.currentCostume]?.asset!==asset},'real native hero drawing '+color);
+      const h=heroState(changed,color);
+      paintedHeroes.set(color,h.costumes[h.currentCostume].asset);
+      await page.screenshot({path:path.join(output,'start-hero-painted-'+color+'.png')});
+      const codeTab=page.getByText(/^(Code|Skripte|Programmieren)$/).filter({visible:true}).first();
+      await codeTab.click({timeout:15000});
+    };
+    const finishHeroStart=async()=>{
+      const initial=await phase('Heldenstart'),sides=Number(initial.vars.Hotseat)?['Blau','Rot']:['Blau'];
+      for(const [i,color] of sides.entries()){
+        const state=await until(s=>s.vars.Phase==='Heldenstart'&&Number(s.vars.Spieler)===i+1&&s.targets.some(t=>t.name==='Heldenstart fertig')&&heroState(s,color),'initial hero '+color);
+        assert.equal(Number(state.vars.Zug),1);assert.equal(Number(state.vars.Runde),1);
+        assert(!state.targets.some(t=>t.name==='Passen'||t.name.startsWith('Ort ')));
+        if(!startPainted&&(process.argv.includes('--author')||process.argv.includes('--onboarding')))await paintStartHero(color);
+        await rawTap('Heldenstart fertig');
+      }
+      const map=await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Spieler)===1&&s.targets.some(t=>t.name==='Passen'),'start map after hero creation');
+      if(!startPainted){
+        for(const [color,asset] of paintedHeroes){const h=heroState(map,color);assert.equal(h?.costumes[h.currentCostume].asset,asset,'painted hero appears on map '+color)}
+        startPainted=true;
+      }
+    };
+    const editFirstJubel=async()=>{
+      const first=await phase('Jubelwerkstatt'),color=Number(first.vars.Spieler)===1?'Blau':'Rot',name='08 Held '+color;
+      await tile(name).click();
+      const t=project.targets.find(x=>x.name===name);
+      const def=Object.values(t.blocks).find(b=>b.opcode==='procedures_definition'&&t.blocks[b.inputs.custom_block[1]].mutation.proccode==='Mein Jubel');
+      assert(def);
+      const field=page.locator('.blocklyBlockCanvas [data-id="'+def.next+'"] .blocklyEditableField').first();
+      await field.waitFor({state:'visible',timeout:30000});await field.click();
+      const input=page.locator('.blocklyHtmlInput').first();
+      await input.fill('Mein eigener Jubel!');await input.press('Enter');
+      await rawTap('Jubelwerkstatt testen');
+      await until(s=>heroState(s,color)?.speech==='Mein eigener Jubel!','actual native jubel text executed');
+      await page.screenshot({path:path.join(output,'first-jubel-edited-'+color+'.png')});
+      jubelEdited=true;
+    };
+    const tap=async name=>{
+      if(name==='Nächster Zug'){
+        const s=await until(s=>s.vars.Phase==='Feedback'&&s.targets.some(t=>t.name==='Nächster Zug'||t.name==='Jubel gestalten'),'capture feedback control');
+        if(s.targets.some(t=>t.name==='Jubel gestalten')){
+          await rawTap('Jubel gestalten');await phase('Jubelwerkstatt');
+          if(!jubelEdited&&(process.argv.includes('--author')||process.argv.includes('--onboarding')))await editFirstJubel();
+          await rawTap('Jubelwerkstatt fertig');return;
+        }
+      }
+      await rawTap(name);
+      if(name==='Zwei Spieler'||/^Gegner (leicht|normal|schwer)$/.test(name))await finishHeroStart();
     };
     const change=async(name,opcode,oldValue,newValue,fieldName)=>{
       const target=project.targets.find(t=>t.name===name);
@@ -285,7 +354,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       assert.equal(Number((await observe()).vars.Rundenlimit),4);await snapshot('08-school');
       await restart();await tap('Zwei Spieler');await phase('Karte');await marks(false);
       assert.equal(Number((await observe()).vars.Hotseat),1);await snapshot('09-hotseat');
-      console.log('PASS actual Scratch GUI: solo, unchanged story, first map, flower hint, direct task, capture, Antibald turn, school without extra screen, hotseat');
+      console.log('PASS actual Scratch GUI: solo, unchanged story, first map, flower hint, direct task, capture, Antibald turn, school and hotseat with native hero start and first jubel');
       return;
     }
     await tap('Zwei Spieler');await phase('Karte');
