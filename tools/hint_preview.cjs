@@ -62,7 +62,7 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
       let errors=[],counts={},minFont={},samples={};
       const fail=(c,why,detail)=>errors.push({case:c.id,group:c.group,why,detail});
       async function display(c){
-        set('Phase',c.phase);set('Spieler',1);set('Hotseat',1);set('GegnerAnzeige',0);
+        set('Phase',c.phase);set('Spieler',1);set('Hotseat',1);set('Besitz',[1,2,...Array(28).fill(0)]);set('GegnerAnzeige',0);
         set('WeltWandel','');set('GeistFrage','');set('GansMeldung','');set('Klick',0);
         for(const [k,v] of Object.entries(c.vars||{}))set(k,v);
         if(c.backdrop){
@@ -106,14 +106,14 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
           ['Zähle je drei Muffins pro Korb. Was bleibt übrig?'];
         for(const hint of [h,...extras,'Honig in der Blume sammeln.']){
           cases.push({id:backdrop+' '+hint,group:'muffin',phase:'Muffins',backdrop,
-            sprite:'Aufgabenhinweis',costume:'V'+hint,expected:hint,vars:{Aufgabe:i,Hinweis:hint,Ziel:3,Koerbe:[0,0,0],MuffinVorrat:12,MuffinSoll:4,MuffinRest:0},
+            sprite:'Aufgabenhinweis',costume:'V'+hint,expected:hint,vars:{Aufgabe:i,Hinweis:hint,Ziel:3,...(i===181?{Hotseat:0,Besitz:[1,2,2,...Array(27).fill(0)]}:{}),Koerbe:i===181?[11,0,0]:[0,0,0],MuffinVorrat:i===181?0:i===65?10:12,MuffinSoll:i===3?4:3,MuffinRest:i===181?2:i===65?1:0},
             controls:['Muffin prüfen','Muffin Blume','Muffin Tipp','Muffin Reparatur Tipp','Muffin aufgeben',...Array.from({length:3},(_,j)=>'Korb plus '+(j+1)),...Array.from({length:3},(_,j)=>'Korb minus '+(j+1))]});
         }
       }
       for(const [i,h] of ['Weiche aus. Plane bis zum Ziel.','Welche Reihe führt am Felsen vorbei?'].entries()){
         const backdrop=backdropNames.find(n=>n===(i?'Gans Reparatur Blau':'Gans Blau'))||backdropNames.find(n=>n.startsWith('Gans'));
         cases.push({id:'Gans '+i,group:'goose',phase:'Gans',backdrop,sprite:'Gans-Hinweis',costume:'V'+h,expected:h,
-          vars:{Aufgabe:i?60:8,Hinweis:h,Ziel:8,WegeTraining:0},
+          vars:{Aufgabe:i?60:8,Hinweis:h,Ziel:8,WegeTraining:0,...(i?{Hotseat:0,Besitz:[1,2,0,0,0,0,0,2,...Array(22).fill(0)]}:{})},
           controls:['Gans Tipp','Gans Blume','Gans Norden','Gans Osten','Gans Süden','Gans Westen','Gans Neustart','Gans Programm','Gans prüfen','Gans aufgeben']});
       }
       for(const [i,phase] of ['WerkGeist','WerkSchild','WerkFrei','WerkStab'].entries()){
@@ -146,6 +146,7 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
             }
           }
           if(!inStage(b))fail(c,'hint outside stage',b);
+          if(c.group==='goose'&&target('Spielhonig').visible)fail(c,'free goose help must not show a honey badge over the task');
           for(const control of c.controls)for(const other of targets(control)){
             if(!other.visible||other===t)continue;
             const ob=bounds(other.drawableID);
