@@ -408,10 +408,10 @@ LISTS.update({"DuellOrtArt":list(_ortarten),"DuellOrtVariante":list(_ortvariante
 # The authored works use the same guard/equipment rule authority as the old
 # examples. Only source/visibility state is added; no second inventory.
 VARS.update({"WerkArt":0,"WerkSeite":1,"WerkHilfe":0,"WerkMeldung":0,"WerkPlatz":0})
-LISTS.update({"GeistWerkAmOrt":[0]*N,"EigenerSchild":[0,0],"EigenesWerk":[0,0],"EigenerStab":[0,0]})
+LISTS.update({"GeistWerkAmOrt":[0]*N,"EigenerSchild":[0,0],"EigenesWerk":[0,0],"EigenerStab":[0,0],"JubelBereit":[0,0]})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","lern_stop","held_test","held_stop","zauber_test","duell_code_run","duell_code_stop","werk_vorbereiten","werk_test","werk_stationieren")}
+MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","lern_stop","held_test","held_stop","jubel_test","jubel_stop","zauber_test","duell_code_run","duell_code_stop","werk_vorbereiten","werk_test","werk_stationieren")}
 SERIAL=0
 # Block identities are opaque to Scratch. Compact globally unique, letter-led
 # identifiers also keep the JSON object order stable in JavaScript. Keep at
@@ -556,6 +556,14 @@ def phase(b,*names,internal=False):
     return b.either(result,b.gt(b.v("GegnerAnzeige"),0)) if "Reise" in names else result
 def ishuman(b):
     return b.either(b.eq(b.v("Hotseat"),1),b.eq(b.v("Spieler"),1))
+def conquest_cheer(q):
+    # settle_body sets Richtig only for a completed conquest, after any guard.
+    # Own movement and the private bot turn never qualify.
+    return q.both(ishuman(q),q.both(q.eq(q.v("Richtig"),1),q.gt(q.v("Ziel"),2)))
+def first_cheer(q):
+    return q.both(conquest_cheer(q),q.eq(q.item("JubelBereit",q.v("Spieler")),0))
+def repeat_cheer(q):
+    return q.both(conquest_cheer(q),q.eq(q.item("JubelBereit",q.v("Spieler")),1))
 def entgeistert(b,index):
     # No separate persistent curse flag: a non-castle site owned by Antibald
     # is cursed in solo mode, never merely because a human plays red.
@@ -571,7 +579,7 @@ def button(name,label,action,x,y,phases,w=116,h=40,cond=None,duel=False,icon_pat
     clickable=b.both(phase(b,*phases),b.either(b.eq(b.v("Hotseat"),1),b.eq(b.v("DuellPlaner"),1)) if duel else ishuman(b))
     if cond:clickable=b.both(clickable,cond(b))
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),clickable),[b.set("Klick",action)])],y=160)
-    primary=name in ("Nächster Zug","Muffin prüfen","Gans prüfen","Wort prüfen","Übergabe")
+    primary=name in ("Nächster Zug","Jubel gestalten","Heldenstart fertig","Jubelwerkstatt fertig","Muffin prüfen","Gans prüfen","Wort prüfen","Übergabe")
     if icon_path:
         # Compact map controls: retain a faint full-size touch target, but
         # draw only a small borderless medallion and a fine vector symbol.
@@ -1047,6 +1055,16 @@ def hero(side, bot=False):
         name="08 Held "+("Blau" if side==1 else "Rot")
         lesson=b.procedure("Mein Held",[b.say("Moin! Ich bin bereit!"),b.new("looks_nextcostume")],24,24)
         b.note(lesson,"Ändere den Spruch. Zeichne neue Kostüme im Register Kostüme. Tippe auf Testen; dein neues Kostüm bleibt auch auf der Karte.",390,24,235,105)
+        cheer=b.procedure("Mein Jubel",[b.say("Juhu!"),b.new("motion_changeyby",{"DY":16}),b.wait(.25),b.new("motion_changeyby",{"DY":-16})],24,260)
+        b.note(cheer,"Dein Siegesjubel! Ändere den Spruch oder baue eigene Bewegungen und Klänge ein. Teste ihn auf der Bühne.",390,260,230,96)
+        # Native sprite-local snapshot; the active hero's base costume is not
+        # overwritten by a costume change inside a celebration.
+        jubel_id="jubel_kostuem_"+str(side)
+        saved=lambda:("rep",b.new("data_variable",fields={"VARIABLE":["Jubel-Kostüm",jubel_id]}))
+        def save_costume(value):
+            return b.new("data_setvariableto",{"VALUE":value},{"VARIABLE":["Jubel-Kostüm",jubel_id]})
+        def restore_jubel():
+            return [b.iff(b.gt(saved(),0),[b.costume(saved()),save_costume(0)])]
         def stop_preview():
             node=b.new("control_stop",fields={"STOP_OPTION":["other scripts in sprite",None]})
             b.d[node]["mutation"]={"tagName":"mutation","children":[],"hasnext":"true"}
@@ -1055,8 +1073,17 @@ def hero(side, bot=False):
         # their custom script from the shared stage controller.
         b.recv("held_test",[b.iff(b.both(phase(b,"Heldenwerkstatt"),active()),[stop_preview(),b.call("Mein Held")])],y=200)
         b.recv("held_stop",[b.iff(active(),[stop_preview()])],y=330)
+        def cheer_visible():
+            return b.both(active(),b.either(phase(b,"Jubelwerkstatt"),b.both(phase(b,"Feedback"),repeat_cheer(b))))
+        b.recv("jubel_test",[b.iff(cheer_visible(),[
+            stop_preview(),*restore_jubel(),b.say(""),
+            b.iff(phase(b,"Jubelwerkstatt"),[size(180),b.go(-106,-6)],[size(100),b.go(166,42)]),
+            b.show(),save_costume(("rep",b.new("looks_costumenumbername",fields={"NUMBER_NAME":["number",None]}))),
+            b.call("Mein Jubel")])],y=460)
+        b.recv("jubel_stop",[b.iff(active(),[stop_preview(),*restore_jubel(),b.say("")])],y=590)
+        b.hat("event_whenflagclicked",restore_jubel(),y=720)
         b.hat("event_whenthisspriteclicked",[b.iff(b.both(active(),b.eq(b.v("Klick"),0)),[
-            b.iff(phase(b,"Karte"),[b.set("Klick",141)],[b.iff(phase(b,"Heldenwerkstatt"),[b.set("Klick",142)])])])],y=400)
+            b.iff(phase(b,"Karte"),[b.set("Klick",141)],[b.iff(phase(b,"Heldenwerkstatt"),[b.set("Klick",142)],[b.iff(phase(b,"Jubelwerkstatt"),[b.set("Klick",345)])])])])],y=400)
     shown=b.both(role(),phase(b,"Karte","Reise"))
     def arena():
         return b.both(role(),phase(b,"DuellPlan","DuellAuflösung","DuellErgebnis"))
@@ -1066,12 +1093,14 @@ def hero(side, bot=False):
         b.recv("render",[b.iff(shown,map_view(),[b.iff(arena(),arena_view(),[b.show(False)])])])
     else:
         b.recv("render",[b.say(""),b.iff(shown,map_view(),[
-            b.iff(arena(),arena_view(),[b.iff(b.both(phase(b,"Heldenwerkstatt"),active()),[size(180),b.go(-106,-6),b.show()],[b.show(False)])])])])
+            b.iff(arena(),arena_view(),[b.iff(b.both(phase(b,"Heldenwerkstatt","Heldenstart","Jubelwerkstatt"),active()),[size(180),b.go(-106,-6),b.show()],
+                [b.iff(b.both(phase(b,"Feedback"),b.both(active(),repeat_cheer(b))),[size(100),b.go(166,42),b.show()],[b.show(False)])])])])])
     b.recv("reise",[b.iff(active(),[
         b.set("RouteIndex",b.length("Route")),b.until(b.lt(b.v("RouteIndex"),1),[
             b.glide(b.plus(b.item("X",b.item("Route",b.v("RouteIndex"))),-19 if side==1 else 19),b.plus(b.item("Y",b.item("Route",b.v("RouteIndex"))),14)),
             b.change("RouteIndex",-1)])])],y=180)
     t=sprite(name,b,cs,layer=40+side);t["size"]=31
+    if not bot:t["variables"]={jubel_id:["Jubel-Kostüm",0]}
     return t
 
 def hero_badge(side):
@@ -1703,6 +1732,14 @@ BACKS=[
      rect(43,117,166,124,"#e8d9af",14,INK)+text(310,139,"Dein eigener Held",18,INK,700)+
      lines(310,165,"Zeichne ein Kostüm.|Ändere den Spruch.|Was passiert beim Test?",14,21)+
      text(240,258,"Dein Kostüm reist mit dir.",12,INK,700)) for color in ("Blau","Rot")],
+ *[backdrop("Heldenstart "+color,panel("Gestalte deinen Helden · "+color,"Wähle die Figur 08 Held "+color+".|Öffne Kostüme im Scratch-Editor.")+
+     rect(43,117,166,124,"#e8d9af",14,INK)+
+     lines(321,143,"Zeichne oder verändere|dein eigenes Kostüm.|Wähle es aus.",15,23)+
+     text(240,263,"Dein Held reist mit dir. Erst dann beginnt die Partie.",12,INK,700)) for color in ("Blau","Rot")],
+ *[backdrop("Jubelwerkstatt "+color,panel("Deine erste Stätte! · "+color,"Wähle 08 Held "+color+" und öffne Code.|Ändere den eigenen Block Mein Jubel.")+
+     rect(43,117,166,124,"#e8d9af",14,INK)+
+     lines(318,143,"Ändere den Spruch.|Baue Bewegung ein.|Teste deinen Jubel!",14,22)+
+     text(240,263,"Dein Jubel erscheint bei weiteren Eroberungen.",12,INK,700)) for color in ("Blau","Rot")],
  backdrop("Ausruestung",panel("Runenwerkstatt","Lerne Schild oder Stab durch dein Programm.|Ein Zauber nur im Burgduell, ein Werkzeug angelegt.")),
  backdrop("Zauber Schild",panel("9 · Schutzmagie","Wähle Figur 09 Schild deiner Farbe.|Ändere die Bedingung und prüfe alle Fälle.")+
      text(280,142,"Gefahr 0, 1: kein Schutz",14,INK,700)+text(280,175,"Gefahr 2, 3: Schutz",14,INK,700)+text(280,215,"Teste dein echtes Scratch-Programm.",12,INK)),
@@ -1936,6 +1973,15 @@ def legal(target):
 def map_screen():
     return [setv("Klick",0),*scores(),*paths(),
             setv("BlumenNr",item("Blumenwahl",v("Spieler"))),setv("Phase","Karte"),*show("Karte")]
+def hero_workshop(scene):
+    return [b.iff(eq("Spieler",1),screen(scene,scene+" Blau"),screen(scene,scene+" Rot"))]
+@native_routine("Held vor dem ersten Zug gestalten")
+def hero_start():
+    return hero_workshop("Heldenstart")
+@native_routine("Heldenstart abschließen")
+def hero_start_done():
+    return [b.iff(b.both(eq("Hotseat",1),eq("Spieler",1)),
+        [setv("Spieler",2),*hero_start()],[setv("Spieler",1),*map_screen()])]
 @native_routine("Muffins vorbereiten")
 def reset_muffins():
 
@@ -2231,7 +2277,8 @@ def settle_body():
             # The simplified school mission retains its original co-location rule.
             b.iff(b.eq(v("Ziel"),v("Andere")),[setv("Sieg",v("Spieler"))])]),
         *scores(),setv("Phase","Feedback"),
-        b.iff(eq("Richtig",1),show(b.arg("Erfolgsszene")),show(b.arg("Fehlerszene")))]
+        b.iff(eq("Richtig",1),show(b.arg("Erfolgsszene")),show(b.arg("Fehlerszene"))),
+        b.iff(repeat_cheer(b),[b.send("jubel_test",wait=False)])]
 native_routines.append(b.procedure(SETTLE,settle_body(),24,24,params=(("Erfolg",True),("Erfolgsszene",False),("Fehlerszene",False))))
 def settle(ok,success,failure):return [b.call(SETTLE,ok,success,failure)]
 def guard_answer(i):
@@ -3028,10 +3075,15 @@ group("01 Spielstart und Zug")
 when(b.both(eq("Aktion",3),p("Modus")),[setv("Hotseat",0),*screen("Gegnerwahl")])
 when(b.both(eq("Aktion",19),p("Modus")),[setv("Schulmission",1),setv("Rundenlimit",4),setv("Hotseat",0),*screen("Gegnerwahl")])
 for level in range(1,4):
-    when(b.both(eq("Aktion",30+level),p("Gegnerwahl")),[setv("GegnerStufe",level),*map_screen()])
-when(b.both(eq("Aktion",4),p("Modus")),[setv("Hotseat",1),*map_screen()])
+    when(b.both(eq("Aktion",30+level),p("Gegnerwahl")),[setv("GegnerStufe",level),*hero_start()])
+when(b.both(eq("Aktion",4),p("Modus")),[setv("Hotseat",1),*hero_start()])
 when(b.both(eq("Aktion",6),p("Uebergabe")),map_screen())
-when(b.both(eq("Aktion",7),p("Feedback")),next_turn())
+when(b.both(eq("Aktion",344),b.both(p("Heldenstart"),ishuman(b))),hero_start_done())
+when(b.both(eq("Aktion",7),b.both(p("Feedback"),ishuman(b))),[
+    b.iff(first_cheer(b),hero_workshop("Jubelwerkstatt"),[b.send("jubel_stop"),*next_turn()])])
+when(b.both(eq("Aktion",345),b.both(p("Jubelwerkstatt"),ishuman(b))),[b.send("jubel_test",wait=False)])
+when(b.both(eq("Aktion",346),b.both(p("Jubelwerkstatt"),ishuman(b))),[
+    b.send("jubel_stop"),b.replace("JubelBereit",v("Spieler"),1),*next_turn()])
 group("02 Buchstabiene öffnen und bearbeiten")
 when(b.both(eq("Aktion",8),b.both(p("Karte","Aufgabe","Muffins","Gans","Logical"),ishuman(b))),open_flower())
 when(b.both(eq("Aktion",9),p("Blume")),close_flower())
@@ -3221,7 +3273,7 @@ def reset_list(name):
     if values and all(value==values[0] for value in values):
         return [b.clear(name),b.repeat(len(values),[b.add(name,values[0])])]
     return [b.clear(name),*[b.add(name,value) for value in values]]
-init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistWerkAmOrt","EigenerSchild","EigenesWerk","EigenerStab","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schutzmagie","Runenmagie","Folge","DuellMagieGenutzt","DuellZauberZiel","DuellEntwurf","MuffinDuellRest","MuffinDuellBesitz","MuffinDuellPortionen","GansDuellPos","GansDuellBriefe") for x in reset_list(name)],*screen("Modus")]
+init=[*[setv(n,val) for n,val in VARS.items()],*[x for name in ("Besitz","Ort","Eltern","Queue","Route","Funde1","Funde2","Koerbe","Versuche","GeistArtAmOrt","GeistAAmOrt","GeistBAmOrt","GeistWerkAmOrt","EigenerSchild","EigenesWerk","EigenerStab","JubelBereit","LogikReihe","Blumenwahl","LernPruefungen","LernErfolge","LernSelbst","LernHilfen","ReparaturAufgabe","ReparaturNaechste","Ausgeruestet","DuellPlanBlau","DuellPlanRot","DuellOrt","DuellVorschlag","DuellRunen","Schutzmagie","Runenmagie","Folge","DuellMagieGenutzt","DuellZauberZiel","DuellEntwurf","MuffinDuellRest","MuffinDuellBesitz","MuffinDuellPortionen","GansDuellPos","GansDuellBriefe") for x in reset_list(name)],*screen("Modus")]
 stage_sections=[]
 stage_sections.append(b.procedure("Spiel vorbereiten",init,24,24))
 stage_sections.append(b.procedure("Antibald spielt",opponent(),24,24))
@@ -3290,7 +3342,8 @@ targets += [
  button("Einzelspieler","Gegen Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Schulmission","Schulmission · 4 Runden",19,0,-94,["Modus"],210,40),
  button("Übergabe","Bereit",6,0,-85,["Uebergabe"]),
- button("Nächster Zug","Weiter",7,0,-104,["Feedback"],cond=ishuman),
+ button("Nächster Zug","Weiter",7,0,-104,["Feedback"],cond=lambda q:q.both(ishuman(q),q.neg(first_cheer(q)))),
+ button("Jubel gestalten","Jubel gestalten",7,0,-104,["Feedback"],162,40,first_cheer),
  button("Blume öffnen","Blume",8,-161,-135,["Aufgabe"],88,36,ishuman),
  button("Zurück","Zurück",9,174,-150,["Blume"],92,30),
  button("Wort prüfen","Prüfen",10,-55,-150,["Blume"],90,30),
@@ -3325,6 +3378,9 @@ targets += [
  button("Heldenwerkstatt öffnen","Held gestalten",141,118,-12,["SchmiedeBeispiele"],154,36,ishuman),
  button("Heldenwerkstatt testen","Testen",142,111,-50,["Heldenwerkstatt"],140,34,ishuman),
  button("Heldenwerkstatt zurück","Zur Karte",143,0,-150,["Heldenwerkstatt"],150,36,ishuman),
+ button("Heldenstart fertig","Held fertig",344,0,-150,["Heldenstart"],160,36,ishuman),
+ button("Jubelwerkstatt testen","Jubel testen",345,111,-50,["Jubelwerkstatt"],140,34,ishuman),
+ button("Jubelwerkstatt fertig","Jubel fertig · weiter",346,0,-150,["Jubelwerkstatt"],196,36,ishuman),
  button("Heldenwerkstatt Ausrüstung","Ausrüstung",144,110,-109,["Heldenwerkstatt"],148,32,lambda q:q.eq(q.v("Schulmission"),0)),
  button("Wegekunde üben","Gansenroute üben",147,112,-113,["Ausruestung"],180,30),
  button("Ausrüstung zurück","Zum Helden",148,0,-150,["Ausruestung"],150,36),

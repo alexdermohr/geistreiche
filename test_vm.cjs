@@ -329,9 +329,45 @@ async function game(hotseat,school=false){
     }
     return oldGlide(args,u);
   };
-  const click=async n=>{let t=findTarget(rt,n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
+  const rawClick=async n=>{let t=findTarget(rt,n);assert(t,n);await wait(()=>t.visible);rt.startHats('event_whenthisspriteclicked',null,t)};
+  const startHero=async()=>{
+    for(const side of Number(get('Hotseat'))?[1,2]:[1]){
+      await wait(()=>get('Phase')==='Heldenstart'&&Number(get('Spieler'))===side&&findTarget(rt,'Heldenstart fertig').visible);
+      const color=side===1?'Blau':'Rot',hero=findTarget(rt,'08 Held '+color);
+      assert.equal(Number(get('Zug')),1);assert.equal(Number(get('Runde')),1);
+      assert.equal(stage.getCostumes()[stage.currentCostume].name,'Heldenstart '+color);
+      assert(hero.visible&&!findTarget(rt,'Antibald').visible&&!findTarget(rt,'08 Held '+(side===1?'Rot':'Blau')).visible);
+      assert(!findTarget(rt,'Passen').visible&&!findTarget(rt,'Ort 3 Muffinbank').visible);
+      if(school==='held-start-jubel'){
+        // A selected custom native costume, not a second map sprite.
+        hero.getCostumes().push({...hero.getCostumes()[0],name:'Mein Held '+color});
+        hero.setCostume(hero.getCostumes().length-1);
+      }
+      await rawClick('Heldenstart fertig');
+    }
+    await phase('Karte');assert.equal(Number(get('Spieler')),1);
+  };
+  const needsCheer=()=>get('Phase')==='Feedback'&&Number(get('Richtig'))===1&&Number(get('Ziel'))>2&&Number(get('JubelBereit')[Number(get('Spieler'))-1])===0;
+  // Existing game regressions acknowledge the new mandatory editing scenes
+  // through actual native clicks. The dedicated scenario below edits/tests them.
+  const click=async n=>{
+    if(n==='Nächster Zug'&&needsCheer()){
+      await rawClick('Jubel gestalten');await phase('Jubelwerkstatt');await rawClick('Jubelwerkstatt fertig');return;
+    }
+    await rawClick(n);
+    if(n==='Zwei Spieler'||/^Gegner (leicht|normal|schwer)$/.test(n)){
+      await phase('Heldenstart');await startHero();
+    }
+  };
   const dest=i=>rt.targets.find(t=>t.getName().startsWith('Ort '+i+' ')).getName();
   const orig=rt._primitives.control_wait;rt._primitives.control_wait=(a,u)=>orig({...a,DURATION:Math.min(Number(a.DURATION),.025)},u);
+  // The VM caches opcode functions when the first block executes. Observe
+  // the existing hero sizing primitive BEFORE the new first hero preview.
+  const heroSizes=new Map(),originalHeroSize=rt._primitives.looks_setsizeto;
+  if(school==='heldenwerkstatt')rt._primitives.looks_setsizeto=(args,u)=>{
+    if(u.target.getName().startsWith('08 Held '))heroSizes.set(u.target.getName(),Number(args.SIZE));
+    return originalHeroSize(args,u);
+  };
   vm.setTurboMode(true);vm.start();vm.greenFlag();await phase('Modus');await click(school===true?'Schulmission':hotseat?'Zwei Spieler':'Einzelspieler');
   if(!hotseat){await phase('Gegnerwahl');await click(probe?['Gegner leicht','Gegner normal','Gegner schwer'][probe.level-1]:'Gegner leicht')}
   await phase('Karte');
@@ -380,6 +416,77 @@ async function game(hotseat,school=false){
     }else if(get('Phase')==='GeistDuell')await click('Geist Antwort '+Number(get('GeistRichtig')));
     await phase('Feedback');
   };
+  if(school==='held-start-jubel'){
+    assert(hotseat);
+    const blue=findTarget(rt,'08 Held Blau'),red=findTarget(rt,'08 Held Rot');
+    const costume=t=>t.getCostumes()[t.currentCostume].name;
+    assert.equal(costume(blue),'Mein Held Blau');assert.equal(costume(red),'Mein Held Rot');
+    const said=[],say=rt._primitives.looks_say;
+    rt._primitives.looks_say=(a,u)=>{if(a.MESSAGE&&[blue,red].includes(u.target))said.push([u.target.getName(),String(a.MESSAGE)]);return say(a,u)};
+    const next=async()=>{await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
+    const editCheer=(hero,message,changeCostume=false)=>{
+      const bs=hero.blocks._blocks;
+      const d=Object.values(bs).find(x=>x.opcode==='procedures_definition'&&bs[x.inputs.custom_block.block].mutation.proccode==='Mein Jubel');
+      assert(d);const first=bs[d.next];assert.equal(first.opcode,'looks_say');
+      bs[first.inputs.MESSAGE.block].fields.TEXT.value=message;
+      if(changeCostume){
+        const id='native-cheer-costume-'+hero.id;
+        hero.blocks.createBlock({id,opcode:'looks_nextcostume',inputs:{},fields:{},next:first.next,parent:first.id,topLevel:false,shadow:false});
+        if(first.next)bs[first.next].parent=id;first.next=id;
+      }
+      hero.blocks.resetCache();return d;
+    };
+    const capture=async n=>{await click(dest(n));await solveScene();await solveSpirit();assert.equal(Number(get('Richtig')),1);assert.equal(Number(get('Besitz')[n-1]),Number(get('Spieler')))};
+    // A real failed attack must not unlock or demand a celebration.
+    await click(dest(4));await phase('Aufgabe');
+    await click('Antwort '+(Number(get('Loesung')[Number(get('Aufgabe'))-1])%3+1));await phase('Feedback');
+    await wait(()=>findTarget(rt,'Nächster Zug').visible);
+    assert(!findTarget(rt,'Jubel gestalten').visible);assert.deepEqual(get('JubelBereit').map(Number),[0,0]);
+    await click('Nächster Zug');await next();
+    // Red gets its own first-success workshop; no effect on blue's state.
+    await capture(9);await rawClick('Jubel gestalten');await phase('Jubelwerkstatt');
+    assert.equal(Number(get('Spieler')),2);assert.equal(Number(get('Zug')),2);
+    assert.equal(stage.getCostumes()[stage.currentCostume].name,'Jubelwerkstatt Rot');
+    await wait(()=>red.visible&&!blue.visible);editCheer(red,'Rot hat es geschafft!',true);
+    await rawClick('Jubelwerkstatt testen');await wait(()=>said.some(x=>x[0]==='08 Held Rot'&&x[1]==='Rot hat es geschafft!'));
+    await wait(()=>costume(red)==='Reise'&&!rt.threads.some(t=>t.target===red&&rt.isActiveThread(t)));
+    await rawClick('Jubelwerkstatt fertig');await next();assert.deepEqual(get('JubelBereit').map(Number),[0,1]);assert.equal(costume(red),'Mein Held Rot');
+    // Blue's first actual conquest and its independently edited jubel.
+    await capture(3);await rawClick('Jubel gestalten');await phase('Jubelwerkstatt');
+    assert.equal(Number(get('Spieler')),1);assert.equal(Number(get('Zug')),3);
+    await wait(()=>blue.visible&&!red.visible);
+    const d=editCheer(blue,'Blauer Muffinjubel!',true);
+    await rawClick('Jubelwerkstatt testen');await wait(()=>said.some(x=>x[0]==='08 Held Blau'&&x[1]==='Blauer Muffinjubel!'));
+    await wait(()=>costume(blue)==='Reise'&&!rt.threads.some(t=>t.target===blue&&rt.isActiveThread(t)));
+    // A nonterminating native jubel cannot trap the turn transition.
+    const bs=blue.blocks._blocks,original=d.next,loop='native-cheer-forever';
+    blue.blocks.createBlock({id:loop,opcode:'control_forever',inputs:{SUBSTACK:{name:'SUBSTACK',block:original,shadow:null}},fields:{},next:null,parent:d.id,topLevel:false,shadow:false});
+    d.next=loop;bs[original].parent=loop;blue.blocks.resetCache();
+    await rawClick('Jubelwerkstatt testen');await wait(()=>Number(get('Klick'))===0&&rt.threads.some(t=>t.target===blue&&rt.isActiveThread(t)&&t.stack.includes(loop)));
+    await rawClick('Jubelwerkstatt fertig');await next();await wait(()=>!rt.threads.some(t=>t.target===blue&&t.status!==4));
+    d.next=original;bs[original].parent=d.id;delete bs[loop];blue.blocks.resetCache();
+    assert.deepEqual(get('JubelBereit').map(Number),[1,1]);assert.equal(costume(blue),'Mein Held Blau');
+    await click('Passen');await next();
+    const before=said.filter(x=>x[0]==='08 Held Blau'&&x[1]==='Blauer Muffinjubel!').length;
+    await capture(5);
+    await wait(()=>said.filter(x=>x[0]==='08 Held Blau'&&x[1]==='Blauer Muffinjubel!').length>before);
+    await wait(()=>blue.visible&&costume(blue)==='Reise');
+    assert.equal(get('Phase'),'Feedback');
+    await wait(()=>findTarget(rt,'Nächster Zug').visible);assert(!findTarget(rt,'Jubel gestalten').visible);
+    await click('Nächster Zug');await next();assert.equal(costume(blue),'Mein Held Blau');
+    assert.equal(costume(red),'Mein Held Rot');assert.deepEqual(get('JubelBereit').map(Number),[1,1]);
+    const saved=await vm.saveProjectSb3(),reloaded=new VM();reloaded.attachStorage(new Storage());
+    try{await reloaded.loadProject(Buffer.isBuffer(saved)?saved:Buffer.from(await saved.arrayBuffer()));
+      for(const [color,message] of [['Blau','Blauer Muffinjubel!'],['Rot','Rot hat es geschafft!']]){
+        const t=findTarget(reloaded.runtime,'08 Held '+color);
+        assert(t.getCostumes().some(c=>c.name==='Mein Held '+color));
+        assert(Object.values(t.blocks._blocks).some(x=>x.opcode==='text'&&x.fields.TEXT.value===message));
+      }
+    }finally{reloaded.quit()}
+    vm.greenFlag();await phase('Modus');assert.deepEqual(get('JubelBereit').map(Number),[0,0]);
+    rt._primitives.looks_say=say;
+    console.log('PASS native hero setup both colours, first conquest-only jubel, failure exclusion, per-player authored celebration, repeat playback, cancellation, costume and save/reopen');return;
+  }
   // At Sonnenhain with sunny seed and the first easy reply, blue's 5,4,6 form a connected row; red takes 7,2, then passes.
   const begin=async(n)=>{await click(dest(n));await wait(()=>['Aufgabe','Muffins','Gans','Logical','DuellPlan',...siteDuelPhases].includes(get('Phase')));if(siteDuelPhases.includes(get('Phase'))){const repairNature=['entgeisterung','mustergeist'].includes(school)&&n===22;await playSiteDuel(repairNature?z=>{assert.equal(z.k,'NaturDuell');assert.equal(z.seed,1);return [0,6,4,5][z.r]}:undefined);assert.equal(Number(get('DuellSieger')),Number(get('DuellAngreifer')),'Tested capture must win its encounter')}else if(get('Phase')==='DuellPlan'){assert(!hotseat);await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);await click('Duell weiter')}};
   const refresh=async()=>{await click('Geistschmiede');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte')};
@@ -1390,11 +1497,9 @@ async function game(hotseat,school=false){
     const before=gameState();
     // Headless scratch-vm deliberately skips setSize without a renderer.
     // Observe the actual native size blocks; the official editor checks the visible scale.
-    let requestedSize=0;
-    const originalSize=rt._primitives.looks_setsizeto;
-    rt._primitives.looks_setsizeto=(args,u)=>{if(u.target===blue)requestedSize=Number(args.SIZE);return originalSize(args,u)};
+    const requestedSize=()=>heroSizes.get(blue.getName());
     await click('Geistschmiede');await phase('Schmiede');await click('Schmiede Beispiele');await phase('SchmiedeBeispiele');await click('Heldenwerkstatt öffnen');await phase('Heldenwerkstatt');
-    await wait(()=>blue.visible&&blue.x===-106&&requestedSize===180&&!red.visible&&!bot.visible);
+    await wait(()=>blue.visible&&blue.x===-106&&requestedSize()===180&&!red.visible&&!bot.visible);
     assert.equal(stage.getCostumes()[stage.currentCostume].name,'Heldenwerkstatt Blau');
     const editGreeting=(t,value)=>{
       const blocks=t.blocks._blocks;
@@ -1414,7 +1519,7 @@ async function game(hotseat,school=false){
     await click('Heldenwerkstatt testen');await wait(()=>costume(blue)==='Mein Jubel'&&heard==='Ich bin Fips, der Muffinritter!');
     await click('08 Held Blau');await wait(()=>costume(blue)==='Mein Drachenmantel');
     assert.equal(gameState(),before);
-    await click('Heldenwerkstatt zurück');await phase('Karte');await wait(()=>blue.visible&&requestedSize===31&&blue.x!==-106);
+    await click('Heldenwerkstatt zurück');await phase('Karte');await wait(()=>blue.visible&&requestedSize()===31&&blue.x!==-106);
     assert.equal(gameState(),before);assert.equal(costume(blue),'Mein Drachenmantel');
     assert.equal(costume(red),'Reise');assert.equal(costume(bot),'Antibald');
     await click('08 Held Blau');await phase('Heldenwerkstatt');await click('Heldenwerkstatt zurück');await phase('Karte');
@@ -1460,7 +1565,7 @@ async function game(hotseat,school=false){
       assert(Object.values(t.blocks._blocks).some(x=>x.opcode==='text'&&x.fields.TEXT.value==='Ich bin Fips, der Muffinritter!'));
     }finally{reloaded.quit()}
     rt._primitives.looks_say=originalSay;
-    rt._primitives.looks_setsizeto=originalSize;
+    rt._primitives.looks_setsizeto=originalHeroSize;
     vm.greenFlag();await phase('Modus');await click(hotseat?'Zwei Spieler':'Einzelspieler');
     if(!hotseat){await phase('Gegnerwahl');await click('Gegner leicht')}
     await phase('Karte');await wait(()=>blue.visible);
@@ -2736,6 +2841,14 @@ async function entryAndEnd(){
           await phase('Gegnerwahl');
           await click(['Gegner leicht','Gegner normal','Gegner schwer'][winner-1]);
         }
+        for(const side of hot?[1,2]:[1]){
+          const color=side===1?'Blau':'Rot';
+          await phase('Heldenstart','Heldenstart '+color);
+          await wait(()=>findTarget(rt,'Heldenstart fertig').visible);
+          assert.equal(Number(get('Spieler')),side);assert.equal(Number(get('Zug')),1);
+          assert(findTarget(rt,'08 Held '+color).visible&&!findTarget(rt,'Passen').visible);
+          await click('Heldenstart fertig');
+        }
         await phase('Karte');await wait(()=>findTarget(rt,'Passen').visible);
         assert.equal(Number(get('Hotseat')),Number(hot));
         assert.equal(Number(get('Schulmission')),Number(school));
@@ -2768,5 +2881,5 @@ async function entryAndEnd(){
     assert.equal(Number(get('Rundenlimit')),16);
   }finally{vm.stopAll();vm.quit()}
 }
-const scenarios={'interactive-adventure':()=>game(true,'interactive-adventure'),'goose-transfer':()=>game(false,'goose-transfer'),'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-card-catalog':()=>game(false,'repair-card-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'held-start-jubel':()=>game(true,'held-start-jubel'),'interactive-adventure':()=>game(true,'interactive-adventure'),'goose-transfer':()=>game(false,'goose-transfer'),'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-card-catalog':()=>game(false,'repair-card-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),school:()=>game(false,true),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

@@ -36,7 +36,14 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
       const name=t=>t.getCostumes()[t.currentCostume].name;
       const backdropNames=stage.getCostumes().map(c=>c.name);
       const frame=()=>new Promise(r=>requestAnimationFrame(r));
-      const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+      const waitFor=async(predicate,label,ms=30000)=>{
+        const deadline=Date.now()+ms;
+        while(Date.now()<deadline){
+          if(predicate())return;
+          await frame();
+        }
+        throw Error('Native render readiness timeout: '+label+' phase='+get('Phase'));
+      };
       const norm=s=>String(s).replace(/\|/g,' ').replace(/\s+/g,' ').trim();
       const bounds=id=>{const b=renderer.getBounds(id);return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}};
       const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.top,b.top)-Math.max(a.bottom,b.bottom)>1;
@@ -64,18 +71,18 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
       async function display(c){
         set('Phase',c.phase);set('Spieler',1);set('Hotseat',1);set('Besitz',[1,2,...Array(28).fill(0)]);set('GegnerAnzeige',0);
         set('WeltWandel','');set('GeistFrage','');set('GansMeldung','');set('Klick',0);
+        set('Richtig',0);set('Ziel',0);set('JubelBereit',[0,0]);
         for(const [k,v] of Object.entries(c.vars||{}))set(k,v);
         if(c.backdrop){
           const index=stage.getCostumeIndexByName(c.backdrop);
           if(index<0)throw Error('missing backdrop '+c.backdrop);
           stage.setCostume(index);
         }
-        rt.startHats('event_whenbroadcastreceived',{BROADCAST_OPTION:'render'});
+        // Wait for this exact native render broadcast to finish, including
+        // hide/move updates of the other controls. No visual assertions skipped.
+        const renderThreads=rt.startHats('event_whenbroadcastreceived',{BROADCAST_OPTION:'render'});
+        await waitFor(()=>renderThreads.every(t=>!rt.isActiveThread(t)),'render '+c.id);
         const t=target(c.sprite);
-        for(let i=0;i<30;i++){
-          await frame();
-          if(t?.visible&&(c.bubble?t.getCustomState('Scratch.looks')?.text===c.expected:name(t)===c.costume))break;
-        }
         await frame();
         renderer.draw();
         return t;
@@ -122,7 +129,15 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
           sprite,costume:c.name,vars:{WerkHilfe:j,WerkArt:i+1},controls:[]});
       }
       // The project's full set of cards/clones is created by the native flag.
-      vm.greenFlag();await sleep(600);
+      vm.greenFlag();
+      // A loaded sprite list is not proof of completed native initialization.
+      // The stage reaches its actual idle click dispatcher only AFTER resetting
+      // the variables/lists and broadcasting the initial menu render.
+      await waitFor(()=>get('Phase')==='Modus'&&target('Einzelspieler')?.visible&&
+        rt.threads.some(t=>t.target===stage&&rt.isActiveThread(t)&&
+          stage.blocks.getBlock(t.peekStack())?.opcode==='control_wait_until'),
+        'initial menu and idle stage dispatcher',60000);
+      console.log('NATIVE HINT PREVIEW READY');
       window.__hintPreview={display,cases,target,bounds,name};
       for(const c of cases){
         try{

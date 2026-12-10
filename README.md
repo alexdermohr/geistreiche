@@ -10,7 +10,7 @@ Antibald der Drölfte (den Titel hat er sich selbst verliehen: Drölf ist eine u
 
 Zwei Burgen (Morgenfeder und Krawallkamm), 28 einnehmbare Lernstätten, 38 Wege und die neutrale Buchstabiene bilden eine gemeinsame Fantasykarte. Einnehmen, beschützen und begeistern sind die drei miteinander verbundenen strategischen Handlungen. Wer die gegnerische Burg einnimmt oder nach 16 Runden mehr Stätten besitzt, gewinnt. Gegen Antibald gilt es, die Entgeisterung aufzuhalten; nur im Mehrspielermodus wird um die Wissenskrone gewetteifert. Die Schulmission endet nach vier Runden mit einem Gebietsvergleich; Burgangriffe sind dort gesperrt. Die Moduswahl nennt die Ziele und die vier Runden direkt; gegen Antibald folgt ohne zusätzliche Pflichtseite seine unveränderte Geschichte samt Gegnerwahl.
 
-Solo gegen Antibald (drei Gegnerstärken), lokaler Hotseat für zwei Menschen oder Schulmission. Die Geschichte von Antibald erscheint erst nach der Wahl des Gegners; im Hotseat geht es direkt auf die Karte. Nur die Mehrspielerergebnisse zeigen die Wissenskrone. Alle Modi verwenden dieselbe Karte und dieselbe native Regie. Im Hotseat spielen beide Seiten symmetrisch; die Entgeisterung gehört ausdrücklich zu Antibalds Rolle, nicht automatisch zur roten Spielerfarbe.
+Solo gegen Antibald (drei Gegnerstärken), lokaler Hotseat für zwei Menschen oder Schulmission. Die Geschichte von Antibald erscheint bei der Gegnerwahl. Vor der ersten Kartenaktion gestalten die menschlichen Spieler ihre Helden im Scratch-Kostümeditor. Nur die Mehrspielerergebnisse zeigen die Wissenskrone. Alle Modi verwenden dieselbe Karte und dieselbe native Regie. Im Hotseat spielen beide Seiten symmetrisch; die Entgeisterung gehört ausdrücklich zu Antibalds Rolle, nicht automatisch zur roten Spielerfarbe.
 
 ## 2. Die Schmiede – eigene Werke von Grund auf
 
@@ -27,6 +27,11 @@ Jede Farbe besitzt derzeit vier unabhängige native Werkfiguren (Geist, Schild, 
 Je eigener Lernstätte kann ein dauerhafter, durch erneutes Einsetzen ersetzbarer Schutzgeist stehen (keine Burgen). Es gibt kein Reichsmaximum, kein Zuglimit für die Stationierung, keine Lebensdauer und keinen Verbrauch bei Abwehr. Ein Gegner muss zuerst die Stättenaufgabe und danach die zusätzliche Schutzgeistaufgabe lösen. Erst beide Erfolge führen zum Besitzwechsel. Bei einem Fehler bleiben Stätte und Geist unverändert. Im Hotseat verschwindet ein besiegter Geist beim Besitzwechsel; die besondere Rückverwandlung gehört zum Kampf gegen Antibald.
 
 ### Heldenwerkstatt: deinen eigenen Helden gestalten
+
+Vor dem ersten Zug: Wähle **08 Held Blau**, öffne **Kostüme**, zeichne oder verändere das gewünschte Kostüm und bestätige mit **Held fertig**. Zu zweit folgt dieselbe Gestaltung für **08 Held Rot**. Gegen Antibald und in der Schulmission gestaltet nur Blau. Scratch kann geänderte Bildpixel nicht aus seinem Spielcode prüfen; die Fertigmeldung ist daher eine bewusste Bestätigung des Kindes.
+
+Nach der ersten vollständig erfolgreichen Eroberung einer Lernstätte je Spieler öffnet **Jubel gestalten** die Vorschau des eigenen Helden. Bearbeite in dessen Scratch-Code den nativen Block **Mein Jubel**. Mit **Jubel testen** führst du dein Programm aus; **Jubel fertig · weiter** beendet den Zug. Danach läuft der persönliche Jubel bei weiteren erfolgreichen Lernstätteneroberungen automatisch. Fehlversuche, eigene Reisen und Antibald lösen die Jubelwerkstatt nicht aus. Der Jubel bleibt auf der Erfolgsbühne sichtbar, auch wenn sein Programm schon beendet ist. Beim Weitergehen endet ein noch laufender Jubel; das vorher gewählte Heldenkostüm wird für die Karte wiederhergestellt. Die bearbeiteten Kostüme und Programme bleiben in der SB3-Datei erhalten; keine zusätzlichen Kampfwerte oder Ressourcen.
+
 
 Tippe auf deinen Helden auf der Karte oder öffne **Schmiede → Beispiele → Held gestalten**. Die große Vorschau ist dieselbe Figur, mit der du durch die Welt reist. Der Besuch kostet keinen Zug, und du musst keinen Schutzgeist freischalten.
 

@@ -20,7 +20,7 @@ const readBackdropText=async page=>page.evaluate(()=>{
   }finally{el.remove()}
 });
 const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.top,b.top)-Math.max(a.bottom,b.bottom)>1;
-const cases=[['Richtig',44],['Falsch',90],['Aufloesung',44],['Aufloesung',25]];
+const cases=[['Richtig',44,0],['Richtig',44,1],['Falsch',90,0],['Aufloesung',44,0],['Aufloesung',25,0]];
 (async()=>{
   fs.mkdirSync(output,{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -32,8 +32,8 @@ const cases=[['Richtig',44],['Falsch',90],['Aufloesung',44],['Aufloesung',25]];
     const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Load from your computer',{exact:true}).click()]);
     await chooser.setFiles(file);
     await page.locator('[class*="sprite-selector-item_sprite-name"]').and(page.getByText('01 Hallo Blau',{exact:true})).first().waitFor({state:'attached',timeout:600000});
-    for(const [scene,task] of cases){
-      await page.evaluate(([scene,task])=>{
+    for(const [scene,task,jubel] of cases){
+      await page.evaluate(([scene,task,jubel])=>{
         let vm;
         for(const canvas of document.querySelectorAll('canvas'))for(let el=canvas;el&&!vm;el=el.parentElement){
           const key=Object.keys(el).find(k=>k.startsWith('__reactFiber'));
@@ -43,27 +43,31 @@ const cases=[['Richtig',44],['Falsch',90],['Aufloesung',44],['Aufloesung',25]];
         const stage=vm.runtime.getTargetForStage();
         const set=(n,v)=>{Object.values(stage.variables).find(x=>x.name===n).value=v};
         set('Phase','Feedback');set('Aufgabe',task);set('GegnerAnzeige',0);set('WeltWandel','Begeistert');set('GeistFrage','');
+        set('Spieler',1);set('Ziel',3);set('Richtig',Number(scene==='Richtig'));set('JubelBereit',[jubel,0]);
         stage.setCostume(stage.getCostumeIndexByName(scene));
         vm.runtime.startHats('event_whenbroadcastreceived',{BROADCAST_OPTION:'render'});
-      },[scene,task]);
+      },[scene,task,jubel]);
       await page.waitForTimeout(1500);
       const evidence=await page.evaluate(([scene,task])=>{
         const vm=window.__feedbackPreviewVM, stage=vm.runtime.getTargetForStage();
         const get=n=>Object.values(stage.variables).find(v=>v.name===n).value;
         const speaker=vm.runtime.targets.find(t=>t.getName()==='Rückmeldung');
         const world=vm.runtime.targets.find(t=>t.getName()==='Weltwandel');
-        const button=vm.runtime.targets.find(t=>t.getName()==='Nächster Zug');
+        const button=vm.runtime.targets.find(t=>['Nächster Zug','Jubel gestalten'].includes(t.getName())&&t.visible);
+        const hero=vm.runtime.targets.find(t=>t.getName()==='08 Held Blau');
         const bubble=speaker.getCustomState('Scratch.looks');
         const rect=id=>{const b=vm.runtime.renderer.getBounds(id);return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}};
         const expected=(scene==='Falsch'?'Tipp: ':'')+get({Richtig:'Erklaerung',Falsch:'Tipp',Aufloesung:'Aufloesungstext'}[scene])[task-1];
         return {visible:speaker.visible,text:bubble?.text,expected,bubble:bubble?.drawableId!=null?rect(bubble.drawableId):null,
-          world:world.visible?rect(world.drawableID):null,button:button.visible?rect(button.drawableID):null};
+          world:world.visible?rect(world.drawableID):null,button:button?rect(button.drawableID):null,buttonName:button?.getName(),hero:hero.visible?rect(hero.drawableID):null};
       },[scene,task]);
       assert(evidence.visible&&evidence.bubble,'Feedback bubble missing '+JSON.stringify(evidence));
       assert.equal(evidence.text,evidence.expected);
+      assert.equal(evidence.buttonName,scene==='Richtig'&&!jubel?'Jubel gestalten':'Nächster Zug');
+      assert.equal(!!evidence.hero,scene==='Richtig'&&jubel===1);
       const b=evidence.bubble;
       assert(b.left>=-241&&b.right<=241&&b.top<=181&&b.bottom>=-181,'Bubble outside stage '+JSON.stringify(evidence));
-      for(const other of [evidence.world,evidence.button].filter(Boolean)){
+      for(const other of [evidence.world,evidence.button,evidence.hero].filter(Boolean)){
         assert(Math.min(b.right,other.right)-Math.max(b.left,other.left)<=1||
           Math.min(b.top,other.top)-Math.max(b.bottom,other.bottom)<=1,'Bubble overlaps message or button '+JSON.stringify(evidence));
       }
@@ -72,7 +76,7 @@ const cases=[['Richtig',44],['Falsch',90],['Aufloesung',44],['Aufloesung',25]];
       }
       console.log('VISIBLE FEEDBACK',scene,task,JSON.stringify(evidence));
       const canvas=(await page.locator('canvas').all())[0];
-      const png=await canvas.screenshot({path:path.join(output,`${scene}-${task}.png`)});
+      const png=await canvas.screenshot({path:path.join(output,`${scene}-${task}-${jubel}.png`)});
       // Artifact storage may be unreachable for reviewers; the log carries the image too.
       if(process.env.PREVIEW_BASE64)console.log('PNG64',`${scene}-${task}`,png.toString('base64'));
       console.log('PREVIEW',scene,task);
