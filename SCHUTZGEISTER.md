@@ -4,7 +4,7 @@
 
 - Je eigener Lernstätte darf ein geprüfter Schutzgeist stehen; keine globale Höchstzahl, kein Verbrauch und keine Grenze pro Zug. Burgen sind ausgenommen.
 - Misslungene Angriffe verändern Besitz und Geist nicht.
-- Solo und Schulmission: roter Besitz einer Lernstätte bedeutet entgeistert; die Einnahme durch das Kind begeistert sie wieder. Kein weiterer dauerhafter Weltzustand.
+- Solo: roter Besitz einer Lernstätte bedeutet entgeistert; die Einnahme durch das Kind begeistert sie wieder. Kein weiterer dauerhafter Weltzustand.
 - Ein besiegter Schutzgeist wird Ungeist, ohne seine Originalparameter zu verlieren. Die Rückeroberung erfordert auch seine Reparatur. Danach wird er wieder zum Schutzgeist. Antibald stellt keine eigenen Geister her.
 - Hotseat bleibt symmetrisch; der bisherige Geist wird beim erfolgreichen gegnerischen Besitzwechsel entfernt. Eigene Textfragen nur als native Hotseat-Übung ohne blockierende Schutzwirkung.
 

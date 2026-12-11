@@ -99,7 +99,8 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   await page.locator('[class*="stage-selector_stage-selector"]').first().click({noWaitAfter:true,timeout:120000});
   await auditTarget(project.targets[0]);
   console.log('STAGE SELECTION AND AUDIT MS',Date.now()-stageSelectStart);
-  await page.screenshot({path:path.join(output,'stage-code.png')});}
+  await page.screenshot({path:path.join(output,'stage-code.png')});
+  if(process.argv.includes('--stage-only')){console.log('PASS official editor: every stage script packed without overlaps');return;}}
   const selected=[];
   for(const name of learnerNames){
     const target=project.targets.find(t=>t.name===name);
@@ -212,7 +213,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const stage=vm?.runtime?.getTargetForStage();
       if(!stage)return null;
       return {scene:stage.getCostumes()[stage.currentCostume].name,vars:Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])),
-        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,speech:t.getCustomState('Scratch.looks')?.text||'',
+        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName()==='Blütenblätter'?'Blütenblatt '+Object.values(t.variables).find(v=>v.name==='Blattnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,speech:t.getCustomState('Scratch.looks')?.text||'',
           costumes:t.getCostumes().map(c=>({name:c.name,asset:c.assetId||c.md5||c.asset?.assetId}))}))};
     });
     const until=async(test,label)=>{
@@ -374,15 +375,16 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       };
       const snapshot=async n=>page.screenshot({path:path.join(output,'onboarding-'+n+'.png')});
       const hint=async label=>until(s=>s.targets.some(t=>t.name==='Kartenhinweis'&&t.costumes[t.currentCostume]?.name===label),'map hint '+label);
-      const marks=async school=>{
+      const marks=async()=>{
         const s=await hint('Weg'),origin=Number(s.vars.Startort),actor=Number(s.vars.Spieler);
         for(let i=1;i<=30;i++){
           const parent=Number(s.vars.Eltern[i-1]),owner=Number(s.vars.Besitz[i-1]);
-          const reach=parent>0&&i!==origin&&(!school||i>2||owner===actor)?(parent===origin?1:2):0;
+          const reach=parent>0&&i!==origin?(parent===origin?1:2):0;
           const t=s.targets.find(t=>t.name.startsWith('Ort '+i+' '));
           assert.equal(t?.costumes[t.currentCostume]?.name,owner+'_'+reach);
         }
       };
+      assert(!project.targets.some(t=>t.name==='Schulmission'));assert(!Object.values(project.targets[0].variables).some(v=>v[0]==='Schulmission'));
       await snapshot('01-start');
       await tap('Einzelspieler');await phase('Gegnerwahl');
       const story=await page.evaluate(()=>{
@@ -392,13 +394,32 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       assert(story.includes('stinkwütend')&&story.includes('wie groß drölf eigentlich ist')&&story.includes('Spur der Entgeisterung'));
       assert(!story.includes('wie groß Drölf'));
       await snapshot('02-antibald');
-      await tap('Gegner leicht');await phase('Karte');await marks(false);await snapshot('03-map');
+      await tap('Gegner leicht');await phase('Karte');await marks();await snapshot('03-map');
       // Touch a real petal and check that help takes the feedback slot.
       await tap('Blütenblatt 0');await hint('Blume');await snapshot('04-flower');
       await tap('Karte neu');await hint('Weg');
+      const flowerWord=async word=>{
+        for(const letter of word){
+          const s=await phase('Karte'),i=s.vars.BlumenBuchstaben[Number(s.vars.BlumenNr)-1].indexOf(letter);
+          assert(i>=0,letter);
+          await rawTap('Blütenblatt '+i);
+          await until(v=>v.vars.Wort===s.vars.Wort+letter,'actual letter '+letter);
+        }
+        await rawTap('Karte prüfen');
+      };
+      await flowerWord('KARTE');
+      await until(s=>s.vars.Funde1.includes('KARTE')&&s.targets.some(t=>t.name==='Wortsammlung'&&t.costumes[t.currentCostume]?.name==='F1'),'one actual honey');
+      await snapshot('04a-honey');
+      await rawTap('Wortsammlung');await phase('Wortsammlung');
+      await until(s=>s.vars['Gefundene Wörter'].includes('KARTE'),'actual filtered word list');
+      await page.getByText('KARTE',{exact:true}).filter({visible:true}).first().waitFor({state:'visible',timeout:15000});
+      await snapshot('04b-word-collection');
+      await rawTap('Wortsammlung zurück');await phase('Karte');
+      await flowerWord('KARTE');
+      await until(s=>s.vars.Wortmeldung==='Schon gefunden'&&s.vars.Funde1.length===1,'duplicate gives no honey');
       await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);
       await phase('Muffins');
-      assert.equal((await observe()).vars.Funde1.length,0);
+      assert.equal((await observe()).vars.Funde1.length,1);
       await tap('Muffin Tipp');
       await until(s=>s.vars.Hinweis!==''&&Number(s.vars.LernHilfen[Number(s.vars.Aufgabe)-1])===1,'free hint without words');
       await snapshot('06a-free-hint');
@@ -416,15 +437,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await captureQuiz(5);await liveJubelEvidence('Blau');
       await tap('Nächster Zug');await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Spieler)===1&&Number(s.vars.Runde)===3,'second opponent turn');
       await gameMapEvidence('solo-after-replayed-jubel');
-      await restart();await tap('Schulmission');await phase('Gegnerwahl');
-      const schoolMenu=await until(s=>s.targets.some(t=>t.name==='Gegner leicht'),'school menu');
-      assert(!schoolMenu.targets.some(t=>t.name==='Gegner verhext'),'Verhext is not a four-round school difficulty');
-      await tap('Gegner leicht');await phase('Karte');await marks(true);
-      assert.equal(Number((await observe()).vars.Schulmission),1);await snapshot('08-school');
-      await tap('Geistschmiede');
-      const schoolForge=await until(s=>s.scene==='Schmiede Schule'&&s.targets.some(t=>t.name==='Schmiede zurück'),'school forge');
-      assert(!schoolForge.targets.some(t=>t.name==='Werk Stiefel'||t.name==='Eigene Ausrüstung'));
-      await restart();await tap('Zwei Spieler');await phase('Karte');await marks(false);
+      await restart();await tap('Zwei Spieler');await phase('Karte');await marks();
       assert.equal(Number((await observe()).vars.Hotseat),1);await snapshot('09-hotseat');
       const site=n=>project.targets.find(t=>t.name.startsWith('Ort '+n+' ')).name;
       const openBoots=async()=>{
@@ -441,12 +454,14 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await tap(site(11));
       const blockedBoot=await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Aktion)===111,'blocked neutral intermediate');
       assert.deepEqual(blockedBoot.vars.Zug,beforeBootClick.vars.Zug);
-      assert.deepEqual(blockedBoot.vars.Ort,beforeBootClick.vars.Ort);
+      assert.deepEqual(blockedBoot.vars.Ort,beforeBootClick.vars.Ort);await hint('ZuWeit');
       await tap(site(3));await phase('Muffins');
       for(let i=0;i<4;i++)for(let n=1;n<=3;n++){
         await tap('Korb '+n);await until(s=>Number(s.vars.Koerbe[n-1])===i+1,'hotseat muffin '+n);
       }
-      await tap('Muffin prüfen');await phase('Feedback');await tap('Nächster Zug');await handoff();
+      await tap('Muffin prüfen');await phase('Feedback');
+      await until(s=>s.targets.some(t=>t.name==='Nächster Zug')&&s.targets.some(t=>t.name==='Jubel gestalten'),'optional first jubel');
+      await rawTap('Nächster Zug');await handoff();assert.equal(Number((await observe()).vars.JubelBereit[0]),0);
       await openBoots();await tap('Stiefel anlegen');
       await until(s=>gearIs(s,'Stiefel')&&s.vars.Ausgeruestet.map(Number).join(',')==='4,4','actual red boots');
       await tap('Stiefel ablegen');await until(s=>gearIs(s,'Ohne Ausrüstung'),'red removes boots');
@@ -471,7 +486,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       assert.equal(Number(cursed.vars.GegnerStufe),4);assert.equal(Number(cursed.vars.Rot),15);assert.equal(Number(cursed.vars.Blau),0);
       assert.deepEqual(cursed.vars.Besitz.slice(0,2).map(Number),[1,2]);
       assert.equal(cursed.vars.Besitz.slice(2).filter(n=>Number(n)===0).length,13);
-      assert(cursed.targets.some(t=>t.name===site(4)&&t.costumes[t.currentCostume]?.name==='2_0E'));
+      assert(cursed.targets.some(t=>t.name===site(4)&&t.costumes[t.currentCostume]?.name==='2_3E'));
       await snapshot('12-verhext-world');
       const beforeWard=JSON.stringify([cursed.vars.Ort,cursed.vars.Besitz,cursed.vars.Zug,cursed.vars.Versuche]);
       await tap(project.targets.find(t=>t.name.startsWith('Ort 4 ')).name);
@@ -485,7 +500,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await snapshot('13-verhext-shield-feedback');
       await tap('Werk zurück');await phase('Schmiede');await tap('Schmiede zurück');await phase('Karte');await hint('MagieWerk');
       assert.equal(Number((await observe()).vars.Zug),1);
-      console.log('PASS actual Scratch GUI: solo, unchanged story, first map, flower hint, direct task, capture, Antibald turn, school, hotseat, Verhext briefing, red world and blank shield rejection');
+      console.log('PASS actual Scratch GUI: solo, unchanged story, first map, flower hint, direct task, capture, Antibald turn, hotseat, Verhext briefing, red world and blank shield rejection');
       return;
     }
     await tap('Zwei Spieler');await phase('Karte');
@@ -931,13 +946,13 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await tap('08 Held Blau');await phase('Heldenwerkstatt');
       await tap('Heldenwerkstatt Ausrüstung');await phase('Schmiede');await tap('Schmiede Beispiele');await phase('SchmiedeBeispiele');
 
-      await tap('Schild lernen');await phase('ZauberSchule');await tap('Zauber prüfen');
+      await tap('Schild lernen');await phase('ZauberBeispiel');await tap('Zauber prüfen');
       await until(s=>Number(s.vars.WerkMeldung)===5&&Number(s.vars.ZauberFehler)===3&&s.vars.ZauberMeldung==='Dein Schild bleibt aus.','wrong shield threshold');
       await change('09 Schild Blau','operator_gt',2,1);await tap('Zauber prüfen');
       await until(s=>Number(s.vars.WerkMeldung)===20&&Number(s.vars.Schutzmagie[0])===0,'real edited example without equipping');
       await page.screenshot({path:path.join(output,'magic-shield.png')});
       await tap('Zauber zurück');await phase('SchmiedeBeispiele');
-      await tap('Stab lernen');await phase('ZauberSchule');await tap('Zauber prüfen');
+      await tap('Stab lernen');await phase('ZauberBeispiel');await tap('Zauber prüfen');
       await until(s=>Number(s.vars.WerkMeldung)===15&&Number(s.vars.ZauberFehler)===2&&s.vars.ZauberMeldung==='Deine Runen: 2 statt 3.','wrong repeat');
       await change('10 Stab Blau','control_repeat',2,3);await tap('Zauber prüfen');
       await until(s=>Number(s.vars.WerkMeldung)===20&&Number(s.vars.Runenmagie[0])===0,'real edited example without equipping');

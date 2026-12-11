@@ -57,12 +57,17 @@ class Ladeumfang(unittest.TestCase):
             self.assertIn(word, story)
         self.assertIn("Erobere die gegnerische Burg", mode)
         self.assertNotIn("16 Runden", mode)
-        self.assertIn("Burgen bleiben geschützt", mode)
+        self.assertNotIn("Burgen bleiben geschützt", mode)
+        self.assertNotIn("Antibalds Geschichte", mode)
+        self.assertNotIn("Schulmission", self.targets)
+        self.assertNotIn("Schulmission", [v[0] for v in self.targets["Stage"]["variables"].values()])
+        self.assertNotIn("Schmiede Schule", self.costume_names("Stage"))
+        self.assertNotIn("Ende Antibald 3", self.costume_names("Stage"))
         self.assertNotIn("Schulstart", self.costume_names("Stage"))
         self.assertFalse(any(name == "Brief" or name.startswith("Brief ") for name in self.costume_names("Stage")))
         self.assertNotIn("Herausforderung beginnen", self.targets)
         self.assertNotIn("Abbrechen", self.targets)
-        for name in ("Ende", *(f"Ende Antibald {i}" for i in (1, 2, 3))):
+        for name in ("Ende", *(f"Ende Antibald {i}" for i in (1, 2))):
             self.assertNotIn("Wissenskrone", body(name))
             self.assertNotIn("M210 206L206 172", body(name))
         for i in (1, 2):
@@ -83,6 +88,9 @@ class Ladeumfang(unittest.TestCase):
             self.assertIn("Kostüme: Pinsel.", body(kind))
             self.assertIn("Aussehen und Bewegung." if kind=="WerkFrei" else "rosa Meine Blöcke", body(kind))
         self.assertIn("Stab im Rätsel", self.targets)
+        honey=next(c for c in self.targets["Wortsammlung"]["costumes"] if c["name"]=="F1")
+        self.assertIn("1 Honig", self.zip.read(honey["md5ext"]).decode())
+        self.assertIn("2_3E", self.costume_names(next(n for n in self.targets if n.startswith("Ort 4 "))))
         self.assertNotIn("Ausruestung", self.costume_names("Stage"))
         self.assertIn("Auf deinem Computer speichern", body("Ende Antibald 2"))
 

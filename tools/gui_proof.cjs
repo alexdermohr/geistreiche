@@ -6,6 +6,7 @@ const file=path.resolve(process.env.GEISTREICHE_SB3||path.join(__dirname,'..','G
 const uri='https://raw.githubusercontent.com/alexdermohr/geistreiche/local-test/Geistreiche.sb3';
 const flowerEditor=process.argv.includes('--flower-editor');
 const interactiveEditor=process.argv.includes('--interactive-editor');
+const repairEditor=process.argv.includes('--repair-editor');
 // Site taps follow the built project's authoritative coordinates.
 const sitePoints=JSON.parse(require('node:child_process').execFileSync('python3',['-c',
  'import json,sys,zipfile; p=json.loads(zipfile.ZipFile(sys.argv[1]).read("project.json")); print(json.dumps({int(t["name"].split()[1]):[240+t["x"],180-t["y"]] for t in p["targets"] if t["name"].startswith("Ort ")}))',
@@ -102,7 +103,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const tapSite=async(i)=>tap(...sitePoints[i]);
   const snap=async(name)=>{const b=await box();await page.screenshot({path:path.join(output,name+'.png'),clip:b});
     console.log('SCREEN',name,JSON.stringify(b),(await page.locator('body').first().innerText()).split('TurboWarp ist')[0].replace(/\n/g,' | ').slice(0,350))};
-  if(flowerEditor||interactiveEditor){
+  if(flowerEditor||interactiveEditor||repairEditor){
     page.on('dialog',d=>d.accept());
     await page.goto('https://scratch.mit.edu/projects/editor/',{waitUntil:'domcontentloaded',timeout:60000});
     await page.getByRole('button',{name:'File menu'}).click();
@@ -696,9 +697,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       await target('08 Held Blau');await until(v=>v.Phase==='Heldenwerkstatt');
       await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Schmiede');await snap('S01-ausruestung');await geometry('Ausrüstung');
 
-      await target('Schmiede Beispiele');await until(v=>v.Phase==='SchmiedeBeispiele');await target('Schild lernen');await until(v=>v.Phase==='ZauberSchule');await target('Zauber prüfen');await until(v=>Number(v.WerkMeldung)===5&&Number(v.ZauberFehler)===3);await geometry('Schutzregel');await snap('S00-schutzregel');
+      await target('Schmiede Beispiele');await until(v=>v.Phase==='SchmiedeBeispiele');await target('Schild lernen');await until(v=>v.Phase==='ZauberBeispiel');await target('Zauber prüfen');await until(v=>Number(v.WerkMeldung)===5&&Number(v.ZauberFehler)===3);await geometry('Schutzregel');await snap('S00-schutzregel');
       await target('Zauber zurück');await until(v=>v.Phase==='SchmiedeBeispiele');
-      await target('Stab lernen');await until(v=>v.Phase==='ZauberSchule');await target('Zauber prüfen');await until(v=>Number(v.WerkMeldung)===15&&Number(v.ZauberFehler)===2);await geometry('Runenfolge');
+      await target('Stab lernen');await until(v=>v.Phase==='ZauberBeispiel');await target('Zauber prüfen');await until(v=>Number(v.WerkMeldung)===15&&Number(v.ZauberFehler)===2);await geometry('Runenfolge');
       await target('Zauber zurück');await until(v=>v.Phase==='SchmiedeBeispiele');
 
       await target('Wegekunde üben');await until(v=>v.Phase==='Gans');await snap('S02-wegekunde');await geometry('Wegkunde');
@@ -749,6 +750,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     },pattern);
     await target('Geistschmiede');await until(v=>v.Phase==='Schmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
     await snap('E01-entgeisterte-karte');
+    if(!repairEditor){
     await target('Geistschmiede');await until(v=>v.Phase==='Schmiede');
     await geometry('Schmiede',[]);await target('Schmiede Beispiele');await until(v=>v.Phase==='SchmiedeBeispiele');await target(pattern?'Geist Muster':'Geist Logik');await until(v=>v.Phase===(pattern?'SchmiedeMuster':'SchmiedeLogik'));await snap('E02-werkstatt');await geometry(pattern?'SchmiedeMuster':'SchmiedeLogik',[]);
     await target(pattern?'Geist Muster erzeugen':'Geist Logik erzeugen');const probe=await until(v=>v.Phase==='GeistProbe');
@@ -756,12 +758,13 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     await target('Geist Antwort '+(correct%3+1));await until(v=>Number(v.GeistTestFalsch)===1);
     await target('Geist Antwort '+correct);await until(v=>Number(v.GeistTestRichtig)===1);await snap('E03-logikgeist');await geometry('GeistProbe',[]);
     await target('Geist stationieren');await until(v=>v.Phase==='GeistPlatz');await tapSite(3);await until(v=>v.Phase==='Karte');
+    }
     await tapSite(22);const task=await until(v=>v.Phase==='Aufgabe');await snap('E04-entgeisterte-staette');await target('Antwort '+Number(task.Loesung[Number(task.Aufgabe)-1]));
     await until(v=>v.Phase==='Ungeist'&&Number(v.UngeistIst)===(pattern?-2:3));await snap('E05-ungeist-fehler');await geometry('Ungeist fehlerhaft',[]);
     await target(pattern?'Ungeist Plus':'Ungeist UND');await until(v=>Number(v.UngeistIst)===(pattern?10:1)&&Number(v.UngeistOK)===1);await snap('E06-ungeist-reparatur');await geometry('Ungeist korrigiert',[]);
     await target('Ungeist prüfen');await until(v=>v.Phase==='Feedback'&&v.WeltWandel==='Begeistert');await snap('E07-begeistert');await geometry('Begeistert',[]);
-    const final=await state();assert.equal(Number(final.Besitz[21]),1);assert.equal(Number(final.GeistArtAmOrt[21]),pattern?5:4);assert.equal(Number(final.GeistAAmOrt[21]),4);
-    console.log('PASS actual touch: '+(pattern?'pattern':'logic')+' forge, cursed site, native operator repair, restoration');
+    const final=await state();assert.equal(Number(final.Besitz[21]),1);assert.equal(Number(final.Ort[0]),22);assert.equal(Number(final.GeistArtAmOrt[21]),pattern?5:4);assert.equal(Number(final.GeistAAmOrt[21]),4);
+    console.log('PASS actual '+(repairEditor?'official Scratch editor':'browser')+' touch: '+(pattern?'pattern':'logic')+' cursed site, native operator repair, restoration; map fixture only, final owner/position '+JSON.stringify([final.Besitz[21],final.Ort[0]]));
     assert.equal(errors.length,0,'Browser errors: '+JSON.stringify(errors));return;
   }
 
