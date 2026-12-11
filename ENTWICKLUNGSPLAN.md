@@ -1,5 +1,12 @@
 # Geistreiche – Entwicklungsplan (konsolidiert, 11. Dezember 2026)
 
+## Aktualisierung: geführte Eigenmagie und Wortbrücken
+
+- Schlossklick direkt zur Wahl des eigenen Schilds oder Stabs; echte Bauhilfe, Test und Anlegen in der bestehenden Schmiede, danach Karte ohne Zugverbrauch. Falsche Magie bleibt ohne Wirkung.
+- Das frühere Auftragswort-/Silbenmatching ist ersetzt: sieben Sprachstätten mit je zwei räumlichen Wortbrückenbrettern, drei Runen, zwei zum Sieg, freie benachbarte Wortpaare und Anschluss an die eigene Seite. Keine Zusatzengine; Referenzmodell und sparse optimale Zugtabelle aus `wortbruecke.py`. Der folgende historische Kampfmechanik-4-Plan beschreibt bezüglich Wortmatching den abgelösten Stand.
+- Mathematische Rollenbalance je Brettpaar 50:50 bei optimalem Spiel, gestufter Gegner. Echte Kindererprobung bleibt offen.
+
+
 ## Verbindliche Nutzerentscheidung 11. Dezember 2026 – Spielablauf vereinfachen
 - Nur Solo und Hotseat, jeweils Burgsieg; Schulmission vollständig aus Generator, SB3 und Tests entfernen. Die älteren Abschnitte über die vier Runden sind historisch, keine aktiven Anforderungen.
 - Ein Honig je neuem Wort aus der vorhandenen Sammlung, nicht ausgebbar; alle Hilfen bleiben kostenlos.

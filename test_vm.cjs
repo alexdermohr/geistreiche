@@ -1,3 +1,4 @@
+const wordBridge=require("./tools/wordbridge_test.cjs");
 // Real native Scratch VM smoke tests, not just JSON validation.
 const fs=require('fs'),assert=require('assert/strict');
 const execFile=require('node:util').promisify(require('node:child_process').execFile);
@@ -649,8 +650,9 @@ async function game(hotseat,school=false){
     await wait(()=>mapHint()==='MagieWerk');
     await wait(()=>findTarget(rt,dest(4)).getCostumes()[findTarget(rt,dest(4)).currentCostume].name==='2_3E');
     const beforeFirst=JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Versuche')]);
-    await click(dest(4));await wait(()=>Number(get('MagieMeldung'))===1);
+    await click(dest(4));await phase('MagieSchmiede');
     assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Versuche')]),beforeFirst);
+    await click('Schmiede zurück');await phase('Karte');
     // Neutral sites still use their actual task, without a magic requirement.
     await click(dest(3));await phase('Muffins');await solveScene();await solveSpirit();
     assert.equal(Number(get('Besitz')[2]),1);
@@ -659,13 +661,14 @@ async function game(hotseat,school=false){
     vars.Ort.value=[17,2];vars.Besitz.value[16]=1;await refresh();
     const snapshot=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Runde'),get('Versuche'),get('Expeditionen')]);
     const unchanged=snapshot();
-    await click(dest(13));await wait(()=>get('Phase')==='Karte'&&Number(get('MagieMeldung'))===1);
+    await click(dest(13));await phase('MagieSchmiede');
     assert.equal(snapshot(),unchanged);
-    await click('Geistschmiede');await phase('Schmiede');await click('Werk Gegenstand');await phase('WerkSchild');
+    await click('Magie Stab bauen');await phase('WerkStab');await click('Werk zurück');await phase('MagieSchmiede');
+    await click('Magie Schild bauen');await phase('WerkSchild');
     await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===5);
-    assert.deepEqual(get('Ausgeruestet').map(Number),[0,0]);await returnFromWork();
-    assert.equal(snapshot(),unchanged);
-    const shield=authorGear(2);await equipOwnGear(2);assert.equal(snapshot(),unchanged);
+    assert.deepEqual(get('Ausgeruestet').map(Number),[0,0]);assert.equal(snapshot(),unchanged);
+    const shield=authorGear(2);await click('Werk testen');await wait(()=>Number(get('WerkMeldung'))===9);
+    await click('Werk einsetzen');await phase('Karte');assert.equal(Number(get('Ausgeruestet')[0]),2);assert.equal(snapshot(),unchanged);
     assert.equal(Number(get('Eltern')[13]),13,'Code expands ward reach via adjacent red intermediate');
     vars.Ort.value[1]=13;await refresh();
     assert.equal(Number(get('Eltern')[13]),0,'Even a valid spell cannot pass an opponent on the intermediate site');
@@ -711,11 +714,11 @@ async function game(hotseat,school=false){
     vars.Besitz.value=get('Besitz').map((v,i)=>i>1&&Number(v)===0?1:v);vars.Ort.value=[9,2];await refresh();
     assert.equal(Number(get('Blau')),13);assert.equal(Number(get('Rot')),15);
     const noCode=snapshot();
-    await click(dest(2));await wait(()=>Number(get('MagieMeldung'))===1);
-    assert.equal(snapshot(),noCode);
+    await click(dest(2));await phase('MagieSchmiede');
+    assert.equal(snapshot(),noCode);await click('Schmiede zurück');await phase('Karte');
     await click('Geistschmiede');await phase('Schmiede');await click('Werk Stiefel');await phase('WerkStiefel');
     await click('Stiefel anlegen');await wait(()=>Number(get('Ausgeruestet')[0])===4);await returnFromWork();
-    await click(dest(2));await wait(()=>Number(get('MagieMeldung'))===1);assert.equal(snapshot(),noCode);
+    await click(dest(2));await phase('MagieSchmiede');assert.equal(snapshot(),noCode);
     console.log('PASS Verhext: 0:15 start, 13 neutral sites, neutral capture, absent/empty/stale shield blocked, stale staff blocked before castle duel, live input 13, native task reuse, boots cannot unlock castle');return;
   }
   if(school==='staff-transfer'){
@@ -839,29 +842,27 @@ async function game(hotseat,school=false){
     const points=[Number(get('DuellBlauPunkte')),Number(get('DuellRotPunkte'))];
     const z={k,a,side,r,points,used:Number(get('MiniZuege'))};
     if(k==='ZahlenDuell')Object.assign(z,{x:Number(get('ZahlWert')),t:Number(get('ZahlRest')),goals:[Number(get('ZahlZielBlau')),Number(get('ZahlZielRot'))],layout:Number(get('ZahlLage'))});
-    if(k==='WortDuell')Object.assign(z,{g:Number(get('WortGraphen')[Number(get('WortGraph'))-1]),l:Number(get('WortLinks')),q:Number(get('WortRechts')),dl:Number(get('WortDrehL')),dr:Number(get('WortDrehR')),graph:Number(get('WortGraph'))});
+    if(k==='WortDuell')Object.assign(z,wordBridge.state(get));
     if(k==='NaturDuell')Object.assign(z,{terrain:Number(get('NaturSonne')),seed:Number(get('NaturSaat')),masks:[Number(get('NaturBlau')),Number(get('NaturRot'))],layout:Number(get('DuellVariante'))});
     return z;
   };
-  const wordLegal=(g,l,r)=>Array.from({length:9},(_,i)=>i+1).filter(i=>bit(g,i)&&bit(l,1+Math.floor((i-1)/3))&&bit(r,1+(i-1)%3));
+  const wordLegal=wordBridge.legal;
   const natureLegal=z=>{
     const a=Array.from({length:9},(_,i)=>i+1).filter(i=>Number(bit(z.terrain,i))===z.seed&&!bit(z.masks[0]|z.masks[1],i));
     return a.length?a:[10];
   };
   const miniLegal=z=>z.k==='ZahlenDuell'?Array.from({length:5},(_,i)=>i+1).filter(i=>numberMove(z.x,i)!==null):
-    z.k==='WortDuell'?wordLegal(z.g,z.l,z.q):natureLegal(z);
+    z.k==='WortDuell'?wordLegal(z):natureLegal(z);
   const gardenScore=m=>{let s=0;for(let i=1;i<=9;i++)if(bit(m,i)){s++;for(let j=i+1;j<=9;j++)if(bit(m,j)&&Math.abs(Math.floor((i-1)/3)-Math.floor((j-1)/3))+Math.abs((i-1)%3-(j-1)%3)===1)s++}return s};
   const miniExpected=(z,m)=>{
     assert(miniLegal(z).includes(m),'Independent legal action');
+    if(z.k==='WortDuell')return wordBridge.transition(z,m);
     const points=z.points.slice(),other=3-z.side;
     let winner=0,x=z.x,t=z.t,l=z.l,q=z.q,masks=z.masks?.slice(),r=z.r,next=other,reset=false,ended=false;
     if(z.k==='ZahlenDuell'){
       x=numberMove(x,m);t--;
       if(x===z.goals[z.side-1])winner=z.side;
       else if(t===0){const d=z.goals.map(g=>Math.abs(x-g));winner=d[0]===d[1]?3-z.a:d[0]<d[1]?1:2}
-    }else if(z.k==='WortDuell'){
-      l^=1<<Math.floor((m-1)/3);q^=1<<((m-1)%3);
-      if(!wordLegal(z.g,l,q).length)winner=z.side;
     }else{
       if(m<10)masks[z.side-1]|=1<<(m-1);
       points[z.side-1]=gardenScore(masks[z.side-1]);
@@ -878,9 +879,9 @@ async function game(hotseat,school=false){
   const miniTap=async(z,m)=>{
     if(z.k==='ZahlenDuell')await click('Zahlenzug '+m);
     else if(z.k==='WortDuell'){
-      const l=1+Math.floor((m-1)/3),r=1+(m-1)%3;
-      await click('Wortduell Teil '+(1+(l-1-z.dl+3)%3));await wait(()=>Number(get('WortWahl'))===l);
-      await click('Wortduell Teil '+(4+(r-1-z.dr+3)%3));
+      const [l,r]=wordBridge.edges[m-1];
+      await click('Wortduell Teil '+l);await wait(()=>Number(get('WortWahl'))===l);
+      await click('Wortduell Teil '+r);
     }else await click(m===10?'Natur passen':'Naturduell Feld '+m);
   };
   const assertMiniTransition=(z,m)=>{
@@ -890,7 +891,7 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('MiniEnde')),Number(exp.ended));
     if(!exp.ended)assert.equal(after.side,exp.next);
     if(z.k==='ZahlenDuell'&&!exp.reset){assert.equal(after.x,exp.x);assert.equal(after.t,exp.t)}
-    if(z.k==='WortDuell'&&!exp.reset){assert.equal(after.l,exp.l);assert.equal(after.q,exp.q)}
+    if(z.k==='WortDuell'){assert.equal(after.wa,exp.wa);assert.equal(after.wd,exp.wd)}
     if(z.k==='NaturDuell'){
       assert.deepEqual(after.masks,exp.masks);
       if(z.side===z.a||exp.ended)assert.equal(after.seed,z.seed);
@@ -898,7 +899,6 @@ async function game(hotseat,school=false){
     if(exp.reset){
       assert.equal(after.side,z.a);
       if(z.k==='ZahlenDuell')assert.equal(after.t,4);
-      if(z.k==='WortDuell')assert.deepEqual([after.l,after.q],[7,7]);
     }
   };
   const checkMini=async(z,m)=>{
@@ -1016,9 +1016,17 @@ async function game(hotseat,school=false){
       vars.Ort.value=[9,4];vars.Besitz.value[8]=1;await refresh();
       const rotations=get('Versuche').slice();
       if(level===4){
-        await click(dest(2));await wait(()=>Number(get('MagieMeldung'))===1);
-        assert.equal(get('Phase'),'Karte');checkCastleBefore(2,1);
-        const shield=authorGear(2);await equipOwnGear(2);
+        const before=JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Runde'),get('Versuche')]);
+        await click(dest(2));await phase('MagieSchmiede');
+        assert.equal(Number(get('MagieMeldung')),1);checkCastleBefore(2,1);
+        assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Runde'),get('Versuche')]),before);
+        await click('Magie Schild bauen');await phase('WerkSchild');
+        await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===5);
+        assert.equal(Number(get('Ausgeruestet')[0]),0);checkCastleBefore(2,1);
+        const shield=authorGear(2);
+        await click('Werk einsetzen');await phase('Karte');
+        assert.equal(Number(get('Ausgeruestet')[0]),2);checkCastleBefore(2,1);
+        assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Runde'),get('Versuche')]),before);
         // Danger 3 must run through the current native program.
         shield.edit(0,3);await click(dest(2));await wait(()=>Number(get('MagieMeldung'))===2&&Number(get('WerkArt'))===0);
         assert.equal(get('Phase'),'Karte');checkCastleBefore(2,1);
@@ -1107,7 +1115,7 @@ async function game(hotseat,school=false){
           const z=miniPublic(),bad=[1,2,3,4,5].find(i=>!miniLegal(z).includes(i));
           if(bad){await click('Zahlenzug '+bad);await wait(()=>Number(get('MiniMeldung'))===1);assert.deepEqual(miniPublic(),z)}
         }
-        if(kind===5){const z=miniPublic();await click('Wortduell Teil 4');await wait(()=>Number(get('MiniMeldung'))===2);assert.deepEqual(miniPublic(),z)}
+        if(kind===5){const z=miniPublic();await click('Wortduell Teil 1');await wait(()=>Number(get('WortWahl'))===1);await click('Wortduell Teil 15');await wait(()=>Number(get('MiniMeldung'))===3);assert.deepEqual(miniPublic(),z);await click('Wortduell Teil 1');await wait(()=>Number(get('WortWahl'))===0)}
         if(kind===6){const z=miniPublic(),bad=Array.from({length:9},(_,i)=>i+1).find(i=>!miniLegal(z).includes(i));await click('Naturduell Feld '+bad);await wait(()=>Number(get('MiniMeldung'))===5);assert.deepEqual(miniPublic(),z)}
         await playMini();
       }
@@ -1141,13 +1149,6 @@ async function game(hotseat,school=false){
         return (side===a?Math.max:Math.min)(...values);
       })
     };
-    const wordValue=(g,l,r,side,a)=>{
-      const ms=wordLegal(g,l,r);if(!ms.length)return Number(3-side===a);
-      return cache('w|'+[g,l,r,side,a].join(','),()=>{
-        const v=ms.map(m=>wordValue(g,l^1<<Math.floor((m-1)/3),r^1<<((m-1)%3),3-side,a));
-        return (side===a?Math.max:Math.min)(...v);
-      })
-    };
     const gardenValue=z=>cache('n|'+[z.terrain,z.seed,...z.masks,z.r,z.side,z.a].join(','),()=>{
       const values=natureLegal(z).map(m=>gardenAction(z,m));return (z.side===z.a?Math.max:Math.min)(...values)
     });
@@ -1160,12 +1161,12 @@ async function game(hotseat,school=false){
     };
     const policies=z=>{
       const ms=miniLegal(z);
-      const easy=ms.map(m=>z.k==='ZahlenDuell'?-Math.abs(numberMove(z.x,m)-z.goals[z.side-1]):z.k==='WortDuell'?0:
+      const easy=ms.map(m=>z.k==='ZahlenDuell'?-Math.abs(numberMove(z.x,m)-z.goals[z.side-1]):z.k==='WortDuell'?wordBridge.runesInEdge(m):
         Number([1,3,7,9].includes(m)));
       const hard=ms.map(m=>{
         let v;
         if(z.k==='ZahlenDuell'){const y=numberMove(z.x,m);v=y===z.goals[z.side-1]?Number(z.side===z.a):numValue(y,z.goals,z.t-1,3-z.side,z.a)}
-        else if(z.k==='WortDuell')v=wordValue(z.g,z.l^1<<Math.floor((m-1)/3),z.q^1<<((m-1)%3),3-z.side,z.a);
+        else if(z.k==='WortDuell')v=wordBridge.actionValue(z,m);
         else v=gardenAction(z,m);
         return (z.side===z.a?1:-1)*v;
       });
@@ -1199,11 +1200,11 @@ async function game(hotseat,school=false){
           assert(row.includes(move));
           let index;
           if(z.k==='ZahlenDuell')index=(z.layout-1)*120+(z.t-1)*30+z.x;
-          else if(z.k==='WortDuell')index=(z.graph-1)*64+z.l*8+z.q+1;
+          else if(z.k==='WortDuell')index=get('WortBankSchlüssel').map(Number).indexOf(wordBridge.key(z))+1;
           else{const [a,d]=z.a===1?z.masks:z.masks.slice().reverse();
             const k=(((((z.layout-1)*512+a)*512+d)*3+z.r-1)*2+z.seed)*2+Number(z.side!==z.a);
             index=get('NaturBankSchlüssel').map(Number).indexOf(k)+1}
-          assert(index>0);assert.equal(Number(get('MiniBankIndex')),index);
+          if(z.k!=='WortDuell')assert(index>0);assert.equal(Number(get('MiniBankIndex')),index);
           observed++;
         }
         assertMiniTransition(z,move);

@@ -339,6 +339,7 @@ from muffinduell import PORTIONEN as MUFFIN_PORTIONS, SPIELLAGEN as MUFFIN_LAYOU
 MUFFIN_SITE=[n[0] for n in NODES].index("Muffinbank")+1
 _mk,_ms,_mc,_mz=muffin_bank()
 import ortskampf as ok
+import wortbruecke as wb
 assert set(ok.ORT)=={n[0] for n in NODES}
 _ortarten,_ortvarianten=zip(*(ok.ORT[n[0]] for n in NODES))
 _muffincodes=sorted(set(_mz))
@@ -391,7 +392,7 @@ LISTS.update({"GansDuellPos":[0,1,4,1],"GansDuellBriefe":[0]*3,
     "GansBankSpiegel":[0,2,1,4,3]})
 assert [r.rstrip("0").ljust(40,"0") for r in _gz]==_gz
 _ze,_zh=ok.zahl_bank()
-_we,_wh=ok.wort_bank()
+_wk,_wh=wb.hard_bank()
 _nk,_ne,_nh=ok.natur_bank()
 # Store each distinct native policy row once. Reference lists are
 # deterministic and reconstructed exactly at build time.
@@ -404,18 +405,26 @@ VARS.update({"DuellArt":1,"DuellVariante":1,"MengenBild":1,"GansSpiegel":0,
     "MiniMeldung":0,"MiniGewinner":0,"MiniBankIndex":0,"MiniKandidaten":"","MiniSchwer":0,
     "MiniJ":0,"MiniPunkte":0,"MiniLetzter":0,
     "ZahlLage":1,"ZahlWert":1,"ZahlNeu":1,"ZahlRest":4,"ZahlZielBlau":1,"ZahlZielRot":1,
-    "WortGraph":1,"WortLinks":7,"WortRechts":7,"WortWahl":0,"WortZuege":0,
-    "WortDrehL":0,"WortDrehR":0,"WortKarte":1,"WortFrei":0,"WortTeilL":0,"WortTeilR":0,
+    "WortLayout":1,"WortAngriff":0,"WortAbwehr":0,"WortWahl":0,"WortFrei":0,
+    "WortFeldA":0,"WortFeldB":0,"WortMaske":0,"WortKontaktNr":0,"WortNachbar":0,
     "NaturSonne":47,"NaturSaat":0,"NaturBlau":0,"NaturRot":0,"NaturFrei":0,"NaturNachbar":0})
 LISTS.update({"DuellOrtArt":list(_ortarten),"DuellOrtVariante":list(_ortvarianten),
     "ZahlenLagen":[n for seed in ok.ZAHL_LAGEN for n in seed],
     "ZahlenLeicht":_zue,"ZahlenSchwer":_zuh,"ZahlenLeichtRef":_zer,"ZahlenSchwerRef":_zhr,
-    "WortGraphen":list(ok.WORT_GRAPH),"WortLeicht":_we,"WortSchwer":_wh,
+    "WortBankSchlüssel":_wk,"WortSchwer":_wh,
+    "WortRunenProKante":[(m&wb.RUNES).bit_count() for m in wb.MASKS],
+    "WortKantenA":[i for i,j in wb.EDGES],"WortKantenB":[j for i,j in wb.EDGES],
+    "WortKantenMasken":list(wb.MASKS),
+    "WortRandA":[int(bool(m&wb.HOME[0])) for m in wb.MASKS],
+    "WortRandD":[int(bool(m&wb.HOME[1])) for m in wb.MASKS],
+    "WortKontakt":[n for ns in wb.CONTACT for n in (*ns,*([0]*(6-len(ns))))],
+    "WortGueltig":[int(e in es) for es in wb.VALID for e in range(1,23)],
+    "WortPaarZuKante":list(wb.PAIR_EDGE),
     "NaturLagen":list(ok.NATUR_LAGEN),"NaturNachbarn":[n for ns in ok.NATUR_NACHBARN for n in (*ns,*([0]*(4-len(ns))))],
     "NaturBankSchlüssel":_nk,"NaturLeicht":_nue,"NaturSchwer":_nuh,"NaturLeichtRef":_ner,"NaturSchwerRef":_nhr})
 # The authored works use the same guard/equipment rule authority as the old
 # examples. Only source/visibility state is added; no second inventory.
-VARS.update({"WerkArt":0,"WerkSeite":1,"WerkHilfe":0,"WerkMeldung":0,"WerkPlatz":0,"MagieMeldung":0})
+VARS.update({"WerkArt":0,"WerkSeite":1,"WerkHilfe":0,"WerkMeldung":0,"WerkPlatz":0,"MagieMeldung":0,"WerkMagie":0})
 LISTS.update({"GeistWerkAmOrt":[0]*N,"EigenerSchild":[0,0],"EigenesWerk":[0,0],"EigenerStab":[0,0],"JubelBereit":[0,0]})
 VARS["SammlungRueck"]="Karte"
 VARS.update({name: 0 for name in ("BurgStart", "BurgRunen", "BurgLetzteRune",
@@ -1385,7 +1394,7 @@ def map_hint():
     cs=[costume(name,262,22,rect(1,1,260,20,"#f4e8c5",6,"#b5ac86",.8)+text(131,15,label,12,INK,700))
         for name,label in (("Weg","Tippe leuchtenden Ort · löse Rätsel"),("Blume","Wort: ab 3 Buchstaben · Mitte muss mit"),
             ("Wache","Schmiede: Geist beschützt deinen Ort"),
-            ("MagieWerk","Schloss: Zauber in Schmiede anlegen"),("MagieBereit","Zauber: rote Ziele bis 2 Wege weit"),
+            ("MagieWerk","Schloss antippen: Zauber bauen"),("MagieBereit","Zauber: rote Ziele bis 2 Wege weit"),
             ("SchonHier","Hier stehst du schon. Wähle einen Ort."),("ZuWeit","Kein erlaubter Weg in diesem Zug."),("MagieFehler","Zauber klappt nicht. Schmiede: Testen!"),("MagieErfolg","Dein Zauber wirkt!"))]
     return sprite("Kartenhinweis",q,cs,0,-164,layer=65)
 
@@ -1740,7 +1749,7 @@ def mengen_duel_backdrop(variant):
 def kampflegende():
     body=panel("Karte und Duelle","Goldrand: direkt · Blaurand: mehrere Wege.|Dunkel: entgeistert · Schloss: Zauber fehlt.")
     rows={ok.BANN:"Burg: Runen und Zauber",ok.MENGE:"Mengen: genau 10 füllen",ok.WIND:"Windflug: Fracht transportieren",
-          ok.ZAHL:"Zahlen: gemeinsame Maschine",ok.WORT:"Sprache: Auftragswörter bilden",ok.NATUR:"Natur: passende Beete verbinden"}
+          ok.ZAHL:"Zahlen: gemeinsame Maschine",ok.WORT:"Sprache: Wortbrücken zu Runen",ok.NATUR:"Natur: passende Beete verbinden"}
     for i,art in enumerate(range(1,7)):
         x=45+225*(i%2);y=137+51*(i//2)
         body+=circle(x,y,13,ok.FARBEN[art],INK,1)+text(x,y+5,ok.ZEICHEN[art],14,"white",700)
@@ -1752,7 +1761,6 @@ def mini_backdrop(art,variant):
     ort=ok.GRUPPEN[art][variant-1]
     rules={
       ok.ZAHL:("Verändere die gemeinsame Zahl. Triff dein Ziel.","Nach vier Zügen: näher am Ziel gewinnt.","Zwei Rundenpunkte gewinnen."),
-      ok.WORT:("Bilde ein Auftragswort: Anfang, dann Ende.","Benutzte Teile sind weg. Mehr Wörter gewinnen die Runde.","Zwei Rundenpunkte gewinnen."),
       ok.NATUR:("Pflanze auf einem passenden freien Beet.","Spielpunkte: Pflanze +1, eigene Seiten-Nachbarn +1.","Drei Runden. Gleichstand: Verteidiger.")
     }[art]
     body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)
@@ -1762,6 +1770,19 @@ def mini_backdrop(art,variant):
         for x,label,col in ((92,"Blaues Ziel",BLUE),(240,"Gemeinsame Zahl",INK),(388,"Rotes Ziel",RED)):
             body+=text(x,157,label,12,col,700)
     return backdrop(name+" "+str(variant),body)
+
+def wort_backdrop(layout):
+    ort=ok.GRUPPEN[ok.WORT][(layout-1)//2]
+    body=rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)
+    body+=text(240,31,ort+" · Wortbrücken",20,INK,700)
+    body+=lines(240,48,"Tippe zwei freie Nachbarfelder, die ein Wort ergeben.|Schließe an deine Startseite oder eigene Brücke an.|Zwei Runen gewinnen · Gleichstand: Verteidiger.",12,14)
+    body+=text(72,129,"Angriff startet hier",10,INK,700)+text(408,129,"Abwehr startet hier",10,INK,700)
+    for i,word in enumerate(wb.BOARDS[layout-1]):
+        x=72+84*(i%5); y=160+52*(i//5)
+        body+=rect(x-40,y-24,80,48,"#f6d884" if i%5==2 else PAPER,6,"#b5ac86",1)
+        if i%5==2:body+=text(x,y-7,"✦",14,"#997327",700)
+        body+=text(x,y+(10 if i%5==2 else 4),word,min(15,70/max(1,len(word)*.57)),INK,700)
+    return backdrop("Wortbrücke "+str(layout),body)
 
 def arena_backdrop(title,subtitle):
     # Curses differ per arena and are separate native sprites (Duellfluch 1–4).
@@ -1940,8 +1961,8 @@ def forge_backdrop():
     body=(panel("Die Schmiede","")+
         "".join(rect(x,y,210,65,"#f9edcb",10,"#b5ac86",1) for x in (24,246) for y in (95,167)))
     body+=(text(129,149,"Bewacht deine Stätten.",13,INK)+
-        text(351,149,"Schützt im Burgduell.",13,INK)+
-        text(129,221,"Holt Runen im Burgduell.",13,INK)+
+        text(351,149,"Schützt vor Flüchen.",13,INK)+
+        text(129,221,"Zaubert Runen.",13,INK)+
         text(351,221,"Reist mit dir.",13,INK))
     body+=rect(96,239,288,69,"#f9edcb",10,"#b5ac86",1)+text(240,290,"Zwei Bewegungspunkte pro Zug.",13,INK)
     return backdrop("Schmiede",body)
@@ -1967,7 +1988,8 @@ BACKS=[
  *[mengen_duel_backdrop(i) for i in range(1,7)],
  *[gans_duel_backdrop(lage) for lage in range(1,7)],
  kampflegende(),
- *[mini_backdrop(art,i) for art in (ok.ZAHL,ok.WORT,ok.NATUR) for i in range(1,len(ok.GRUPPEN[art])+1)],
+ *[mini_backdrop(art,i) for art in (ok.ZAHL,ok.NATUR) for i in range(1,len(ok.GRUPPEN[art])+1)],
+ *[wort_backdrop(i) for i in range(1,15)],
  backdrop("Muffins Teilen",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Rettet die Muffins!",20,INK,700)+text(240,70,"10 Muffins · 3 gleich volle Körbe",15,INK)+text(240,88,"Verteile möglichst viele. Der Rest bleibt im Vorrat.",14,INK)),
  backdrop("Muffins Rest",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Antibalds Paket-Murks",20,INK,700)+text(240,70,"Packe 11 Muffins: je 3 in jeden Korb.",15,INK)+text(240,88,"Übrige Muffins bleiben im Vorrat. Nutze + und −.",14,INK)),
  *[goose_backdrop(color,mode) for color in ("Blau","Rot") for mode in ("","Übung","Reparatur")],
@@ -2005,6 +2027,11 @@ BACKS=[
  backdrop("DuellErgebnis",arena_backdrop("Das Duell ist entschieden","Mehr Runen gewinnen; Gleichstand: Verteidiger.|Unten: Plan Blau links, Plan Rot rechts.")),
  backdrop("DuellUebergabe",panel("Verdeckte Planung","Gib das Gerät an den anderen Spieler.|Die erste Route bleibt verborgen.")),
  forge_backdrop(),
+ backdrop("MagieSchmiede",panel("Ein Zauber öffnet das Schloss","Antibalds Fluch versperrt den Weg.|Baue einen eigenen Schild oder Zauberstab.")+
+     rect(24,125,210,121,"#f9edcb",10,"#b5ac86",1)+rect(246,125,210,121,"#f9edcb",10,"#b5ac86",1)+
+     lines(129,180,"Schild: schützt bei Gefahr.|Eine Wenn-Regel bauen.",13,19)+
+     lines(351,180,"Stab: erzeugt drei Runen.|Drei Plus-Blöcke bauen.",13,19)+
+     lines(240,267,"1. Wähle ein Werkzeug.  2. Baue die gezeigten Blöcke.|3. Testen, Anlegen – dann zurück zur Karte.",13,18)),
  backdrop("WerkStiefel",panel("Siebenmeilenstiefel","Mit den Stiefeln hast du 2 Bewegungspunkte.")+
      lines(240,158,"Freie eigene Stätte: ½ Punkt · sonst: 1 Punkt.|Zwischenorte müssen dir gehören und gegnerfrei sein.|Aufgabe und Schutzgeist warten am Ziel.",13,20)+
      lines(240,226,"Kostenlos. Wechsel am eigenen Ort.|Die Stiefel belegen deinen einzigen Ausrüstungsplatz.",13,20)),
@@ -2245,7 +2272,7 @@ def legal(target):
     return legal_destination(b,target)
 @native_routine("Karte anzeigen")
 def map_screen():
-    return [setv("Klick",0),setv("MagieMeldung",0),*scores(),*paths(),
+    return [setv("Klick",0),setv("MagieMeldung",0),setv("WerkMagie",0),*scores(),*paths(),
             setv("BlumenNr",item("Blumenwahl",v("Spieler"))),setv("Phase","Karte"),*show("Karte")]
 def hero_workshop(scene):
     return [b.iff(eq("Spieler",1),screen(scene,scene+" Blau"),screen(scene,scene+" Rot"))]
@@ -2358,8 +2385,12 @@ def guardian_stationable():
     return b.both(guardian_ready(),b.neg(eq("GeistArt",3)))
 @native_routine("Geistschmiede öffnen")
 def forge_open():
-    return [setv("WerkArt",0),setv("LernCodeAbbruch",0),setv("GeistMission",0),setv("GeistMeldung",""),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),
+    return [setv("WerkArt",0),setv("WerkMagie",0),setv("LernCodeAbbruch",0),setv("GeistMission",0),setv("GeistMeldung",""),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0),
         *screen("Schmiede")]
+@native_routine("Schloss: eigene Magie bauen")
+def magie_forge():
+    return [setv("WerkArt",0),setv("WerkMagie",1),setv("MagieMeldung",1),setv("LernCodeAbbruch",0),
+        setv("WerkMeldung",0),setv("ZauberMeldung",""),*screen("MagieSchmiede")]
 @native_routine("Lernprogramm zeitlich begrenzen")
 def learner_wait():
     # The stage must not broadcast-and-wait on a child's editable program.
@@ -2415,7 +2446,8 @@ def werk_gegenstand_einsetzen(kind):
             *grant_spell(gear),b.replace(source,v("Spieler"),1),
             b.iff(ausruestungswechsel_moeglich(b),[b.replace("Ausgeruestet",v("Spieler"),gear),setv("WerkMeldung",ok)],[setv("WerkMeldung",away)])],
             [setv("WerkMeldung",bad)]),
-        b.iff(eq("LernCodeAbbruch",1),[setv("WerkMeldung",4)]),b.send("render")]
+        b.iff(eq("LernCodeAbbruch",1),[setv("WerkMeldung",4)]),
+        b.iff(b.both(eq("WerkMagie",1),eq("WerkMeldung",ok)),map_screen(),[b.send("render")])]
 def forge_code(message):
     invalid=[setv("GeistProgramOK",-1),setv("GeistTestRichtig",0),setv("GeistTestFalsch",0)]
     if message in ("geist_programm","geist_musterprogramm","geist_logikprogramm"):
@@ -3067,20 +3099,31 @@ def zahl_heat():
         setv("ZahlWert",zahl_lage_item(1)),setv("ZahlRest",ok.ZAHL_ZUEGE),
         b.iff(eq("DuellAngreifer",1),[setv("ZahlZielBlau",zahl_lage_item(2)),setv("ZahlZielRot",zahl_lage_item(3))],
              [setv("ZahlZielBlau",zahl_lage_item(3)),setv("ZahlZielRot",zahl_lage_item(2))])]
-def wort_l(i):return b.plus(1,gans_math("floor",b.div(b.minus(i,1),3)))
-def wort_r(i):return b.plus(1,gans_mod(b.minus(i,1),3))
-def wort_allowed(index):
-    return b.both(feldbit(b,v("WortLinks"),wort_l(index())),b.both(feldbit(b,v("WortRechts"),wort_r(index())),
-        feldbit(b,item("WortGraphen",v("WortGraph")),index())))
-@native_routine("Freie Auftragswörter zählen")
+@native_routine("Wortbrücke: freie Nachbarfelder und Anschluss prüfen",warp=True)
+def wort_probe():
+    edge=lambda:v("MiniAktion")
+    a=lambda:v("WortFeldA"); d=lambda:v("WortFeldB")
+    occupied=lambda:b.plus(v("WortAngriff"),v("WortAbwehr"))
+    return [setv("MiniOK",0),b.iff(b.both(b.gt(edge(),0),b.lt(edge(),23)),[
+        setv("WortFeldA",item("WortKantenA",edge())),setv("WortFeldB",item("WortKantenB",edge())),
+        b.iff(b.both(b.eq(item("WortGueltig",b.plus(b.times(b.minus(v("WortLayout"),1),22),edge())),1),
+            b.both(b.neg(feldbit(b,occupied(),a())),b.neg(feldbit(b,occupied(),d())))),[
+            b.iff(b.eq(v("MiniAmZug"),v("DuellAngreifer")),[
+                setv("WortMaske",v("WortAngriff")),setv("MiniOK",item("WortRandA",edge()))],[
+                setv("WortMaske",v("WortAbwehr")),setv("MiniOK",item("WortRandD",edge()))]),
+            setv("WortKontaktNr",1),b.repeat(6,[
+                setv("WortNachbar",item("WortKontakt",b.plus(b.times(b.minus(edge(),1),6),v("WortKontaktNr")))),
+                b.iff(b.gt(v("WortNachbar"),0),[
+                    b.iff(feldbit(b,v("WortMaske"),v("WortNachbar")),[setv("MiniOK",1)])]),
+                b.change("WortKontaktNr",1)])])])]
+@native_routine("Wortbrücke: freie Züge zählen",warp=True)
 def wort_count():
-    return [setv("WortFrei",0),setv("MiniJ",1),b.repeat(9,[
-        b.iff(wort_allowed(lambda:v("MiniJ")),[b.change("WortFrei",1)]),b.change("MiniJ",1)])]
-@native_routine("Wortrunde eröffnen")
+    return [setv("WortFrei",0),setv("MiniAktion",1),b.repeat(22,[
+        *wort_probe(),b.iff(eq("MiniOK",1),[b.change("WortFrei",1)]),b.change("MiniAktion",1)])]
+@native_routine("Wortbrücke eröffnen")
 def wort_heat():
-    return [setv("WortGraph",b.rand(1,2)),setv("WortLinks",7),setv("WortRechts",7),setv("WortWahl",0),setv("WortZuege",0),
-        setv("WortDrehL",b.rand(0,2)),setv("WortDrehR",b.rand(0,2)),
-        setv("WortKarte",b.plus(b.times(b.minus(v("DuellVariante"),1),2),v("WortGraph"))),*wort_count()]
+    return [setv("WortLayout",b.plus(b.times(b.minus(v("DuellVariante"),1),2),b.rand(1,2))),
+        setv("WortAngriff",0),setv("WortAbwehr",0),setv("WortWahl",0),*wort_count()]
 @native_routine("Neue Zahlen- oder Wortrunde")
 def mini_heat():
     return [setv("MiniAmZug",v("DuellAngreifer")),setv("MiniMeldung",0),
@@ -3113,28 +3156,34 @@ def zahl_move():
                 b.iff(b.gt(da(),dr()),[setv("MiniGewinner",2)])]),
             b.iff(b.gt(v("MiniGewinner"),0),mini_award(),[
                 setv("MiniAmZug",b.minus(3,v("MiniAmZug"))),*mini_show()]),b.change("MiniZuege",1)])]
-@native_routine("Auftragswort prüfen und bilden")
+@native_routine("Wortbrücke: Runen zählen",warp=True)
+def wort_score():
+    def count(mask):return b.plus(b.plus(feldbit(b,v(mask),3),feldbit(b,v(mask),8)),feldbit(b,v(mask),13))
+    return [b.iff(eq("DuellAngreifer",1),[
+        setv("DuellBlauPunkte",count("WortAngriff")),setv("DuellRotPunkte",count("WortAbwehr"))],[
+        setv("DuellRotPunkte",count("WortAngriff")),setv("DuellBlauPunkte",count("WortAbwehr"))])]
+@native_routine("Wortbrücke: Wort bilden und beide Felder sichern")
 def wort_move():
-    m=lambda:v("MiniAktion")
-    return [setv("MiniOK",0),b.iff(b.both(b.gt(m(),0),b.lt(m(),10)),[
-        b.iff(wort_allowed(m),[setv("MiniOK",1)])]),
-        b.iff(eq("MiniOK",0),[setv("MiniMeldung",3)],[
-            b.change("WortLinks",b.minus(0,item("GansBankBit",wort_l(m())))),
-            b.change("WortRechts",b.minus(0,item("GansBankBit",wort_r(m())))),
-            setv("WortWahl",0),setv("MiniMeldung",0),setv("MiniLetzter",m()),b.change("WortZuege",1),
-            *wort_count(),
-            b.iff(eq("WortFrei",0),[setv("MiniGewinner",v("MiniAmZug")),*mini_award()],
-                [setv("MiniAmZug",b.minus(3,v("MiniAmZug"))),*mini_show()]),b.change("MiniZuege",1)])]
-@native_routine("Wortteil wählen")
+    return [*wort_probe(),b.iff(eq("MiniOK",0),[setv("MiniMeldung",3)],[
+        setv("WortWahl",0),setv("MiniMeldung",0),setv("MiniLetzter",v("MiniAktion")),
+        b.iff(b.eq(v("MiniAmZug"),v("DuellAngreifer")),[
+            b.change("WortAngriff",item("WortKantenMasken",v("MiniAktion")))],[
+            b.change("WortAbwehr",item("WortKantenMasken",v("MiniAktion")))]),
+        *wort_score(),
+        b.iff(b.either(b.gt(v("DuellBlauPunkte"),1),b.gt(v("DuellRotPunkte"),1)),mini_end(),[
+            setv("MiniAmZug",b.minus(3,v("MiniAmZug"))),*wort_count(),
+            b.iff(eq("WortFrei",0),[
+                setv("MiniAmZug",b.minus(3,v("MiniAmZug"))),*wort_count(),
+                b.iff(eq("WortFrei",0),mini_end())])]),
+        setv("MiniOK",1),*mini_show(),b.change("MiniZuege",1)])]
+@native_routine("Wortbrücke: Feld wählen")
 def wort_tap():
-    # Visible order may be rotated; canonical mask index never changes.
-    return [b.iff(b.lt(v("MiniAktion"),4),[
-        setv("WortTeilL",b.plus(1,gans_mod(b.plus(b.minus(v("MiniAktion"),1),v("WortDrehL")),3))),
-        b.iff(feldbit(b,v("WortLinks"),v("WortTeilL")),[setv("WortWahl",v("WortTeilL")),setv("MiniMeldung",0)],
-            [setv("MiniMeldung",4)])],
-        [b.iff(eq("WortWahl",0),[setv("MiniMeldung",2)],[
-            setv("WortTeilR",b.plus(1,gans_mod(b.plus(b.minus(v("MiniAktion"),4),v("WortDrehR")),3))),
-            setv("MiniAktion",b.plus(b.times(b.minus(v("WortWahl"),1),3),v("WortTeilR"))),*wort_move()])])]
+    i=lambda:v("MiniAktion")
+    return [b.iff(feldbit(b,b.plus(v("WortAngriff"),v("WortAbwehr")),i()),[setv("MiniMeldung",4)],[
+        b.iff(eq("WortWahl",0),[setv("WortWahl",i()),setv("MiniMeldung",0)],[
+            b.iff(b.eq(v("WortWahl"),i()),[setv("WortWahl",0),setv("MiniMeldung",0)],[
+                setv("MiniAktion",item("WortPaarZuKante",b.plus(b.times(b.minus(v("WortWahl"),1),15),i()))),
+                *wort_move()])])])]
 def natur_feld(index):
     return b.both(b.eq(feldbit(b,v("NaturSonne"),index()),v("NaturSaat")),
         b.both(b.neg(feldbit(b,v("NaturBlau"),index())),b.neg(feldbit(b,v("NaturRot"),index()))))
@@ -3174,6 +3223,14 @@ def natur_key(a,d):
     x=b.plus(b.times(x,3),b.minus(v("MiniRunde"),1))
     x=b.plus(b.times(x,2),v("NaturSaat"))
     return b.plus(b.times(x,2),b.neg(b.eq(v("MiniAmZug"),v("DuellAngreifer"))))
+@native_routine("Wortbrücke: öffentliche Kandidaten sammeln",warp=True)
+def wort_candidates():
+    return [setv("MiniKandidaten",""),setv("MiniGewinner",-1),setv("MiniAktion",1),
+        b.repeat(22,[*wort_probe(),b.iff(eq("MiniOK",1),[
+            setv("MiniPunkte",0),b.iff(eq("MiniSchwer",0),[setv("MiniPunkte",item("WortRunenProKante",v("MiniAktion")))]),
+            b.iff(b.gt(v("MiniPunkte"),v("MiniGewinner")),[setv("MiniGewinner",v("MiniPunkte")),setv("MiniKandidaten","")]),
+            b.iff(b.eq(v("MiniPunkte"),v("MiniGewinner")),[setv("MiniKandidaten",b.join(v("MiniKandidaten"),item("GansBankAlphabet",b.plus(v("MiniAktion"),1))))])]),
+            b.change("MiniAktion",1)])]
 @native_routine("Antibald wählt Ortskampfzug")
 def mini_bot():
     def row(easy,hard):
@@ -3186,8 +3243,10 @@ def mini_bot():
             setv("MiniBankIndex",b.plus(b.times(b.minus(v("ZahlLage"),1),120),b.plus(b.times(b.minus(v("ZahlRest"),1),30),v("ZahlWert")))),
             *row("ZahlenLeicht","ZahlenSchwer")],[
             b.iff(eq("DuellArt",ok.WORT),[
-                setv("MiniBankIndex",b.plus(1,b.plus(b.times(b.minus(v("WortGraph"),1),64),b.plus(b.times(v("WortLinks"),8),v("WortRechts"))))),
-                *row("WortLeicht","WortSchwer")],[
+                setv("MiniBankIndex",gans_lookup("WortBankSchlüssel",b.plus(b.times(
+                    b.plus(b.times(b.plus(b.times(b.minus(v("WortLayout"),1),32768),v("WortAngriff")),32768),v("WortAbwehr")),2),
+                    b.neg(b.eq(v("MiniAmZug"),v("DuellAngreifer")))))),
+                b.iff(b.both(eq("MiniSchwer",1),b.gt(v("MiniBankIndex"),0)),[setv("MiniKandidaten",item("WortSchwer",v("MiniBankIndex")))],wort_candidates())],[
                 b.iff(eq("DuellAngreifer",1),[setv("MiniBankIndex",gans_lookup("NaturBankSchlüssel",natur_key(v("NaturBlau"),v("NaturRot"))))],
                      [setv("MiniBankIndex",gans_lookup("NaturBankSchlüssel",natur_key(v("NaturRot"),v("NaturBlau"))))]),
                 *row("NaturLeicht","NaturSchwer")])]),
@@ -3195,14 +3254,17 @@ def mini_bot():
         b.iff(b.gt(b.strlen(v("MiniKandidaten")),0),[
             setv("MiniAktion",b.minus(gans_lookup("GansBankAlphabet",b.letter(b.rand(1,b.strlen(v("MiniKandidaten"))),v("MiniKandidaten"))),1))]),
         *mini_apply(),
-        # Edited data outside the generated policy bank: first legal action.
+        # Outside the generated policy bank (edited data), use the first legal action.
         b.iff(eq("MiniOK",0),[
-            b.iff(eq("DuellArt",ok.ZAHL),[setv("MiniAktion",1),b.iff(eq("ZahlWert",30),[setv("MiniAktion",2)])],[
-                setv("MiniAktion",0),setv("MiniJ",1),b.repeat(9,[
-                    b.iff(eq("MiniAktion",0),[b.iff(eq("DuellArt",ok.WORT),[
-                        b.iff(wort_allowed(lambda:v("MiniJ")),[setv("MiniAktion",v("MiniJ"))])],[
-                        b.iff(natur_feld(lambda:v("MiniJ")),[setv("MiniAktion",v("MiniJ"))])])]),b.change("MiniJ",1)]),
-                b.iff(eq("MiniAktion",0),[setv("MiniAktion",10)])]),*mini_apply()])]
+            b.iff(eq("DuellArt",ok.WORT),[
+                setv("MiniAktion",1),*wort_probe(),
+                b.until(b.either(eq("MiniOK",1),b.gt(v("MiniAktion"),22)),[
+                    b.change("MiniAktion",1),*wort_probe()]),
+                b.iff(eq("MiniOK",1),wort_move(),[*mini_end(),*mini_show()])],[
+                b.iff(eq("DuellArt",ok.ZAHL),[setv("MiniAktion",1),b.iff(eq("ZahlWert",30),[setv("MiniAktion",2)])],[
+                    setv("MiniAktion",0),setv("MiniJ",1),b.repeat(9,[
+                        b.iff(b.both(eq("MiniAktion",0),natur_feld(lambda:v("MiniJ"))),[setv("MiniAktion",v("MiniJ"))]),b.change("MiniJ",1)]),
+                    b.iff(eq("MiniAktion",0),[setv("MiniAktion",10)])]),*mini_apply()])])]
 @native_routine("Ortskampfzug ausführen")
 def mini_apply():
     return [b.iff(eq("DuellArt",ok.ZAHL),zahl_move(),[b.iff(eq("DuellArt",ok.WORT),wort_move(),natur_move())])]
@@ -3216,7 +3278,7 @@ def mini_start():
         setv("MiniMeldung",0),setv("MiniZuege",0),setv("MiniLetzter",0),setv("DuellPlaner",1),
         b.iff(eq("DuellArt",ok.NATUR),[*natur_start(),*screen("NaturDuell",b.join("NaturDuell ",v("DuellVariante")))],[
             *mini_heat(),b.iff(eq("DuellArt",ok.ZAHL),screen("ZahlenDuell",b.join("ZahlenDuell ",v("DuellVariante"))),
-                screen("WortDuell",b.join("WortDuell ",v("DuellVariante"))))]),*mini_continue()]
+                screen("WortDuell",b.join("Wortbrücke ",v("WortLayout"))))]),*mini_continue()]
 @native_routine("Begegnungsduell eröffnen")
 def duel_start():
     return [setv("GegnerAnzeige",0),setv("DuellAktiv",1),setv("DuellAngreifer",v("Spieler")),setv("DuellSieger",0),
@@ -3542,7 +3604,7 @@ for i,l in enumerate("EKARTNS"):
         b.iff(b.lt(b.strlen(v("Wort")),15),[setv("Wort",b.join(v("Wort"),b.letter(i+1,item("BlumenBuchstaben",v("BlumenNr"))))),setv("Wortmeldung",""),setv("MagieMeldung",0)])])
 group("08 Geistschmiede")
 when(b.both(eq("Aktion",79),b.both(p("Karte"),ishuman(b))),forge_open())
-when(b.both(eq("Aktion",80),p("Schmiede","SchmiedeBeispiele","SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeText","GeistTextProbe","GeistProbe","GeistPlatz")),map_screen())
+when(b.both(eq("Aktion",80),p("MagieSchmiede","Schmiede","SchmiedeBeispiele","SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeText","GeistTextProbe","GeistProbe","GeistPlatz")),map_screen())
 when(b.both(eq("Aktion",81),p("SchmiedeBeispiele")),[setv("GeistMission",0),setv("Phase","SchmiedeCode"),*forge_generate(easy=True)])
 when(b.both(eq("Aktion",89),p("SchmiedeBeispiele")),screen("SchmiedeHallo"))
 when(b.both(eq("Aktion",91),p("SchmiedeHallo")),[setv("GeistMission",1),setv("GeistMeldung",""),*screen("SchmiedeCode")])
@@ -3563,8 +3625,8 @@ when(b.both(eq("Aktion",140),p("SchmiedeCode")),[setv("GeistMission",0),setv("Ge
 
 # New entry: three work types, one set of test/insert/help actions.
 for kind in (1,2,3):
-    when(b.both(eq("Aktion",329+kind),b.both(p("Schmiede"),ishuman(b))),werk_open(kind))
-when(b.both(eq("Aktion",340),b.both(p("Schmiede"),ishuman(b))),werk_open(4))
+    when(b.both(eq("Aktion",329+kind),b.both(p("Schmiede","MagieSchmiede") if kind==2 else p("Schmiede"),ishuman(b))),werk_open(kind))
+when(b.both(eq("Aktion",340),b.both(p("Schmiede","MagieSchmiede"),ishuman(b))),werk_open(4))
 when(b.both(eq("Aktion",333),b.both(p("Schmiede"),ishuman(b))),[setv("WerkArt",0),setv("WerkstattMeldung",""),*screen("SchmiedeBeispiele")])
 when(b.both(eq("Aktion",334),b.both(p(*WORK_PHASES.values()),ishuman(b))),[
     setv("WerkHilfe",b.plus(
@@ -3581,7 +3643,7 @@ when(b.both(eq("Aktion",336),b.both(p(*WORK_PHASES.values()),ishuman(b))),[
         b.iff(eq("WerkArt",2),werk_gegenstand_einsetzen(2),[
             b.iff(eq("WerkArt",4),werk_gegenstand_einsetzen(4),[
                 b.replace("EigenesWerk",v("Spieler"),1),setv("WerkArt",0),*map_screen()])])])])
-when(b.both(eq("Aktion",337),p("SchmiedeBeispiele","WerkStiefel",*WORK_PHASES.values())),forge_open())
+when(b.both(eq("Aktion",337),p("SchmiedeBeispiele","WerkStiefel",*WORK_PHASES.values())),[b.iff(eq("WerkMagie",1),magie_forge(),forge_open())])
 when(b.both(eq("Aktion",382),b.both(p("Schmiede"),ishuman(b))),
     [setv("WerkMeldung",0),*screen("WerkStiefel")])
 when(b.both(eq("Aktion",383),b.both(p("WerkStiefel"),ishuman(b))),[
@@ -3641,9 +3703,9 @@ when(b.both(eq("Aktion",343),p("Kampfarten")),map_screen())
 when(b.both(p("ZahlenDuell"),b.both(b.gt(v("Aktion"),350),b.lt(v("Aktion"),356))),[
     b.iff(b.both(eq("MiniEnde",0),b.either(eq("Hotseat",1),eq("MiniAmZug",1))),[
         setv("MiniAktion",b.minus(v("Aktion"),350)),*zahl_move(),*mini_continue()])])
-when(b.both(p("WortDuell"),b.both(b.gt(v("Aktion"),360),b.lt(v("Aktion"),367))),[
+when(b.both(p("WortDuell"),b.both(b.gt(v("Aktion"),400),b.lt(v("Aktion"),416))),[
     b.iff(b.both(eq("MiniEnde",0),b.either(eq("Hotseat",1),eq("MiniAmZug",1))),[
-        setv("MiniAktion",b.minus(v("Aktion"),360)),*wort_tap(),*mini_continue()])])
+        setv("MiniAktion",b.minus(v("Aktion"),400)),*wort_tap(),*mini_continue()])])
 when(b.both(p("NaturDuell"),b.both(b.gt(v("Aktion"),370),b.lt(v("Aktion"),381))),[
     b.iff(b.both(eq("MiniEnde",0),b.either(eq("Hotseat",1),eq("MiniAmZug",1))),[
         setv("MiniAktion",b.minus(v("Aktion"),370)),*natur_move(),*mini_continue()])])
@@ -3677,7 +3739,7 @@ when(b.both(site_click(),b.both(p("Karte"),ishuman(b))),[
     *paths(),b.iff(legal(clicked_site),[setv("Ziel",clicked_site()),
         b.iff(magie_noetig(b,lambda:v("Ziel")),magie_angriff(),human_target())],[
         setv("Wortmeldung",""),
-        b.iff(b.lt(item("Eltern",clicked_site()),0),[setv("MagieMeldung",1)],[
+        b.iff(b.lt(item("Eltern",clicked_site()),0),magie_forge(),[
             b.iff(b.eq(clicked_site(),v("Startort")),[setv("MagieMeldung",4)],[setv("MagieMeldung",5)])])])])
 action_groups[-1][1].extend(actions); actions.clear()
 # Variables remain fully editable in Scratch, but developer monitors never cover the game.
@@ -3777,7 +3839,9 @@ targets += [
  button("Karte löschen","←",12,-14,57,["Karte"],28,28,ishuman,icon_path="M19 12H5M11 6L5 12L11 18"),
  button("Karte prüfen","✓",10,16,-57,["Karte"],28,28,ishuman,icon_path="M4 12L9 17L20 6"),
  button("Geistschmiede","Schmiede",79,-190,-164,["Karte"],88,28,ishuman),
- button("Schmiede zurück","Zur Karte",80,-162,-150,["Schmiede"],120,30,ishuman),
+ button("Schmiede zurück","Zur Karte",80,-162,-150,["Schmiede","MagieSchmiede"],120,30,ishuman),
+ button("Magie Schild bauen","Schild bauen",331,-111,34,["MagieSchmiede"],194,36,ishuman),
+ button("Magie Stab bauen","Stab bauen",340,111,34,["MagieSchmiede"],194,36,ishuman),
  button("Werk Geist","Schutzgeist",330,-111,61,["Schmiede"],194,32,ishuman),
  button("Werk Gegenstand","Schild",331,111,61,["Schmiede"],194,32,ishuman),
  button("Werk Stab","Zauberstab",340,-111,-11,["Schmiede"],194,32,ishuman),
@@ -3884,33 +3948,23 @@ def zahlen_duell_tafeln():
                 q.iff(q.eq(nr(),2),[q.costume(q.join("Z",q.v("ZahlWert")))],[q.costume(q.join("Z",q.v("ZahlZielRot")))])]),q.show()],[q.show(False)])])
     return clone_group("Zahlenduell Tafeln",3,cs,"Tafelnr",65,body,-148,-12,"Ziel Blau, gemeinsame Zahl, Ziel Rot teilen die Zahlenkostüme.")
 def wort_duell_karten():
-    cs=[]
-    for pack,(left,right) in enumerate(ok.WORT_PAKETE,1):
-        for i,label in enumerate((*left,*right),1):
-            body=rect(1,1,124,36,PAPER,7,INK,1)+text(63,23,label,min(16,112/max(1,len(label)*.57)),INK,700)
-            cs.append(costume(f"W{pack}-{i}",126,38,body))
+    # Static readable labels on each board. Native clones paint only the
+    # actual owner/selection; a transparent field keeps the whole tile tappable.
+    cs=[costume("F"+str(i),80,48,
+        f'<rect x="1" y="1" width="78" height="46" rx="6" fill="{PAPER}" fill-opacity=".08"/>'+
+        (rect(2,2,76,44,"none",5,color,3) if i else ""))
+        for i,color in enumerate((INK,BLUE,RED,"#d59622"))]
     def body(q,nr):
-        left=lambda:q.lt(nr(),4)
-        col=lambda:q.plus(1,q.rep("operator_mod",NUM1=q.minus(nr(),1),NUM2=3))
-        idx=lambda d:q.plus(1,q.rep("operator_mod",NUM1=q.plus(q.minus(col(),1),q.v(d)),NUM2=3))
-        def render_half(mask,d,offset):
-            i=lambda:idx(d)
-            return [q.iff(feldbit(q,q.v(mask),i()),[
-                q.go(q.plus(-282,q.times(col(),141)),-48 if offset==0 else -94),
-                q.costume(q.join("W",q.join(q.v("DuellVariante"),q.join("-",q.plus(i(),offset))))),q.show()],[q.show(False)])]
-        q.recv("render",[q.iff(q.both(phase(q,"WortDuell"),q.eq(q.v("MiniEnde"),0)),[
-            q.iff(left(),render_half("WortLinks","WortDrehL",0),render_half("WortRechts","WortDrehR",3))],[q.show(False)])])
-        q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(phase(q,"WortDuell"),mini_clickable(q))),[
-            q.set("Klick",q.plus(360,nr()))])],y=160)
-    return clone_group("Wortduell Teile",6,cs,"Teilnr",45,body,-141,-48,"Wortanfänge und Wortenden; ein Teil ist nur einmal verwendbar.")
-def wort_duell_auswahl():
-    q=Blocks()
-    q.recv("render",[q.iff(q.both(phase(q,"WortDuell"),q.both(q.gt(q.v("WortWahl"),0),q.eq(q.v("MiniEnde"),0))),[
-        q.go(q.plus(-141,q.times(141,q.rep("operator_mod",NUM1=q.plus(q.minus(q.minus(q.v("WortWahl"),1),q.v("WortDrehL")),3),NUM2=3))),-48),q.show()],[q.show(False)])])
-    return sprite("Wort Auswahl",q,[costume("Rahmen",130,42,rect(1,1,128,40,"none",7,"#b47f25",3))],0,-48,layer=46)
-def wort_auftrag_text(n):
-    words=ok.wort_auftraege((n-1)//2+1,ok.WORT_GRAPH[(n-1)%2])
-    return "|".join(" · ".join(words[i:i+3]) for i in range(0,len(words),3))
+        x=lambda:q.plus(-168,q.times(q.rep("operator_mod",NUM1=q.minus(nr(),1),NUM2=5),84))
+        y=lambda:q.minus(20,q.times(("rep",q.new("operator_mathop",{"NUM":q.div(q.minus(nr(),1),5)},{"OPERATOR":["floor",None]})),52))
+        q.recv("render",[q.iff(phase(q,"WortDuell"),[
+            q.go(x(),y()),q.costume("F0"),
+            q.iff(feldbit(q,q.v("WortAngriff"),nr()),[q.costume(q.join("F",q.v("DuellAngreifer")))],[
+                q.iff(feldbit(q,q.v("WortAbwehr"),nr()),[q.costume(q.join("F",q.minus(3,q.v("DuellAngreifer"))))],[
+                    q.iff(q.eq(q.v("WortWahl"),nr()),[q.costume("F3")])])]),q.show()],[q.show(False)])])
+        q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),mini_clickable(q)),[
+            q.iff(phase(q,"WortDuell"),[q.set("Klick",q.plus(400,nr()))])])],y=160)
+    return clone_group("Wortduell Teile",15,cs,"Teilnr",45,body,-168,20,"Wortbrücke: zwei freie Nachbarfelder bilden ein Wort und schließen an die eigene Seite an.")
 def natur_duell_felder():
     cs=[]
     for sun in (0,1):
@@ -3994,16 +4048,15 @@ targets += [gans_duel_letters(),gans_duel_geese(),gans_duel_cells(),
 targets += [
  button("Kampfarten öffnen","Kartenhilfe",342,-41,167,["Karte"],68,22,ishuman),
  button("Kampfarten zurück","Zur Karte",343,0,-150,["Kampfarten"],120,34,ishuman),
- hud_display("Ortskampf Runden","MiniRunde",range(4),list(MINI_PHASES),0,39,112,22,
-    lambda n:"Noch "+str(n)+(" Runde" if n==1 else " Runden"),places=[("NaturDuell",169,15),("ZahlenDuell",0,39),("WortDuell",0,39)]),
+ hud_display("Ortskampf Runden","MiniRunde",range(4),["ZahlenDuell","NaturDuell"],0,39,112,22,
+    lambda n:"Noch "+str(n)+(" Runde" if n==1 else " Runden"),places=[("NaturDuell",169,15),("ZahlenDuell",0,39)]),
  hud_display("Ortskampf Meldung","MiniMeldung",range(8),list(MINI_PHASES),0,-132,430,23,
-    lambda n:{0:"",1:"Nur ganze Zahlen von 1 bis 30.",2:"Tippe zuerst den Wortanfang links an.",3:"Anfang und Ende ergeben kein freies Auftragswort.",4:"Dieser Wortteil ist schon benutzt.",5:"Beet muss frei sein und zur Sonnensaat/Schattensaat passen.",6:"Rundenpunkt für Blau.",7:"Rundenpunkt für Rot."}[n],when=lambda q:q.gt(q.v("MiniMeldung"),0)),
+    lambda n:{0:"",1:"Nur ganze Zahlen von 1 bis 30.",2:"Wähle zwei Nachbarfelder.",3:"Kein Brückenwort oder kein Anschluss.",4:"Dieses Feld ist schon besetzt.",5:"Beet muss frei sein und zur Sonnensaat/Schattensaat passen.",6:"Rundenpunkt für Blau.",7:"Rundenpunkt für Rot."}[n],when=lambda q:q.gt(q.v("MiniMeldung"),0)),
  button("Ortskampf weiter","Weiter",349,0,-158,list(MINI_PHASES),116,28,lambda q:q.eq(q.v("MiniEnde"),1),duel=True,conquest_label=True),
  zahlen_duell_tafeln(),
  hud_display("Zahl Rest","ZahlRest",range(5),["ZahlenDuell"],0,-46,150,22,lambda n:"Noch "+str(n)+" Züge"),
  *[button("Zahlenzug "+str(i),op,350+i,-176+(i-1)*88,-89,["ZahlenDuell"],82,46,mini_clickable,duel=True) for i,op in enumerate(ok.ZAHL_OPS,1)],
- wort_duell_karten(),wort_duell_auswahl(),
- hud_display("Wort Aufträge","WortKarte",range(1,15),["WortDuell"],0,-1,430,54,wort_auftrag_text),
+ wort_duell_karten(),
  natur_duell_felder(),
  hud_display("Natur Saat","NaturSaat",[0,1],["NaturDuell"],-175,-20,108,66,lambda n:"Saat: Sonnenblume|Sonne" if n else "Saat: Farn|Schatten"),
  button("Natur passen","Passen",380,175,-45,["NaturDuell"],108,32,

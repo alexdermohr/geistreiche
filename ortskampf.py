@@ -6,7 +6,7 @@ künftigen Zufallsziehungen. Keine zweite Laufzeit-Engine.
 """
 from functools import lru_cache as memo
 from fractions import Fraction as F
-from itertools import product
+import wortbruecke as wb
 
 BANN, MENGE, WIND, ZAHL, WORT, NATUR = range(1,7)
 # Site IDs remain the map's existing 1-based order.
@@ -19,7 +19,7 @@ GRUPPEN={
  NATUR:("Zaubergarten","Sonnenhain","Pilzgarten"),
 }
 ORT={name:(kind,i+1) for kind,ns in GRUPPEN.items() for i,name in enumerate(ns)}
-NAMEN={BANN:"Bann",MENGE:"Mengen",WIND:"Windflug",ZAHL:"Zahlen",WORT:"Wörter",NATUR:"Natur"}
+NAMEN={BANN:"Bann",MENGE:"Mengen",WIND:"Windflug",ZAHL:"Zahlen",WORT:"Wortbrücken",NATUR:"Natur"}
 ZEICHEN={BANN:"B",MENGE:"M",WIND:"W",ZAHL:"Z",WORT:"S",NATUR:"N"}
 FARBEN={BANN:"#777687",MENGE:"#a76c2b",WIND:"#397b9a",ZAHL:"#6658a0",WORT:"#a35463",NATUR:"#387b49"}
 MENGEN_NAMEN=("Muffins","Rechensteine","Erz","Ziffernsteine","Wasser","Quellwasser")
@@ -36,22 +36,6 @@ ZAHL_LAGEN=(
  (16,10,13),(16,7,4),
 )
 ZAHL_OPS=("+ 1","- 1","+ 3","× 2","÷ 2")
-# A curated closed set of assignments, not a purported complete dictionary.
-# Each commission omits a different combination of the second root.
-# The two graphs are intentionally complementary under optimal play; graph
-# 119 has three winning opening moves rather than a single forced opening.
-# Other words are not
-# classified as incorrect German; they are simply not on this card.
-WORT_PAKETE=(
- (("Tier","Kinder","Bilder"),("buch","film","geschichte")),
- (("Schul","Sport","Sommer"),("fest","tag","woche")),
- (("Sonnen","Mond","Kerzen"),("licht","schein","strahl")),
- (("Wasser","Milch","Tee"),("glas","kanne","flasche")),
- (("Winter","Sommer","Weihnachts"),("fest","ferien","wetter")),
- (("Apfel","Kirsch","Birnen"),("baum","kuchen","saft")),
- (("Garten","Schul","Baum"),("haus","tür","tor")),
-)
-WORT_GRAPH=(95,119)
 NATUR_LAGEN=(47,122,173)
 NATUR_RUNDEN=3
 ALPHABET="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -109,44 +93,6 @@ def zahl_bank():
                 easy,hard=zahl_policies(x,a,d,t,side)
                 e.append(encode(easy));h.append(encode(hard))
     return e,h
-
-# Word matching: all six visible roots/endings are one-use tiles. Only
-# the displayed commissions are accepted. Each match earns one word.
-# The round point goes to the side with more words; ties defender.
-def wort_moves(graph,l,r):
-    return tuple(3*(i-1)+j for i,j in product(range(1,4),repeat=2)
-                 if bit(l,i) and bit(r,j) and bit(graph,3*(i-1)+j))
-def wort_step(l,r,m):
-    i,j=divmod(m-1,3)
-    return l^(1<<i),r^(1<<j)
-@memo(None)
-def wort_opt(g,l,r,side):
-    moves=wort_moves(g,l,r)
-    if not moves:return int(side==1)
-    return (max if side==0 else min)(wort_opt(g,*wort_step(l,r,m),1-side) for m in moves)
-@memo(None)
-def wort_policies(g,l,r,side):
-    moves=wort_moves(g,l,r)
-    if not moves:return (),()
-    return moves,best(moves,[wort_opt(g,*wort_step(l,r,m),1-side)*(1 if side==0 else -1) for m in moves])
-@memo(None)
-def wort_response(g,l,r,side,human,level):
-    moves=wort_moves(g,l,r)
-    if not moves:return F((side==1)==(human==0))
-    values={m:wort_response(g,*wort_step(l,r,m),1-side,human,level) for m in moves}
-    if side==human:return max(values.values())
-    return mix_value(values,*wort_policies(g,l,r,side),level)
-def wort_bank():
-    e=[];h=[]
-    for g in WORT_GRAPH:
-        for l,r in product(range(8),repeat=2):
-            side=(3-l.bit_count())%2
-            a,b=wort_policies(g,l,r,side)
-            e.append(encode(a));h.append(encode(b))
-    return e,h
-def wort_auftraege(pack,graph):
-    l,r=WORT_PAKETE[pack-1]
-    return tuple(l[i]+r[j] for i,j in product(range(3),repeat=2) if graph&(1<<(3*i+j)))
 
 # Nature: a 3x3 garden with sun/shade fields. Each round a public random
 # seed (sunflower or shade-loving fern) is shared by both players.
@@ -227,9 +173,7 @@ def analysis():
         p=tuple(zahl_opt(x,a,d,4,0) for x,a,d in seeds)
         br=tuple(tuple(majority(avg([zahl_response(x,a,d,4,0,h,l) for x,a,d in seeds])) for l in (1,2,3)) for h in (0,1))
         out["Zahl",i+1]=(p,br)
-    p=tuple(wort_opt(g,7,7,0) for g in WORT_GRAPH)
-    br=tuple(tuple(majority(avg([wort_response(g,7,7,0,h,l) for g in WORT_GRAPH])) for l in (1,2,3)) for h in (0,1))
-    out["Wort",1]=(p,br)
+    for i,(p,br) in enumerate(wb.analysis(),1):out["Wort",i]=(p,br)
     for i,t in enumerate(NATUR_LAGEN,1):
         p=tuple(natur_opt(t,0,0,3,k,0) for k in (0,1))
         br=tuple(tuple(avg([natur_response(t,0,0,3,k,0,h,l) for k in (0,1)]) for l in (1,2,3)) for h in (0,1))
@@ -238,4 +182,4 @@ def analysis():
 
 if __name__=="__main__":
     for key,(p,br) in analysis().items():print(key,p,[[float(v) for v in x] for x in br])
-    print("bank rows",len(zahl_bank()[0]),len(wort_bank()[0]),len(natur_bank()[0]))
+    print("bank rows",len(zahl_bank()[0]),len(wb.bank()[0]),len(natur_bank()[0]))

@@ -1,6 +1,6 @@
 // Real official Scratch editor import, sprite navigation and a native block edit.
-// Project loading, sprite selection, text edits and clicks use the GUI.
-// The castle proof fixtures only map positions and ownership.
+// Native GUI interactions; castle and wordbridge proofs fixture only map positions and ownership.
+const wordBridge=require('./wordbridge_test.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -95,7 +95,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     if(duelNames.includes(target.name))assert(result.extent.width<2000,'Duel helper overly wide: '+target.name);
     audited.push(target.name);
   };
-  if(!castleOnly&&!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')&&!process.argv.includes('--onboarding')){
+  if(!castleOnly&&!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')&&!process.argv.includes('--onboarding')&&!process.argv.includes('--wordbridge')){
   if(!duelOnly){
   // The loaded sprite list does not guarantee that the large stage
   // workspace has finished rendering. Slow software WebGL in CI can
@@ -197,8 +197,8 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});}
   }
-  if(castleOnly||process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly||process.argv.includes('--author')||process.argv.includes('--onboarding')){
-    // No project/VM mutation via automation: only real flag, stage taps,
+  if(castleOnly||process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly||process.argv.includes('--author')||process.argv.includes('--onboarding')||process.argv.includes('--wordbridge')){
+    // Except marked map position/ownership fixtures: only real flag, stage taps,
     // sprite selection and Blockly field edits. VM reads observe the result.
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     const observe=()=>page.evaluate(()=>{
@@ -219,7 +219,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const stage=vm?.runtime?.getTargetForStage();
       if(!stage)return null;
       return {scene:stage.getCostumes()[stage.currentCostume].name,vars:Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])),
-        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Burgrunen'?'Burgrune '+Object.values(t.variables).find(v=>v.name==='Runennummer')?.value:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName()==='Blütenblätter'?'Blütenblatt '+Object.values(t.variables).find(v=>v.name==='Blattnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,speech:t.getCustomState('Scratch.looks')?.text||'',
+        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Burgrunen'?'Burgrune '+Object.values(t.variables).find(v=>v.name==='Runennummer')?.value:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName()==='Blütenblätter'?'Blütenblatt '+Object.values(t.variables).find(v=>v.name==='Blattnr')?.value:t.getName()==='Wortduell Teile'?'Wortduell Teil '+Object.values(t.variables).find(v=>v.name==='Teilnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,speech:t.getCustomState('Scratch.looks')?.text||'',
           costumes:t.getCostumes().map(c=>({name:c.name,asset:c.assetId||c.md5||c.asset?.assetId}))}))};
     });
     const until=async(test,label)=>{
@@ -437,6 +437,60 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       }
       return;
     }
+    if(process.argv.includes('--wordbridge')){
+      const shot=async n=>page.screenshot({path:path.join(output,'wordbridge-'+n+'.png')});
+      const site=n=>project.targets.find(t=>t.name.startsWith('Ort '+n+' ')).name;
+      const snapshot=s=>JSON.stringify([s.vars.Ort,s.vars.Besitz,s.vars.Zug,s.vars.Runde,s.vars.Versuche]);
+      await tap('Einzelspieler');await phase('Gegnerwahl');await tap('Gegner verhext');
+      const map=await phase('Karte');const before=snapshot(map);
+      await rawTap(site(4));const guide=await phase('MagieSchmiede');assert.equal(snapshot(guide),before);
+      await shot('01-forge-choice');
+      await rawTap('Magie Stab bauen');await phase('WerkStab');await shot('02-staff-recipe');
+      await rawTap('Werk zurück');await phase('MagieSchmiede');
+      await rawTap('Magie Schild bauen');await phase('WerkSchild');await shot('03-shield-recipe');
+      await rawTap('Werk einsetzen');await until(s=>Number(s.vars.WerkMeldung)===5,'blank shield cannot equip');
+      assert.equal(snapshot(await observe()),before);await shot('04-shield-feedback');
+      await rawTap('Werk zurück');await phase('MagieSchmiede');await rawTap('Schmiede zurück');
+      assert.equal(snapshot(await phase('Karte')),before);
+      console.log('PASS official editor: cursed map touch, direct shield/staff choice, blank shield rejection and unchanged return');
+      await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();await phase('Modus');
+      await tap('Einzelspieler');await phase('Gegnerwahl');await tap('Gegner leicht');await phase('Karte');
+      // Position fixture only, identical to the native-VM world-duel scenario.
+      // All subsequent legal/illegal picks, enemy moves, scoring and end are real GUI/native runtime.
+      await page.evaluate(()=>{
+        const v=Object.fromEntries(Object.values(window.__editorProofVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));
+        v.Ort.value=[6,4];v.Besitz.value=[1,2,...Array(28).fill(0)];v.Besitz.value[5]=1;v.Besitz.value[3]=2;
+      });
+      await rawTap('Geistschmiede');await phase('Schmiede');await rawTap('Schmiede zurück');const encounter=await phase('Karte');
+      await rawTap(site(4));await phase('WortDuell');
+      const ready=await until(s=>s.targets.filter(t=>/^Wortduell Teil \d+$/.test(t.name)).length===15,'fifteen visible word tiles');
+      assert(ready.scene.startsWith('Wortbrücke '));await shot('05-board');
+      const tileName=i=>'Wortduell Teil '+i;
+      await rawTap(tileName(1));await until(s=>Number(s.vars.WortWahl)===1,'first tile selected');
+      await shot('06-selected');await rawTap(tileName(15));
+      const bad=await until(s=>Number(s.vars.MiniMeldung)===3,'reject nonadjacent pair');
+      assert.equal(Number(bad.vars.MiniZuege),0);assert.equal(Number(bad.vars.WortAngriff),0);assert.equal(Number(bad.vars.WortAbwehr),0);
+      await shot('07-illegal');await rawTap(tileName(1));await until(s=>Number(s.vars.WortWahl)===0,'cancel selection');
+      let n=0;
+      for(;;){
+        const s=await until(s=>Number(s.vars.MiniEnde)===1||Number(s.vars.MiniAmZug)===1,'human turn or end');
+        if(Number(s.vars.MiniEnde))break;
+        const z={a:Number(s.vars.DuellAngreifer),side:1,r:Number(s.vars.MiniRunde),...wordBridge.state(k=>s.vars[k])};
+        const ms=wordBridge.legal(z);assert(ms.length);
+        const m=ms.slice().sort((x,y)=>wordBridge.actionValue(z,y)-wordBridge.actionValue(z,x))[0];
+        const [i,j]=wordBridge.edges[m-1];const exp=wordBridge.transition(z,m);
+        await rawTap(tileName(i));await until(s=>Number(s.vars.WortWahl)===i,'first word half');
+        await rawTap(tileName(j));
+        await until(s=>Number(s.vars.WortAngriff)===exp.wa,'real blue ownership after pair');
+        n++;assert(n<=7);await shot('08-turn-'+n);
+      }
+      const end=await observe();assert.equal(end.vars.Besitz.map(Number).join(','),encounter.vars.Besitz.map(Number).join(','));
+      assert(Number(end.vars.MiniZuege)>=n);assert(Number(end.vars.WortAbwehr)>0,'Antibald made an actual word move');
+      await shot('09-end');await rawTap('Ortskampf weiter');
+      await until(s=>s.vars.Phase!=='WortDuell','native continuation');
+      console.log('PASS official editor: real touch selection/rejection/cancel, '+n+' human word moves, Antibald reply and native result');
+      return;
+    }
     if(process.argv.includes('--onboarding')){
       const restart=async()=>{
         await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
@@ -559,15 +613,17 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await snapshot('12-verhext-world');
       const beforeWard=JSON.stringify([cursed.vars.Ort,cursed.vars.Besitz,cursed.vars.Zug,cursed.vars.Versuche]);
       await tap(project.targets.find(t=>t.name.startsWith('Ort 4 ')).name);
-      const blocked=await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.MagieMeldung)===1,'actual first cursed route blocked without own code');
+      const blocked=await until(s=>s.vars.Phase==='MagieSchmiede'&&Number(s.vars.MagieMeldung)===1,'direct entry from first cursed route');
       assert.equal(JSON.stringify([blocked.vars.Ort,blocked.vars.Besitz,blocked.vars.Zug,blocked.vars.Versuche]),beforeWard);
-      await hint('MagieWerk');await snapshot('12a-verhext-ward-blocked');
-      await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Gegenstand');await phase('WerkSchild');
+      await snapshot('12a-verhext-guided-forge');
+      await tap('Magie Stab bauen');await phase('WerkStab');await snapshot('12b-verhext-staff-recipe');
+      await tap('Werk zurück');await phase('MagieSchmiede');
+      await tap('Magie Schild bauen');await phase('WerkSchild');
       await until(s=>s.scene==='WerkSchild'&&s.targets.some(t=>t.name==='Werk-Hilfe 2'&&t.costumes[t.currentCostume]?.name==='V0'),'immediate shield recipe');
       await snapshot('13-verhext-shield-recipe');
       await tap('Werk einsetzen');await until(s=>Number(s.vars.WerkMeldung)===5&&s.targets.some(t=>t.name==='Werk-Rückmeldung'&&t.costumes[t.currentCostume]?.name==='V5:1'),'blank shield names the concrete first failed input');
       await snapshot('13-verhext-shield-feedback');
-      await tap('Werk zurück');await phase('Schmiede');await tap('Schmiede zurück');await phase('Karte');await hint('MagieWerk');
+      await tap('Werk zurück');await phase('MagieSchmiede');await tap('Schmiede zurück');await phase('Karte');await hint('MagieWerk');
       assert.equal(Number((await observe()).vars.Zug),1);
       console.log('PASS actual Scratch GUI: solo, unchanged story, first map, flower hint, direct task, capture, Antibald turn, hotseat, Verhext briefing, red world and blank shield rejection');
       return;

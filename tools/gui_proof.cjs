@@ -1,3 +1,4 @@
+const wordBridge=require("./wordbridge_test.cjs");
 // Real browser touch acceptance for Geistreiche 2 preview.
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -235,7 +236,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         // fixture. Every action, invalid tap, finish and restart is GUI input.
         const bit=(m,i)=>!!(Number(m)&1<<(i-1));
         const score=m=>{let s=0;for(let i=1;i<=9;i++)if(bit(m,i)){s++;for(let j=i+1;j<=9;j++)if(bit(m,j)&&Math.abs(Math.floor((i-1)/3)-Math.floor((j-1)/3))+Math.abs((i-1)%3-(j-1)%3)===1)s++}return s};
-        const words=v=>Array.from({length:9},(_,i)=>i+1).filter(i=>bit(v.WortGraphen[Number(v.WortGraph)-1],i)&&bit(v.WortLinks,1+Math.floor((i-1)/3))&&bit(v.WortRechts,1+(i-1)%3));
+        const wordState=v=>({a:Number(v.DuellAngreifer),side:Number(v.MiniAmZug),r:Number(v.MiniRunde),...wordBridge.state(k=>v[k])});
         const number=(x,i)=>[0,x+1,x-1,x+3,x*2,x%2===0?x/2:0][i];
         const legalNumber=(x,i)=>Number.isInteger(number(x,i))&&number(x,i)>=1&&number(x,i)<=30&&number(x,i)!==x;
         const nature=v=>Array.from({length:9},(_,i)=>i+1).filter(i=>Number(bit(v.NaturSonne,i))===Number(v.NaturSaat)&&!bit(Number(v.NaturBlau)|Number(v.NaturRot),i));
@@ -270,7 +271,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
           const owners=await start(site,origin,kind,variant);
           // Word selection deliberately frames the chosen tile. Wind field
           // overlays are intentional; validate their separate tap geometry.
-          const exclude=kind==='WortDuell'?['Wort Auswahl']:kind==='GansenDuell'?['Gansenduell Gänse','Gansenduell Briefe','Gansenduell Felder']:kind==='DuellPlan'?['08 Held ','Antibald','Duellrune ']:[];
+          const exclude=kind==='WortDuell'?[]:kind==='GansenDuell'?['Gansenduell Gänse','Gansenduell Briefe','Gansenduell Felder']:kind==='DuellPlan'?['08 Held ','Antibald','Duellrune ']:[];
           await geometry('Ortsduell '+site+' '+kind,exclude);await snap('O'+site+'-start');
           const startTime=Date.now();
           if(kind==='DuellPlan'){
@@ -337,8 +338,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
           }else{
             let v=await state();
             if(kind==='WortDuell'){
-              await target('Wortduell Teil 4');await until(v=>Number(v.MiniMeldung)===2);
-              unchanged(v,await state(),['MiniAmZug','MiniZuege','WortLinks','WortRechts','MiniRunde']);
+              await target('Wortduell Teil 1');await until(v=>Number(v.WortWahl)===1);
+              await target('Wortduell Teil 15');await until(v=>Number(v.MiniMeldung)===3);
+              unchanged(v,await state(),['MiniAmZug','MiniZuege','WortAngriff','WortAbwehr','MiniRunde']);
+              await target('Wortduell Teil 1');await until(v=>Number(v.WortWahl)===0);
             }
             if(kind==='NaturDuell'){
               const bad=Array.from({length:9},(_,i)=>i+1).find(i=>!nature(v).includes(i));assert(bad);
@@ -349,7 +352,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
             while(!Number((v=await state()).MiniEnde)){
               const side=Number(v.MiniAmZug),a=Number(v.DuellAngreifer),n=Number(v.MiniZuege),r=Number(v.MiniRunde);
               const p=[Number(v.DuellBlauPunkte),Number(v.DuellRotPunkte)];
-              let winner=0,x,t,l,q,masks,seed,ended=false,reset=false,move;
+              let winner=0,x,t,l,q,masks,seed,ended=false,reset=false,move,wordResult;
               if(kind==='ZahlenDuell'){
                 x=Number(v.ZahlWert);const goals=[Number(v.ZahlZielBlau),Number(v.ZahlZielRot)];
                 const all=[1,2,3,4,5],legal=all.filter(i=>legalNumber(x,i)),bad=all.find(i=>!legal.includes(i));assert(legal.length);
@@ -364,14 +367,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
                 else if(!t){const d=goals.map(y=>Math.abs(x-y));winner=d[0]===d[1]?3-a:d[0]<d[1]?1:2}
                 await target('Zahlenzug '+move);
               }else if(kind==='WortDuell'){
-                move=words(v)[0];assert(move);
-                const i=1+Math.floor((move-1)/3),j=1+(move-1)%3;
-                l=Number(v.WortLinks)^1<<(i-1);q=Number(v.WortRechts)^1<<(j-1);
-                if(!words({...v,WortLinks:l,WortRechts:q}).length)winner=side;
-                await target('Wortduell Teil '+(1+(i-1-Number(v.WortDrehL)+3)%3));
-                await until(v=>Number(v.WortWahl)===i);
-                await geometry('Wortwahl',['Wort Auswahl']);
-                await target('Wortduell Teil '+(4+(j-1-Number(v.WortDrehR)+3)%3));
+                const z=wordState(v);move=wordBridge.legal(z)[0];assert(move);
+                const [i,j]=wordBridge.edges[move-1];wordResult=wordBridge.transition(z,move);
+                l=wordResult.wa;q=wordResult.wd;p.splice(0,2,...wordResult.points);
+                await target('Wortduell Teil '+i);await until(v=>Number(v.WortWahl)===i);
+                await geometry('Wortwahl',[]);
+                await target('Wortduell Teil '+j);
               }else{
                 move=nature(v)[0]||10;masks=[Number(v.NaturBlau),Number(v.NaturRot)];seed=Number(v.NaturSaat);
                 if(move<10)masks[side-1]|=1<<(move-1);
@@ -379,14 +380,15 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
                 await target(move===10?'Natur passen':'Naturduell Feld '+move);
               }
               let er=r,next=3-side;
-              if(winner){p[winner-1]++;er--;ended=!er||p.some(x=>x>=2);reset=!ended;next=ended?side:a}
+              if(wordResult){ended=wordResult.ended;next=wordResult.next}
+              else if(winner){p[winner-1]++;er--;ended=!er||p.some(x=>x>=2);reset=!ended;next=ended?side:a}
               else if(kind==='NaturDuell'&&next===a){er--;ended=!er}
               const after=await until(q=>Number(q.MiniZuege)===n+1);
               assert.deepEqual([Number(after.DuellBlauPunkte),Number(after.DuellRotPunkte)],p);
               assert.equal(Number(after.MiniRunde),er);assert.equal(Number(after.MiniEnde),Number(ended));
               if(!ended)assert.equal(Number(after.MiniAmZug),next);
               if(kind==='ZahlenDuell'&&!reset)assert.deepEqual([Number(after.ZahlWert),Number(after.ZahlRest)],[x,t]);
-              if(kind==='WortDuell'&&!reset)assert.deepEqual([Number(after.WortLinks),Number(after.WortRechts)],[l,q]);
+              if(kind==='WortDuell'&&!reset)assert.deepEqual([Number(after.WortAngriff),Number(after.WortAbwehr)],[l,q]);
               if(kind==='NaturDuell'){assert.deepEqual([Number(after.NaturBlau),Number(after.NaturRot)],masks);if(side===a||ended)assert.equal(Number(after.NaturSaat),seed)}
               await geometry(kind+' Zug '+after.MiniZuege,exclude);
               assert(Number(after.MiniZuege)<=12);
