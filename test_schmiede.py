@@ -13,8 +13,8 @@ class SchmiedeTest(unittest.TestCase):
 
     def test_leere_native_werke(self):
         names = [f"{n} {c}" for c in ("Blau", "Rot") for n in ("Mein Geist", "Mein Schild", "Mein Stab", "Mein Werk")]
-        self.assertEqual([t["name"] for t in self.project["targets"][1:9]], names)
-        for t in self.project["targets"][1:9]:
+        self.assertEqual([t["name"] for t in self.project["targets"][3:11]], names)
+        for t in self.project["targets"][3:11]:
             definitions = [n for n in t["blocks"].values() if n["opcode"] == "procedures_definition"]
             first = next(n for n in definitions if (n["x"], n["y"]) == (24, 132))
             self.assertIsNone(first["next"], t["name"])
@@ -28,6 +28,8 @@ class SchmiedeTest(unittest.TestCase):
             self.assertNotIn(b"<rect", svg)
 
     def test_anschluss_und_groessenbudget(self):
+        self.assertEqual([t["name"] for t in self.project["targets"][1:3]], ["08 Held Blau", "08 Held Rot"])
+        self.assertNotIn("Ausrüstung zurück", [t["name"] for t in self.project["targets"]])
         stage = self.project["targets"][0]
         self.assertIn("werk_test", stage["broadcasts"].values())
         self.assertIn("werk_stationieren", stage["broadcasts"].values())

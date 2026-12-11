@@ -78,8 +78,11 @@ class Ladeumfang(unittest.TestCase):
         for kind,name in (("WerkGeist","Mein Geist"),("WerkSchild","Mein Schild"),("WerkStab","Mein Stab"),("WerkFrei","Mein Werk")):
             self.assertIn(name+" Blau", body(kind))
             self.assertIn(name+" Rot", body(kind+" Rot"))
-            self.assertIn("Kostüme: zeichne.", body(kind))
+            self.assertIn("Kostüme: Pinsel.", body(kind))
+            self.assertIn("Aussehen und Bewegung." if kind=="WerkFrei" else "rosa Meine Blöcke", body(kind))
         self.assertIn("Stab im Rätsel", self.targets)
+        self.assertNotIn("Ausruestung", self.costume_names("Stage"))
+        self.assertIn("Auf deinem Computer speichern", body("Ende Antibald 2"))
 
     def test_erklaerungen_haben_eigenen_platz(self):
         import xml.etree.ElementTree as ET

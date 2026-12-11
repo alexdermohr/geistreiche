@@ -133,14 +133,27 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
         for(const side of [1,2])for(const [j,c] of t.getCostumes().entries())cases.push({id:sprite+' '+side+' '+j,group:'workshop',phase,backdrop:phase+(side===2?' Rot':''),
           sprite,costume:c.name,vars:{Spieler:side,WerkSeite:side,WerkHilfe:j,WerkArt:i+1,WerkMeldung:0,ZauberMeldung:'',EigenesWerk:[1,1]},controls:[...workControls,'Werk-Rückmeldung','Geist-Rätsel']});
       }
-      const resultKinds={1:3,2:1,3:1,4:1,5:2,6:2,7:1,8:2,9:2,10:2,11:2,12:2,13:1,14:4,15:4,16:4,17:4,18:4,19:1};
+      const resultKinds={1:3,2:1,3:1,4:1,5:2,6:2,7:1,8:2,9:2,10:2,11:2,12:2,13:1,14:4,15:4,16:4,17:4,18:4,19:1,21:2,22:4};
       for(const c of target('Werk-Rückmeldung').getCostumes()){
         const [result,error]=c.name.slice(1).split(':').map(Number);
         if(!result)continue;
+        if(result===20){
+          for(const backdrop of ['Zauber Schild','Zauber Stab'])cases.push({id:'Beispiel '+backdrop,group:'work-result',phase:'ZauberSchule',backdrop,
+            sprite:'Werk-Rückmeldung',costume:'V20',vars:{WerkMeldung:20,ZauberFehler:0,ZauberMeldung:''},controls:['Zauber prüfen','Zauber zurück']});
+          continue;
+        }
         const kind=resultKinds[result],phase=workPhases[kind-1];
         for(const side of [1,2])cases.push({id:'Werk '+side+' '+c.name,group:'work-result',phase,backdrop:phase+(side===2?' Rot':''),
           sprite:'Werk-Rückmeldung',costume:c.name,vars:{Spieler:side,WerkSeite:side,WerkHilfe:0,WerkArt:kind,WerkMeldung:result,ZauberFehler:error||0,ZauberMeldung:'',GeistFrage:result===3?'3 + 4 = ?':''},
           controls:[...workControls,'Werk-Hilfe '+kind,'Geist-Rätsel']});
+      }
+      // Actual first failing output and the expected value must be visible
+      // together, without covering the recipe or controls.
+      for(const [kind,error,actual] of [[2,1,'Dein Schild hat kein Ergebnis.'],[2,2,'Dein Schild schützt.'],[2,3,'Dein Schild bleibt aus.'],[4,2,'Deine Runen: 4, 6, 9'],[4,4,'Deine Runen: 123456, 123456, 123456'],[4,2,'Deine Runen: 999 statt 3.']]){
+        const phase=workPhases[kind-1],msg=kind===2?5:15;
+        for(const side of [1,2])cases.push({id:'Ist '+side+' '+actual,group:'work-actual',phase,backdrop:phase+(side===2?' Rot':''),
+          sprite:'Werk-Ist-Ergebnis',expected:actual,bubble:true,vars:{Spieler:side,WerkSeite:side,WerkHilfe:0,WerkArt:kind,WerkMeldung:msg,ZauberFehler:error,ZauberMeldung:actual},
+          controls:[...workControls,'Werk-Rückmeldung','Werk-Hilfe '+kind]});
       }
       // The project's full set of cards/clones is created by the native flag.
       vm.greenFlag();

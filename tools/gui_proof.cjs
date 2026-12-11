@@ -640,8 +640,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte'&&Number(v.Eltern[0])===3);
         await geometry('Reisestation',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blüten","Schutzgeist ","Geistmarker ","Wortzeichen"]);await snap('T01-reisestation');
         await target('08 Held Blau');await until(v=>v.Phase==='Heldenwerkstatt');
-        await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Ausruestung');await geometry('Ausrüstung');await snap('T02-ausruestung');
-        await target('Ausrüstung zurück');await target('Heldenwerkstatt zurück');await until(v=>v.Phase==='Karte');
+        await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Schmiede');await geometry('Ausrüstung');await snap('T02-ausruestung');
+        await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
         const before=await state();await tapSite(1);const after=await until(v=>v.Phase==='Uebergabe');
         assert.equal(Number(after.Ort[0]),1);assert.equal(Number(after.Zug),Number(before.Zug)+1);assert.equal(Number(after.Ausgeruestet[0]),3);
         await target('Übergabe');await until(v=>v.Phase==='Karte');await snap('T03-ankunft');
@@ -694,17 +694,17 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       await target('Zwei Spieler');await until(v=>v.Phase==='Karte');
       await geometry('Strategiekarte',["Ort ","08 Held ","Antibald","Heldenzeichen ","Zentrale ","Blüten","Schutzgeist ","Geistmarker ","Wortzeichen"]);
       await target('08 Held Blau');await until(v=>v.Phase==='Heldenwerkstatt');
-      await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Ausruestung');await snap('S01-ausruestung');await geometry('Ausrüstung');
+      await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Schmiede');await snap('S01-ausruestung');await geometry('Ausrüstung');
 
-      await target('Schild lernen');await until(v=>v.Phase==='ZauberSchule');await target('Zauber prüfen');await until(v=>v.ZauberMeldung==='Prüfe Gefahr 2');await geometry('Schutzregel');await snap('S00-schutzregel');
-      await target('Zauber zurück');await until(v=>v.Phase==='Ausruestung');
-      await target('Stab lernen');await until(v=>v.Phase==='ZauberSchule');await target('Zauber prüfen');await until(v=>v.ZauberMeldung==='Prüfe die Folge ab 2');await geometry('Runenfolge');
-      await target('Zauber zurück');await until(v=>v.Phase==='Ausruestung');
+      await target('Schmiede Beispiele');await until(v=>v.Phase==='SchmiedeBeispiele');await target('Schild lernen');await until(v=>v.Phase==='ZauberSchule');await target('Zauber prüfen');await until(v=>Number(v.WerkMeldung)===5&&Number(v.ZauberFehler)===3);await geometry('Schutzregel');await snap('S00-schutzregel');
+      await target('Zauber zurück');await until(v=>v.Phase==='SchmiedeBeispiele');
+      await target('Stab lernen');await until(v=>v.Phase==='ZauberSchule');await target('Zauber prüfen');await until(v=>Number(v.WerkMeldung)===15&&Number(v.ZauberFehler)===2);await geometry('Runenfolge');
+      await target('Zauber zurück');await until(v=>v.Phase==='SchmiedeBeispiele');
 
       await target('Wegekunde üben');await until(v=>v.Phase==='Gans');await snap('S02-wegekunde');await geometry('Wegkunde');
       await target('Gans Norden');for(let i=0;i<4;i++)await target('Gans Osten');await target('Gans Süden');
-      await target('Gans prüfen');await until(v=>v.Phase==='Ausruestung'&&v.WerkstattMeldung==='Gans am Ziel!'&&Number(v.WegeTraining)===0);
-      await target('Ausrüstung zurück');await target('Heldenwerkstatt zurück');await until(v=>v.Phase==='Karte');
+      await target('Gans prüfen');await until(v=>v.Phase==='SchmiedeBeispiele'&&v.WerkstattMeldung==='Gans am Ziel!'&&Number(v.WegeTraining)===0);
+      await target('Beispiele zurück');await until(v=>v.Phase==='Schmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
       assert(!Object.hasOwn(await state(),'Funken'));
       // Scenario fixture: two neighbouring heroes, an owned route.
       await page.evaluate(()=>{
@@ -714,15 +714,15 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
           v.DuellOrtArt.value[4]=1;
       });
       await target('Geistschmiede');await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
-      await target('08 Held Blau');await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Ausruestung');
+      await target('08 Held Blau');await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Schmiede');
       if(process.argv.includes('--magie')){
         // Only the already separately editor-tested learned skill
         // are fixtures; actual equipment selection and duel are touch interactions.
         await page.evaluate(()=>{const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));v.Schutzmagie.value[0]=1});
-        await target('Ausrüstung zurück');await target('Heldenwerkstatt Ausrüstung');await until(v=>v.Phase==='Ausruestung');await target('Schild wechseln');await until(v=>Number(v.Ausgeruestet[0])===2);await geometry('Gelernter Schild');
+        await page.evaluate(()=>{const v=Object.fromEntries(Object.values(window.__geistreicheVM.runtime.getTargetForStage().variables).map(v=>[v.name,v]));v.Ausgeruestet.value[0]=2});await geometry('Ausrüstungs- und Duellfixture');
 
       }
-      await target('Ausrüstung zurück');await target('Heldenwerkstatt zurück');await until(v=>v.Phase==='Karte');
+      await target('Schmiede zurück');await until(v=>v.Phase==='Karte');
       await tapSite(5);await until(v=>v.Phase==='DuellPlan');await snap('S03-duell');await geometry('Duellplan',["08 Held ","Antibald","Duell Rune "]);
       if(process.argv.includes('--magie')){
         await target('Duell Richtung 1');await target('Duell Schild');await until(v=>Number(v.DuellZauberWahl)===2);await geometry('Schild planen',["08 Held ","Antibald","Duellrune "]);

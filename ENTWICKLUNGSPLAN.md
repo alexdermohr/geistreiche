@@ -10,6 +10,12 @@
 
 **Nur erproben, nicht vorwegnehmen:** Fachlich gleichwertige Ortsduelle könnten die reguläre nachfolgende Stättenaufgabe ersetzen; Begegnung, Schutzgeist und Entgeisterungsreparatur bleiben eigenständig. Kein Umbau ohne konkreten Vergleich von Fachleistung, Zugdauer und Balance. Eine unmittelbare zweite Auswahlantwort in der Schulmission könnte Fehlerschleifen verkürzen, erhöht aber die Ratechance; erst vergleichend erproben. Alte Beispielprogramme erhalten, solange ihr eigenständiger Lernnutzen nicht ersetzt ist.
 
+### R0c – Einheitliche Lernwege und Verständlichkeit (nach #67)
+
+- Nur die Schmiede stellt eigene Schild-/Stab-Ausrüstung her, legt an und ab. 09/10 bleiben freiwillige native Beispiele ohne Ausrüstungsautorität. Gansenroute liegt ebenfalls unter Beispielprogramme. Keine Pflichtseite und keine zweite Regie.
+- Helden zuerst im Figurenverzeichnis, leere Werkfiguren unmittelbar danach; konkrete Figur, Reiter und erster Block, nummerierte optionale Bauhilfe. Ersten tatsächlichen Fehlversuch samt Soll und Ist zeigen, Fehler ohne Neustart korrigieren. Echter sichtbarer eigener Code bleibt Voraussetzung der Magiewirkung.
+- Kartenhilfe, Buchstabiene, Logicals, Gansenroute, Siegesjubel und Speichern situationsbezogen erläutern. Keine automatische strategische Empfehlung. Die vollständige Einzelprüfung aller 248 Aufgaben mit stabilen IDs steht in RAETSELQUALITAET.md; fachliche Prüfregeln und Aufgabenrotation erhalten. Technische Abnahme und Erprobung mit Kindern ausdrücklich getrennt.
+
 ### R0b – Verständlichkeit vor Funktionsausbau (Nutzerentscheidung 11. Dezember)
 
 Entgeisterung ist die einzige Weltveränderung durch Antibald. Die nach #66 verwendeten Bann-Begriffe entfallen; Magie ist in Verhext eine zusätzliche Handlungsmöglichkeit, keine alternative Weltzustandsklasse. Die eigene Stätte wird erst durch die bestehende Lern-/Ungeistreparatur begeistert. Antibalds vollständige Geschichte bleibt nach „Gegen Antibald“ bzw. Schulmission sichtbar; der Moduseinstieg benennt sie ausdrücklich, die Zahl drölf ist klein geschrieben (der Titel Antibald der Drölfte bleibt).

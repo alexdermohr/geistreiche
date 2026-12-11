@@ -82,11 +82,11 @@ const cases=[['Richtig',44,0],['Richtig',44,1],['Falsch',90,0],['Aufloesung',44,
       console.log('PREVIEW',scene,task);
     }
     // Force the opaque workshop feedback that previously hid instructions.
-    for(const scene of ['Modus','Gegnerwahl','Schmiede','SchmiedeCode','SchmiedeCodeFrei','SchmiedeLogik','SchmiedeMuster']){
+    for(const scene of ['Modus','Gegnerwahl','Schmiede','SchmiedeBeispiele','Ende Antibald 1','Ende Antibald 2','Ende Antibald 3','Ende 1','Ende 2','Ende 3','SchmiedeCode','SchmiedeCodeFrei','SchmiedeLogik','SchmiedeMuster']){
       await page.evaluate(scene=>{
         const vm=window.__feedbackPreviewVM,stage=vm.runtime.getTargetForStage();
         const set=(n,v)=>{Object.values(stage.variables).find(x=>x.name===n).value=v};
-        set('Phase',scene==='SchmiedeCodeFrei'?'SchmiedeCode':scene);
+        set('Phase',scene==='SchmiedeCodeFrei'?'SchmiedeCode':scene.startsWith('Ende')?'Ende':scene);
         set('GeistMeldung','Programm gestoppt. Prüfe deine Schleifen.');
         stage.setCostume(stage.getCostumeIndexByName(scene));
         vm.runtime.startHats('event_whenbroadcastreceived',{BROADCAST_OPTION:'render'});
@@ -98,7 +98,7 @@ const cases=[['Richtig',44,0],['Richtig',44,1],['Falsch',90,0],['Aufloesung',44,
         const vm=window.__feedbackPreviewVM;
         return vm.runtime.targets.filter(t=>t.visible&&!t.isStage&&(
           t.getName()==='Geist-Code-Rückmeldung'||t.getName().startsWith('Gegner ')||
-          ['Einzelspieler','Zwei Spieler','Schulmission','Werk Geist','Werk Gegenstand','Werk Stab','Werk Frei','Schmiede zurück','Schmiede Beispiele'].includes(t.getName())
+          ['Einzelspieler','Zwei Spieler','Schulmission','Werk Geist','Werk Gegenstand','Werk Stab','Werk Frei','Schmiede zurück','Schmiede Beispiele','Schild lernen','Stab lernen','Wegekunde üben','Heldenwerkstatt öffnen','Beispiele zurück','Schmiede weiter','Geist Logik','Geist Muster','Schmiede Code','Geist Frage direkt','Endergebnis Blau','Endergebnis Rot'].includes(t.getName())
         )).map(t=>{
           const b=vm.runtime.renderer.getBounds(t.drawableID);
           return {name:t.getName(),left:b.left,right:b.right,top:b.top,bottom:b.bottom};
