@@ -41,7 +41,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   const workNames=['Blau','Rot'].flatMap(c=>['Mein Geist','Mein Schild','Mein Stab','Mein Werk'].map(n=>n+' '+c));
   const heroNames=['08 Held Blau','08 Held Rot'],magicNames=['09 Schild Blau','09 Schild Rot','10 Stab Blau','10 Stab Rot'];
   const duelNames=['11 Duell Blau','11 Duell Rot'],gooseNames=['12 Gans Blau','12 Gans Rot'];
-  const expected=[...workNames,...['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)),...heroNames,...magicNames,...duelNames,...gooseNames];
+  const expected=[...heroNames,...workNames,...['Blau','Rot'].flatMap(c=>labels.map(n=>n+' '+c)),...magicNames,...duelNames,...gooseNames];
   console.log('SPRITE ORDER',JSON.stringify(names.slice(0,expected.length)));
   assert.deepEqual(names.slice(0,expected.length),expected);
   const learnerCount=expected.length;
@@ -710,7 +710,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       console.log('PASS actual Scratch creation: blank native costume drawn, new block built, own guard placed, saved and reopened',Buffer.byteLength(raw));
     }
     if(gooseOnly){
-      await tap('08 Held Blau');await phase('Heldenwerkstatt');await tap('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
+      await tap('08 Held Blau');await phase('Heldenwerkstatt');await tap('Heldenwerkstatt Ausrüstung');await phase('Schmiede');await tap('Schmiede Beispiele');await phase('SchmiedeBeispiele');
       await tap('Wegekunde üben');await phase('Gans');
       await tap('Gans Programm');await until(s=>Number(s.vars.GansFehler)===1&&Number(s.vars.LernCodeFertig)===1,'old route blocked');
       const target=project.targets.find(t=>t.name==='12 Gans Blau');
@@ -721,7 +721,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const input=page.locator('.blocklyHtmlInput').first();
       await input.fill('Norden');await input.press('Enter');
       await tap('Gans Programm');await until(s=>Number(s.vars.GansX)===4&&Number(s.vars.GansY)===1&&Number(s.vars.LernCodeFertig)===1,'native route reaches goal');
-      await tap('Gans prüfen');await phase('Ausruestung');
+      await tap('Gans prüfen');await phase('SchmiedeBeispiele');
       await until(s=>s.vars.WerkstattMeldung==='Gans am Ziel!'&&Number(s.vars.WegeTraining)===0,'successful route');
       await page.screenshot({path:path.join(output,'goose-learned.png')});
       console.log('PASS official Scratch GUI: visible route, actual text parameter edit, movement and successful route');
@@ -779,10 +779,10 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
           await page.locator('[class*="loader_background"]').waitFor({state:'hidden',timeout:loadTimeout});
           await tile('12 Gans Blau').waitFor({state:'attached',timeout:loadTimeout});
           await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click({timeout:120000,noWaitAfter:true});
-          await phase('Modus');await tap('Zwei Spieler');await phase('Karte');await tap('08 Held Blau');await phase('Heldenwerkstatt');await tap('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');await tap('Wegekunde üben');await phase('Gans');
+          await phase('Modus');await tap('Zwei Spieler');await phase('Karte');await tap('08 Held Blau');await phase('Heldenwerkstatt');await tap('Heldenwerkstatt Ausrüstung');await phase('Schmiede');await tap('Schmiede Beispiele');await phase('SchmiedeBeispiele');await tap('Wegekunde üben');await phase('Gans');
           assert.deepEqual(await route(),south);
           await tap('Gans Programm');await until(s=>Number(s.vars.LernCodeFertig)===1&&Number(s.vars.GansFehler)===0&&Number(s.vars.GansX)===4&&Number(s.vars.GansY)===1,'own repaired route after native reopening');
-          await tap('Gans prüfen');await phase('Ausruestung');
+          await tap('Gans prüfen');await phase('SchmiedeBeispiele');
           console.log('PASS K1 native Scratch save/reopen; personal corrected route still executes',Buffer.byteLength(raw));
         }
         console.log('PASS K1 native GUI: own northern route works, same program hits new rock, actual two field edits, successful restored site');
@@ -889,22 +889,22 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     }
     if(process.argv.includes('--magic')){
       await tap('08 Held Blau');await phase('Heldenwerkstatt');
-      await tap('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
+      await tap('Heldenwerkstatt Ausrüstung');await phase('Schmiede');await tap('Schmiede Beispiele');await phase('SchmiedeBeispiele');
 
       await tap('Schild lernen');await phase('ZauberSchule');await tap('Zauber prüfen');
-      await until(s=>s.vars.ZauberMeldung==='Prüfe Gefahr 2','wrong shield threshold');
+      await until(s=>Number(s.vars.WerkMeldung)===5&&Number(s.vars.ZauberFehler)===3&&s.vars.ZauberMeldung==='Dein Schild bleibt aus.','wrong shield threshold');
       await change('09 Schild Blau','operator_gt',2,1);await tap('Zauber prüfen');
-      await until(s=>Number(s.vars.Schutzmagie[0])===1,'real edited shield');
+      await until(s=>Number(s.vars.WerkMeldung)===20&&Number(s.vars.Schutzmagie[0])===0,'real edited example without equipping');
       await page.screenshot({path:path.join(output,'magic-shield.png')});
-      await tap('Zauber zurück');await phase('Ausruestung');
+      await tap('Zauber zurück');await phase('SchmiedeBeispiele');
       await tap('Stab lernen');await phase('ZauberSchule');await tap('Zauber prüfen');
-      await until(s=>s.vars.ZauberMeldung==='Prüfe die Folge ab 2','wrong repeat');
+      await until(s=>Number(s.vars.WerkMeldung)===15&&Number(s.vars.ZauberFehler)===2&&s.vars.ZauberMeldung==='Deine Runen: 2 statt 3.','wrong repeat');
       await change('10 Stab Blau','control_repeat',2,3);await tap('Zauber prüfen');
-      await until(s=>Number(s.vars.Runenmagie[0])===1,'real edited staff');
+      await until(s=>Number(s.vars.WerkMeldung)===20&&Number(s.vars.Runenmagie[0])===0,'real edited example without equipping');
       await page.screenshot({path:path.join(output,'magic-staff.png')});
-      await tap('Zauber zurück');await phase('Ausruestung');
-      await tap('Ausrüstung zurück');await phase('Heldenwerkstatt');await tap('Heldenwerkstatt zurück');await phase('Karte');
-      console.log('PASS actual Scratch GUI: shield threshold and staff loop edit, failed and successful tests, learned abilities');
+      await tap('Zauber zurück');await phase('SchmiedeBeispiele');
+      await tap('Beispiele zurück');await phase('Schmiede');await tap('Schmiede zurück');await phase('Karte');
+      console.log('PASS actual Scratch GUI: shield threshold and staff loop edit, failed and successful practice tests, no equipment authority');
     }
     if(process.argv.includes('--guided')){
     await tap(project.targets.find(t=>t.name.startsWith('Ort 3 ')).name);

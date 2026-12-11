@@ -1,5 +1,12 @@
 # Geistreiche – technischer Spielstand
 
+## Kandidat nach #67 – verständliche Lernwege und eine einzige Schmiede
+
+Helden zuerst, leere Werkfiguren direkt danach. Konkrete Scratch-Einstiegsanleitungen, nummerierte freiwillige Bauhilfe, erwartetes und tatsächliches Ergebnis des ersten fehlerhaften Magietests, Karten-/Wort-/Logik-/Gansenhinweise und Speicheranleitung. Die alte Ausrüstungswerkstatt ist entfernt; 09 Schild und 10 Stab bleiben freiwillige Beispiele ohne Ausrüstungsautorität. Eigene Ausrüstung nur in der Schmiede an-/ablegen; Beispiele können sie nicht überschreiben. Keine zusätzliche Pflichtseite, keine zweite Engine.
+
+Alle 248 Aufgaben (180 Antwortaufgaben, 68 Logicals) einzeln gelesen; 62 Aufgaben mit 82 Textänderungen überarbeitet, Abdeckung nach IDs in RAETSELQUALITAET.md. Semantischer Vergleich: Antwortoptionen, Lösungen, Aufgabenrotation, Karten, Regelmengen, Reparaturpools und Strategiebanken unverändert (6d446d6af77346d9bc2a9d92). 60 Python-Tests und fokussierte native Ausrüstungs-/Verhext-/Werk-/Modustests bestanden (197c64d8c08c417ba73b917d). Vollständige native Regression Exit 0 (6a6e73ac8a4747f1af0c14fe); 563 visuelle Aufgaben-, Hilfe- und Rückmeldungsfälle, deutscher Originaleditor inklusive Verhext und eigener Helden/Jubel Exit 0 (9ac1e7d2165940539dcb17d0); englischer Originaleditor, 32 Lernfiguren, 35 Stapelprüfungen, echte eigene Zeichnung/Blockerstellung, Stationierung und Dateirundreise Exit 0 (d7c412ba5af74ee0a641c9be). Reproduzierbar: 297 Figuren, 20.979 explizite Blöcke (+6.637 Variableneingaben), 3.303 Assets, 4.869.037 Byte project.json, 1.992.128 Byte SB3. SHA-256 `fee324880356c54503888862956300b2368a856643b340b387712e7ee0a643e5`. Empirische Kindererprobung offen.
+
+
 ## Kandidat nach #66 – Entgeisterung und verständliche Schmiede
 
 Antibald entgeistert Stätten, keine konkurrierende Bann-Klasse oder Bannanzeige. Eigenmagie bleibt auf Verhext vor dem Angriff wirksam; der tatsächliche Lernerfolg begeistert die Stätte wieder. Die vollständige Eingangsgeschichte bleibt nach der Gegnerwahl sichtbar, nur „wie groß drölf“ korrigiert; im Modusmenü ist Antibalds Geschichte explizit angekündigt. Die Schmiede bietet vier klare Handlungen, sofortige Blockbeispiele und genaue Figurennamen für beide Farben. Testfehler nennen den tatsächlichen falschen Gefahren- oder Startwert, ohne technische Zahlenkolonne im Bild.

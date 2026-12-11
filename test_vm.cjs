@@ -518,8 +518,8 @@ async function game(hotseat,school=false){
   const refresh=async()=>{await click('Geistschmiede');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte')};
   const actorRound=async(round)=>{await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Runde'))===round);assertMap()};
   const returnFromWork=async()=>{await click('Werk zurück');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte')};
-  const authorGear=kind=>{
-    const t=original(kind===2?'Mein Schild Blau':'Mein Stab Blau'),d=def(t,kind===2?'Mein Schild %s':'Mein Stab %s');
+  const authorGear=(kind,color='Blau')=>{
+    const t=original((kind===2?'Mein Schild ':'Mein Stab ')+color),d=def(t,kind===2?'Mein Schild %s':'Mein Stab %s');
     assert(!d.next,'New gear starts with an empty definition');
     const nums=[];
     if(kind===2){
@@ -1159,17 +1159,14 @@ async function game(hotseat,school=false){
     rt._primitives.operator_random=(a,u)=>Number(a.FROM)===1&&Number(a.TO)===Number(get('DuellBankAnzahl')[3])&&Number(get('DuellAktiv'))===1?6:rnd(a,u);
     vars.GegnerStufe.value=3;vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
     await refresh();
-    await click('08 Held Blau');await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
-
-
-
-    await click('Stab lernen');await phase('ZauberSchule');await click('Zauber prüfen');await wait(()=>get('ZauberMeldung').startsWith('Prüfe'));
+    const gear=authorGear(3);
+    await click('08 Held Blau');await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Schmiede');
+    await click('Werk Stab');await phase('WerkStab');gear.edit(2,7);
+    await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===15);
     assert.equal(Number(get('Runenmagie')[0]),0);
-    editNumber('10 Stab Blau','control_repeat','TIMES',2,3);
-    await click('Zauber prüfen');await wait(()=>get('ZauberMeldung').startsWith('Gelernt'));
-    assert.equal(Number(get('Runenmagie')[0]),1);
-    await click('Zauber zurück');await phase('Ausruestung');
-    await click('Ausrüstung zurück');await phase('Heldenwerkstatt');await click('Heldenwerkstatt zurück');await phase('Karte');
+    gear.edit(2,6);await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===16);
+    assert.equal(Number(get('EigenerStab')[0]),1);assert.equal(Number(get('Runenmagie')[0]),1);
+    await returnFromWork();
     await click(dest(5));await phase('DuellPlan');
     // Sixth public hard-defence route in the classic arena. The ordinary
     // plan [1,2,2,1,3] does not win against it; one staff cast does.
@@ -1182,20 +1179,27 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('Besitz')[4]),2,'The duel does not capture the site');
     await click('Duell weiter');await solveScene();await solveSpirit();
     assert.equal(Number(get('Besitz')[4]),1);
-    console.log('PASS native staff benefit: actual loop edit enables remote rune, ordinary plan does not win but the staff cast does, capture still needs learning');return;
+    console.log('PASS native staff benefit: actual native staff edit enables remote rune, ordinary plan does not win but the staff cast does, capture still needs learning');return;
   }
   if(school==='magic'){
     const active=()=>Number(get('Spieler'));
-    const equipment=async()=>{await click('08 Held '+(active()===1?'Blau':'Rot'));await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');};
-    const back=async()=>{await click('Ausrüstung zurück');await phase('Heldenwerkstatt');await click('Heldenwerkstatt zurück');await phase('Karte')};
+    const equipment=async()=>{await click('08 Held '+(active()===1?'Blau':'Rot'));await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Schmiede')};
+    const back=async()=>{await click('Schmiede zurück');await phase('Karte')};
+    const openGear=async(kind)=>{await click(kind==='Schild'?'Werk Gegenstand':'Werk Stab');await phase(kind==='Schild'?'WerkSchild':'WerkStab')};
+    const useGear=async(kind)=>{await openGear(kind);await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===(kind==='Schild'?6:16));await click('Werk zurück');await phase('Schmiede')};
     const train=async(kind,color)=>{
-      await click(kind+' lernen');await phase('ZauberSchule');await click('Zauber prüfen');await wait(()=>get('ZauberMeldung').startsWith('Prüfe'));
-      assert.equal(Number(get(kind==='Schild'?'Schutzmagie':'Runenmagie')[active()-1]),0);
-      if(kind==='Schild')editNumber('09 Schild '+color,'operator_gt','OPERAND2',2,1);
-      else editNumber('10 Stab '+color,'control_repeat','TIMES',2,3);
-      await click('Zauber prüfen');await wait(()=>get('ZauberMeldung').startsWith('Gelernt'));
-      assert.equal(Number(get(kind==='Schild'?'Schutzmagie':'Runenmagie')[active()-1]),1);
-      await click('Zauber zurück');await phase('Ausruestung');
+      await openGear(kind);await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===(kind==='Schild'?5:15));
+      const skill=kind==='Schild'?'Schutzmagie':'Runenmagie';
+      assert.equal(Number(get(skill)[active()-1]),0);
+      const gear=authorGear(kind==='Schild'?2:3,color);gear.edit(kind==='Schild'?0:2,kind==='Schild'?2:7);
+      await click('Werk testen');await wait(()=>Number(get('WerkMeldung'))===(kind==='Schild'?5:15)&&get('ZauberMeldung')===(kind==='Schild'?'Dein Schild bleibt aus.':'Deine Runen: 4, 6, 9'));
+      assert.equal(Number(get('ZauberFehler')),kind==='Schild'?3:2);
+      gear.edit(kind==='Schild'?0:2,kind==='Schild'?1:6);
+      await click('Werk testen');await wait(()=>Number(get('WerkMeldung'))===(kind==='Schild'?9:14));
+      assert.equal(Number(get(skill)[active()-1]),0,'Testing is not equipping');
+      await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===(kind==='Schild'?6:16));
+      assert.equal(Number(get(skill)[active()-1]),1);
+      await click('Werk zurück');await phase('Schmiede');
     };
     const append=async(d,n)=>{await click('Duell Richtung '+d);const plan=Number(get('DuellPlaner'))===1?'DuellPlanBlau':'DuellPlanRot';await wait(()=>get(plan).length===n)};
     const handoff=async()=>{await phase('DuellUebergabe');await click('Duell Übergabe');await phase('DuellPlan')};
@@ -1206,7 +1210,24 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('Ausgeruestet')[0]),0);
     await train('Schild','Blau');await train('Stab','Blau');
     assert.deepEqual(get('Ausgeruestet').map(Number),[3,0]);
-    await click('Schild wechseln');await wait(()=>Number(get('Ausgeruestet')[0])===2);await back();
+    await useGear('Schild');assert.equal(Number(get('Ausgeruestet')[0]),2);
+    // Example editing must neither grant nor revoke a real owned item.
+    const snapshot=()=>JSON.stringify([get('EigenerSchild'),get('EigenerStab'),get('Schutzmagie'),get('Runenmagie'),get('Ausgeruestet'),get('Zug')]);
+    const ownedBefore=snapshot();
+    await click('Schmiede Beispiele');await phase('SchmiedeBeispiele');
+    for(const [kind,color,opcode,input,oldValue,newValue,code] of [['Schild','Blau','operator_gt','OPERAND2',2,1,5],['Stab','Blau','control_repeat','TIMES',2,3,15]]){
+      await click(kind+' lernen');await phase('ZauberSchule');await click('Zauber prüfen');await wait(()=>Number(get('WerkMeldung'))===code);
+      assert.equal(snapshot(),ownedBefore);
+      editNumber((kind==='Schild'?'09 Schild ':'10 Stab ')+color,opcode,input,oldValue,newValue);
+      await click('Zauber prüfen');await wait(()=>Number(get('WerkMeldung'))===20);
+      assert.equal(snapshot(),ownedBefore);
+      await click('Zauber zurück');await phase('SchmiedeBeispiele');
+    }
+    await click('Beispiele zurück');await phase('Schmiede');
+    await openGear('Schild');await click('Werk ablegen');await wait(()=>Number(get('WerkMeldung'))===21);
+    assert.equal(Number(get('Ausgeruestet')[0]),0);
+    assert.equal(Number(get('EigenerSchild')[0]),1);
+    await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===6);await click('Werk zurück');await phase('Schmiede');await back();
     await click(dest(5));await phase('DuellPlan');assert(rt.targets.find(t=>t.getName()==='Duell Schild').visible);assert(!rt.targets.find(t=>t.getName()==='Duell Stab').visible);
     await append(1,1);await click('Duell Schild');await wait(()=>Number(get('DuellZauberWahl'))===2);await append(2,2);
     assert.deepEqual(get('DuellPlanBlau').map(Number),[1,7]);assert(!rt.targets.find(t=>t.getName()==='Duell Schild').visible);
@@ -1225,11 +1246,11 @@ async function game(hotseat,school=false){
     assert.deepEqual(get('DuellOrt').map(Number),[6,9]);assert.deepEqual(get('DuellRunen').map(Number),[0,2,0]);assert.equal(Number(get('DuellSieger')),2);
     await click('Duell weiter');await solveScene();await solveSpirit();await next();
     // Both can cast toward the same rune simultaneously: no color priority.
-    vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;await refresh();await equipment();await click('Stab wechseln');await wait(()=>Number(get('Ausgeruestet')[0])===3);await back();
+    vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;await refresh();await equipment();await useGear('Stab');await back();
     await click(dest(5));await phase('DuellPlan');await append(2,1);await click('Duell Stab');await wait(()=>Number(get('DuellZauberWahl'))===3);await append(2,2);await click('Duell planen');await handoff();
     await append(4,1);await click('Duell Stab');await wait(()=>Number(get('DuellZauberWahl'))===3);await append(4,2);await click('Duell planen');await phase('DuellErgebnis');
     assert.deepEqual(get('DuellRunen').map(Number),[0,0,0]);assert.deepEqual(get('DuellOrt').map(Number),[7,9]);assert.deepEqual(get('DuellMagieGenutzt').map(Number),[1,1]);
-    console.log('PASS magic: real edits for four-case shield and two-seed staff tests, single equipment slot, shield crossing, remote rune, simultaneous claims cancel');return;
+    console.log('PASS one forge: native own shield/staff, first failed output, example never changes equipment, unequip/re-equip, single slot, shield crossing, remote rune, simultaneous claims cancel');return;
   }
   if(['bot-magic-shield','bot-magic-staff','bot-magic-bad'].includes(school)){
     const staff=school==='bot-magic-staff',bad=school==='bot-magic-bad';
@@ -1564,7 +1585,7 @@ async function game(hotseat,school=false){
   }
   if(hotseat&&school==='goose-timeout'){
     const before=JSON.stringify([get('Ort'),get('Besitz'),get('Zug')]);
-    await click('08 Held Blau');await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
+    await click('08 Held Blau');await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Schmiede');await click('Schmiede Beispiele');await phase('SchmiedeBeispiele');
     await click('Wegekunde üben');await phase('Gans');
     const t=rt.targets.find(x=>x.getName()==='12 Gans Blau'),bs=t.blocks._blocks;
     const def=Object.values(bs).find(x=>x.opcode==='procedures_definition'&&bs[x.inputs.custom_block.block].mutation.proccode==='Meine Gansenroute');
@@ -1582,7 +1603,7 @@ async function game(hotseat,school=false){
     await click('Gans prüfen');await wait(()=>get('GansMeldung').includes('noch nicht'));
     tail.next=null;delete bs[id];t.blocks.resetCache();
     await click('Gans Programm');await wait(()=>Number(get('GansX'))===4&&Number(get('GansY'))===1&&Number(get('LernCodeFertig'))===1);
-    await click('Gans prüfen');await phase('Ausruestung');await wait(()=>get('WerkstattMeldung')==='Gans am Ziel!'&&Number(get('WegeTraining'))===0);
+    await click('Gans prüfen');await phase('SchmiedeBeispiele');await wait(()=>get('WerkstattMeldung')==='Gans am Ziel!'&&Number(get('WegeTraining'))===0);
     assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug')]),before);
     console.log('PASS native goose forever after reaching goal cannot pass route check; corrected code recovers without restart');return;
   }
@@ -1626,7 +1647,7 @@ async function game(hotseat,school=false){
   if(school==='heldenwerkstatt'){
     const blue=rt.targets.find(t=>t.getName()==='08 Held Blau'),red=rt.targets.find(t=>t.getName()==='08 Held Rot'),bot=rt.targets.find(t=>t.getName()==='Antibald');
     assert(blue&&red&&bot);
-    assert.deepEqual(rt.targets.filter(t=>t.isOriginal).slice(23,25).map(t=>t.getName()),['08 Held Blau','08 Held Rot']);
+    assert.deepEqual(rt.targets.filter(t=>t.isOriginal).slice(1,3).map(t=>t.getName()),['08 Held Blau','08 Held Rot']);
     const costume=t=>t.getCostumes()[t.currentCostume].name;
     await wait(()=>blue.visible&&(hotseat?red.visible&&!bot.visible:bot.visible&&!red.visible));
     const gameState=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Runde'),get('Spieler'),[get('Funde1'),get('Funde2')],get('GeistArtAmOrt')]);
@@ -2118,7 +2139,7 @@ async function game(hotseat,school=false){
     await enter('EN');await click('Karte Blüte wechseln');await wait(()=>Number(get('BlumenNr'))===2&&get('Wort')==='');
     assert.equal(Number(get('Blumenwahl')[0]),2);
     await enter('WALD');await click('Karte prüfen');await wait(()=>get('Funde1').includes('WALD')&&get('Wort')==='');assert.equal(get('Funde1').length,2);
-    await enter('WELT');await click('Karte prüfen');await wait(()=>get('Wortmeldung')==='Mitte fehlt');assert.equal(get('Wort'),'WELT');
+    await enter('WELT');await click('Karte prüfen');await wait(()=>get('Wortmeldung')==='Mittlerer Buchstabe fehlt');assert.equal(get('Wort'),'WELT');
     await click('Karte löschen');await wait(()=>get('Wort')==='WEL'&&get('Wortmeldung')==='');
     await click('Karte neu');await wait(()=>get('Wort')===''&&get('Wortmeldung')==='');
     await phase('Karte');assert.equal(Number(get('BlumenNr')),2);assert.equal(JSON.stringify([get('Zug'),get('Ort'),get('Besitz')]),before);
@@ -2138,7 +2159,7 @@ async function game(hotseat,school=false){
     const next=async()=>{await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
     const pass=async()=>{await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte')};
     const workNames=['Blau','Rot'].flatMap(c=>['Mein Geist','Mein Schild','Mein Stab','Mein Werk'].map(n=>n+' '+c));
-    assert.deepEqual(rt.targets.filter(t=>t.isOriginal).slice(1,9).map(t=>t.getName()),workNames);
+    assert.deepEqual(rt.targets.filter(t=>t.isOriginal).slice(3,11).map(t=>t.getName()),workNames);
     for(const n of workNames){const t=original(n);assert.equal(t.getCostumes().length,1);assert(t.getCostumes()[0].name.startsWith('Leer'));const d=Object.values(t.blocks._blocks).find(x=>x.opcode==='procedures_definition');assert.equal(d.next,null)}
     if(school==='own-works-wind'){
       assert(hotseat);
@@ -2236,7 +2257,7 @@ async function game(hotseat,school=false){
       attach(staff,sd,[4,6,8].map(n=>call(staff,'Rune %s',[number(staff,n)])));
       await click('Werk testen');await wait(()=>Number(get('ZauberEingabe'))===6&&Number(get('ZauberFehler'))===4&&Number(get('WerkMeldung'))===15);
       assert.equal(Number(get('Runenmagie')[0]),0);
-      assert.match(get('ZauberMeldung'),/Start 2: 4, 6, 8.*Start 4: 4, 6, 8/);
+      assert.equal(get('ZauberMeldung'),'Deine Runen: 4, 6, 8');
       const rune=(offset)=>{
         const arg=node(staff,'argument_reporter_string_number',field('VALUE','Start'));
         const n=number(staff,offset);nums.push(n);
@@ -2249,7 +2270,7 @@ async function game(hotseat,school=false){
       sb[nums[2]].fields.NUM.value='6';staff.blocks.resetCache();
       await click('Werk testen');await wait(()=>Number(get('WerkMeldung'))===14);
       assert.deepEqual(get('Folge').map(Number),[6,8,10]);
-      assert.match(get('ZauberMeldung'),/Start 2: 4, 6, 8.*Start 4: 6, 8, 10/);
+      assert.equal(get('ZauberMeldung'),'');
       assert.equal(Number(get('Runenmagie')[0]),0);
       await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===16);
       assert.deepEqual(get('EigenerStab').map(Number),[1,0]);assert.deepEqual(get('Ausgeruestet').map(Number),[3,0]);
@@ -2359,11 +2380,11 @@ await phase('Feedback');assert.equal(Number(get('Besitz')[spec.site-1]),2);asser
     sb[threshold].fields.NUM.value='0';shield.blocks.resetCache();
     await click('Werk testen');await wait(()=>Number(get('ZauberEingabe'))===4&&Number(get('WerkMeldung'))===5&&Number(get('ZauberFehler'))===2);
     assert.equal(Number(get('Schutzmagie')[0]),0);
-    assert.match(get('ZauberMeldung'),/0: 0.*1: 1.*2: 1.*3: 1/);
+    assert.equal(get('ZauberMeldung'),'Dein Schild schützt.');
     sb[threshold].fields.NUM.value='1';shield.blocks.resetCache();
     await click('Werk testen');await wait(()=>Number(get('WerkMeldung'))===9);
     assert.equal(Number(get('Schutzmagie')[0]),0);
-    assert.match(get('ZauberMeldung'),/0: 0.*1: 0.*2: 1.*3: 1/);
+    assert.equal(get('ZauberMeldung'),'');
     await click('Werk einsetzen');await wait(()=>Number(get('WerkMeldung'))===6);
     assert.deepEqual(get('EigenerSchild').map(Number),[1,0]);assert.deepEqual(get('Ausgeruestet').map(Number),[2,0]);
     await returnMap();
@@ -2518,7 +2539,7 @@ await phase('Feedback');assert.equal(Number(get('Besitz')[spec.site-1]),2);asser
     assert.equal(Number(get('GeistTestRichtig')),0);
     await click('Geist Antwort '+correct);await wait(()=>Number(get('GeistTestRichtig'))===1);
     await click('Geist stationieren');await phase('GeistPlatz');
-    await click(dest(14));await wait(()=>Number(get('Aktion'))===114&&get('GeistMeldung')==='Wähle eine eigene Lernstätte.');assert.equal(Number(get('GeistArtAmOrt')[13]),0);
+    await click(dest(14));await wait(()=>Number(get('Aktion'))===114&&get('GeistMeldung')==='Wähle deinen Ort. Dein Geist bleibt dort.');assert.equal(Number(get('GeistArtAmOrt')[13]),0);
     await click(dest(13));await phase('Karte');assert.equal(Number(get('Zug')),turnBefore);assert.equal(Number(get('GeistArtAmOrt')[12]),2);
     await pass();
     await task(13);await phase('GeistDuell');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistSoll')),a*b);
@@ -2858,25 +2879,8 @@ await turn();await task(13);await phase('Feedback');await turn();await pass();aw
       const choice=probe.gear==='mixed'?(distance<=2?'shield':'staff'):probe.gear;
       const [kind,skill,label]=choice==='shield'?[2,'Schutzmagie','Schild']:[3,'Runenmagie','Stab'];
       const learned=Number(get(skill)[0])===1;
-      if(probe.level===4){
-        if(!Number(get(kind===2?'EigenerSchild':'EigenerStab')[0]))authorGear(kind);
-        if(Number(get('Ausgeruestet')[0])!==kind)await equipOwnGear(kind);
-        return;
-      }
-      if(learned&&Number(get('Ausgeruestet')[0])===kind)return;
-      const turn=Number(get('Zug'));
-      await click('08 Held Blau');await phase('Heldenwerkstatt');await click('Heldenwerkstatt Ausrüstung');await phase('Ausruestung');
-      if(!learned){
-        await click(label+' lernen');await phase('ZauberSchule');await click('Zauber prüfen');await wait(()=>get('ZauberMeldung').startsWith('Prüfe'));
-        if(kind===2)editNumber('09 Schild Blau','operator_gt','OPERAND2',2,1);
-        else editNumber('10 Stab Blau','control_repeat','TIMES',2,3);
-        await click('Zauber prüfen');await wait(()=>get('ZauberMeldung').startsWith('Gelernt'));
-        await click('Zauber zurück');await phase('Ausruestung');
-        assert.equal(Number(get(skill)[0]),1);
-      }
-      if(Number(get('Ausgeruestet')[0])!==kind){await click(label+' wechseln');await wait(()=>Number(get('Ausgeruestet')[0])===kind)}
-      await click('Ausrüstung zurück');await phase('Heldenwerkstatt');await click('Heldenwerkstatt zurück');await phase('Karte');
-      assert.equal(Number(get('Zug')),turn);
+      if(!Number(get(kind===2?'EigenerSchild':'EigenerStab')[0]))authorGear(kind);
+      if(Number(get('Ausgeruestet')[0])!==kind)await equipOwnGear(kind);
       preparations.push({round:Number(get('Runde')),choice,learned:!learned});
     };
     const prepareProbeGuard=async()=>{
