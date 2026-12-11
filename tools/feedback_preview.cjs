@@ -55,21 +55,22 @@ const cases=[['Richtig',44,0],['Richtig',44,1],['Falsch',90,0],['Aufloesung',44,
         const get=n=>Object.values(stage.variables).find(v=>v.name===n).value;
         const speaker=vm.runtime.targets.find(t=>t.getName()==='Rückmeldung');
         const world=vm.runtime.targets.find(t=>t.getName()==='Weltwandel');
-        const button=vm.runtime.targets.find(t=>['Nächster Zug','Jubel gestalten'].includes(t.getName())&&t.visible);
+        const buttons=vm.runtime.targets.filter(t=>['Nächster Zug','Jubel gestalten'].includes(t.getName())&&t.visible);
         const hero=vm.runtime.targets.find(t=>t.getName()==='08 Held Blau');
         const bubble=speaker.getCustomState('Scratch.looks');
         const rect=id=>{const b=vm.runtime.renderer.getBounds(id);return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}};
         const expected=(scene==='Falsch'?'Tipp: ':'')+get({Richtig:'Erklaerung',Falsch:'Tipp',Aufloesung:'Aufloesungstext'}[scene])[task-1];
         return {visible:speaker.visible,text:bubble?.text,expected,bubble:bubble?.drawableId!=null?rect(bubble.drawableId):null,
-          world:world.visible?rect(world.drawableID):null,button:button?rect(button.drawableID):null,buttonName:button?.getName(),hero:hero.visible?rect(hero.drawableID):null};
+          world:world.visible?rect(world.drawableID):null,buttons:buttons.map(t=>({name:t.getName(),...rect(t.drawableID)})),hero:hero.visible?rect(hero.drawableID):null};
       },[scene,task]);
       assert(evidence.visible&&evidence.bubble,'Feedback bubble missing '+JSON.stringify(evidence));
       assert.equal(evidence.text,evidence.expected);
-      assert.equal(evidence.buttonName,scene==='Richtig'&&!jubel?'Jubel gestalten':'Nächster Zug');
+      assert.deepEqual(evidence.buttons.map(t=>t.name).sort(),scene==='Richtig'&&!jubel?['Jubel gestalten','Nächster Zug']:['Nächster Zug']);
+      if(evidence.buttons.length===2)assert(!overlap(...evidence.buttons),'Feedback buttons overlap');
       assert.equal(!!evidence.hero,scene==='Richtig'&&jubel===1);
       const b=evidence.bubble;
       assert(b.left>=-241&&b.right<=241&&b.top<=181&&b.bottom>=-181,'Bubble outside stage '+JSON.stringify(evidence));
-      for(const other of [evidence.world,evidence.button,evidence.hero].filter(Boolean)){
+      for(const other of [evidence.world,...evidence.buttons,evidence.hero].filter(Boolean)){
         assert(Math.min(b.right,other.right)-Math.max(b.left,other.left)<=1||
           Math.min(b.top,other.top)-Math.max(b.bottom,other.bottom)<=1,'Bubble overlaps message or button '+JSON.stringify(evidence));
       }
@@ -84,12 +85,11 @@ const cases=[['Richtig',44,0],['Richtig',44,1],['Falsch',90,0],['Aufloesung',44,
       console.log('PREVIEW',scene,task);
     }
     // Force the opaque workshop feedback that previously hid instructions.
-    for(const scene of ['Modus','Gegnerwahl','Schmiede','Schmiede Schule','WerkStiefel','SchmiedeBeispiele','Ende Antibald 1','Ende Antibald 2','Ende Antibald 3','Ende 1','Ende 2','SchmiedeCode','SchmiedeCodeFrei','SchmiedeLogik','SchmiedeMuster']){
+    for(const scene of ['Modus','Gegnerwahl','Schmiede','WerkStiefel','SchmiedeBeispiele','Ende Antibald 1','Ende Antibald 2','Ende 1','Ende 2','SchmiedeCode','SchmiedeCodeFrei','SchmiedeLogik','SchmiedeMuster']){
       await page.evaluate(scene=>{
         const vm=window.__feedbackPreviewVM,stage=vm.runtime.getTargetForStage();
         const set=(n,v)=>{Object.values(stage.variables).find(x=>x.name===n).value=v};
-        set('Schulmission',Number(scene==='Schmiede Schule'||scene==='Ende Antibald 3'));
-        set('Phase',scene==='SchmiedeCodeFrei'?'SchmiedeCode':scene==='Schmiede Schule'?'Schmiede':scene.startsWith('Ende')?'Ende':scene);
+        set('Phase',scene==='SchmiedeCodeFrei'?'SchmiedeCode':scene.startsWith('Ende')?'Ende':scene);
         set('GeistMeldung','Programm gestoppt. Prüfe deine Schleifen.');
         const index=stage.getCostumeIndexByName(scene);
         if(index<0)throw new Error('Missing backdrop '+scene);
@@ -103,7 +103,7 @@ const cases=[['Richtig',44,0],['Richtig',44,1],['Falsch',90,0],['Aufloesung',44,
         const vm=window.__feedbackPreviewVM;
         return vm.runtime.targets.filter(t=>t.visible&&!t.isStage&&(
           t.getName()==='Geist-Code-Rückmeldung'||t.getName().startsWith('Gegner ')||
-          ['Einzelspieler','Zwei Spieler','Schulmission','Werk Geist','Werk Gegenstand','Werk Stab','Werk Frei','Werk Stiefel','Stiefel anlegen','Stiefel ablegen','Werk zurück','Eigene Ausrüstung','Schmiede zurück','Schmiede Beispiele','Schild lernen','Stab lernen','Wegekunde üben','Heldenwerkstatt öffnen','Beispiele zurück','Schmiede weiter','Geist Logik','Geist Muster','Schmiede Code','Geist Frage direkt','Endergebnis Blau','Endergebnis Rot'].includes(t.getName())
+          ['Einzelspieler','Zwei Spieler','Werk Geist','Werk Gegenstand','Werk Stab','Werk Frei','Werk Stiefel','Stiefel anlegen','Stiefel ablegen','Werk zurück','Eigene Ausrüstung','Schmiede zurück','Schmiede Beispiele','Schild lernen','Stab lernen','Wegekunde üben','Heldenwerkstatt öffnen','Beispiele zurück','Schmiede weiter','Geist Logik','Geist Muster','Schmiede Code','Geist Frage direkt','Endergebnis Blau','Endergebnis Rot'].includes(t.getName())
         )).map(t=>{
           const b=vm.runtime.renderer.getBounds(t.drawableID);
           return {name:t.getName(),left:b.left,right:b.right,top:b.top,bottom:b.bottom};

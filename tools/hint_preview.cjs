@@ -70,7 +70,7 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
       const fail=(c,why,detail)=>errors.push({case:c.id,group:c.group,why,detail});
       async function display(c){
         set('Phase',c.phase);set('Spieler',1);set('Hotseat',1);set('Besitz',[1,2,...Array(28).fill(0)]);set('GegnerAnzeige',0);
-        set('Ort',[1,2]);set('Ausgeruestet',[0,0]);set('Schulmission',0);
+        set('Ort',[1,2]);set('Ausgeruestet',[0,0]);
         set('WeltWandel','');set('GeistFrage','');set('GansMeldung','');set('Klick',0);
         set('Richtig',0);set('Ziel',0);set('JubelBereit',[0,0]);
         for(const [k,v] of Object.entries(c.vars||{}))set(k,v);
@@ -139,7 +139,7 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
         const [result,error]=c.name.slice(1).split(':').map(Number);
         if(!result)continue;
         if(result===20){
-          for(const backdrop of ['Zauber Schild','Zauber Stab'])cases.push({id:'Beispiel '+backdrop,group:'work-result',phase:'ZauberSchule',backdrop,
+          for(const backdrop of ['Zauber Schild','Zauber Stab'])cases.push({id:'Beispiel '+backdrop,group:'work-result',phase:'ZauberBeispiel',backdrop,
             sprite:'Werk-Rückmeldung',costume:'V20',vars:{WerkMeldung:20,ZauberFehler:0,ZauberMeldung:''},controls:['Zauber prüfen','Zauber zurück']});
           continue;
         }
@@ -152,7 +152,7 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
             if(result===23)equipped[side-1]=4;
             if(result===22)positions[side-1]=3;
             cases.push({id:'Stiefel '+side+' '+c.name,group:'work-result',phase:'WerkStiefel',backdrop:'WerkStiefel',
-              sprite:'Werk-Rückmeldung',costume:c.name,vars:{Spieler:side,Schulmission:0,WerkArt:0,WerkMeldung:result,ZauberFehler:0,ZauberMeldung:'',Ausgeruestet:equipped,Ort:positions},
+              sprite:'Werk-Rückmeldung',costume:c.name,vars:{Spieler:side,WerkArt:0,WerkMeldung:result,ZauberFehler:0,ZauberMeldung:'',Ausgeruestet:equipped,Ort:positions},
               controls:['Werk zurück','Stiefel anlegen','Stiefel ablegen','Eigene Ausrüstung']});
           }
           if(result===23)continue;

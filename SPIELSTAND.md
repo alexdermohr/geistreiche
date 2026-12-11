@@ -1,5 +1,11 @@
 # Geistreiche – technischer Spielstand
 
+## Spielablauf und Honig – 11. Dezember 2026
+
+Nur Solo und Hotseat mit Burgsieg; kein Schulmodus, kein Gebiets- oder Rundensieg. Antibalds Geschichte bleibt unverändert hinter der Gegnerwahl. Honig wird aus eindeutigen Wortfunden je Spieler abgeleitet, ist nicht ausgebbar; der Honigzähler öffnet die native, nach Spieler und Blüte gefilterte Ansicht. Violette Schlösser zeigen die aus derselben Wegregie abgeleiteten Magiesperren; illegale Klicks erklären den Grund ohne Zugverlust. Nach gewonnenen Duellen beginnt weiterhin die Stättenaufgabe; Besitzwechsel erst nach erfolgreicher Lernhandlung und ggf. Ungeistreparatur. Heldengestaltung und Jubel sind freiwillig. Wind-, Wort- und Naturduelle erklären die verletzte Regel genauer. Alte Nachweise unten beziehen sich auf die frühere Fassung.
+
+Build SHA-256 \`f13ff4c686487681b9b3c5f2e4561541320969484a2a86705177d3334ef39274\`, 302 Ziele, 20.750 native Blöcke (+6.689 Variableneingaben), 3.358 Assets. Alle 60 Python-Tests bestanden. Echter Originaleditor: Logik-Reparatur mit vorbereitetem Kartenstart, ausschließlich reale Bühnen-Touch-Eingaben für Aufgabe, UND-Korrektur und Prüfung, Rot → Blau und Heldenort 22 verifiziert; keine überlappenden Klickziele. Testtask \`9d809e4b08ad47e5a894217b\` (Exit 0). Vollständige VM- und deutsche Editorregression: Tasks \`35fa5cf7d7414d178c57be9b\` und \`c008073c58074215a3e6f42d\`; Abschlussnachweise in der Integrations-PR. Keine physische iPad- oder Kindererprobung.
+
 ## Work-Lane vom 11. Dezember 2026 – Burgsieg und Siebenmeilenstiefel
 
 Basis `57810e77b01fe214255998253abf1636ed60ca97`. Verhext startet mit Morgenfeder und null blauen Lernstätten, 15 entgeisterten und 13 neutralen Lernstätten. Angelegter eigener Schild oder Stab wird vor der roten Zielhandlung mit der aktuellen Eingabe ausgeführt. Nur der tatsächliche Besitz der gegnerischen Burg entscheidet das Hauptspiel. Die Schulmission zählt genau vier Runden und vergleicht danach die Gebiete. Die Anzeige setzt den Rundenzähler aus nativen Ziffern mit gemeinsamem Kostümsatz zusammen.
