@@ -2027,7 +2027,7 @@ FEEDBACK_ICONS={"Richtig":circle(28,28,26,"#84b57f",INK,2)+path("M13 29l10 10 20
     "Falsch":circle(28,28,26,"#edcc76",INK,2)+text(28,38,"?",30,INK,700),
     "Aufloesung":circle(28,28,26,"#a9c7e8",INK,2)+text(28,38,"!",30,INK,700)}
 BACKS.append(backdrop("Richtig",panel("Ort erobert!")))
-BACKS.append(backdrop("Falsch",panel("Noch nicht gelöst","Die Stätte bleibt unverändert.|Versuche es in einem späteren Zug.")))
+BACKS.append(backdrop("Falsch",panel("Noch nicht gelöst","Die Stätte bleibt unverändert.")))
 BACKS.append(backdrop("Aufloesung",panel("Auflösung · Stätte bleibt unverändert")))
 for name,desc in [("Muffins","Alle drei Körbe sind gleich voll."),("Gans","Die Gans hat das Ziel erreicht."),("Logical","Alle Hinweise passen. Gut kombiniert!")]:
     BACKS.append(backdrop(name+" Erfolg",panel("Ort erobert!",desc)+circle(240,180,38,"#84b57f",INK,2)+path("M218 181l15 15 29 -33","none","white",8)))
