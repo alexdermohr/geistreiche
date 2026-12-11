@@ -962,7 +962,7 @@ WORK_MESSAGES={0:"",1:"Test beendet. Hast du dein Werk gesehen?",
     3:"Dein Rätsel stimmt! Tippe auf Bewachen.",
     4:"Zu lange gelaufen. Prüfe deine Wiederholungen.",
     5:"Schild: 0/1 ohne Schutz, 2/3 mit Schutz.",
-    6:"Dein Schild ist angelegt. Zurück zur Karte.",
+    6:"Schild angelegt! Zur Karte oder ins Burgduell.",
     7:"Erobere zuerst einen Ort für deinen Schutzgeist.",
     8:"Schild stimmt! Anlegen geht an deinem eigenen Ort.",
     9:"Alle vier Fälle stimmen. Lege deinen Schild an.",
@@ -971,7 +971,7 @@ WORK_MESSAGES={0:"",1:"Test beendet. Hast du dein Werk gesehen?",
     13:"Textfragen kannst du nur zu zweit üben.",
     14:"Beide Zahlenfolgen stimmen. Lege deinen Stab an.",
     15:"Stab: Erzeuge drei Zahlen im Abstand 2.",
-    16:"Dein Stab ist angelegt. Zurück zur Karte.",
+    16:"Stab angelegt! Zur Karte oder ins Burgduell.",
     17:"Stab stimmt! Anlegen geht an deinem eigenen Ort.",
     19:"Deine Übungsfrage stimmt. Sie bewacht keinen Ort.",
     20:"Beispiel stimmt! Baue es in deinem eigenen Werk nach.",
@@ -1383,7 +1383,7 @@ def map_hint():
         return [q.iff(q.eq(q.v("MagieMeldung"),3),[q.costume("MagieErfolg"),q.show()],[
             q.iff(q.eq(q.v("MagieMeldung"),2),[q.costume("MagieFehler"),q.show()],[
                 q.iff(q.either(own_spell_ready(q,lambda:1,2),own_spell_ready(q,lambda:1,3)),
-                    [q.iff(unguarded(),[q.costume("Wache"),q.show()],[q.costume("MagieBereit"),q.show()])],
+                    [q.costume("MagieBereit"),q.show()],
                     [q.costume("MagieWerk"),q.show()])])])]
     q.recv("render",[q.iff(visible,[
         q.iff(q.eq(q.v("MagieMeldung"),4),[q.costume("SchonHier"),q.show()],[
@@ -1394,11 +1394,35 @@ def map_hint():
     cs=[costume(name,262,22,rect(1,1,260,20,"#f4e8c5",6,"#b5ac86",.8)+text(131,15,label,12,INK,700))
         for name,label in (("Weg","Tippe leuchtenden Ort · löse Rätsel"),("Blume","Wort: ab 3 Buchstaben · Mitte muss mit"),
             ("Wache","Schmiede: Geist beschützt deinen Ort"),
-            ("MagieWerk","Schloss antippen: Zauber bauen"),("MagieBereit","Zauber: rote Ziele bis 2 Wege weit"),
-            ("SchonHier","Hier stehst du schon. Wähle einen Ort."),("ZuWeit","Kein erlaubter Weg in diesem Zug."),("MagieFehler","Zauber klappt nicht. Schmiede: Testen!"),("MagieErfolg","Dein Zauber wirkt!"))]
+            ("MagieWerk","Schloss antippen: Zauber bauen"),("MagieBereit","Leuchtendes rotes Ziel antippen"),
+            ("SchonHier","Hier stehst du schon. Wähle einen Ort."),("ZuWeit","Kein erlaubter Weg in diesem Zug."),("MagieFehler","Zauber klappt nicht. Schmiede: Testen!"),("MagieErfolg","Weg frei! Jetzt das Ziel erobern."))]
     return sprite("Kartenhinweis",q,cs,0,-164,layer=65)
 
 FUNDE_MAX=99
+def magic_flash():
+    """Only live successful magic lights the chosen destination; no new state."""
+    q=Blocks()
+    target=lambda:q.v("Ziel")
+    q.recv("render",[q.iff(q.both(phase(q,"Karte"),q.eq(q.v("MagieMeldung"),3)),[
+        q.go(q.item("X",target()),q.item("Y",target())),
+        q.new("looks_setsizeto",{"SIZE":76}),q.show(),q.wait(.15),
+        q.new("looks_setsizeto",{"SIZE":94}),q.wait(.15),
+        q.new("looks_setsizeto",{"SIZE":100})],[q.show(False)])])
+    art=path("M8 35Q8 8 35 8Q62 8 62 35Q62 62 35 62Q8 62 8 35Z","none","#fff3a2",4)+path("M2 35H13M57 35H68M35 2V13M35 57V68M10 10L18 18M52 52L60 60M10 60L18 52M52 18L60 10","none","#e9ac36",3)
+    # Open shackle, drawn outside the site name and no obscuring fill.
+    art+=path("M47 13V9Q47 3 53 3Q59 3 59 9","none","#fff8df",2.5)+rect(44,13,16,12,"#d7a63d",3,"#fff8df",1.3)+circle(52,19,1.7,"#fff9e6")
+    return sprite("Zauberlicht am Ziel",q,[costume("Weg geöffnet",70,70,art)],layer=64)
+
+def repair_context():
+    # The same ownership predicate used by task selection distinguishes
+    # repairs from ordinary tasks even on a shared backdrop.
+    q=Blocks()
+    visible=q.both(q.both(phase(q,"Aufgabe","Muffins","Gans","Logical"),ishuman(q)),
+        entgeistert(q,lambda:q.v("Ziel")))
+    q.recv("render",[q.iff(visible,[q.show()],[q.show(False)])])
+    art=rect(1,1,190,17,"#746383",7,"#fff9e6",.8)+text(96,13,"Befreien: Aufgabe lösen",11.5,"#fff9e6",700)
+    return sprite("Reparaturauftrag",q,[costume("Befreien",192,19,art)],0,167,layer=65)
+
 def flower_collection():
     q=Blocks()
     # Every text costume costs editor load time; a realistic game stays far
@@ -1747,7 +1771,7 @@ def mengen_duel_backdrop(variant):
         text(240,80,"Genau 10: gesichert. Mehr Behälter gewinnen.",13,INK)+
         text(240,98,"Gleichstand: Der Verteidiger gewinnt.",12,"#6a6a55")+text(83,341,"Nachschub:",13,INK,700))
 def kampflegende():
-    body=panel("Karte und Duelle","Goldrand: direkt · Blaurand: mehrere Wege.|Dunkel: entgeistert · Schloss: Zauber fehlt.")
+    body=panel("Karte und Duelle","Goldrand: direkt · Blaurand: mehrere Wege.|Dunkel: entgeistert · Schloss: Zauber bauen.")
     rows={ok.BANN:"Burg: Runen und Zauber",ok.MENGE:"Mengen: genau 10 füllen",ok.WIND:"Windflug: Fracht transportieren",
           ok.ZAHL:"Zahlen: gemeinsame Maschine",ok.WORT:"Sprache: Wortbrücken zu Runen",ok.NATUR:"Natur: passende Beete verbinden"}
     for i,art in enumerate(range(1,7)):
@@ -1755,7 +1779,7 @@ def kampflegende():
         body+=circle(x,y,13,ok.FARBEN[art],INK,1)+text(x,y+5,ok.ZEICHEN[art],14,"white",700)
         a,b=rows[art].split(": ",1)
         body+=text(x+21,y-2,a,13,INK,700,"start")+text(x+21,y+13,b,10,INK,500,"start")
-    return backdrop("Kampfarten",body+lines(240,271,"Freie eigene Stätte: ½ Punkt · sonst: 1 Punkt.|Pro Zug 1 Punkt · mit Stiefeln 2.|Treffen am Ziel: Duell. Danach Rätsel lösen.",12,16))
+    return backdrop("Kampfarten",body+lines(240,271,"Freie eigene Stätte: ½ Punkt · sonst: 1 Punkt.|Pro Zug 1 Punkt · mit Stiefeln 2.|Treffen: Duell. Rätsel lösen befreit dunkle Orte.",12,16))
 def mini_backdrop(art,variant):
     name={ok.ZAHL:"ZahlenDuell",ok.WORT:"WortDuell",ok.NATUR:"NaturDuell"}[art]
     ort=ok.GRUPPEN[art][variant-1]
@@ -2021,17 +2045,17 @@ BACKS=[
      lines(280,205,"Teste deine Änderung.|Ein Beispiel wird nicht angelegt.",13,18)),
  backdrop("DuellPlan",arena_backdrop("Bann-Duell","Tippe bis zu 5 Pfeile. Sammle die goldenen Runen.|Meide lila Felder und die andere Figur.")),
  *[backdrop("Duell Code "+color,panel("11 · Mein Duellprogramm","Wähle 11 Duell "+color+" in der Figurenliste.|Ändere Mein Duellprogramm, dann übernimm den Entwurf.")+
-     lines(240,128,"Schritt (hoch/rechts/runter/links/warten)|Schild/Stab: einmal, mit einer Richtung|Mein Runenbogen: zwei Richtungen, kostet zwei Schritte.|1 bis 5 Schritte, auch mit Wiederholungen.",13,22)+
+     lines(240,128,"Schritt (hoch/rechts/runter/links/warten)|Schild: durch Fluch · Stab: Rune heranziehen|Mein Runenbogen: zwei Richtungen, kostet zwei Schritte.|1 bis 5 Schritte, auch mit Wiederholungen.",13,22)+
      text(240,214,"Dein bisheriger Plan bleibt bei einem Fehler erhalten.",12,INK,600)) for color in ("Blau","Rot")],
  backdrop("DuellAuflösung",arena_backdrop("Die Zauber wirken","Beide Pläne laufen gleichzeitig.|Unten stehen beide Pläne zum Vergleichen.")),
  backdrop("DuellErgebnis",arena_backdrop("Das Duell ist entschieden","Mehr Runen gewinnen; Gleichstand: Verteidiger.|Unten: Plan Blau links, Plan Rot rechts.")),
  backdrop("DuellUebergabe",panel("Verdeckte Planung","Gib das Gerät an den anderen Spieler.|Die erste Route bleibt verborgen.")),
  forge_backdrop(),
- backdrop("MagieSchmiede",panel("Ein Zauber öffnet das Schloss","Antibalds Fluch versperrt den Weg.|Baue einen eigenen Schild oder Zauberstab.")+
+ backdrop("MagieSchmiede",panel("Ein Zauber öffnet das Schloss","Zauber öffnet den Weg. Wissen befreit die Stätte.|Baue einen eigenen Schild oder Zauberstab.")+
      rect(24,125,210,121,"#f9edcb",10,"#b5ac86",1)+rect(246,125,210,121,"#f9edcb",10,"#b5ac86",1)+
      lines(129,180,"Schild: schützt bei Gefahr.|Eine Wenn-Regel bauen.",13,19)+
      lines(351,180,"Stab: erzeugt drei Runen.|Drei Plus-Blöcke bauen.",13,19)+
-     lines(240,267,"1. Wähle ein Werkzeug.  2. Baue die gezeigten Blöcke.|3. Testen, Anlegen – dann zurück zur Karte.",13,18)),
+     lines(240,267,"Baue die Blöcke, teste und lege den Zauber an.|Tippe danach das leuchtende Ziel erneut an.",13,18)),
  backdrop("WerkStiefel",panel("Siebenmeilenstiefel","Mit den Stiefeln hast du 2 Bewegungspunkte.")+
      lines(240,158,"Freie eigene Stätte: ½ Punkt · sonst: 1 Punkt.|Zwischenorte müssen dir gehören und gegnerfrei sein.|Aufgabe und Schutzgeist warten am Ziel.",13,20)+
      lines(240,226,"Kostenlos. Wechsel am eigenen Ort.|Die Stiefel belegen deinen einzigen Ausrüstungsplatz.",13,20)),
@@ -2039,7 +2063,9 @@ BACKS=[
      panel({1:"Schutzgeist bauen",2:"Schild bauen",3:"Begleiter bauen",4:"Zauberstab bauen"}[kind],
         "Unter der Bühne: „"+WORK_NAMES[kind]+" "+color+"“ wählen.|Kostüme: Pinsel. Code: "+("Aussehen und Bewegung." if kind==3 else "rosa Meine Blöcke."))+
      text(108,127,"Dein eigenes Bild",13,INK,700)+
-     rect(27,138,162,104,"#fff9e6",8,"#9f977f",1.3)) for kind,scene in WORK_PHASES.items() for color in ("Blau","Rot")],
+     rect(27,138,162,104,"#fff9e6",8,"#9f977f",1.3)+
+      (lines(240,257,"Verhext: Leuchtendes rotes Ziel antippen.|Burgduell: Fluchschutz + Pfeil.",12,15) if kind==2 else
+       lines(240,257,"Verhext: Leuchtendes rotes Ziel antippen.|Burgduell: Rune ziehen + Pfeil.",12,15) if kind==4 else "")) for kind,scene in WORK_PHASES.items() for color in ("Blau","Rot")],
  backdrop("SchmiedeBeispiele",panel("Beispielprogramme","Probiere kleine Programme in Scratch aus.|Du musst keine Übungen absolvieren.")+
     rect(53,232,374,34,"#e8d9af",8,INK)+text(240,253,"Hallo sagen (freiwillig)",16,INK,700)),
  backdrop("SchmiedeHallo",panel("1 · Begrüßen","Figur 01 Hallo deiner Farbe wählen.|Oben links: Begrüßen.")+
@@ -2103,7 +2129,7 @@ for task,(puzzle,_) in LOGICALS.items():
     BACKS.append(backdrop("Logical "+str(task),body))
 for k,t in enumerate(TASKS,1):
     if k in LOGICALS: continue
-    BACKS.append(backdrop("Aufgabe "+str(k),panel("Begeistere die Stätte" if k in REPAIR_ALL and k not in (3,8) else "Rätsel lösen, Ort erobern!",t[0])))
+    BACKS.append(backdrop("Aufgabe "+str(k),panel("Rätsel lösen, Stätte befreien!" if k in REPAIR_ALL and k not in (3,8) else "Rätsel lösen, Ort erobern!",t[0])))
 # One generic backdrop per feedback kind. The task-specific explanation is a
 # native speech bubble of the "Rückmeldung" sprite (lists Erklaerung, Tipp,
 # Aufloesungstext): 624 text backdrops made up a third of the editor load time.
@@ -3518,7 +3544,7 @@ def magie_angriff():
                 b.clear("Folge"),*werk_run(),
                 b.iff(b.both(eq("LernCodeAbbruch",0),staff_sequence_valid()),[setv("MagieMeldung",3)])])]),
         setv("WerkArt",0),b.send("render"),
-        b.iff(eq("MagieMeldung",3),[b.wait(.65),setv("MagieMeldung",0),*human_target()])]
+        b.iff(eq("MagieMeldung",3),[b.wait(.95),setv("MagieMeldung",0),*human_target()])]
 # Dispatch click exactly once; actions are globally disjoint except context-specific answers.
 actions=[]
 action_groups=[]
@@ -3881,14 +3907,14 @@ targets += [
  button("Duell planen","Fertig",227,166,-146,["DuellPlan"],120,32,duel=True),
  button("Duell Übergabe","Bereit",228,0,-105,["DuellUebergabe"],140,40,duel=True),
  button("Duell weiter","Weiter",229,0,-150,["DuellErgebnis"],116,36,duel=True,conquest_label=True),
- button("Duell Schild","Schild",230,198,0,["DuellPlan"],76,36,lambda q:spell_plan_button(q,2),duel=True),
- button("Duell Stab","Stab",231,198,0,["DuellPlan"],76,36,lambda q:spell_plan_button(q,3),duel=True),
+ button("Duell Schild","Fluchschutz",230,198,0,["DuellPlan"],76,36,lambda q:spell_plan_button(q,2),duel=True),
+ button("Duell Stab","Rune ziehen",231,198,0,["DuellPlan"],76,36,lambda q:spell_plan_button(q,3),duel=True),
  button("Duell Code","Code",233,198,49,["DuellPlan"],76,32,duel=True),
  button("Duell Code übernehmen","Plan ersetzen",234,105,-135,["DuellCode"],180,36,lambda q:q.neg(q.eq(q.v("DuellCodeMeldung"),"Programm läuft ...")),duel=True),
  button("Duell Code zurück","Zurück",235,-105,-135,["DuellCode"],170,36,lambda q:q.neg(q.eq(q.v("DuellCodeMeldung"),"Programm läuft ...")),duel=True),
  hud_display("Duell Code Meldung","DuellCodeMeldung",["","Programm läuft ...","Programm nicht beendet.","Unbekannter Befehl.","Nur ein verfügbarer Zauber.","Bitte 1 bis 5 Befehle."],["DuellCode"],0,-79,400,34),
  button("Duell Zauber abbrechen","Normal",232,198,0,["DuellPlan"],76,36,lambda q:q.gt(q.v("DuellZauberWahl"),0),duel=True),
- hud_display("Duell Zauberwahl","DuellZauberWahl",[0,2,3],["DuellPlan"],198,-41,76,37,lambda n:"Schild|Richtung!" if n==2 else "Stab|Richtung!" if n==3 else "",when=lambda q:q.gt(q.v("DuellZauberWahl"),0)),
+ hud_display("Duell Zauberwahl","DuellZauberWahl",[0,2,3],["DuellPlan"],198,-41,76,37,lambda n:"Durch Fluch|Pfeil wählen" if n==2 else "Rune ziehen|Pfeil wählen" if n==3 else "",when=lambda q:q.gt(q.v("DuellZauberWahl"),0)),
  button("Zur Werkstatt","Werkstatt",137,-162,-150,["SchmiedeHallo","SchmiedeBewegung","SchmiedeTanz","SchmiedeCode","SchmiedeLogik","SchmiedeMuster","SchmiedeText","GeistTextProbe","GeistProbe"],120,30,ishuman),
  button("Geist Platz zurück","Zur Karte",80,-162,-164,["GeistPlatz"],120,30,ishuman),
  button("Schmiede weiter","Rechnen schnell",81,150,-150,["SchmiedeBeispiele"],130,30,ishuman),
@@ -3923,7 +3949,7 @@ targets += [
  button("Gegner normal","Normal",32,-55,-140,["Gegnerwahl"],106,38),
  button("Gegner schwer","Knifflig",33,55,-140,["Gegnerwahl"],106,38),
  button("Gegner verhext","Verhext",34,165,-140,["Gegnerwahl"],106,38),
- button("Stab im Rätsel","Mein Stab",347,0,-135,["Aufgabe"],116,36,staff_task),
+ button("Stab im Rätsel","Stab: +2-Folge",347,0,-135,["Aufgabe"],116,36,staff_task),
  button("Muffin prüfen","Prüfen",67,0,-146,["Muffins"],116,34),
  button("Muffin Blume","Blume",8,-161,-146,["Muffins"],88,34),
  button("Muffin Tipp","Tipp",17,163,-146,["Muffins"],111,34,ishuman),
@@ -4098,7 +4124,7 @@ targets += [
  hud_display("Roter Besitz","Rot",range(N-1),["Karte","Reise"],150,167,52,22,lambda n:"Rot "+str(n)),
  hud_display("Endergebnis Blau","Blau",range(N-1),["Ende"],-85,-78,134,30,lambda n:"Blau: "+str(n)+" Orte"),
  hud_display("Endergebnis Rot","Rot",range(N-1),["Ende"],85,-78,134,30,lambda n:"Rot: "+str(n)+" Orte"),
- map_hint(),
+ map_hint(),magic_flash(),repair_context(),
  hud_display("Wort-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mittlerer Buchstabe fehlt","Nicht in unserer Wortliste"],["Karte"],0,-164,168,21,lambda x:"+1 Honig · neues Wort" if x=="Neues Wort" else x),
  hud_display("Blumenname","BlumenNr",range(1,len(FLOWERS)+1),["Blume"],0,111,220,34,lambda n:FLOWER_NAMES[n-1]+" · "+str(n)+"/"+str(len(FLOWERS))+"|Mitte dabei · mind. 3 Buchstaben"),
  hud_display("Blumen-Rückmeldung","Wortmeldung",["","Schon gefunden","Neues Wort","Anderes Wort probieren","Mindestens 3 Buchstaben","Mittlerer Buchstabe fehlt","Nicht in unserer Wortliste"],["Blume"],0,-98,200,22,lambda x:"+1 Honig · neues Wort" if x=="Neues Wort" else x),

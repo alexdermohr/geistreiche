@@ -673,7 +673,7 @@ async function game(hotseat,school=false){
     vars.Ort.value[1]=13;await refresh();
     assert.equal(Number(get('Eltern')[13]),0,'Even a valid spell cannot pass an opponent on the intermediate site');
     vars.Ort.value[1]=2;await refresh();assert.equal(snapshot(),unchanged);
-    await wait(()=>mapHint()==='Wache');
+    await wait(()=>mapHint()==='MagieBereit');
     // Stale verified equipment is not enough: run the current native program.
     shield.edit(0,2);await click(dest(13));await wait(()=>get('Phase')==='Karte'&&Number(get('MagieMeldung'))===2&&Number(get('WerkArt'))===0);
     assert.equal(snapshot(),unchanged);assert.equal(Number(get('ZauberEingabe')),2);assert.equal(Number(get('ZauberAntwort')),0);

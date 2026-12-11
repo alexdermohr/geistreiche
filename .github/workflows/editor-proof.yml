@@ -40,6 +40,7 @@ jobs:
             node tools/editor_proof.cjs --lang=de --onboarding
             node tools/editor_proof.cjs --lang=de --burgsieg
             node tools/editor_proof.cjs --lang=de --transport-only --wordbridge
+            node tools/editor_proof.cjs --lang=de --magie-ux
             node tools/editor_proof.cjs --lang=de
           fi
       - name: Upload screenshots

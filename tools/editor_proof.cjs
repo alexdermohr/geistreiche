@@ -11,7 +11,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
 (async()=>{
  const bytes=fs.readFileSync(file);
  const castleOnly=process.argv.includes('--burgsieg');
- if(castleOnly)console.log('SB3 SHA256',createHash('sha256').update(bytes).digest('hex'));
+ if(castleOnly||process.argv.includes('--magie-ux'))console.log('SB3 SHA256',createHash('sha256').update(bytes).digest('hex'));
  const zip=await JSZip.loadAsync(bytes);
  const project=JSON.parse(await zip.file('project.json').async('string'));
  fs.mkdirSync(output,{recursive:true});
@@ -95,7 +95,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     if(duelNames.includes(target.name))assert(result.extent.width<2000,'Duel helper overly wide: '+target.name);
     audited.push(target.name);
   };
-  if(!castleOnly&&!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')&&!process.argv.includes('--onboarding')&&!process.argv.includes('--wordbridge')){
+  if(!castleOnly&&!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')&&!process.argv.includes('--onboarding')&&!process.argv.includes('--wordbridge')&&!process.argv.includes('--magie-ux')){
   if(!duelOnly){
   // The loaded sprite list does not guarantee that the large stage
   // workspace has finished rendering. Slow software WebGL in CI can
@@ -197,7 +197,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});}
   }
-  if(castleOnly||process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly||process.argv.includes('--author')||process.argv.includes('--onboarding')||process.argv.includes('--wordbridge')){
+  if(castleOnly||process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly||process.argv.includes('--author')||process.argv.includes('--onboarding')||process.argv.includes('--wordbridge')||process.argv.includes('--magie-ux')){
     // Except marked map position/ownership fixtures: only real flag, stage taps,
     // sprite selection and Blockly field edits. VM reads observe the result.
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -435,6 +435,107 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
         await page.screenshot({path:path.join(output,label+'-heldensieg.png')});
         console.log('PASS official Scratch touch castle capture',label,start,plan,end.scene);
       }
+      return;
+    }
+    if(process.argv.includes('--magie-ux')){
+      // Import the unchanged artifact. Only scenario positions/ownership of
+      // the starting site and the pupil's already-written native code are
+      // fixtures. Every game action is a real touchscreen interaction.
+      const site=n=>project.targets.find(t=>t.name.startsWith('Ort '+n+' ')).name;
+      const shot=async n=>page.screenshot({path:path.join(output,'magie-ux-'+n+'.png')});
+      const snap=s=>JSON.stringify([s.vars.Ort,s.vars.Besitz,s.vars.Zug,s.vars.Runde,s.vars.Versuche]);
+      const costume=(s,name)=>{const t=s.targets.find(x=>x.name===name);return t?.costumes[t.currentCostume]?.name};
+      const frontier=async(owned)=>{
+        await page.evaluate(owned=>{
+          const stage=window.__editorProofVM.runtime.getTargetForStage();
+          const vars=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
+          vars.Ort.value=[owned,2];vars.Besitz.value[owned-1]=1;
+        },owned);
+        await rawTap('Geistschmiede');await phase('Schmiede');
+        await rawTap('Schmiede zurück');await phase('Karte');
+      };
+      const start=async()=>{
+        await tap('Einzelspieler');await phase('Gegnerwahl');await tap('Gegner verhext');
+        await phase('Karte');
+      };
+      const fixtureStaff=()=>page.evaluate(()=>{
+        const t=window.__editorProofVM.runtime.targets.find(t=>t.isOriginal&&t.getName()==='Mein Stab Blau');
+        const bs=t.blocks._blocks;
+        const def=n=>Object.values(bs).find(b=>b.opcode==='procedures_definition'&&bs[b.inputs.custom_block.block].mutation.proccode===n);
+        let serial=0;
+        const node=(opcode,fields={},inputs={},mutation,shadow=false)=>{
+          const id='magic-ux-fixture-'+(++serial);
+          const b={id,opcode,fields,inputs,next:null,parent:null,topLevel:false,shadow};
+          if(mutation)b.mutation=mutation;
+          t.blocks.createBlock(b);
+          for(const i of Object.values(inputs))if(i.block)bs[i.block].parent=id;
+          return id;
+        };
+        const field=(name,value)=>({[name]:{name,value:String(value)}});
+        const input=(name,block,shadow=null)=>({name,block,shadow});
+        const root=def('Mein Stab %s');
+        if(root.next)throw Error('staff should start blank');
+        const proto=bs[def('Rune %s').inputs.custom_block.block],argId=JSON.parse(proto.mutation.argumentids)[0];
+        let last=root;
+        for(const offset of [2,4,6]){
+          const a=node('argument_reporter_string_number',field('VALUE','Start'));
+          const n=node('math_number',field('NUM',offset),{},undefined,true);
+          const add=node('operator_add',{}, {NUM1:input('NUM1',a),NUM2:input('NUM2',n,n)});
+          const id=node('procedures_call',{}, {[argId]:input(argId,add)}, {tagName:'mutation',children:[],proccode:'Rune %s',argumentids:proto.mutation.argumentids,warp:proto.mutation.warp});
+          last.next=id;bs[id].parent=last.id;last=bs[id];
+        }
+        t.blocks.resetCache();
+      });
+      const flash=async n=>{
+        const s=await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.MagieMeldung)===3&&costume(s,'Zauberlicht am Ziel')==='Weg geöffnet'&&costume(s,'Kartenhinweis')==='MagieErfolg','visible live spell at destination');
+        const f=s.targets.find(x=>x.name==='Zauberlicht am Ziel');
+        assert.equal(f.x,Number(s.vars.X[n-1]));assert.equal(f.y,Number(s.vars.Y[n-1]));
+        assert.equal(Number(s.vars.Besitz[n-1]),2,'access is not conquest');
+        const rendered=await page.evaluate(()=>{
+          const rt=window.__editorProofVM.runtime,t=rt.targets.find(x=>x.getName()==='Zauberlicht am Ziel');
+          const bounds=rt.renderer.getBounds(t.drawableID);
+          return {visible:t.visible&&!!rt.renderer._allDrawables[t.drawableID]?.getVisible(),width:bounds.right-bounds.left,height:bounds.top-bounds.bottom};
+        });
+        assert(rendered.visible&&rendered.width>0&&rendered.height>0,'actual renderer draws flash');
+        await shot('03-live-spell-'+n);
+      };
+      await start();await frontier(17);
+      const locked=await until(s=>costume(s,site(13))==='2_3E','purple lock on Nordwacht');
+      const before=snap(locked);await shot('01-locked');
+      await rawTap(site(13));await phase('MagieSchmiede');
+      await rawTap('Magie Stab bauen');await phase('WerkStab');await shot('02-staff-recipe');
+      await rawTap('Werk einsetzen');const bad=await until(s=>Number(s.vars.WerkMeldung)===15,'blank staff rejected');
+      assert.equal(snap(bad),before);assert.equal(Number(bad.vars.Ausgeruestet[0]),0);
+      await fixtureStaff();
+      await rawTap('Werk testen');await until(s=>Number(s.vars.WerkMeldung)===14,'native staff test');
+      await rawTap('Werk einsetzen');
+      const ready=await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Ausgeruestet[0])===3&&/^2_[12]E$/.test(costume(s,site(13)))&&costume(s,'Kartenhinweis')==='MagieBereit','map shows accessible cursed target');
+      assert.equal(snap(ready),before);await shot('02b-ready');
+      await rawTap(site(13));await flash(13);
+      const task=await until(s=>s.vars.Phase==='Aufgabe'&&costume(s,'Reparaturauftrag')==='Befreien','repair task announces its purpose');
+      assert.equal(Number(task.vars.Aufgabe),163);
+      assert.equal(Number(task.vars.Besitz[12]),2);
+      assert(!task.targets.some(t=>t.name==='Zauberlicht am Ziel'));
+      assert.deepEqual(task.vars.Folge.map(Number),[15,17,19]);
+      await shot('04-repair');
+      await rawTap('Stab im Rätsel');
+      const freed=await until(s=>s.vars.Phase==='Feedback'&&s.vars.WeltWandel==='Begeistert'&&Number(s.vars.Besitz[12])===1&&costume(s,'Weltwandel')==='VBegeistert','real capture and world feedback');
+      assert.equal(Number(freed.vars.Ort[0]),13);assert.deepEqual(freed.vars.Folge.map(Number),[8,10,12]);
+      await shot('05-begeistert');
+      await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();await phase('Modus');
+      await start();await frontier(9);
+      await rawTap(site(2));await phase('MagieSchmiede');
+      await rawTap('Magie Stab bauen');await phase('WerkStab');
+      await rawTap('Werk einsetzen');
+      await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Ausgeruestet[0])===3,'staff re-equipped');
+      await rawTap(site(2));await flash(2);
+      await until(s=>s.vars.Phase==='DuellPlan'&&s.targets.some(t=>t.name==='Duell Stab'),'cast button visible in castle duel');
+      await shot('06-duel-rune-button');
+      await rawTap('Duell Stab');await until(s=>Number(s.vars.DuellZauberWahl)===3&&costume(s,'Duell Zauberwahl')==='V3','choose rune direction');
+      await shot('07-duel-direction');
+      await rawTap('Duell Richtung 2');
+      await until(s=>Number(s.vars.DuellPlanZauber)===1&&Number(s.vars.DuellZauberWahl)===0,'real direction adds a spell command');
+      console.log('PASS official German editor: lock, blank staff rejected, native staff test and equip, accessible dark target, rendered live spell at destination, separate repair and actual Nordwacht conquest, castle access and rune-direction command');
       return;
     }
     if(process.argv.includes('--wordbridge')){
