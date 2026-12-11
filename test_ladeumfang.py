@@ -55,7 +55,8 @@ class Ladeumfang(unittest.TestCase):
         self.assertNotIn("Wissenskrone", story)
         for word in ("stinkwütend", "drölfmal", "dass er nichts weiß", "Überzeugungskünste", "seine Wurzeln", "unsere Stadt einnimmt"):
             self.assertIn(word, story)
-        self.assertIn("16 Runden", mode)
+        self.assertIn("Erobere die gegnerische Burg", mode)
+        self.assertNotIn("16 Runden", mode)
         self.assertIn("Burgen bleiben geschützt", mode)
         self.assertNotIn("Schulstart", self.costume_names("Stage"))
         self.assertFalse(any(name == "Brief" or name.startswith("Brief ") for name in self.costume_names("Stage")))
@@ -64,16 +65,17 @@ class Ladeumfang(unittest.TestCase):
         for name in ("Ende", *(f"Ende Antibald {i}" for i in (1, 2, 3))):
             self.assertNotIn("Wissenskrone", body(name))
             self.assertNotIn("M210 206L206 172", body(name))
-        for i in (1, 2, 3):
+        for i in (1, 2):
             self.assertIn("Wissenskrone", body(f"Ende {i}"))
+        self.assertNotIn("Ende 3", self.costume_names("Stage"))
         # No text baseline runs into the difficulty buttons or the card edge.
         rows = list(ET.fromstring(story).iter("{http://www.w3.org/2000/svg}text"))
         self.assertLessEqual(max(float(row.attrib["y"]) for row in rows), 295)
         for name in ("Gegner leicht", "Gegner normal", "Gegner schwer", "Gegner verhext"):
             self.assertEqual(self.targets[name]["y"], -140)
         self.assertIn("Heldenstart Verhext", self.costume_names("Stage"))
-        self.assertIn("Antibald: 15 Orte", body("Heldenstart Verhext"))
-        self.assertIn("entgeistert. Du: 8.", body("Heldenstart Verhext"))
+        for line in ("Du startest in Morgenfeder.", "0 eigene Lernstätten.", "13 Stätten sind neutral.", "Antibald hat 15 Stätten"):
+            self.assertIn(line, body("Heldenstart Verhext"))
         self.assertNotIn("gebannt", body("Heldenstart Verhext"))
         for kind,name in (("WerkGeist","Mein Geist"),("WerkSchild","Mein Schild"),("WerkStab","Mein Stab"),("WerkFrei","Mein Werk")):
             self.assertIn(name+" Blau", body(kind))
@@ -142,7 +144,8 @@ class Ladeumfang(unittest.TestCase):
                   "Geist Antworten": "Antwortnr", "Ungeist Testzahlen": "Testzahlnr", "Blütenblätter": "Blattnr",
                   "Gansenduell Felder": "Feldnr", "Gansenduell Gänse": "Gansnr",
                   "Gansenduell Briefe": "Briefnr", "Mengen Behälter": "Behälternr",
-                  "Zahlenduell Tafeln": "Tafelnr", "Wortduell Teile": "Teilnr", "Naturduell Felder": "Beetnr"}
+                  "Zahlenduell Tafeln": "Tafelnr", "Wortduell Teile": "Teilnr", "Naturduell Felder": "Beetnr",
+                  "Rundenziffern": "Zifferstelle"}
         for name, local in groups.items():
             target = self.targets[name]
             self.assertEqual([v[0] for v in target["variables"].values()], [local], name)

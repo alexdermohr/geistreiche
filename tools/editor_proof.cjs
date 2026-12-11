@@ -378,7 +378,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
         const s=await hint('Weg'),origin=Number(s.vars.Startort),actor=Number(s.vars.Spieler);
         for(let i=1;i<=30;i++){
           const parent=Number(s.vars.Eltern[i-1]),owner=Number(s.vars.Besitz[i-1]);
-          const reach=parent&&i!==origin&&(!school||i>2||owner===actor)?(parent===origin?1:2):0;
+          const reach=parent>0&&i!==origin&&(!school||i>2||owner===actor)?(parent===origin?1:2):0;
           const t=s.targets.find(t=>t.name.startsWith('Ort '+i+' '));
           assert.equal(t?.costumes[t.currentCostume]?.name,owner+'_'+reach);
         }
@@ -420,9 +420,47 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const schoolMenu=await until(s=>s.targets.some(t=>t.name==='Gegner leicht'),'school menu');
       assert(!schoolMenu.targets.some(t=>t.name==='Gegner verhext'),'Verhext is not a four-round school difficulty');
       await tap('Gegner leicht');await phase('Karte');await marks(true);
-      assert.equal(Number((await observe()).vars.Rundenlimit),4);await snapshot('08-school');
+      assert.equal(Number((await observe()).vars.Schulmission),1);await snapshot('08-school');
+      await tap('Geistschmiede');
+      const schoolForge=await until(s=>s.scene==='Schmiede Schule'&&s.targets.some(t=>t.name==='Schmiede zurück'),'school forge');
+      assert(!schoolForge.targets.some(t=>t.name==='Werk Stiefel'||t.name==='Eigene Ausrüstung'));
       await restart();await tap('Zwei Spieler');await phase('Karte');await marks(false);
       assert.equal(Number((await observe()).vars.Hotseat),1);await snapshot('09-hotseat');
+      const site=n=>project.targets.find(t=>t.name.startsWith('Ort '+n+' ')).name;
+      const openBoots=async()=>{
+        await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Stiefel');await phase('WerkStiefel');
+      };
+      const leaveBoots=async()=>{
+        await tap('Werk zurück');await phase('Schmiede');await tap('Schmiede zurück');await phase('Karte');
+      };
+      const gearIs=(s,label)=>s.targets.some(t=>t.name==='Eigene Ausrüstung'&&t.costumes[t.currentCostume]?.name===label);
+      await openBoots();await tap('Stiefel anlegen');
+      await until(s=>gearIs(s,'Stiefel')&&s.targets.some(t=>t.name==='Stiefel ablegen'),'actual blue boots');
+      await snapshot('09a-boots');await leaveBoots();
+      const beforeBootClick=await phase('Karte');
+      await tap(site(11));
+      const blockedBoot=await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.Aktion)===111,'blocked neutral intermediate');
+      assert.deepEqual(blockedBoot.vars.Zug,beforeBootClick.vars.Zug);
+      assert.deepEqual(blockedBoot.vars.Ort,beforeBootClick.vars.Ort);
+      await tap(site(3));await phase('Muffins');
+      for(let i=0;i<4;i++)for(let n=1;n<=3;n++){
+        await tap('Korb '+n);await until(s=>Number(s.vars.Koerbe[n-1])===i+1,'hotseat muffin '+n);
+      }
+      await tap('Muffin prüfen');await phase('Feedback');await tap('Nächster Zug');await handoff();
+      await openBoots();await tap('Stiefel anlegen');
+      await until(s=>gearIs(s,'Stiefel')&&s.vars.Ausgeruestet.map(Number).join(',')==='4,4','actual red boots');
+      await tap('Stiefel ablegen');await until(s=>gearIs(s,'Ohne Ausrüstung'),'red removes boots');
+      await leaveBoots();await tap('Passen');await handoff();
+      await captureQuiz(5);await tap('Nächster Zug');await handoff();
+      await tap('Passen');await handoff();
+      await tap(site(1));await handoff();
+      await tap('Passen');await handoff();
+      const bootMark=await until(s=>s.targets.some(t=>t.name===site(17)&&t.costumes[t.currentCostume]?.name==='0_2'),'multi-edge boot marker');
+      assert.equal(Number(bootMark.vars.Ort[0]),1);await snapshot('09b-boots-map');
+      await tap(site(17));
+      const bootTask=await until(s=>['Aufgabe','Logical'].includes(s.vars.Phase),'task after three-edge boot route');
+      assert.deepEqual(bootTask.vars.Route.map(Number),[17,5,3]);
+      assert.deepEqual(bootTask.vars.Besitz,bootMark.vars.Besitz);
       await restart();await tap('Einzelspieler');await phase('Gegnerwahl');
       const menu=await until(s=>s.targets.filter(t=>/^Gegner (leicht|normal|schwer|verhext)$/.test(t.name)).length===4,'four real difficulty buttons');
       await snapshot('10-four-difficulties');
@@ -430,8 +468,10 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await until(s=>s.vars.Phase==='Heldenstart'&&s.scene==='Heldenstart Verhext'&&s.targets.some(t=>t.name==='Heldenstart fertig'),'native hard-mode instructions');
       await snapshot('11-verhext-intro');await finishHeroStart();
       const cursed=await hint('MagieWerk');
-      assert.equal(Number(cursed.vars.GegnerStufe),4);assert.equal(Number(cursed.vars.Rot),15);assert.equal(Number(cursed.vars.Blau),8);
-      assert.equal(cursed.vars.Besitz.slice(2).filter(n=>Number(n)===0).length,5);
+      assert.equal(Number(cursed.vars.GegnerStufe),4);assert.equal(Number(cursed.vars.Rot),15);assert.equal(Number(cursed.vars.Blau),0);
+      assert.deepEqual(cursed.vars.Besitz.slice(0,2).map(Number),[1,2]);
+      assert.equal(cursed.vars.Besitz.slice(2).filter(n=>Number(n)===0).length,13);
+      assert(cursed.targets.some(t=>t.name===site(4)&&t.costumes[t.currentCostume]?.name==='2_0E'));
       await snapshot('12-verhext-world');
       const beforeWard=JSON.stringify([cursed.vars.Ort,cursed.vars.Besitz,cursed.vars.Zug,cursed.vars.Versuche]);
       await tap(project.targets.find(t=>t.name.startsWith('Ort 4 ')).name);

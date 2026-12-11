@@ -38,7 +38,7 @@ def main():
     ap.add_argument("--sb3", default=str(ROOT / "Geistreiche.sb3"))
     ap.add_argument("--politik", nargs="+", default=["rush", "expand", "adaptive", "defend", "counter"])
     ap.add_argument("--seeds", type=int, default=8)
-    ap.add_argument("--limit", type=int, default=16)
+    ap.add_argument("--limit", type=int, default=16, help="Beobachtete Runden je Testpartie")
     ap.add_argument("--ausruestung", default="none")
     ap.add_argument("--geister", default="none")
     ap.add_argument("--stufe", type=int, default=3, choices=(1, 2, 3))
@@ -47,8 +47,8 @@ def main():
     jobs = [(p, s) for p in a.politik for s in SEEDS[:a.seeds]]
     with ThreadPoolExecutor(a.parallel) as ex:
         res = list(ex.map(lambda j: (j, partie(a.sb3, j[0], j[1], a.limit, a.ausruestung, a.geister, a.stufe)), jobs))
-    print(f"SB3 {a.sb3}, Stufe {a.stufe}, Limit {a.limit}, Ausrüstung {a.ausruestung}, Geister {a.geister}")
-    print("| Testpolitik | Blau | Rot | Remis | Fehler | Burgende | Duelle Angriff Blau gewonnen | Duelle Angriff Rot gewonnen |")
+    print(f"SB3 {a.sb3}, Stufe {a.stufe}, Beobachtung bis Runde {a.limit}, Ausrüstung {a.ausruestung}, Geister {a.geister}")
+    print("| Testpolitik | Blau | Rot | Offen | Fehler | Burgende | Duelle Angriff Blau gewonnen | Duelle Angriff Rot gewonnen |")
     print("|---|---:|---:|---:|---:|---:|---|---|")
     for p in a.politik:
         w = collections.Counter(); burg = fehler = 0; duell = collections.Counter()
@@ -63,7 +63,7 @@ def main():
             for o in d["duelOutcomes"]:
                 duell[(o["attacker"], o["winner"] == o["attacker"])] += 1
         f = lambda s: f"{duell[(s, True)]}/{duell[(s, True)] + duell[(s, False)]}"
-        print(f"| {p} | {w[1]} | {w[2]} | {w[3]} | {fehler} | {burg} | {f(1)} | {f(2)} |")
+        print(f"| {p} | {w[1]} | {w[2]} | {w[0]} | {fehler} | {burg} | {f(1)} | {f(2)} |")
     return 0 if all(d is not None for _, d in res) else 1
 
 
