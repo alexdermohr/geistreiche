@@ -68,8 +68,11 @@ class Ladeumfang(unittest.TestCase):
         # No text baseline runs into the difficulty buttons or the card edge.
         rows = list(ET.fromstring(story).iter("{http://www.w3.org/2000/svg}text"))
         self.assertLessEqual(max(float(row.attrib["y"]) for row in rows), 295)
-        for name in ("Gegner leicht", "Gegner normal", "Gegner schwer"):
+        for name in ("Gegner leicht", "Gegner normal", "Gegner schwer", "Gegner verhext"):
             self.assertEqual(self.targets[name]["y"], -140)
+        self.assertIn("Heldenstart Verhext", self.costume_names("Stage"))
+        self.assertIn("Antibald 15 · du 8.", body("Heldenstart Verhext"))
+        self.assertIn("Stab im Rätsel", self.targets)
 
     def test_erklaerungen_haben_eigenen_platz(self):
         import xml.etree.ElementTree as ET

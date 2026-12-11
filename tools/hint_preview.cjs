@@ -100,11 +100,14 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
           const h=get('Tipp')[i-1];
           cases.push({id:'Aufgabe '+i,group:'quiz',phase:'Aufgabe',backdrop:'Aufgabe '+i,
             sprite:'Aufgabenhinweis',costume:'V'+h,expected:h,vars:{Aufgabe:i,Hinweis:h,Ziel:4},
-            controls:['Antwort 1','Antwort 2','Antwort 3','Tipp']});
+            controls:['Antwort 1','Antwort 2','Antwort 3','Tipp','Stab im Rätsel']});
           cases.push({id:'Falsch '+i,group:'feedback',phase:'Feedback',backdrop:'Falsch',
             sprite:'Rückmeldung',expected:'Tipp: '+h,bubble:true,vars:{Aufgabe:i},
             controls:['Weltwandel','Nächster Zug']});
         }
+      }
+      for(const [id,h] of [[21,'Mein Stab: Erzeuge drei Runen ab Start, jeweils +2.'],[21,'Dein Stab: 10, 12, 14. Bei welchem zweiten Wechsel blinkt die Lampe?'],[163,'Mein Stab: Erzeuge drei Runen ab Start, jeweils +2.']]){
+        cases.push({id:'Stab '+id+' '+h,group:'staff',phase:'Aufgabe',backdrop:'Aufgabe '+id,sprite:'Aufgabenhinweis',costume:'V'+h,expected:h,vars:{Aufgabe:id,Hinweis:h,Ziel:13},controls:['Antwort 1','Antwort 2','Antwort 3','Tipp','Stab im Rätsel','Blume öffnen']});
       }
       for(const [backdrop,ids] of [['Muffins',[3]],['Muffins Teilen',[65]],['Muffins Rest',[181]]]){
         const i=ids[0],h=get('Tipp')[i-1];
