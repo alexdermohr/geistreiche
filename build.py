@@ -2064,8 +2064,8 @@ BACKS=[
         "Unter der Bühne: „"+WORK_NAMES[kind]+" "+color+"“ wählen.|Kostüme: Pinsel. Code: "+("Aussehen und Bewegung." if kind==3 else "rosa Meine Blöcke."))+
      text(108,127,"Dein eigenes Bild",13,INK,700)+
      rect(27,138,162,104,"#fff9e6",8,"#9f977f",1.3)+
-      (lines(240,257,"Verhext: Leuchtendes rotes Ziel antippen.|Burgduell: Fluchschutz + Pfeil.",12,15) if kind==2 else
-       lines(240,257,"Verhext: Leuchtendes rotes Ziel antippen.|Burgduell: Rune ziehen + Pfeil.",12,15) if kind==4 else "")) for kind,scene in WORK_PHASES.items() for color in ("Blau","Rot")],
+      (lines(347,257,"Verhext: Leuchtendes rotes Ziel antippen.|Burgduell: Fluchschutz + Pfeil.",12,15) if kind==2 else
+       lines(347,257,"Verhext: Leuchtendes rotes Ziel antippen.|Burgduell: Rune ziehen + Pfeil.",12,15) if kind==4 else "")) for kind,scene in WORK_PHASES.items() for color in ("Blau","Rot")],
  backdrop("SchmiedeBeispiele",panel("Beispielprogramme","Probiere kleine Programme in Scratch aus.|Du musst keine Übungen absolvieren.")+
     rect(53,232,374,34,"#e8d9af",8,INK)+text(240,253,"Hallo sagen (freiwillig)",16,INK,700)),
  backdrop("SchmiedeHallo",panel("1 · Begrüßen","Figur 01 Hallo deiner Farbe wählen.|Oben links: Begrüßen.")+
