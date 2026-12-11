@@ -548,9 +548,9 @@ async function game(hotseat,school=false){
     assert.deepEqual(initial.map((v,i)=>v===1&&i>1?i+1:0).filter(Boolean),[5,6,17,19,20,23,26,27]);
     assert.deepEqual(initial.map((v,i)=>v===2&&i>1?i+1:0).filter(Boolean),[4,8,11,12,13,14,15,16,18,21,24,25,28,29,30]);
     const mapHint=()=>findTarget(rt,'Kartenhinweis').getCostumes()[findTarget(rt,'Kartenhinweis').currentCostume].name;
-    await wait(()=>mapHint()==='BannWerk');
+    await wait(()=>mapHint()==='MagieWerk');
     const beforeFirst=JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Versuche')]);
-    await click(dest(4));await wait(()=>Number(get('BannMeldung'))===1);
+    await click(dest(4));await wait(()=>Number(get('MagieMeldung'))===1);
     assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Versuche')]),beforeFirst);
     // Neutral sites still use their actual task, without a magic requirement.
     await click(dest(3));await phase('Muffins');await solveScene();await solveSpirit();
@@ -560,15 +560,15 @@ async function game(hotseat,school=false){
     vars.Ort.value=[17,2];vars.Besitz.value[16]=1;await refresh();
     const snapshot=()=>JSON.stringify([get('Ort'),get('Besitz'),get('Zug'),get('Runde'),get('Versuche'),get('Expeditionen')]);
     const unchanged=snapshot();
-    await click(dest(13));await wait(()=>get('Phase')==='Karte'&&Number(get('BannMeldung'))===1);
+    await click(dest(13));await wait(()=>get('Phase')==='Karte'&&Number(get('MagieMeldung'))===1);
     assert.equal(snapshot(),unchanged);
     const shield=authorGear(2);await equipOwnGear(2);assert.equal(snapshot(),unchanged);
     assert.equal(Number(get('Eltern')[13]),13,'Code expands ward reach via adjacent red intermediate');
     await wait(()=>mapHint()==='Wache');
     // Stale verified equipment is not enough: run the current native program.
-    shield.edit(0,2);await click(dest(13));await wait(()=>get('Phase')==='Karte'&&Number(get('BannMeldung'))===2&&Number(get('WerkArt'))===0);
+    shield.edit(0,2);await click(dest(13));await wait(()=>get('Phase')==='Karte'&&Number(get('MagieMeldung'))===2&&Number(get('WerkArt'))===0);
     assert.equal(snapshot(),unchanged);assert.equal(Number(get('ZauberEingabe')),2);assert.equal(Number(get('ZauberAntwort')),0);
-    await wait(()=>mapHint()==='BannFehler');
+    await wait(()=>mapHint()==='MagieFehler');
     shield.edit(0,1);await click(dest(14));await phase('Aufgabe');
     assert.deepEqual(travelByTurn.get(1),[1,17,14,13]);
     assert.equal(Number(get('ZauberEingabe')),2);assert.equal(Number(get('ZauberAntwort')),1);
@@ -583,7 +583,7 @@ async function game(hotseat,school=false){
     vars.Ort.value=[9,2];vars.Besitz.value[8]=1;await refresh();
     const staff=authorGear(3);await equipOwnGear(3);
     const castleBefore=snapshot();
-    staff.edit(2,7);await click(dest(2));await wait(()=>Number(get('BannMeldung'))===2&&Number(get('WerkArt'))===0);
+    staff.edit(2,7);await click(dest(2));await wait(()=>Number(get('MagieMeldung'))===2&&Number(get('WerkArt'))===0);
     assert.equal(get('Phase'),'Karte');assert.equal(snapshot(),castleBefore);assert.deepEqual(get('Folge').map(Number),[4,6,9]);
     staff.edit(2,6);await click(dest(2));await phase('DuellPlan');
     assert.equal(Number(get('ZauberEingabe')),2);assert.deepEqual(get('Folge').map(Number),[4,6,8]);
@@ -605,7 +605,7 @@ async function game(hotseat,school=false){
     vm.greenFlag();travelByTurn.clear();await phase('Modus');await click('Einzelspieler');await phase('Gegnerwahl');await click('Gegner verhext');await phase('Karte');
     vars.Besitz.value=get('Besitz').map((v,i)=>i>1&&Number(v)===0?1:v);vars.Ort.value=[17,2];await refresh();
     assert.equal(Number(get('Blau')),13);assert.equal(Number(get('Rot')),15);
-    await click(dest(13));await wait(()=>Number(get('BannMeldung'))===1);assert.equal(Number(get('Besitz')[12]),2);
+    await click(dest(13));await wait(()=>Number(get('MagieMeldung'))===1);assert.equal(Number(get('Besitz')[12]),2);
     // Real end-game rule, not a hard-coded new win predicate.
     vars.Zug.value=2*Number(get('Rundenlimit'));await click('Passen');await phase('Ende');
     assert.equal(Number(get('Sieg')),2);

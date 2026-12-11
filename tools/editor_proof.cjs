@@ -384,7 +384,14 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
         }
       };
       await snapshot('01-start');
-      await tap('Einzelspieler');await phase('Gegnerwahl');await snapshot('02-antibald');
+      await tap('Einzelspieler');await phase('Gegnerwahl');
+      const story=await page.evaluate(()=>{
+        const t=window.__editorProofVM.runtime.getTargetForStage(),c=t.getCostumes()[t.currentCostume];
+        return [...new DOMParser().parseFromString(new TextDecoder().decode(c.asset.data),'image/svg+xml').querySelectorAll('text')].map(e=>e.textContent).join(' ');
+      });
+      assert(story.includes('stinkwütend')&&story.includes('wie groß drölf eigentlich ist')&&story.includes('Spur der Entgeisterung'));
+      assert(!story.includes('wie groß Drölf'));
+      await snapshot('02-antibald');
       await tap('Gegner leicht');await phase('Karte');await marks(false);await snapshot('03-map');
       // Touch a real petal and check that help takes the feedback slot.
       await tap('Blütenblatt 0');await hint('Blume');await snapshot('04-flower');
@@ -422,19 +429,21 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await rawTap('Gegner verhext');
       await until(s=>s.vars.Phase==='Heldenstart'&&s.scene==='Heldenstart Verhext'&&s.targets.some(t=>t.name==='Heldenstart fertig'),'native hard-mode instructions');
       await snapshot('11-verhext-intro');await finishHeroStart();
-      const cursed=await hint('BannWerk');
+      const cursed=await hint('MagieWerk');
       assert.equal(Number(cursed.vars.GegnerStufe),4);assert.equal(Number(cursed.vars.Rot),15);assert.equal(Number(cursed.vars.Blau),8);
       assert.equal(cursed.vars.Besitz.slice(2).filter(n=>Number(n)===0).length,5);
       await snapshot('12-verhext-world');
       const beforeWard=JSON.stringify([cursed.vars.Ort,cursed.vars.Besitz,cursed.vars.Zug,cursed.vars.Versuche]);
       await tap(project.targets.find(t=>t.name.startsWith('Ort 4 ')).name);
-      const blocked=await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.BannMeldung)===1,'actual first cursed route blocked without own code');
+      const blocked=await until(s=>s.vars.Phase==='Karte'&&Number(s.vars.MagieMeldung)===1,'actual first cursed route blocked without own code');
       assert.equal(JSON.stringify([blocked.vars.Ort,blocked.vars.Besitz,blocked.vars.Zug,blocked.vars.Versuche]),beforeWard);
-      await hint('BannWerk');await snapshot('12a-verhext-ward-blocked');
+      await hint('MagieWerk');await snapshot('12a-verhext-ward-blocked');
       await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Gegenstand');await phase('WerkSchild');
-      await tap('Werk einsetzen');await until(s=>Number(s.vars.WerkMeldung)===5,'blank native shield is insufficient');
+      await until(s=>s.scene==='WerkSchild'&&s.targets.some(t=>t.name==='Werk-Hilfe 2'&&t.costumes[t.currentCostume]?.name==='V0'),'immediate shield recipe');
+      await snapshot('13-verhext-shield-recipe');
+      await tap('Werk einsetzen');await until(s=>Number(s.vars.WerkMeldung)===5&&s.targets.some(t=>t.name==='Werk-Rückmeldung'&&t.costumes[t.currentCostume]?.name==='V5:1'),'blank shield names the concrete first failed input');
       await snapshot('13-verhext-shield-feedback');
-      await tap('Werk zurück');await phase('Schmiede');await tap('Schmiede zurück');await phase('Karte');await hint('BannWerk');
+      await tap('Werk zurück');await phase('Schmiede');await tap('Schmiede zurück');await phase('Karte');await hint('MagieWerk');
       assert.equal(Number((await observe()).vars.Zug),1);
       console.log('PASS actual Scratch GUI: solo, unchanged story, first map, flower hint, direct task, capture, Antibald turn, school, hotseat, Verhext briefing, red world and blank shield rejection');
       return;
@@ -468,6 +477,8 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       await liveJubelEvidence('Rot');await tap('Nächster Zug');await handoff();
       await gameMapEvidence('hotseat-red-replayed');
       await tap('Geistschmiede');await phase('Schmiede');await tap('Werk Geist');await phase('WerkGeist');
+      await until(s=>s.scene==='WerkGeist'&&s.targets.some(t=>t.name==='Werk-Hilfe 1'&&t.costumes[t.currentCostume]?.name==='V0'),'immediate native Plus recipe');
+      await page.screenshot({path:path.join(output,'work-first-recipe.png')});
       const name='Mein Geist Blau',t=project.targets.find(t=>t.name===name);
       const [rootId,root]=Object.entries(t.blocks).find(([,b])=>b.opcode==='procedures_definition'&&b.x===24&&b.y===132);
       assert.equal(root.next,null);

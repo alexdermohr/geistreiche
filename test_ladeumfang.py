@@ -46,10 +46,11 @@ class Ladeumfang(unittest.TestCase):
         # User decision: preserve Antibald\x27s entire introduction, not only keywords.
         import hashlib
         self.assertEqual(hashlib.sha256(story.encode()).hexdigest(),
-                         "257c16364c2b602d63d40906ad3acd95fb29282cd73e1e9bb2358d429c35e571")
+                         "fd60b61fcd96092905dfc474a4413a8950599ed681e01d9fa2981b502ba8761c")
         self.assertIn("Geistreiche", mode)
         self.assertIn("trotzt der Entgeisterung!", mode)
-        self.assertNotIn("Antibald", mode)
+        self.assertNotIn("stinkwütend", mode)
+        self.assertNotIn("drölfmal", mode)
         self.assertIn("Um die Wissenskrone", mode)
         self.assertNotIn("Wissenskrone", story)
         for word in ("stinkwütend", "drölfmal", "dass er nichts weiß", "Überzeugungskünste", "seine Wurzeln", "unsere Stadt einnimmt"):
@@ -71,7 +72,13 @@ class Ladeumfang(unittest.TestCase):
         for name in ("Gegner leicht", "Gegner normal", "Gegner schwer", "Gegner verhext"):
             self.assertEqual(self.targets[name]["y"], -140)
         self.assertIn("Heldenstart Verhext", self.costume_names("Stage"))
-        self.assertIn("Antibald 15 · du 8.", body("Heldenstart Verhext"))
+        self.assertIn("Antibald: 15 Orte", body("Heldenstart Verhext"))
+        self.assertIn("entgeistert. Du: 8.", body("Heldenstart Verhext"))
+        self.assertNotIn("gebannt", body("Heldenstart Verhext"))
+        for kind,name in (("WerkGeist","Mein Geist"),("WerkSchild","Mein Schild"),("WerkStab","Mein Stab"),("WerkFrei","Mein Werk")):
+            self.assertIn(name+" Blau", body(kind))
+            self.assertIn(name+" Rot", body(kind+" Rot"))
+            self.assertIn("Kostüme: zeichne.", body(kind))
         self.assertIn("Stab im Rätsel", self.targets)
 
     def test_erklaerungen_haben_eigenen_platz(self):
