@@ -126,10 +126,21 @@ const out=arg('--output')||process.env.GUI_EVIDENCE||path.join(__dirname,'..','g
           vars:{Aufgabe:i?60:8,Hinweis:h,Ziel:8,WegeTraining:0,...(i?{Hotseat:0,Besitz:[1,2,0,0,0,0,0,2,...Array(22).fill(0)]}:{})},
           controls:['Gans Tipp','Gans Blume','Gans Norden','Gans Osten','Gans Süden','Gans Westen','Gans Neustart','Gans Programm','Gans prüfen','Gans aufgeben']});
       }
-      for(const [i,phase] of ['WerkGeist','WerkSchild','WerkFrei','WerkStab'].entries()){
+      const workControls=['Werk zurück','Werk Hilfe','Werk testen','Werk einsetzen','Geist Ideen','Werk ablegen'];
+      const workPhases=['WerkGeist','WerkSchild','WerkFrei','WerkStab'];
+      for(const [i,phase] of workPhases.entries()){
         const sprite='Werk-Hilfe '+(i+1),t=target(sprite);
-        for(const [j,c] of t.getCostumes().entries())cases.push({id:sprite+' '+j,group:'workshop',phase,backdrop:phase,
-          sprite,costume:c.name,vars:{WerkHilfe:j,WerkArt:i+1},controls:[]});
+        for(const side of [1,2])for(const [j,c] of t.getCostumes().entries())cases.push({id:sprite+' '+side+' '+j,group:'workshop',phase,backdrop:phase+(side===2?' Rot':''),
+          sprite,costume:c.name,vars:{Spieler:side,WerkSeite:side,WerkHilfe:j,WerkArt:i+1,WerkMeldung:0,ZauberMeldung:'',EigenesWerk:[1,1]},controls:[...workControls,'Werk-Rückmeldung','Geist-Rätsel']});
+      }
+      const resultKinds={1:3,2:1,3:1,4:1,5:2,6:2,7:1,8:2,9:2,10:2,11:2,12:2,13:1,14:4,15:4,16:4,17:4,18:4,19:1};
+      for(const c of target('Werk-Rückmeldung').getCostumes()){
+        const [result,error]=c.name.slice(1).split(':').map(Number);
+        if(!result)continue;
+        const kind=resultKinds[result],phase=workPhases[kind-1];
+        for(const side of [1,2])cases.push({id:'Werk '+side+' '+c.name,group:'work-result',phase,backdrop:phase+(side===2?' Rot':''),
+          sprite:'Werk-Rückmeldung',costume:c.name,vars:{Spieler:side,WerkSeite:side,WerkHilfe:0,WerkArt:kind,WerkMeldung:result,ZauberFehler:error||0,ZauberMeldung:'',GeistFrage:result===3?'3 + 4 = ?':''},
+          controls:[...workControls,'Werk-Hilfe '+kind,'Geist-Rätsel']});
       }
       // The project's full set of cards/clones is created by the native flag.
       vm.greenFlag();
