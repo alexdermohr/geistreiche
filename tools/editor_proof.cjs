@@ -99,7 +99,8 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   await page.locator('[class*="stage-selector_stage-selector"]').first().click({noWaitAfter:true,timeout:120000});
   await auditTarget(project.targets[0]);
   console.log('STAGE SELECTION AND AUDIT MS',Date.now()-stageSelectStart);
-  await page.screenshot({path:path.join(output,'stage-code.png')});}
+  await page.screenshot({path:path.join(output,'stage-code.png')});
+  if(process.argv.includes('--stage-only')){console.log('PASS official editor: every stage script packed without overlaps');return;}}
   const selected=[];
   for(const name of learnerNames){
     const target=project.targets.find(t=>t.name===name);

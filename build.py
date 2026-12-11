@@ -3589,8 +3589,9 @@ def stage_layout():
     # Keep the actual flag script at the origin. Pack all other scripts into
     # a bounded number of columns based on conservative recursive extents.
     flag=next(k for k,n in b.d.items() if n["opcode"]=="event_whenflagclicked")
-    render=next(k for k,n in b.d.items() if n["opcode"]=="event_whenbroadcastreceived" and n["topLevel"])
-    roots=[flag,render,*stage_sections,*native_routines]
+    renders=[k for k,n in b.d.items() if n["opcode"]=="event_whenbroadcastreceived" and n["topLevel"]]
+    roots=[flag,*renders,*stage_sections,*native_routines]
+    assert len(roots)==len(set(roots)) and set(roots)=={k for k,n in b.d.items() if n["topLevel"]}, "Every stage script must be packed"
     ext={k:stack_extent(b.d,k) for k in roots}
     # Keep the main entry and dispatcher in the first column. Use separate
     # width classes so a very wide technical script cannot push every other
