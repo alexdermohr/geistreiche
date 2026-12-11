@@ -6,7 +6,7 @@ const logicalSolutions=taskCount=>pythonJson(
   'import json,sys;from logicals import PUZZLES,REPLACEMENTS,validate;from korrumpierung import REPAIR_LOGICALS;ps=PUZZLES+REPAIR_LOGICALS;start=int(sys.argv[1])-len(ps)+1;print(json.dumps({**{start+i:validate(p)[0] for i,p in enumerate(ps)},**{k:validate(p)[0] for k,p in REPLACEMENTS.items()}}))',
   String(taskCount));
 // Clone groups share one sprite; each member is identified by its local number.
-const MEMBER_GROUPS=[[/^Logik Karte (\d+)$/,'Logik Karten','Kartennr',0],[/^Duellbefehl (\d+)$/,'Duellbefehle','Schritt',0],
+const MEMBER_GROUPS=[[/^Burgrune (\d+)$/,'Burgrunen','Runennummer',0],[/^Logik Karte (\d+)$/,'Logik Karten','Kartennr',0],[/^Duellbefehl (\d+)$/,'Duellbefehle','Schritt',0],
   [/^Duellrückblick Blau (\d+)$/,'Duellrückblick','Feld',0],[/^Duellrückblick Rot (\d+)$/,'Duellrückblick','Feld',5],[/^Wortzeichen (\d+)$/,'Wortzeichen','Zeichen',0],[/^Muffinportion (\d+)$/,'Muffinportionen','Portionsnr',0],[/^Muffinduell Korbbesitz (\d+)$/,'Muffinduell Korbbesitz','Korbnr',0],
   [/^Geist Antwort (\d+)$/,'Geist Antworten','Antwortnr',0],[/^Ungeist Testzahl (\d+)$/,'Ungeist Testzahlen','Testzahlnr',0],[/^Blütenblatt ([1-6])$/,'Blütenblätter','Blattnr',0],
   [/^Gansenduell Feld (\d+)$/,'Gansenduell Felder','Feldnr',0],[/^Gansenduell Gans (\d+)$/,'Gansenduell Gänse','Gansnr',0],[/^Gansenduell Brief (\d+)$/,'Gansenduell Briefe','Briefnr',0],
@@ -244,6 +244,16 @@ function strategyTarget(get,legal,policy,trace){
   };
   return legal.slice().sort((a,b)=>value(b)-value(a)||a-b)[0];
 }
+// Independent, exhaustive oracle for the cross rule. Gameplay itself
+// never calls this solver.
+const castleCrosses=[0x00b,0x017,0x026,0x059,0x0ba,0x134,0x0c8,0x1d0,0x1a0];
+const castleSolutions=new Map();
+for(let mask=0;mask<512;mask++){
+  const steps=castleCrosses.flatMap((_,i)=>mask&(1<<i)?[i+1]:[]);
+  const state=steps.reduce((n,i)=>n^castleCrosses[i-1],0);
+  assert(!castleSolutions.has(state));
+  castleSolutions.set(state,steps);
+}
 async function game(hotseat,school=false){
  const vm=new VM();vm.attachStorage(new Storage());const rt=vm.runtime;
  try{
@@ -441,10 +451,45 @@ async function game(hotseat,school=false){
     if(u.target.getName().startsWith('08 Held '))heroSizes.set(u.target.getName(),Number(args.SIZE));
     return originalHeroSize(args,u);
   };
+  let botRuneGuess=1,botRuneRoll=100;
+  if(school==='burgsieg-solo'){
+    const random=rt._primitives.operator_random;
+    rt._primitives.operator_random=(args,u)=>{
+      if(get('Phase')==='Burgsiegel'&&Number(get('Spieler'))===2&&Number(args.FROM)===1){
+        if(Number(args.TO)===3)return botRuneGuess;
+        if(Number(args.TO)===100)return botRuneRoll;
+      }
+      return random(args,u);
+    };
+  }
   vm.setTurboMode(true);vm.start();vm.greenFlag();await phase('Modus');await click(hotseat?'Zwei Spieler':'Einzelspieler');
   if(!hotseat){await phase('Gegnerwahl');await click(probe?['Gegner leicht','Gegner normal','Gegner schwer','Gegner verhext'][probe.level-1]:school==='verhext'?'Gegner verhext':'Gegner leicht')}
   await phase('Karte');
   assert.equal(Number(get('Spieler')),1);
+  const runeState=()=>Number(get('BurgRunen'));
+  const checkCastleBefore=(castle,side)=>{
+    assert.equal(Number(get('Besitz')[castle-1]),3-side);
+    assert.equal(Number(get('Sieg')),0);
+    assert.notEqual(Number(get('Ort')[side-1]),castle);
+  };
+  const solveCastle=async(castle,side)=>{
+    await phase('Burgsiegel');
+    const steps=castleSolutions.get(runeState());assert(steps?.length>0);
+    for(const n of steps){
+      checkCastleBefore(castle,side);
+      const next=runeState()^castleCrosses[n-1];
+      await click('Burgrune '+n);
+      await wait(()=>runeState()===next);
+    }
+    await phase('Burgbruch');
+    checkCastleBefore(castle,side);
+    await phase('Ende');
+    assert.equal(runeState(),0);
+    assert.equal(Number(get('Besitz')[castle-1]),side);
+    assert.equal(Number(get('Ort')[side-1]),castle);
+    assert.equal(Number(get('Sieg')),side);
+    await wait(()=>findTarget(rt,side===1?'08 Held Blau':hotseat?'08 Held Rot':'Antibald').visible);
+  };
   // Solve the current native scene with its public inputs (test oracle only).
   const solveScene=async()=>{
     await wait(()=>['Aufgabe','Muffins','Gans','Logical'].includes(get('Phase')));
@@ -919,7 +964,7 @@ async function game(hotseat,school=false){
       vars.Ort.value=side===1?[start,castle]:[castle,start];
       vars.Besitz.value[start-1]=side;
       // The eventual winner trails in sites. A duel with the defender at
-      // home must lead to the normal castle question before ownership changes.
+      // home must lead to the separate seal before ownership changes.
       for(const n of [6,14,25])vars.Besitz.value[n-1]=castle;
       await refresh();
       if(side===1){authorGear(2);await equipOwnGear(2);await putOnBoots();}
@@ -930,17 +975,106 @@ async function game(hotseat,school=false){
         assert(!findTarget(rt,'Duell Schild').visible&&!findTarget(rt,'Duell Stab').visible);
       }
       assert.equal(Number(get('Besitz')[castle-1]),castle);
-      await hotseatAttackerWins();await phase('Aufgabe');
-      assert.equal(Number(get('Besitz')[castle-1]),castle);
-      assert.equal(Number(get('Sieg')),0);
-      await solveScene();await solveSpirit();
-      assert.equal(Number(get('Besitz')[castle-1]),side);
-      assert.equal(Number(get('Ort')[side-1]),castle);
-      await click('Nächster Zug');await phase('Ende');
-      assert.equal(Number(get('Sieg')),side);
+      await hotseatAttackerWins();await phase('Burgsiegel');
+      assert.equal(stage.getCostumes()[stage.currentCostume].name,'Runensiegel '+get('Namen')[castle-1]);
+      const initial=runeState(),turn=Number(get('Zug')),owners=get('Besitz').slice(),positions=get('Ort').slice();
+      assert([2,3].includes(castleSolutions.get(initial).length));
+      await click('Runensiegel Tipp');await wait(()=>Number(get('BurgTipp'))===1);
+      assert.equal(runeState(),initial);
+      // Exercise every native click from the same start, then invert it
+      // again. No single exploratory click can solve a Hotseat pattern.
+      for(let n=1;n<=9;n++){
+        const expected=initial^castleCrosses[n-1];
+        await click('Burgrune '+n);await wait(()=>runeState()===expected);
+        await wait(()=>findTarget(rt,'Burgrune '+n).getCostumes()[findTarget(rt,'Burgrune '+n).currentCostume].name
+          ==='Rune '+Number(Boolean(expected&(1<<(n-1))))+'1');
+        checkCastleBefore(castle,side);
+        if(n===1){
+          await click('Runensiegel Tipp');await wait(()=>Number(get('BurgTipp'))===2);
+          assert.equal(runeState(),expected);
+          await click('Runensiegel Reset');
+        }else await click('Burgrune '+n);
+        await wait(()=>runeState()===initial);
+      }
+      assert.equal(Number(get('Zug')),turn);assert.deepEqual(get('Besitz'),owners);assert.deepEqual(get('Ort'),positions);
+      await solveCastle(castle,side);
       assert.equal(stage.getCostumes()[stage.currentCostume].name,'Ende '+side);
-      console.log('PASS actual castle duel, task, castle possession and win',side);
+      console.log('PASS actual Bann duel, runes, castle possession and win',side);
     }
+    return;
+  }
+  if(school==='burgsieg-solo'){
+    const start=async level=>{
+      vm.greenFlag();travelByTurn.clear();await phase('Modus');
+      assert.equal(runeState(),0);assert.equal(Number(get('BurgTipp')),0);
+      assert(!rt.targets.some(t=>t.visible&&t.getName()==='Burgrunen'));
+      await click('Einzelspieler');await phase('Gegnerwahl');
+      await click(['Gegner leicht','Gegner normal','Gegner schwer','Gegner verhext'][level-1]);
+    };
+    for(let level=1;level<=4;level++){
+      await start(level);
+      vars.Ort.value=[9,4];vars.Besitz.value[8]=1;await refresh();
+      const rotations=get('Versuche').slice();
+      if(level===4){
+        await click(dest(2));await wait(()=>Number(get('MagieMeldung'))===1);
+        assert.equal(get('Phase'),'Karte');checkCastleBefore(2,1);
+        const shield=authorGear(2);await equipOwnGear(2);
+        // Danger 3 must run through the current native program.
+        shield.edit(0,3);await click(dest(2));await wait(()=>Number(get('MagieMeldung'))===2&&Number(get('WerkArt'))===0);
+        assert.equal(get('Phase'),'Karte');checkCastleBefore(2,1);
+        shield.edit(0,1);
+      }
+      await click(dest(2));await phase('Burgsiegel');
+      if(level===4){assert.equal(Number(get('ZauberEingabe')),3);assert.equal(Number(get('ZauberAntwort')),1)}
+      assert.equal(stage.getCostumes()[stage.currentCostume].name,'Fluchwerk Krawallkamm');
+      assert([level,level+1].includes(castleSolutions.get(runeState()).length));
+      assert.deepEqual(get('Versuche'),rotations);
+      await solveCastle(2,1);
+      assert.equal(stage.getCostumes()[stage.currentCostume].name,'Ende Antibald 1');
+      // Bot uses its real turn and shared native seal. First miss the
+      // difficulty roll by one, then verify a successful roll.
+      for(const win of [false,true]){
+        await start(level);
+        vars.Ort.value=[3,4];vars.Besitz.value[3]=2;await refresh();
+        botRuneGuess=2;botRuneRoll=Math.min(3,level)*30-Number(win);
+        await click('Passen');await phase('Burgsiegel');
+        checkCastleBefore(1,2);
+        assert([level,level+1].includes(castleSolutions.get(Number(get('BurgStart'))).length));
+        if(win){
+          await phase('Ende');
+          assert.equal(Number(get('Sieg')),2);assert.equal(runeState(),0);
+          assert.equal(Number(get('Besitz')[0]),2);assert.equal(Number(get('Ort')[1]),1);
+        }else{
+          await wait(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1);
+          assert.equal(Number(get('Zug')),3);assert.equal(Number(get('Ort')[1]),4);
+          checkCastleBefore(1,2);assert.equal(castleSolutions.get(runeState()).length,1);
+        }
+      }
+      console.log('PASS Solo seal: human and opponent, success and failed bot budget, stage',level);
+    }
+    await start(2);
+    vars.Ort.value=[3,4];vars.Besitz.value[3]=2;await refresh();
+    botRuneGuess=2;botRuneRoll=100;
+    for(let attempt=0;attempt<4;attempt++){
+      assert.equal(Number(get('Versuche')[30]),attempt);
+      if(attempt===3)botRuneRoll=1; // even this favorable roll cannot help on the fourth
+      const turn=Number(get('Zug'));
+      await click('Passen');await phase('Burgsiegel');
+      await wait(()=>get('Phase')==='Karte'&&Number(get('Zug'))===turn+2);
+      checkCastleBefore(1,2);
+    }
+    assert.equal(Number(get('Versuche')[30]),0);
+    await start(2);vars.Ort.value=[9,4];vars.Besitz.value[8]=1;await refresh();
+    await click(dest(2));await phase('Burgsiegel');
+    const changed=runeState()^castleCrosses[0];
+    await click('Burgrune 1');await wait(()=>runeState()===changed);
+    await click('Runensiegel Rückzug');await phase('Feedback');
+    checkCastleBefore(2,1);assert.equal(Number(get('Ort')[0]),9);assert.equal(Number(get('Zug')),1);
+    // Keep the following bot turn away from the blue castle for this case.
+    vars.Ort.value[1]=2;
+    await click('Nächster Zug');await waitWithDuels(()=>get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Zug'))===3);
+    await start(2);
+    console.log('PASS castle retreat, end of turn and restart');
     return;
   }
   if(school==='world-duels'){
@@ -3075,8 +3209,11 @@ await turn();await task(13);await phase('Feedback');await turn();await pass();aw
         won=Number(get('DuellSieger'))===1;recordProbeDuel();await click('Duell weiter');}
       }
       if(!own&&won){
-        await solveScene();await solveSpirit();assert.equal(Number(get('Besitz')[target-1]),1);
-        await click('Nächster Zug');
+        if(target===2)await solveCastle(2,1);
+        else{
+          await solveScene();await solveSpirit();assert.equal(Number(get('Besitz')[target-1]),1);
+          await click('Nächster Zug');
+        }
       }
       await waitWithDuels(()=>get('Phase')==='Ende'||(get('Phase')==='Karte'&&Number(get('Spieler'))===1&&Number(get('Zug'))>before));
       if(get('Phase')==='Karte')assertMap();
@@ -3162,5 +3299,5 @@ async function entryAndEnd(){
     assert.equal(Number(get('Runde')),1);assert.equal(Number(get('Sieg')),0);
   }finally{vm.stopAll();vm.quit()}
 }
-const scenarios={'burgsieg':()=>game(true,'burgsieg'),'boots':()=>game(true,'boots'),'verhext':()=>game(false,'verhext'),'staff-transfer':()=>game(true,'staff-transfer'),'held-start-jubel':()=>game(true,'held-start-jubel'),'interactive-adventure':()=>game(true,'interactive-adventure'),'goose-transfer':()=>game(false,'goose-transfer'),'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-card-catalog':()=>game(false,'repair-card-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'burgsieg-solo':()=>game(false,'burgsieg-solo'),'burgsieg':()=>game(true,'burgsieg'),'boots':()=>game(true,'boots'),'verhext':()=>game(false,'verhext'),'staff-transfer':()=>game(true,'staff-transfer'),'held-start-jubel':()=>game(true,'held-start-jubel'),'interactive-adventure':()=>game(true,'interactive-adventure'),'goose-transfer':()=>game(false,'goose-transfer'),'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-card-catalog':()=>game(false,'repair-card-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});

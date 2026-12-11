@@ -1,18 +1,24 @@
 // Real official Scratch editor import, sprite navigation and a native block edit.
-// No VM writes: project loading, sprite selection, text edit and clicks use the GUI.
+// Project loading, sprite selection, text edits and clicks use the GUI.
+// The castle proof fixtures only map positions and ownership.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const JSZip=require('jszip');
 const file=path.resolve(__dirname,'..','Geistreiche.sb3');
 const output=process.env.GUI_EVIDENCE||path.join(__dirname,'..','gui-evidence','editor');
 const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Logik','07 Muster'];
 (async()=>{
- const zip=await JSZip.loadAsync(fs.readFileSync(file));
+ const bytes=fs.readFileSync(file);
+ const castleOnly=process.argv.includes('--burgsieg');
+ if(castleOnly)console.log('SB3 SHA256',createHash('sha256').update(bytes).digest('hex'));
+ const zip=await JSZip.loadAsync(bytes);
  const project=JSON.parse(await zip.file('project.json').async('string'));
  fs.mkdirSync(output,{recursive:true});
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,headless:true,
    args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
+  if(castleOnly)console.log('CHROMIUM',browser.version());
   // Children use the German editor (cookie scratchlanguage=de). German block
   // labels are wider, so stack widths must also be audited in German.
   const lang=(process.argv.find(a=>a.startsWith('--lang='))||'--lang=en').slice(7);
@@ -89,7 +95,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     if(duelNames.includes(target.name))assert(result.extent.width<2000,'Duel helper overly wide: '+target.name);
     audited.push(target.name);
   };
-  if(!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')&&!process.argv.includes('--onboarding')){
+  if(!castleOnly&&!process.argv.includes('--heroes-only')&&!process.argv.includes('--author-only')&&!process.argv.includes('--onboarding')){
   if(!duelOnly){
   // The loaded sprite list does not guarantee that the large stage
   // workspace has finished rendering. Slow software WebGL in CI can
@@ -191,7 +197,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
   assert(vmValue?.includes('Moin, ich bin Fips!'),'Native VM literal was not changed by editor UI');
   await page.screenshot({path:path.join(output,'edited-greeting.png')});}
   }
-  if(process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly||process.argv.includes('--author')||process.argv.includes('--onboarding')){
+  if(castleOnly||process.argv.includes('--guided')||process.argv.includes('--heroes')||process.argv.includes('--heroes-only')||process.argv.includes('--magic')||process.argv.includes('--duellcode')||gooseOnly||process.argv.includes('--author')||process.argv.includes('--onboarding')){
     // No project/VM mutation via automation: only real flag, stage taps,
     // sprite selection and Blockly field edits. VM reads observe the result.
     const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -213,7 +219,7 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
       const stage=vm?.runtime?.getTargetForStage();
       if(!stage)return null;
       return {scene:stage.getCostumes()[stage.currentCostume].name,vars:Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v.value])),
-        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName()==='Blütenblätter'?'Blütenblatt '+Object.values(t.variables).find(v=>v.name==='Blattnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,speech:t.getCustomState('Scratch.looks')?.text||'',
+        targets:vm.runtime.targets.filter(t=>!t.isStage&&t.visible).map(t=>({name:t.getName()==='Burgrunen'?'Burgrune '+Object.values(t.variables).find(v=>v.name==='Runennummer')?.value:t.getName()==='Geist Antworten'?'Geist Antwort '+Object.values(t.variables).find(v=>v.name==='Antwortnr')?.value:t.getName()==='Blütenblätter'?'Blütenblatt '+Object.values(t.variables).find(v=>v.name==='Blattnr')?.value:t.getName(),x:t.x,y:t.y,size:t.size,currentCostume:t.currentCostume,speech:t.getCustomState('Scratch.looks')?.text||'',
           costumes:t.getCostumes().map(c=>({name:c.name,asset:c.assetId||c.md5||c.asset?.assetId}))}))};
     });
     const until=async(test,label)=>{
@@ -368,6 +374,69 @@ const labels=['01 Hallo','02 Bewegung','03 Tanz','04 Rechnen','05 Frage','06 Log
     };
     await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
     await phase('Modus');
+    if(castleOnly){
+      const cross=[0x00b,0x017,0x026,0x059,0x0ba,0x134,0x0c8,0x1d0,0x1a0];
+      const position=async (blue,red,owned,side)=>{
+        await page.evaluate(({blue,red,owned,side})=>{
+          const stage=window.__editorProofVM.runtime.getTargetForStage();
+          const vars=Object.fromEntries(Object.values(stage.variables).map(v=>[v.name,v]));
+          vars.Ort.value=[blue,red];
+          vars.Besitz.value[owned-1]=side;
+        },{blue,red,owned,side});
+        await tap('Geistschmiede');await phase('Schmiede');
+        await tap('Schmiede zurück');await phase('Karte');
+      };
+      for(const [mode,side] of [['solo',1],['hotseat',1],['hotseat',2]]){
+        await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
+        await phase('Modus');
+        if(mode==='solo'){
+          await tap('Einzelspieler');await phase('Gegnerwahl');await tap('Gegner normal');
+        }else await tap('Zwei Spieler');
+        await phase('Karte');
+        if(side===2){await tap('Passen');await handoff()}
+        if(side===1)await position(9,4,9,1);
+        else await position(9,4,4,2);
+        const castle=3-side,label=mode+'-'+side;
+        const name=project.targets.find(t=>t.name.startsWith('Ort '+castle+' ')).name;
+        await tap(name);
+        const sealed=await until(s=>s.vars.Phase==='Burgsiegel'&&s.targets.filter(t=>/^Burgrune /.test(t.name)).length===9,'all runes appear');
+        assert.equal(sealed.scene,mode==='solo'?'Fluchwerk Krawallkamm':'Runensiegel '+sealed.vars.Namen[castle-1]);
+        const start=Number(sealed.vars.BurgRunen),turn=sealed.vars.Zug;
+        const untouched=s=>{
+          assert.deepEqual(s.vars.Besitz,sealed.vars.Besitz);
+          assert.deepEqual(s.vars.Ort,sealed.vars.Ort);
+          assert.equal(s.vars.Zug,turn);
+          assert.equal(Number(s.vars.Sieg),0);
+        };
+        assert(start>0);
+        await page.screenshot({path:path.join(output,label+'-runensiegel.png')});
+        await tap('Runensiegel Tipp');untouched(await until(s=>Number(s.vars.BurgTipp)===1,'optional hint'));
+        await tap('Burgrune 1');
+        untouched(await until(s=>Number(s.vars.BurgRunen)===(start^cross[0]),'real cross toggle'));
+        await tap('Runensiegel Reset');
+        untouched(await until(s=>Number(s.vars.BurgRunen)===start,'reset to same start'));
+        const plan=Array.from({length:511},(_,i)=>i+1).find(mask=>cross.reduce((result,c,i)=>mask&(1<<i)?result^c:result,0)===start);
+        assert(plan);
+        let remaining=start;
+        for(let i=0;i<9;i++){
+          if(!(plan&(1<<i)))continue;
+          untouched(await phase('Burgsiegel'));
+          await tap('Burgrune '+(i+1));
+          remaining^=cross[i];
+          if(remaining)untouched(await until(s=>Number(s.vars.BurgRunen)===remaining,'partial seal'));
+        }
+        const victor=side===1?'08 Held Blau':'08 Held Rot';
+        const end=await until(s=>s.vars.Phase==='Ende'&&s.targets.some(t=>t.name===victor),'real castle capture');
+        assert.equal(Number(end.vars.BurgRunen),0);
+        assert.equal(Number(end.vars.Besitz[castle-1]),side);
+        assert.equal(Number(end.vars.Ort[side-1]),castle);
+        assert.equal(Number(end.vars.Sieg),side);
+        assert.equal(end.scene,mode==='solo'?'Ende Antibald 1':'Ende '+side);
+        await page.screenshot({path:path.join(output,label+'-heldensieg.png')});
+        console.log('PASS official Scratch touch castle capture',label,start,plan,end.scene);
+      }
+      return;
+    }
     if(process.argv.includes('--onboarding')){
       const restart=async()=>{
         await page.locator('img[class*="green-flag_green-flag"],img[title="Go"]').first().click();
