@@ -7,6 +7,7 @@ Scratch project owns the map, game state, path search and all interactions.
 import hashlib, html, json, math, zipfile
 from pathlib import Path
 import textwrap
+import fluchwerk
 from world_map import landscape, landmark
 from duellarenen import ARENEN, RUNEN as DUEL_RUNES, MAX_FLUECHE, SCHRITTE as DUEL_STEPS, START as DUEL_START
 from duellbanken import BANKEN
@@ -426,6 +427,15 @@ LISTS.update({"DuellOrtArt":list(_ortarten),"DuellOrtVariante":list(_ortvariante
 VARS.update({"WerkArt":0,"WerkSeite":1,"WerkHilfe":0,"WerkMeldung":0,"WerkPlatz":0,"MagieMeldung":0,"WerkMagie":0})
 LISTS.update({"GeistWerkAmOrt":[0]*N,"EigenerSchild":[0,0],"EigenesWerk":[0,0],"EigenerStab":[0,0],"JubelBereit":[0,0]})
 VARS["SammlungRueck"]="Karte"
+VARS.update({name: 0 for name in ("BurgStart", "BurgRunen", "BurgLetzteRune",
+    "BurgTipp", "BurgBotPlan", "BurgBotRest", "BurgBotFeld", "BurgBankStufe")})
+VARS["BurgSzene"] = ""
+LISTS.update({
+    "BurgMuster": [state for bank in fluchwerk.BANKS for state in bank],
+    "BurgBankStart": [1 + sum(map(len, fluchwerk.BANKS[:i])) for i in range(len(fluchwerk.BANKS))],
+    "BurgBankAnzahl": list(map(len, fluchwerk.BANKS)),
+    "BurgLösungen": list(fluchwerk.SOLUTIONS),
+})
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LISTS["Gefundene Wörter"]=[]
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
@@ -1231,12 +1241,16 @@ def hero(side, bot=False):
         return b.both(role(),phase(b,"DuellPlan","DuellAuflösung","DuellErgebnis"))
     def arena_view():
         return [size(64),b.go(arena_x(b,b.item("DuellOrt",side)),arena_y(b,b.item("DuellOrt",side))),b.show()]
+    def victorious():
+        return b.both(role(),b.both(phase(b,"Ende"),b.eq(b.v("Sieg"),side)))
+    def victory_view():
+        return [size(125),b.go(0,-71),b.show()]
     if bot:
-        b.recv("render",[b.iff(shown,map_view(),[b.iff(arena(),arena_view(),[b.show(False)])])])
+        b.recv("render",[b.iff(shown,map_view(),[b.iff(arena(),arena_view(),[b.iff(victorious(),victory_view(),[b.show(False)])])])])
     else:
         b.recv("render",[b.say(""),b.iff(shown,map_view(),[
             b.iff(arena(),arena_view(),[b.iff(b.both(phase(b,"Heldenwerkstatt","Heldenstart","Jubelwerkstatt"),active()),[size(180),b.go(-106,-6),b.show()],
-                [b.iff(b.both(phase(b,"Feedback"),b.both(active(),repeat_cheer(b))),[size(100),b.go(166,42),b.show()],[b.show(False)])])])])])
+                [b.iff(b.both(phase(b,"Feedback"),b.both(active(),repeat_cheer(b))),[size(100),b.go(166,42),b.show()],[b.iff(victorious(),victory_view(),[b.show(False)])])])])])])
     step=lambda:b.item("Route",b.v("RouteIndex"))
     b.recv("reise",[b.iff(active(),[
         b.glide(b.plus(b.item("X",step()),-19 if side==1 else 19),b.plus(b.item("Y",step()),14))])],y=180)
@@ -1868,6 +1882,44 @@ def goose_backdrop(color,mode):
         "".join(rect(51+x*58,114+y*45,57,44,"#d4dfae" if (x+y)%2==0 else "#e1e9be",3,"#809a6c") for x in range(5) for y in range(3))+
         rock(1)+(rock(0) if repaired else "")+
         path("M300 198V163L330 173L300 184Z","#e6be58",INK,2)+text(312,195,"Ziel",13,INK,700))
+def burg_halle(light=False, banner="#8b537b"):
+    stone, mortar = ("#704d49", "#956758") if light else ("#252940", "#3a3b54")
+    return (rect(0,0,480,360,stone)
+        + "".join(path(f"M0 {y}H480", "none", mortar, 2) for y in range(25, 360, 32))
+        + "".join(path(f"M{x} {y}v32", "none", mortar, 2)
+                  for row, y in enumerate(range(25, 360, 32)) for x in range(20+32*(row%2), 480, 64))
+        + "".join(path(f"M{x} 0v86l17 15 17-15V0Z", banner, mortar, 2) for x in (24,422))
+        + rect(65,13,350,68,"#161a2a",10,mortar,2))
+
+
+def burg_siegel(title, subtitle):
+    # The metal links lie behind the nine sprites so they read as one seal.
+    lattice = "".join(path(f"M108 {y}H228","none","#a398b7",5) for y in (131,189,247))
+    lattice += "".join(path(f"M{x} 131V247","none","#a398b7",5) for x in (108,168,228))
+    return (burg_halle() + text(240,42,title,23,"#fff4d6",700)
+        + text(240,66,subtitle,14,"#e8cdbb")
+        + rect(75,101,186,176,"#191d2d",14,"#8a789b",2) + lattice
+        + rect(274,105,182,162,"#171a29",12,"#8a789b",2)
+        + text(365,133,"Alle neun Runen auf Gold!",13,"#ffe080",700)
+        + lines(365,157,"Tippe eine Rune. Sie und|ihre Nachbarn oben, unten,|links und rechts wechseln|zwischen Gold und Violett.",12,17,"#fff4d6"))
+
+
+def burg_sieg(title, subtitle, color, crown=False):
+    emblem = (path("M206 212l-25-47 34 17 25-32 25 32 34-17-25 47Z",GOLD,INK,2) if crown else
+        path("M240 145l9 23 24 11-24 10-9 23-10-23-23-10 23-11Z",GOLD,INK,2))
+    return (burg_halle(True,color) + text(240,42,title,23,"#fff4d6",700)
+        + text(240,66,subtitle,14,"#ffe7c0")
+        + path("M111 279V156H95V129h29v16h26v-16h28v27h-16v123M318 279V156h-16v-27h28v16h26v-16h29v27h-16v123Z",
+               "#ad8371","#f3cda5",3)
+        + path("M164 279v-77a76 76 0 0 1 152 0v77Z","#f1b85c","#ffe2a0",4)
+        + path("M157 280h166l32 64H125Z","#d09367","#f3cda5",2)
+        + emblem
+        + "".join(circle(x,y,r,"#fff0b0") for x,y,r in ((82,113,3),(126,103,4),(355,99,4),(394,113,3)))
+        + rect(71,307,338,39,"#181b28",8)
+        + text(240,324,"Datei → Auf deinem Computer speichern",13,"#fff4d6",700)
+        + text(240,339,"So behältst du deine Bilder und Programme.",11,"#e8cdbb"))
+
+
 def start_backdrop():
     return (rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)
         +text(240,55,"Geistreiche",32,INK,700)
@@ -1923,10 +1975,15 @@ BACKS=[
  backdrop("Blume",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,42,"Buchstabiene",24,INK,700)+circle(240,173,94,"#dbe5b5","#c0c78a",2)+rect(134,290,212,23,"#f7edcf",7,"#b5ac86",1)+text(240,70,"Mindestens 3 Buchstaben · Mitte muss dabei sein.",13,INK,700)+text(240,91,"Tippe Buchstaben, dann Prüfen.",13,INK)) ,
  backdrop("Wortsammlung",panel("Deine gefundenen Wörter","Wörter dieser Blüte, die du schon gefunden hast.|Tippe Zurück: Du behältst Zug und Eingabe.")),
  backdrop("Ende",panel("Spielende","Das Spiel ist beendet.")+save_footer()),
- backdrop("Ende Antibald 1",panel("Morgenfeder gewinnt!","Du hast dich gegen Antibald durchgesetzt.")+circle(240,190,43,BLUE,INK,2)+path("M240 160L247 182L270 190L247 198L240 220L233 198L210 190L233 182Z",GOLD,INK,2)+save_footer()),
- backdrop("Ende Antibald 2",panel("Antibald gewinnt diese Partie!","Seine drölffache Überlegenheit ist damit|noch lange nicht bewiesen.")+circle(240,190,43,RED,INK,2)+text(240,207,"?!",45,PAPER,700)+save_footer()),
- backdrop("Ende 1",panel("Morgenfeder gewinnt!","Das blaue Reich erhält die Wissenskrone.")+circle(240,190,43,BLUE,INK,2)+path("M210 206L206 172L226 187L240 166L254 187L274 172L270 206Z",GOLD,INK,2)+save_footer()),
- backdrop("Ende 2",panel("Krawallkamm gewinnt!","Das rote Reich erhält die Wissenskrone.")+circle(240,190,43,RED,INK,2)+path("M210 206L206 172L226 187L240 166L254 187L274 172L270 206Z",GOLD,INK,2)+save_footer()),
+ backdrop("Ende Antibald 1",burg_sieg("Morgenfeder gewinnt!","Das Fluchwerk bricht. Die Geistreiche atmen auf.",BLUE)),
+ backdrop("Ende Antibald 2",burg_sieg("Antibald gewinnt diese Partie!","Morgenfeders Tor ist gefallen.",RED)),
+ backdrop("Ende 1",burg_sieg("Morgenfeder gewinnt!","Blau gewinnt die Wissenskrone.",BLUE,crown=True)),
+ backdrop("Ende 2",burg_sieg("Krawallkamm gewinnt!","Rot gewinnt die Wissenskrone.",RED,crown=True)),
+ backdrop("Fluchwerk Krawallkamm",burg_siegel("Antibalds Fluchwerk","Im Herzen Krawallkamms hält das Tor den Fluch.")),
+ backdrop("Fluchwerk Morgenfeder",burg_siegel("Morgenfeders Runentor","Antibald versucht, Morgenfeders Siegel zu öffnen.")),
+ *[backdrop("Runensiegel "+NODES[i][0],burg_siegel("Runensiegel · "+NODES[i][0],side+" greift an. Öffne das Tor zur Wissenskrone."))
+   for i,side in ((0,"Rot"),(1,"Blau"))],
+ backdrop("Burg Rückzug",panel("Die Burg hält stand","Du kehrst zum Ausgangsort zurück. Dein Zug endet.")),
  backdrop("Muffins",rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,48,"Muffinbank · Gänsefest",20,INK,700)+text(240,70,"Verteile 12 Muffins gerecht auf drei Körbe.",15,INK)+text(240,88,"Tippe auf einen Korb oder benutze + und −.",15,INK)),
  *[mengen_duel_backdrop(i) for i in range(1,7)],
  *[gans_duel_backdrop(lage) for lage in range(1,7)],
@@ -2511,20 +2568,22 @@ def guard_challenge():
     return [setv("GeistArt",item("GeistArtAmOrt",v("Ziel"))),setv("GeistA",item("GeistAAmOrt",v("Ziel"))),setv("GeistB",item("GeistBAmOrt",v("Ziel"))),
             b.iff(entgeistert(b,lambda:v("Ziel")),repair_begin(),[*guardian_question(),*screen("GeistDuell")])]
 SETTLE="Ergebnis %b Erfolgsszene %s Fehlerszene %s"
+def capture_target():
+    return [setv("Richtig",1),
+        b.iff(b.both(eq("Hotseat",0),b.gt(v("Ziel"),2)),[
+            b.iff(eq("Spieler",2),[
+                # Select once, on successful capture (never on retry).
+                b.replace("ReparaturAufgabe",v("Ziel"),
+                    item("ReparaturPool",b.plus(b.plus(b.times(b.minus(v("Ziel"),3),3),1),item("ReparaturNaechste",v("Ziel"))))),
+                b.replace("ReparaturNaechste",v("Ziel"),b.rep("operator_mod",NUM1=b.plus(item("ReparaturNaechste",v("Ziel")),1),NUM2=3)),
+                setv("WeltWandel","Entgeistert")],
+                [b.iff(entgeistert(b,lambda:v("Ziel")),[setv("WeltWandel","Begeistert")],clear_guard())])],
+            clear_guard()),
+        b.replace("Besitz",v("Ziel"),v("Spieler")),b.replace("Ort",v("Spieler"),v("Ziel"))]
+
 def settle_body():
     return [setv("Richtig",0),
-        b.iff(b.arg("Erfolg",True),[
-            setv("Richtig",1),
-            b.iff(b.both(eq("Hotseat",0),b.gt(v("Ziel"),2)),[
-                b.iff(eq("Spieler",2),[
-                    # Select once, on successful capture (never on retry).
-                    b.replace("ReparaturAufgabe",v("Ziel"),
-                        item("ReparaturPool",b.plus(b.plus(b.times(b.minus(v("Ziel"),3),3),1),item("ReparaturNaechste",v("Ziel"))))),
-                    b.replace("ReparaturNaechste",v("Ziel"),b.rep("operator_mod",NUM1=b.plus(item("ReparaturNaechste",v("Ziel")),1),NUM2=3)),
-                    setv("WeltWandel","Entgeistert")],
-                    [b.iff(entgeistert(b,lambda:v("Ziel")),[setv("WeltWandel","Begeistert")],clear_guard())])],
-                clear_guard()),
-            b.replace("Besitz",v("Ziel"),v("Spieler")),b.replace("Ort",v("Spieler"),v("Ziel"))]),
+        b.iff(b.arg("Erfolg",True),capture_target()),
         *scores(),setv("Phase","Feedback"),
         b.iff(eq("Richtig",1),show(b.arg("Erfolgsszene")),show(b.arg("Fehlerszene"))),
         b.iff(repeat_cheer(b),[b.send("jubel_test",wait=False)])]
@@ -2640,10 +2699,85 @@ def next_turn():
         setv("Klick",0),setv("Spieler",b.minus(3,v("Spieler"))),b.change("Zug",1),setv("Wort",""),setv("Wortmeldung",""),
         b.iff(eq("Spieler",1),[b.change("Runde",1)]),
         b.iff(eq("Hotseat",1),screen("Uebergabe"),map_screen())])]
+def gans_math(op,x):return ("rep",b.new("operator_mathop",{"NUM":x},{"OPERATOR":[op,None]}))
+def gans_mod(x,n):return b.rep("operator_mod",NUM1=x,NUM2=n)
+def feldbit(q,mask,index):
+    return q.eq(q.rep("operator_mod",NUM1=("rep",q.new("operator_mathop",{"NUM":q.div(mask,q.item("GansBankBit",index))},{"OPERATOR":["floor",None]})),NUM2=2),1)
+
+BURG_RUNE_ACTION = 400
+BURG_RESET, BURG_HINT, BURG_RETREAT = 410, 411, 412
+BURG_TOGGLE = "Rune %s und ihre Kreuznachbarn wenden"
+
+def burg_toggle_body():
+    # Compute the cross using row and column arithmetic in Scratch. The
+    # Python bank is used only for starts and the bot's choice of presses.
+    def distance(axis):
+        return gans_math("abs",b.minus(axis(v("I")),axis(b.arg("Rune"))))
+    def row(cell):return gans_math("floor",b.div(b.minus(cell,1),3))
+    def col(cell):return gans_mod(b.minus(cell,1),3)
+    return [setv("BurgLetzteRune",b.arg("Rune")),setv("BurgTipp",0),setv("I",1),
+        b.repeat(9,[
+            b.iff(b.lt(b.plus(distance(row),distance(col)),2),[
+                b.iff(feldbit(b,v("BurgRunen"),v("I")),
+                    [b.change("BurgRunen",b.minus(0,item("GansBankBit",v("I"))))],
+                    [b.change("BurgRunen",item("GansBankBit",v("I")))])]),
+            b.change("I",1)])]
+native_routines.append(b.procedure(BURG_TOGGLE,burg_toggle_body(),24,24,params=(("Rune",False),),warp=True))
+
+@native_routine("Runensiegel auf Anfang stellen")
+def burg_reset():
+    return [setv("BurgRunen",v("BurgStart")),setv("BurgLetzteRune",0),setv("BurgTipp",0)]
+
+@native_routine("Geöffnetes Burgtor einnehmen")
+def burg_check():
+    return [b.iff(eq("BurgRunen",0),[
+        *screen("Burgbruch",v("BurgSzene")),b.wait(.85),
+        *capture_target(),*scores(),*next_turn()],[b.send("render")])]
+
+@native_routine("Antibald versucht das Runensiegel")
+def burg_bot():
+    # Keep the former castle rotation: three attempts with a chance of
+    # recognizing the task, then a blind guess on the fourth. In the seal,
+    # this sets the click budget. All clicks still use the public board.
+    attempt_slot=N+1  # red's existing attempt counter for Morgenfeder
+    attempt=lambda:item("Versuche",attempt_slot)
+    return [setv("BurgBotPlan",item("BurgLösungen",b.plus(v("BurgRunen"),1))),
+        setv("BurgBotRest",0),setv("BurgBotFeld",1),
+        b.repeat(9,[b.iff(feldbit(b,v("BurgBotPlan"),v("BurgBotFeld")),[b.change("BurgBotRest",1)]),b.change("BurgBotFeld",1)]),
+        b.iff(b.both(b.gt(b.rand(1,3),1),
+            b.either(b.eq(attempt(),3),b.neg(b.lt(b.rand(1,100),b.times(bot_strength(),30))))),
+            [b.change("BurgBotRest",-1)]),
+        b.replace("Versuche",attempt_slot,gans_mod(b.plus(attempt(),1),4)),
+        setv("BurgBotFeld",1),b.wait(.45),
+        b.repeat(9,[
+            b.iff(b.both(b.gt(v("BurgBotRest"),0),feldbit(b,v("BurgBotPlan"),v("BurgBotFeld"))),[
+                b.call(BURG_TOGGLE,v("BurgBotFeld")),b.change("BurgBotRest",-1),b.send("render"),b.wait(.24)]),
+            b.change("BurgBotFeld",1)]),
+        b.iff(eq("BurgRunen",0),burg_check(),[
+            *settle(b.eq(1,0),"Burg Rückzug","Burg Rückzug"),b.wait(.85),*next_turn()])]
+
+@native_routine("Runensiegel der gegnerischen Burg öffnen")
+def burg_start():
+    return [*travel(),setv("GegnerAnzeige",0),setv("Richtig",0),
+        setv("BurgBankStufe",v("GegnerStufe")),
+        b.iff(eq("Hotseat",1),[setv("BurgBankStufe",5),setv("BurgSzene",b.join("Runensiegel ",item("Namen",v("Ziel"))))],
+            [setv("BurgSzene",b.join("Fluchwerk ",item("Namen",v("Ziel"))))]),
+        setv("BurgStart",item("BurgMuster",b.plus(item("BurgBankStart",v("BurgBankStufe")),
+            b.rand(0,b.minus(item("BurgBankAnzahl",v("BurgBankStufe")),1))))),
+        *burg_reset(),*screen("Burgsiegel",v("BurgSzene")),
+        b.iff(b.neg(ishuman(b)),burg_bot())]
+
+def human_unowned_target():
+    return [b.iff(b.lt(v("Ziel"),3),burg_start(),begin_task())]
+
 @native_routine("Antibald führt Zielaktion aus")
 def opponent_attack():
     return [b.iff(b.eq(item("Besitz",v("Ziel")),2),[setv("GegnerAnzeige",2),*move_owned()],[
-            setv("GegnerAnzeige",3),*begin_task(),b.wait(.35),b.iff(p("Logical"),logical_opponent(),[setv("Antwort",b.rand(1,3)),
+            b.iff(b.lt(v("Ziel"),3),burg_start(),opponent_site_attack())])]
+
+@native_routine("Antibald versucht eine Lernstätte")
+def opponent_site_attack():
+    return [setv("GegnerAnzeige",3),*begin_task(),b.wait(.35),b.iff(p("Logical"),logical_opponent(),[setv("Antwort",b.rand(1,3)),
             setv("GegnerKandidat",""),
             b.iff(b.lt(b.rand(1,100),b.times(bot_strength(),30)),[
                 setv("GegnerKandidat",item("GegnerKandidaten",v("Aufgabe"))),
@@ -2658,7 +2792,7 @@ def opponent_attack():
                         *[b.iff(b.eq(v("GeistWahl"+str(i)),v("GegnerKandidat")),[setv("Antwort",i)]) for i in range(1,4)]])]),
                 *guard_answer(v("Antwort"))]),
             b.iff(eq("Richtig",1),[setv("GegnerAnzeige",4)],[setv("GegnerAnzeige",5)]),
-            setv("Phase","Reise"),*show("Karte"),b.wait(.55),*next_turn()])]
+            setv("Phase","Reise"),*show("Karte"),b.wait(.55),*next_turn()]
 def encounter():
     return b.eq(v("Ziel"),item("Ort",b.minus(3,v("Spieler"))))
 @native_routine("Duellschritt berechnen")
@@ -2814,8 +2948,6 @@ assert gansenduell.STATIONEN==((0,1),(4,1)) and (gansenduell.BREITE,gansenduell.
 def gans_pos(side,axis):return item("GansDuellPos",b.plus(b.times(b.minus(side,1),2),axis))
 def gans_letter(j,axis):return item("GansDuellBriefFelder",b.plus(b.times(b.minus(j,1),2),axis))
 def gans_field(side):return b.plus(1,b.plus(gans_pos(side(),1),b.times(5,gans_pos(side(),2))))
-def gans_math(op,x):return ("rep",b.new("operator_mathop",{"NUM":x},{"OPERATOR":[op,None]}))
-def gans_mod(x,n):return b.rep("operator_mod",NUM1=x,NUM2=n)
 def gans_lookup(name,value):return ("rep",b.new("data_itemnumoflist",{"ITEM":value},{"LIST":[name,LID[name]]}))
 @native_routine("Gansenduell anzeigen")
 def gans_show():
@@ -2942,8 +3074,6 @@ def gans_start():
         setv("GansDuellLetzter",0),setv("GansDuellMeldung",""),setv("GansDuellEnde",0),
         setv("GansDuellAmZug",v("DuellAngreifer")),setv("DuellPlaner",1),
         *gans_show(),*screen("GansenDuell",b.join("GansenDuell ",v("DuellVariante"))),*gans_continue()]
-def feldbit(q,mask,index):
-    return q.eq(q.rep("operator_mod",NUM1=("rep",q.new("operator_mathop",{"NUM":q.div(mask,q.item("GansBankBit",index))},{"OPERATOR":["floor",None]})),NUM2=2),1)
 def mini_clickable(q):
     return q.both(phase(q,*MINI_PHASES),q.both(q.eq(q.v("MiniEnde"),0),
         q.either(q.eq(q.v("Hotseat"),1),q.eq(q.v("MiniAmZug"),1))))
@@ -3307,7 +3437,7 @@ def duel_finish():
     return [setv("DuellAktiv",0),
         b.iff(eq("DuellSieger",v("Spieler")),[
             *duel_retreat(),
-            b.iff(ishuman(b),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),begin_task())],opponent_attack())],
+            b.iff(ishuman(b),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),human_unowned_target())],opponent_attack())],
             next_turn())]
 def bot_magic(kind):
     skill="Schutzmagie" if kind==2 else "Runenmagie"
@@ -3371,7 +3501,7 @@ def close_flower():
             b.iff(p("Muffins"),muffin_task_show(),[b.iff(p("Gans"),goose_show(),[b.iff(p("Karte"),show(v("Phase")),[b.iff(p("Logical"),show(b.join("Logical ",v("Aufgabe"))),show(b.join("Aufgabe ",v("Aufgabe"))))])])])]
 @native_routine("Menschliche Zielhandlung ausführen")
 def human_target():
-    return [b.iff(encounter(),duel_start(),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),begin_task())])]
+    return [b.iff(encounter(),duel_start(),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),human_unowned_target())])]
 @native_routine("Eigenmagie für Begeisterung und Burgangriff prüfen")
 def magie_angriff():
     # Only existing entgeisterte sites and the enemy castle need magic
@@ -3580,6 +3710,14 @@ when(b.both(p("NaturDuell"),b.both(b.gt(v("Aktion"),370),b.lt(v("Aktion"),381)))
     b.iff(b.both(eq("MiniEnde",0),b.either(eq("Hotseat",1),eq("MiniAmZug",1))),[
         setv("MiniAktion",b.minus(v("Aktion"),370)),*natur_move(),*mini_continue()])])
 when(b.both(eq("Aktion",349),b.both(p(*MINI_PHASES),eq("MiniEnde",1))),duel_finish())
+group("08g Runensiegel")
+burg_human = lambda: b.both(p("Burgsiegel"),ishuman(b))
+when(b.both(burg_human(),b.both(b.gt(v("Aktion"),BURG_RUNE_ACTION),b.lt(v("Aktion"),BURG_RESET))),[
+    b.call(BURG_TOGGLE,b.minus(v("Aktion"),BURG_RUNE_ACTION)),*burg_check()])
+when(b.both(burg_human(),eq("Aktion",BURG_RESET)),[*burg_reset(),b.send("render")])
+when(b.both(burg_human(),eq("Aktion",BURG_HINT)),[
+    b.iff(eq("BurgLetzteRune",0),[setv("BurgTipp",1)],[setv("BurgTipp",2)]),b.send("render")])
+when(b.both(burg_human(),eq("Aktion",BURG_RETREAT)),settle(b.eq(1,0),"Burg Rückzug","Burg Rückzug"))
 group("09 Ungeist reparieren")
 for i in (1,2):
     when(b.both(eq("Aktion",132+i),b.both(p("Ungeist"),ishuman(b))),[setv("UngeistWahl",i),*repair_run(),b.send("render")])
@@ -3848,6 +3986,37 @@ def natur_duell_felder():
         q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(phase(q,"NaturDuell"),mini_clickable(q))),[
             q.set("Klick",q.plus(370,nr()))])],y=160)
     return clone_group("Naturduell Felder",9,cs,"Beetnr",45,body,-74,16,"Licht und Besitzer jedes Beets sind öffentlich. Verbundpunkte nur zwischen eigenen Nachbarbeeten.")
+def burg_runen():
+    cs=[]
+    for lit,fill,ink in ((0,"#efb648","#432611"),(1,"#63448a","#fff1d2")):
+        for marked in (0,1):
+            body=path("M9 2H43L50 9V41L43 48H9L2 41V9Z",fill,"#fff4b0" if marked else "#aaa0bc",3)
+            body+=path("M26 8L34 16L26 30L18 16Z M19 16H33 M26 30V36","none",ink,2.4)
+            body+=circle(26,41,2,ink)
+            cs.append(costume(f"Rune {lit}{marked}",52,50,body))
+    def scripts(q,nr):
+        x=lambda:q.plus(-132,q.times(60,q.rep("operator_mod",NUM1=q.minus(nr(),1),NUM2=3)))
+        y=lambda:q.minus(49,q.times(58,("rep",q.new("operator_mathop",{"NUM":q.div(q.minus(nr(),1),3)},{"OPERATOR":["floor",None]}))))
+        q.recv("render",[q.iff(phase(q,"Burgsiegel","Burgbruch"),[
+            q.go(x(),y()),
+            q.costume(q.plus(1,q.plus(q.times(2,feldbit(q,q.v("BurgRunen"),nr())),q.either(phase(q,"Burgbruch"),q.eq(q.v("BurgLetzteRune"),nr()))))),
+            q.show()],[q.show(False)])])
+        q.hat("event_whenthisspriteclicked",[q.iff(q.both(q.eq(q.v("Klick"),0),q.both(phase(q,"Burgsiegel"),ishuman(q))),[
+            q.set("Klick",q.plus(BURG_RUNE_ACTION,nr()))])],y=160)
+    return clone_group("Burgrunen",9,cs,"Runennummer",45,scripts,-132,49,
+        "Neun Runen teilen zwei Farben. Die Bühne wendet die geklickte Rune samt Kreuznachbarn.")
+
+targets += [
+    burg_runen(),
+    hud_display("Runensiegel Tipptext","BurgTipp",[1,2],["Burgsiegel"],125,-59,172,46,
+        lambda n:"Die Mitte ändert fünf Runen.|Eine Ecke ändert nur drei." if n==1 else
+        "Zweimal dieselbe Rune|hebt den Wechsel auf.",when=lambda q:q.gt(q.v("BurgTipp"),0)),
+    hud_display("Runensiegel Toröffnung","BurgRunen",[0],["Burgbruch"],125,-55,172,38,
+        lambda _: "Das Tor springt auf!"),
+    button("Runensiegel Reset","Zurücksetzen",BURG_RESET,-138,-132,["Burgsiegel"],120,35,ishuman),
+    button("Runensiegel Tipp","Tipp",BURG_HINT,0,-132,["Burgsiegel"],120,35,ishuman),
+    button("Runensiegel Rückzug","Rückzug",BURG_RETREAT,138,-132,["Burgsiegel"],120,35,ishuman),
+]
 targets += [muffin_duel_owners(),muffin_portions(),mengen_behaelter()]
 
 _who=lambda side,solo:("Blau" if side==1 else "Antibald" if solo else "Rot")
@@ -4053,6 +4222,13 @@ def compact_variable_inputs(target):
     for ref in removed:del blocks[ref]
     return len(removed)
 COMPACTED=sum(compact_variable_inputs(t) for t in targets)
+# SB3 permits absent input and field maps. Scratch hydrates them as empty
+# maps on import. Omit only empty maps after checking the native block graph.
+for target in targets:
+    for block in target["blocks"].values():
+        for key in ("fields", "inputs"):
+            if not block[key]:
+                del block[key]
 outfile=ROOT/"Geistreiche.sb3"
 with zipfile.ZipFile(outfile,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for name,data in [("project.json",json.dumps(project,ensure_ascii=False,separators=(",",":")).encode()),*sorted(ASSETS.items())]:
