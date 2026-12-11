@@ -14,6 +14,8 @@ Offizieller deutscher Scratch-Editor: echter GUI-Import in 44.792 ms und vollst�
 
 Nach CI-Befund: leere SVG-Textknoten in Schmiede, Richtig und Aufloesung entfernt. Die Layoutvorschau deckt die Schulschmiede und Stiefeloberfläche ab und verwendet keine entfallene Hotseat-Remis-Kulisse mehr. Vergleich mit `fd7da88042758f35a997979b2bf9d5c281778432fd38e295336cab81378d780d`: alle nativen Blöcke, Variablen, Listen und übrigen Zielattribute identisch; nur die drei leeren SVG-Textknoten entfallen. Neuer SB3-Hash `9f7a64e4ee04989bc2adc36391f5222f27b1ac47bb99f974947c93123c3c2477`. Erneut 60 Python-Tests und vollständige Originaleditor-Layoutvorschau bestanden (Job `0b9bb04d53bb`, 7dba48ae604f39ed52a07b89a670eb2e08552727e3bf024e74ad19fb5683f9d3).
 
+Unabhängige read-only-Gegenprüfung `94ab3e36d12f` auf `5c82e0e`: PASS der Spiellogik, 476 Wegkonstellationen, Rundenziffern nach Neustarts, Verhext-Burgangriff mit freiem rotem Zwischenort. Alle drei niedrigen Befunde erledigt: entfallene Remis-Kulisse aus der Layoutvorschau entfernt, README-Zauberlimit je Seite präzisiert, echter Klick auf Krawallkamm aus Zaubergarten in der Schulmission als Negativtest ergänzt. Erneuter Schulmissionstest auf korrigierter SB3 bestanden (`c05431c1f106`).
+
 Die folgenden Kandidaten und Messwerte beziehen sich auf die jeweils genannte frühere Fassung.
 
 ## Kandidat nach #67 – verständliche Lernwege und eine einzige Schmiede

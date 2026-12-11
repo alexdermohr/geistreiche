@@ -2963,6 +2963,14 @@ await turn();await task(13);await phase('Feedback');await turn();await pass();aw
     await wait(()=>Number(get('WerkMeldung'))===11);
     assert.deepEqual(get('Ausgeruestet').map(Number),[0,0]);await returnFromWork();
     assert.equal(Number(get('Zug')),1);
+    // Place Blau next to Krawallkamm to check the actual castle-click guard.
+    const schoolOrigin=[...get('Ort')], schoolOwners=[...get('Besitz')];
+    vars.Ort.value=[9,2];vars.Besitz.value[8]=1;await refresh();
+    assert.equal(Number(get('Eltern')[1]),0,'Enemy castle must not be a school destination');
+    const beforeCastle=JSON.stringify([get('Ort'),get('Besitz'),get('Zug')]);
+    await click(dest(2));await wait(()=>Number(get('Aktion'))===102);await sleep(75);
+    assert.equal(get('Phase'),'Karte');assert.equal(JSON.stringify([get('Ort'),get('Besitz'),get('Zug')]),beforeCastle);
+    vars.Ort.value=schoolOrigin;vars.Besitz.value=schoolOwners;await refresh();
     // Deliberately fail the first task, then revisit the same site: after a
     // first failure the same task returns (hint first, resolution later). Complete exactly four actual expeditions.
     const seen=[];
