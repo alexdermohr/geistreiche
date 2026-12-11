@@ -138,8 +138,8 @@ REPLACEMENTS = {
         "Anschließend wird es noch zwei Grad wärmer."]),
     130: {"site":15,"title":"Schatten am Himmel","labels":["Sonne","Mond","Erde"],"slots":["Lichtquelle","verdeckt","Standort"],"clues":[["Welcher Stern strahlt bei einer Sonnenfinsternis?","at",1,1],['Welcher Himmelskörper schiebt sich vor die Sonne?',"at",2,2],['Wo stehen wir bei einer Sonnenfinsternis?',"at",3,3]]},
     91: matching(16,"Das Glockenkonzert",["2 min","3 min","6 min","12 min"],["A zuerst","B zuerst","1. beide","2. beide"],[
-        'Beide läuten jetzt. A läutet wieder nach 2 Minuten.',
-        'B läutet wieder nach 3 Minuten.',
+        'Beide läuten jetzt. A läutet alle 2 Minuten.',
+        'B läutet alle 3 Minuten.',
         "Wann läuten sie erstmals wieder gleichzeitig?",
         "Wann läuten sie zum zweiten Mal gleichzeitig?"]),
     133: matching(17,"Silben-Schlagzeug",["Wurm","Schnecke","Ananas"],["1 Klatscher","2 Klatscher","3 Klatscher"],[

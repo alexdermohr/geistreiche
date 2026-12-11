@@ -74,7 +74,7 @@ REPAIR_ENCOUNTERS = {'Bibliothek': ('Antibald hat die Bibliotheksschilder verpfu
                  ['SANE', 'NASE', 'ESNA'],
                  2,
                  'NA + SE ergibt NASE.',
-                 'Sprich NA-SE und SE-NA laut. Welches Wort ist ein Körperteil?')),
+                 'Sprich die angebotenen Silbenfolgen laut. Welches Wort ist ein Körperteil?')),
  'Rechenfels': ('Antibald hat eine falsche Restmenge notiert.',
                 ('72 Steine liegen am Fels. 38 werden entfernt.|Antibald schreibt 44. Wie viele bleiben?',
                  ['34', '44', '110'],

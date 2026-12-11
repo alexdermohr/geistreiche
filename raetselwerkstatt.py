@@ -6,7 +6,7 @@ Zeilenumbrüche | entsprechen der Bühne. Gegnerkandidaten sind separat autorisi
 """
 BASE = [
     [1,"Der König braucht 30 Kronen. Eine Gans|bringt 12, die andere 15. Wie viele hat er|jetzt, bevor er den Rest sucht?",["25","27","30"],2,"12 + 15 = 27. Es fehlen noch 3.","Rechne erst die beiden Funde zusammen."],
-    [2,'Antibald beginnt 4 Türme mit je 8 Würfeln.|Er hat insgesamt 36 Würfel. Wie viele|Würfel hat am Ende jeder gleich hohe Turm?',["8","9","6"],2,"4 × 8 = 32. Vier bleiben: je einer mehr.","Prüfe, wie viele Würfel nach vier Achtertürmen übrig sind."],
+    [2,'Antibald beginnt 4 Türme mit je 8 Würfeln.|Alle 36 Würfel werden verbaut.|Wie viele Würfel hat jeder gleich hohe Turm?',["8","9","6"],2,"4 × 8 = 32. Vier bleiben: je einer mehr.","Prüfe, wie viele Würfel nach vier Achtertürmen übrig sind."],
     [4,"Das Zaubertor hat Durst! Welches Wort|für das, was aus dem Hahn kommt, öffnet es?",["Wasser","Waser","Wahser"],1,"In Wasser folgt auf das kurze a ein ss.",'Sprich das gesuchte Wort. Das a klingt kurz. Vergleiche mit Kasse und Rasse.'],
     [5,"Der Roboter macht 3 Runden zu je 4 Schritten.|In jeder Runde geht er dieselbe Strecke.|Wie viele Schritte macht er insgesamt?",["7","12","9"],2,"Drei Vierergruppen ergeben 12 Schritte.","Skizziere jede Runde mit vier Strichen. Zähle alle drei Gruppen."],
     [6,"Verwandle Maus in ein Wort für ein Gebäude.|Tausche genau den ersten Buchstaben aus.|Welche Rune brauchst du?",["H","A","S"],1,"M wird durch H ersetzt. Aus Maus wird Haus.","Lass -aus stehen. Suche ein Gebäude, in dem man wohnen kann."],
