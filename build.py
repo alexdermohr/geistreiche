@@ -1706,7 +1706,7 @@ def panel(title,subtitle=""):
     # At most 60 stage pixels for all subtitle lines, ahead of the interaction area.
     step=min(19,60/max(1,len(rows)-1))
     size=min(15,step/.95,422/max(1,max(len(row)*.56 for row in rows)))
-    return rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,51,title,min(24,280/max(1,len(title)*.55)),INK,700)+"".join(text(240,78+i*step,row,size,INK) for i,row in enumerate(rows))
+    return rect(0,0,480,360,"#dbe1ba")+rect(12,12,456,336,"#f5e9c4",18,INK,2)+text(240,51,title,min(24,280/max(1,len(title)*.55)),INK,700)+"".join(text(240,78+i*step,row,size,INK) for i,row in enumerate(rows) if row)
 def mengen_duel_backdrop(variant):
     ort=ok.GRUPPEN[ok.MENGE][variant-1];gut=ok.MENGEN_NAMEN[variant-1]
     name="MuffinDuell" if variant==1 else "MengenDuell "+str(variant)
