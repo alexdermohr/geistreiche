@@ -6,6 +6,7 @@ from pathlib import Path
 from fractions import Fraction as F
 from itertools import product
 import ortskampf as o
+import wortbruecke as wb
 
 class OrtskampfTest(unittest.TestCase):
     def test_all_sites(self):
@@ -24,13 +25,11 @@ class OrtskampfTest(unittest.TestCase):
                 self.assertEqual(row[2],F(1,2),key)
 
     def test_word_openings_have_multiple_meaningful_choices(self):
-        losing, winning = o.WORT_GRAPH
-        self.assertEqual(o.wort_opt(losing,7,7,0),0)
-        self.assertEqual(o.wort_opt(winning,7,7,0),1)
-        legal, optimal = o.wort_policies(winning,7,7,0)
-        self.assertEqual(len(legal),6)
-        self.assertEqual(len(optimal),3)
-        self.assertTrue(set(optimal) < set(legal))
+        for l in range(1,15):
+            legal=wb.moves(l,0,0,0)
+            self.assertGreater(len(legal),1,l)
+            if l%2==0:
+                self.assertTrue(set(wb.policies(l,0,0,0)[1]) < set(legal),l)
 
     def test_nature_beginner_policy_and_opportunities(self):
         for i,t in enumerate(o.NATUR_LAGEN,1):
@@ -58,20 +57,31 @@ class OrtskampfTest(unittest.TestCase):
             self.assertEqual(o.zahl_next(x,5),x//2 if x%2==0 else None)
 
     def test_words(self):
-        e,h=o.wort_bank()
-        for pack in range(1,8):
-            for g in o.WORT_GRAPH:
-                words=o.wort_auftraege(pack,g)
-                self.assertEqual(len(words),g.bit_count())
-                self.assertEqual(len(set(words)),len(words))
-        for g,l,r in product(o.WORT_GRAPH,range(8),range(8)):
-            side=(3-l.bit_count())%2
-            i=o.WORT_GRAPH.index(g)*64+l*8+r
-            for row,policy in zip((e[i],h[i]),o.wort_policies(g,l,r,side)):
-                self.assertEqual(tuple(o.ALPHABET.index(c) for c in row),policy)
-                for m in policy:
-                    a,b=o.wort_step(l,r,m)
-                    self.assertEqual((a.bit_count(),b.bit_count()),(l.bit_count()-1,r.bit_count()-1))
+        keys,e,h=wb.bank()
+        lookup=dict(zip(keys,zip(e,h)))
+        sk,sh=wb.hard_bank();sparse=dict(zip(sk,sh))
+        count=0
+        for l in range(1,15):
+            self.assertEqual(len(wb.BOARDS[l-1]),15)
+            for a,d,side in wb.states(l):
+                self.assertFalse(a&d)
+                legal=wb.moves(l,a,d,side)
+                if not legal:continue
+                count+=1
+                reconstructed=tuple(wb.ALPHABET.index(c) for c in sparse[wb.key(l,a,d,side)]) if wb.key(l,a,d,side) in sparse else legal
+                self.assertEqual(reconstructed,wb.policies(l,a,d,side)[1])
+                for row,p in zip(lookup[wb.key(l,a,d,side)],wb.policies(l,a,d,side)):
+                    self.assertEqual(tuple(wb.ALPHABET.index(c) for c in row),p)
+                    self.assertTrue(set(p)<=set(legal))
+                for m in legal:
+                    i,j=wb.EDGES[m-1]
+                    self.assertEqual(abs((i-1)//5-(j-1)//5)+abs((i-1)%5-(j-1)%5),1)
+                    self.assertIn(wb.word(l,m),wb.WORDS[(l-1)//2])
+                    self.assertFalse(wb.MASKS[m-1]&(a|d))
+                    aa,dd=wb.step(a,d,side,m)
+                    self.assertFalse(aa&dd)
+                    self.assertEqual((aa|dd).bit_count(),(a|d).bit_count()+2)
+        self.assertEqual(count,len(keys))
 
     def test_nature(self):
         keys,e,h=o.natur_bank()
@@ -101,4 +111,9 @@ class OrtskampfTest(unittest.TestCase):
             self.assertEqual(ls["DuellOrtArt"],[o.ORT[n][0] for _,n in sites])
             self.assertEqual(ls["DuellOrtVariante"],[o.ORT[n][1] for _,n in sites])
             self.assertEqual(len(ls["DuellOrtArt"]),30)
+            self.assertEqual(ls["WortGueltig"],[int(m in moves) for moves in wb.VALID for m in range(1,23)])
+            self.assertEqual(ls["WortBankSchlüssel"],wb.hard_bank()[0])
+            self.assertEqual(ls["WortSchwer"],wb.hard_bank()[1])
+            self.assertNotIn("WortGraphen",ls)
+            self.assertEqual(sum(c["name"].startswith("Wortbrücke ") for c in stage["costumes"]),14)
 if __name__=="__main__":unittest.main()
