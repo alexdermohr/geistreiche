@@ -200,7 +200,7 @@ TEXTE = {
     ],
     "NaturDuell": [
         "Natur-Duell! Sonnenblumen brauchen Sonne. Farne brauchen Schatten. Pflanze auf ein passendes freies Beet.",
-        "Jede Pflanze gibt einen Punkt. Liegt sie direkt neben deiner Pflanze, gibt es einen Punkt extra. Schräg zählt nicht.",
+        "Jede Pflanze gibt einen Punkt. Für jede eigene Pflanze direkt daneben gibt es einen Punkt extra. Schräg zählt nicht.",
         "Nach 3 Runden gewinnt, wer mehr Punkte hat.",
     ],
     "Burgsiegel": [
