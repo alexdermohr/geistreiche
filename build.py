@@ -8,6 +8,7 @@ import hashlib, html, json, math, zipfile
 from pathlib import Path
 import textwrap
 import fluchwerk
+import erklaerbaer
 from world_map import landscape, landmark
 from duellarenen import ARENEN, RUNEN as DUEL_RUNES, MAX_FLUECHE, SCHRITTE as DUEL_STEPS, START as DUEL_START
 from duellbanken import BANKEN
@@ -439,7 +440,7 @@ LISTS.update({
 VID={n:"v_"+str(i) for i,n in enumerate(VARS)}
 LISTS["Gefundene Wörter"]=[]
 LID={n:"l_"+str(i) for i,n in enumerate(LISTS)}
-MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","lern_stop","held_test","held_stop","jubel_test","jubel_stop","zauber_test","duell_code_run","duell_code_stop","werk_vorbereiten","werk_test","werk_stationieren")}
+MID={n:"m_"+n for n in ("render","reise","gans_schritt","gans_programm","geist_programm","geist_pruefen","geist_textprogramm","geist_textpruefen","geist_logikprogramm","geist_uebung","geist_musterprogramm","lern_stop","held_test","held_stop","jubel_test","jubel_stop","zauber_test","duell_code_run","duell_code_stop","werk_vorbereiten","werk_test","werk_stationieren","erklaerbaer")}
 SERIAL=0
 # Block identities are opaque to Scratch. Compact globally unique, letter-led
 # identifiers also keep the JSON object order stable in JavaScript. Keep at
@@ -1397,6 +1398,70 @@ def map_hint():
             ("MagieWerk","Schloss antippen: Zauber bauen"),("MagieBereit","Leuchtendes rotes Ziel antippen"),
             ("SchonHier","Hier stehst du schon. Wähle einen Ort."),("ZuWeit","Kein erlaubter Weg in diesem Zug."),("MagieFehler","Zauber klappt nicht. Schmiede: Testen!"),("MagieErfolg","Weg frei! Jetzt das Ziel erobern."))]
     return sprite("Kartenhinweis",q,cs,0,-164,layer=65)
+
+BEAR_ART=(circle(9,9,7,"#8a5a32",INK,1.5)+circle(31,9,7,"#8a5a32",INK,1.5)+circle(9,9,3.2,"#e7b98a")+circle(31,9,3.2,"#e7b98a")
+    +circle(20,22,15,"#a8703f",INK,1.8)+f'<ellipse cx="20" cy="28" rx="8" ry="6" fill="#f0d2a8" stroke="{INK}" stroke-width="1"/>'
+    +circle(14,19,2,INK)+circle(26,19,2,INK)+f'<ellipse cx="20" cy="25.5" rx="2.6" ry="1.8" fill="{INK}"/>'
+    +path("M17 30Q20 33 23 30","none",INK,1.3)
+    +rect(24,32,15,11,"#fff9e6",3,INK,1.2)+path("M29 35.5Q29 34 31.5 34Q34 34 34 36Q34 37.5 31.5 38V39","none",INK,1.3)+circle(31.5,41,.8,INK))
+def explainer_bear():
+    """Erklärbär: explains every scene in short sentences (texts in erklaerbaer.py).
+    Native speech bubble only, so no text costumes and no editor load time.
+    Purely explanatory: no game state, no Klick, never a move recommendation."""
+    b=Blocks()
+    lv={n:"bear_"+k for n,k in (("Thema","thema"),("Neues Thema","neu"),("Seite","seite"),("Anzahl","anzahl"),("Zeile","zeile"),("Treffer","treffer"),("Gezeigt","gezeigt"),("Text","text"),("Bis","bis"))}
+    ll={n:"bear_l_"+k for n,k in (("Erklärbär Thema","thema"),("Erklärbär Text","text"),("Erklärbär leise","leise"),("Erklärbär gesehen","gesehen"))}
+    var=lambda n:("rep",b.new("data_variable",fields={"VARIABLE":[n,lv[n]]}))
+    setl=lambda n,val:b.new("data_setvariableto",{"VALUE":val},{"VARIABLE":[n,lv[n]]})
+    chg=lambda n,val:b.new("data_changevariableby",{"VALUE":val},{"VARIABLE":[n,lv[n]]})
+    item=lambda n,i:("rep",b.new("data_itemoflist",{"INDEX":i},{"LIST":[n,ll[n]]}))
+    has=lambda n,val:("bool",b.new("data_listcontainsitem",{"ITEM":val},{"LIST":[n,ll[n]]}))
+    length=lambda n:("rep",b.new("data_lengthoflist",fields={"LIST":[n,ll[n]]}))
+    seen_key=lambda:b.join(b.v("Spieler"),b.join(":",var("Thema")))
+    # Topic: the current Phase; the Verhext map has its own first pages.
+    topic=b.procedure("Thema bestimmen",[setl("Neues Thema",b.v("Phase")),
+        b.iff(b.both(b.eq(b.v("Phase"),"Karte"),verhext(b)),[setl("Neues Thema","Karte Verhext")])],24,24,warp=True)
+    b.note(topic,"Das Thema ist der Name der Spielszene (Variable Phase). Die Texte stehen in den Listen „Erklärbär Thema“ und „Erklärbär Text“: Zeile für Zeile eine Sprechblase. Ändere sie hier, wenn du etwas einfacher sagen möchtest.",300,24,300,110)
+    # Show page `Seite` of the topic, or close the bubble after the last page.
+    page=b.procedure("Seite zeigen",[setl("Anzahl",0),setl("Text",""),setl("Zeile",1),
+        b.repeat(length("Erklärbär Thema"),[b.iff(b.eq(item("Erklärbär Thema",var("Zeile")),var("Thema")),[
+            chg("Anzahl",1),b.iff(b.eq(var("Anzahl"),var("Seite")),[setl("Text",item("Erklärbär Text",var("Zeile")))])]),chg("Zeile",1)]),
+        b.iff(b.both(b.gt(var("Seite"),0),b.neg(b.gt(var("Seite"),var("Anzahl")))),[
+            b.iff(b.gt(var("Anzahl"),1),[b.say(b.join(var("Text"),b.join("   (",b.join(var("Seite"),b.join(" von ",b.join(var("Anzahl"),")"))))))],[b.say(var("Text"))]),
+            b.send("erklaerbaer",wait=False)],
+            [setl("Seite",0),b.say("")])],24,240,warp=True)
+    b.note(page,"Zeigt die Seite Nummer „Seite“ des aktuellen Themas als Sprechblase. Nach der letzten Seite geht die Blase zu.",300,240,260,74)
+    gate=b.both(b.eq(b.v("GegnerAnzeige"),0),b.either(ishuman(b),phase(b,*erklaerbaer.DUELLE,internal=True)))
+    places=[b.iff(b.eq(var("Thema"),key),[b.go(x,y)]) for key,(x,y) in erklaerbaer.PLATZ.items()]
+    b.recv("render",[b.call("Thema bestimmen"),
+        b.iff(b.both(gate,has("Erklärbär Thema",var("Neues Thema"))),[
+            b.iff(b.neg(b.eq(var("Neues Thema"),var("Thema"))),[
+                setl("Thema",var("Neues Thema")),setl("Seite",0),b.say(""),b.go(*erklaerbaer.PLATZ_STANDARD),*places,b.show(),
+                # First visit per player: the first page appears by itself.
+                b.iff(b.both(b.neg(has("Erklärbär leise",var("Thema"))),b.neg(has("Erklärbär gesehen",seen_key()))),[
+                    b.new("data_addtolist",{"ITEM":seen_key()},{"LIST":["Erklärbär gesehen",ll["Erklärbär gesehen"]]}),
+                    setl("Seite",1),b.call("Seite zeigen")])],[b.show()])],
+            [setl("Thema",""),setl("Seite",0),b.say(""),b.show(False)])],y=520)
+    b.hat("event_whenthisspriteclicked",[chg("Seite",1),b.call("Seite zeigen")],y=860)
+    # Bubble closes by itself after reading time, unless the child turned the page.
+    # A tap anywhere else closes it at once: the bubble must not hide a button for long.
+    mouse=lambda:("bool",b.new("sensing_mousedown"))
+    touching=lambda:b.boolean("sensing_touchingobject",TOUCHINGOBJECTMENU=b.menu("sensing_touchingobjectmenu","TOUCHINGOBJECTMENU","_mouse_"))
+    timer=lambda:("rep",b.new("sensing_timer"))
+    b.recv("erklaerbaer",[setl("Gezeigt",b.join(var("Thema"),var("Seite"))),
+        setl("Bis",b.plus(timer(),b.plus(6,b.div(b.strlen(var("Text")),9)))),
+        b.waituntil(b.either(b.neg(mouse()),b.gt(timer(),var("Bis")))),
+        b.waituntil(b.either(b.both(mouse(),b.neg(touching())),b.gt(timer(),var("Bis")))),
+        b.iff(b.eq(b.join(var("Thema"),var("Seite")),var("Gezeigt")),[setl("Seite",0),b.say("")])],y=960)
+    b.hat("event_whenflagclicked",[b.show(False),b.say(""),setl("Thema",""),setl("Seite",0),
+        b.new("data_deletealloflist",fields={"LIST":["Erklärbär gesehen",ll["Erklärbär gesehen"]]})],y=1120)
+    t=sprite("Erklärbär",b,[costume("Erklärbär",40,44,BEAR_ART)],*erklaerbaer.PLATZ_STANDARD,layer=90)
+    t["size"]=90
+    t["variables"]={k:[n,""] for n,k in lv.items()}
+    rows=erklaerbaer.zeilen()
+    t["lists"]={ll["Erklärbär Thema"]:["Erklärbär Thema",[k for k,_ in rows]],ll["Erklärbär Text"]:["Erklärbär Text",[x for _,x in rows]],
+                ll["Erklärbär leise"]:["Erklärbär leise",list(erklaerbaer.LEISE)],ll["Erklärbär gesehen"]:["Erklärbär gesehen",[]]}
+    return t
 
 FUNDE_MAX=99
 def magic_flash():
@@ -3842,7 +3907,7 @@ stage_layout()
 stage=dict(isStage=True,name="Stage",variables={VID[n]:[n,a] for n,a in VARS.items()},lists={LID[n]:[n,a] for n,a in LISTS.items()},
            broadcasts={v:k for k,v in MID.items()},blocks=b.d,comments=b.comments,currentCostume=0,costumes=BACKS,sounds=[],volume=100,layerOrder=0,
            tempo=60,videoTransparency=50,videoState="off",textToSpeechLanguage=None)
-targets=[stage,hero(1),hero(2),*[authored_work(side,kind) for side in (1,2) for kind in (1,2,4,3)],*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(1),goose(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),spirit_markers(),spirit_choices(),feedback_speaker()]
+targets=[stage,hero(1),hero(2),*[authored_work(side,kind) for side in (1,2) for kind in (1,2,4,3)],*[spirit_workshop(side,lesson) for side in (1,2) for lesson in range(1,len(LESSONS)+1)],*[spell_lesson(side,kind) for kind in (2,3) for side in (1,2)],*[duel_lesson(side) for side in (1,2)],goose(1),goose(2),*[site_sprite(i,n) for i,n in enumerate(NODES,1)],hero(2,bot=True),hero_badge(1),hero_badge(2),opponent_target(),flower_button(),spirit_markers(),spirit_choices(),feedback_speaker(),explainer_bear()]
 targets += [
  button("Einzelspieler","Gegen Antibald",3,-82,-25,["Modus"],140),button("Zwei Spieler","Zu zweit",4,82,-25,["Modus"],140),
  button("Übergabe","Bereit",6,0,-85,["Uebergabe"]),

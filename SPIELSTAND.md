@@ -1,5 +1,11 @@
 # Geistreiche – technischer Spielstand
 
+## Erklärbär – 15. Dezember 2026
+
+Neue technische Figur **Erklärbär** (ein kleines Vektorbild ohne Text, Ebene über allen Anzeigen). Sie erklärt 49 Spielszenen mit insgesamt 103 Sprechblasenseiten aus `erklaerbaer.py`; im Spiel liegen die Texte als Listen „Erklärbär Thema“ und „Erklärbär Text“ in der Figur. Thema ist der Wert von `Phase`, auf Verhext die eigene Karte „Karte Verhext“. Erster Besuch einer Szene je Spieler: Seite 1 erscheint von selbst (außer Szenen in „Erklärbär leise“); Antippen blättert, nach der letzten Seite schließt die Blase. Sie schließt auch nach Lesezeit (6 s + 1 s je 9 Zeichen) oder bei einem Tipp neben den Bären, weil eine Scratch-Sprechblase Klicks auf darunterliegende Knöpfe abfängt. Kein Spielzustand, kein `Klick`, keine Zugempfehlung; während Antibalds Zug ausgeblendet. Platz oben rechts, auf der Karte unten links in der Buchstabienen-Leiste, bei Logicals unten rechts.
+
+Prüfung: `test_erklaerbaer.py` (Satzlänge ≤ 14 Wörter, Seite ≤ 150 Zeichen, nur echte Szenen und vorhandene Knopfnamen, keine Empfehlungswörter, Listen im SB3 = Quelltext) und das VM-Szenario `node test_vm.cjs erklaerbaer` (automatische erste Seite, Blättern, Schließen, stiller Zweitbesuch, unveränderte Bühnenvariablen, ausgeblendet während Antibald). Sichtprüfung aller Szenen mit dem neuen `tools/stage_preview.cjs` (scratch-vm + scratch-render lokal in Chromium, läuft auch in der Cloud ohne Scratch-Webseite). Nicht geprüft: der offizielle Editor (Workflow „Editor proof“) und echte Kinder. Ob die Texte für Viertklässler verständlich sind, zeigt erst eine Erprobung.
+
 ## Integrierter Stand – 11. Dezember 2026
 
 PR #72 enthält die geführte Eigenmagie und Wortbrücken zusammen mit dem Burgfinale aus #71 (main-Basis e9753f2dd9c3f66fd4971ae5863d0d9158a897be). Beide Editor-Prüfpfade und die Fluchwerk-Regression bleiben erhalten. Das Schloss öffnet die Schmiede auch beim Angriff auf Krawallkamm; ein leeres Programm bleibt unwirksam, gültiges Anlegen kehrt ohne Zugverbrauch zur Karte zurück. Erst die live geprüfte Magie, gegebenenfalls das Bann-Duell und dann das vollständig gelöste Runensiegel erlauben den Burgbesitz.
