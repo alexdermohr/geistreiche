@@ -1410,7 +1410,7 @@ def explainer_bear():
     Purely explanatory: no game state, no Klick, never a move recommendation."""
     b=Blocks()
     lv={n:"bear_"+k for n,k in (("Thema","thema"),("Neues Thema","neu"),("Seite","seite"),("Anzahl","anzahl"),("Zeile","zeile"),("Treffer","treffer"),("Gezeigt","gezeigt"),("Text","text"),("Bis","bis"))}
-    ll={n:"bear_l_"+k for n,k in (("Erklärbär Thema","thema"),("Erklärbär Text","text"),("Erklärbär leise","leise"),("Erklärbär gesehen","gesehen"))}
+    ll={n:"bear_l_"+k for n,k in (("Erklärbär Thema","thema"),("Erklärbär Text","text"),("Erklärbär von selbst","selbst"),("Erklärbär gesehen","gesehen"))}
     var=lambda n:("rep",b.new("data_variable",fields={"VARIABLE":[n,lv[n]]}))
     setl=lambda n,val:b.new("data_setvariableto",{"VALUE":val},{"VARIABLE":[n,lv[n]]})
     chg=lambda n,val:b.new("data_changevariableby",{"VALUE":val},{"VARIABLE":[n,lv[n]]})
@@ -1437,10 +1437,11 @@ def explainer_bear():
         b.iff(b.both(gate,has("Erklärbär Thema",var("Neues Thema"))),[
             b.iff(b.neg(b.eq(var("Neues Thema"),var("Thema"))),[
                 setl("Thema",var("Neues Thema")),setl("Seite",0),b.say(""),b.go(*erklaerbaer.PLATZ_STANDARD),*places,b.show(),
-                # First visit per player: the first page appears by itself.
-                b.iff(b.both(b.neg(has("Erklärbär leise",var("Thema"))),b.neg(has("Erklärbär gesehen",seen_key()))),[
+                # First visit per player: the bear hops to invite a tap. Only listed
+                # scenes speak by themselves: a bubble swallows taps on what lies below.
+                b.iff(b.neg(has("Erklärbär gesehen",seen_key())),[
                     b.new("data_addtolist",{"ITEM":seen_key()},{"LIST":["Erklärbär gesehen",ll["Erklärbär gesehen"]]}),
-                    setl("Seite",1),b.call("Seite zeigen")])],[b.show()])],
+                    b.iff(has("Erklärbär von selbst",var("Thema")),[setl("Seite",1),b.call("Seite zeigen")],[b.send("erklaerbaer",wait=False)])])],[b.show()])],
             [setl("Thema",""),setl("Seite",0),b.say(""),b.show(False)])],y=520)
     b.hat("event_whenthisspriteclicked",[chg("Seite",1),b.call("Seite zeigen")],y=860)
     # Bubble closes by itself after reading time, unless the child turned the page.
@@ -1448,11 +1449,12 @@ def explainer_bear():
     mouse=lambda:("bool",b.new("sensing_mousedown"))
     touching=lambda:b.boolean("sensing_touchingobject",TOUCHINGOBJECTMENU=b.menu("sensing_touchingobjectmenu","TOUCHINGOBJECTMENU","_mouse_"))
     timer=lambda:("rep",b.new("sensing_timer"))
-    b.recv("erklaerbaer",[setl("Gezeigt",b.join(var("Thema"),var("Seite"))),
+    hop=[b.repeat(3,[b.new("motion_changeyby",{"DY":7}),b.wait(.12),b.new("motion_changeyby",{"DY":-7}),b.wait(.12)])]
+    b.recv("erklaerbaer",[b.iff(b.eq(var("Seite"),0),hop,[setl("Gezeigt",b.join(var("Thema"),var("Seite"))),
         setl("Bis",b.plus(timer(),b.plus(6,b.div(b.strlen(var("Text")),9)))),
         b.waituntil(b.either(b.neg(mouse()),b.gt(timer(),var("Bis")))),
         b.waituntil(b.either(b.both(mouse(),b.neg(touching())),b.gt(timer(),var("Bis")))),
-        b.iff(b.eq(b.join(var("Thema"),var("Seite")),var("Gezeigt")),[setl("Seite",0),b.say("")])],y=960)
+        b.iff(b.eq(b.join(var("Thema"),var("Seite")),var("Gezeigt")),[setl("Seite",0),b.say("")])])],y=960)
     b.hat("event_whenflagclicked",[b.show(False),b.say(""),setl("Thema",""),setl("Seite",0),
         b.new("data_deletealloflist",fields={"LIST":["Erklärbär gesehen",ll["Erklärbär gesehen"]]})],y=1120)
     t=sprite("Erklärbär",b,[costume("Erklärbär",40,44,BEAR_ART)],*erklaerbaer.PLATZ_STANDARD,layer=90)
@@ -1460,7 +1462,7 @@ def explainer_bear():
     t["variables"]={k:[n,""] for n,k in lv.items()}
     rows=erklaerbaer.zeilen()
     t["lists"]={ll["Erklärbär Thema"]:["Erklärbär Thema",[k for k,_ in rows]],ll["Erklärbär Text"]:["Erklärbär Text",[x for _,x in rows]],
-                ll["Erklärbär leise"]:["Erklärbär leise",list(erklaerbaer.LEISE)],ll["Erklärbär gesehen"]:["Erklärbär gesehen",[]]}
+                ll["Erklärbär von selbst"]:["Erklärbär von selbst",list(erklaerbaer.VON_SELBST)],ll["Erklärbär gesehen"]:["Erklärbär gesehen",[]]}
     return t
 
 FUNDE_MAX=99

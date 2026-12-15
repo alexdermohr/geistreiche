@@ -32,7 +32,7 @@ class Erklaerbaer(unittest.TestCase):
         rows = eb.zeilen()
         self.assertEqual(lists["Erklärbär Thema"], [k for k, _ in rows])
         self.assertEqual(lists["Erklärbär Text"], [t for _, t in rows])
-        self.assertEqual(lists["Erklärbär leise"], eb.LEISE)
+        self.assertEqual(lists["Erklärbär von selbst"], eb.VON_SELBST)
         self.assertEqual(lists["Erklärbär gesehen"], [])
 
     def test_kurze_saetze_fuer_klasse_4(self):
@@ -60,7 +60,7 @@ class Erklaerbaer(unittest.TestCase):
             if thema == "Karte Verhext":
                 continue
             self.assertRegex(BUILD, r'["\']' + re.escape(thema) + r'["\']', thema)
-        self.assertLessEqual(set(eb.LEISE) | set(eb.PLATZ) | set(eb.DUELLE), set(eb.TEXTE))
+        self.assertLessEqual(set(eb.VON_SELBST) | set(eb.PLATZ) | set(eb.DUELLE), set(eb.TEXTE))
 
     def test_genannte_knoepfe_gibt_es(self):
         knoepfe = ["Prüfen", "Tipp", "Blume", "Passen", "Fertig", "Warten", "Zurücksetzen",

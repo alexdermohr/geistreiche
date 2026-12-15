@@ -540,16 +540,20 @@ async function game(hotseat,school=false){
     const texts=bear.lookupVariableByNameAndType('Erklärbär Text','list').value,topics=bear.lookupVariableByNameAndType('Erklärbär Thema','list').value;
     const pages=k=>texts.filter((_,i)=>topics[i]===k);
     const snapshot=()=>JSON.stringify(Object.values(stage.variables).map(v=>[v.name,v.value]));
-    assert(bear.visible);
-    await wait(()=>bubble().startsWith(pages('Karte')[0]));
-    const n=pages('Karte').length;assert(n>1&&bubble().endsWith('(1 von '+n+')'));
+    // Outside the start screen a bubble would swallow taps on what lies below:
+    // the bear only hops on a first visit and speaks when tapped.
+    assert(bear.visible);await sleep(100);assert.equal(bubble(),'','No automatic bubble on the map');
+    await wait(()=>bear.x===-108&&bear.y===-133);
     const before=snapshot();
+    rt.startHats('event_whenthisspriteclicked',null,bear);await wait(()=>bubble().startsWith(pages('Karte')[0]));
+    const n=pages('Karte').length;assert(n>1&&bubble().endsWith('(1 von '+n+')'));
     for(let i=2;i<=n;i++){rt.startHats('event_whenthisspriteclicked',null,bear);await wait(()=>bubble().startsWith(pages('Karte')[i-1]))}
     rt.startHats('event_whenthisspriteclicked',null,bear);await wait(()=>bubble()==='');
     assert.equal(snapshot(),before,'Erklärbär changes no game state');
-    await click('Geistschmiede');await phase('Schmiede');await wait(()=>bubble().startsWith(pages('Schmiede')[0]));
+    await click('Geistschmiede');await phase('Schmiede');await sleep(100);assert.equal(bubble(),'');
+    rt.startHats('event_whenthisspriteclicked',null,bear);await wait(()=>bubble().startsWith(pages('Schmiede')[0]));
     await click('Schmiede zurück');await phase('Karte');await sleep(100);
-    assert(bear.visible);assert.equal(bubble(),'','Second visit stays quiet until tapped');
+    assert(bear.visible);assert.equal(bubble(),'','Leaving a scene closes its bubble');
     rt.startHats('event_whenthisspriteclicked',null,bear);await wait(()=>bubble().startsWith(pages('Karte')[0]));
     await click('Passen');
     let botSeen=false,botHidden=false;
@@ -557,7 +561,7 @@ async function game(hotseat,school=false){
       return botSeen&&Number(get('Spieler'))===1&&get('Phase')==='Karte'},30000);
     assert(botHidden,'Bear hidden in Antibald\'s turn');
     await wait(()=>bear.visible);
-    console.log('PASS Erklärbär: first-visit page, page turning, closing, quiet revisit, no game state, hidden during Antibald');return;
+    console.log('PASS Erklärbär: no blocking bubble, tap opens, page turning, closing, quiet revisit, no game state, hidden during Antibald');return;
   }
   if(school==='held-start-jubel'){
     assert(hotseat);

@@ -216,11 +216,11 @@ TEXTE = {
     ],
 }
 
-# Hier spricht der Bär erst, wenn man ihn antippt: Die Szene erklärt sich
-# selbst schon oder eine automatische Sprechblase würde Wichtiges verdecken.
-LEISE = ["Gegnerwahl", "Heldenstart", "Heldenwerkstatt", "Feedback", "Kampfarten",
-         "Wortsammlung", "DuellErgebnis", "DuellAuflösung", "Jubelwerkstatt", "Ende",
-         "Uebergabe", "DuellUebergabe"]
+# Nur hier spricht der Bär von selbst. Überall sonst hüpft er beim ersten
+# Besuch und spricht erst beim Antippen: Eine Scratch-Sprechblase fängt Tipps
+# auf Knöpfe und Orte darunter ab (der Tipp ginge verloren). Der Startbildschirm
+# hat unter der Blase keine Knöpfe.
+VON_SELBST = ["Modus"]
 
 # Szenen, in denen auch während Antibalds Zug ein Mensch mitspielt.
 DUELLE = ["DuellPlan", "DuellCode", "DuellUebergabe", "DuellAuflösung", "DuellErgebnis", "MuffinDuell", "GansenDuell", "ZahlenDuell",
