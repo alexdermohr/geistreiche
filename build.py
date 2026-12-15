@@ -1406,63 +1406,48 @@ BEAR_ART=(circle(9,9,7,"#8a5a32",INK,1.5)+circle(31,9,7,"#8a5a32",INK,1.5)+circl
     +rect(24,32,15,11,"#fff9e6",3,INK,1.2)+path("M29 35.5Q29 34 31.5 34Q34 34 34 36Q34 37.5 31.5 38V39","none",INK,1.3)+circle(31.5,41,.8,INK))
 def explainer_bear():
     """Erklärbär: explains every scene in short sentences (texts in erklaerbaer.py).
-    Native speech bubble only, so no text costumes and no editor load time.
-    Purely explanatory: no game state, no Klick, never a move recommendation."""
+    Native speech bubble only. Purely explanatory: no game state, no Klick, never
+    a move recommendation. Kept lean: the editor-saved project.json is close to
+    Scratch's 5 MB limit, so the page counter is part of the list text."""
     b=Blocks()
-    lv={n:"bear_"+k for n,k in (("Thema","thema"),("Neues Thema","neu"),("Seite","seite"),("Anzahl","anzahl"),("Zeile","zeile"),("Treffer","treffer"),("Gezeigt","gezeigt"),("Text","text"),("Bis","bis"))}
-    ll={n:"bear_l_"+k for n,k in (("Erklärbär Thema","thema"),("Erklärbär Text","text"),("Erklärbär von selbst","selbst"),("Erklärbär gesehen","gesehen"))}
+    lv={n:"bear_"+k for n,k in (("Thema","thema"),("Neues Thema","neu"),("Seite","seite"),("Text","text"))}
+    ll={"Erklärbär Texte":"bear_l_texte"}
     var=lambda n:("rep",b.new("data_variable",fields={"VARIABLE":[n,lv[n]]}))
     setl=lambda n,val:b.new("data_setvariableto",{"VALUE":val},{"VARIABLE":[n,lv[n]]})
     chg=lambda n,val:b.new("data_changevariableby",{"VALUE":val},{"VARIABLE":[n,lv[n]]})
-    item=lambda n,i:("rep",b.new("data_itemoflist",{"INDEX":i},{"LIST":[n,ll[n]]}))
     has=lambda n,val:("bool",b.new("data_listcontainsitem",{"ITEM":val},{"LIST":[n,ll[n]]}))
-    length=lambda n:("rep",b.new("data_lengthoflist",fields={"LIST":[n,ll[n]]}))
-    seen_key=lambda:b.join(b.v("Spieler"),b.join(":",var("Thema")))
-    # Topic: the current Phase; the Verhext map has its own first pages.
-    topic=b.procedure("Thema bestimmen",[setl("Neues Thema",b.v("Phase")),
-        b.iff(b.both(b.eq(b.v("Phase"),"Karte"),verhext(b)),[setl("Neues Thema","Karte Verhext")])],24,24,warp=True)
-    b.note(topic,"Das Thema ist der Name der Spielszene (Variable Phase). Die Texte stehen in den Listen „Erklärbär Thema“ und „Erklärbär Text“: Zeile für Zeile eine Sprechblase. Ändere sie hier, wenn du etwas einfacher sagen möchtest.",300,24,300,110)
-    # Show page `Seite` of the topic, or close the bubble after the last page.
-    page=b.procedure("Seite zeigen",[setl("Anzahl",0),setl("Text",""),setl("Zeile",1),
-        b.repeat(length("Erklärbär Thema"),[b.iff(b.eq(item("Erklärbär Thema",var("Zeile")),var("Thema")),[
-            chg("Anzahl",1),b.iff(b.eq(var("Anzahl"),var("Seite")),[setl("Text",item("Erklärbär Text",var("Zeile")))])]),chg("Zeile",1)]),
-        b.iff(b.both(b.gt(var("Seite"),0),b.neg(b.gt(var("Seite"),var("Anzahl")))),[
-            b.iff(b.gt(var("Anzahl"),1),[b.say(b.join(var("Text"),b.join("   (",b.join(var("Seite"),b.join(" von ",b.join(var("Anzahl"),")"))))))],[b.say(var("Text"))]),
-            b.send("erklaerbaer",wait=False)],
-            [setl("Seite",0),b.say("")])],24,240,warp=True)
-    b.note(page,"Zeigt die Seite Nummer „Seite“ des aktuellen Themas als Sprechblase. Nach der letzten Seite geht die Blase zu.",300,240,260,74)
-    gate=b.both(b.eq(b.v("GegnerAnzeige"),0),b.either(ishuman(b),phase(b,*erklaerbaer.DUELLE,internal=True)))
-    places=[b.iff(b.eq(var("Thema"),key),[b.go(x,y)]) for key,(x,y) in erklaerbaer.PLATZ.items()]
-    b.recv("render",[b.call("Thema bestimmen"),
-        b.iff(b.both(gate,has("Erklärbär Thema",var("Neues Thema"))),[
+    head=lambda n:b.join("#",var(n))
+    # "#Thema" heads the pages of a scene; page `Seite` is the row after it.
+    # A heading or the list end instead closes the bubble.
+    found=("rep",b.new("data_itemnumoflist",{"ITEM":head("Thema")},{"LIST":["Erklärbär Texte",ll["Erklärbär Texte"]]}))
+    page=b.procedure("Seite zeigen",[
+        setl("Text",("rep",b.new("data_itemoflist",{"INDEX":b.plus(found,var("Seite"))},{"LIST":["Erklärbär Texte",ll["Erklärbär Texte"]]}))),
+        b.iff(b.eq(b.letter(1,var("Text")),"#"),[setl("Text","")]),
+        b.say(var("Text")),b.send("erklaerbaer",wait=False)],24,24,warp=True)
+    b.note(page,"In der Liste „Erklärbär Texte“ steht vor den Sprechblasen jeder Spielszene eine Zeile #Szene (Name aus der Variable Phase). Jede Zeile danach ist eine Sprechblase. Ändere sie, wenn du etwas einfacher sagen möchtest.",300,24,300,100)
+    gate=b.both(b.eq(b.v("GegnerAnzeige"),0),b.either(ishuman(b),b.boolean("operator_contains",STRING1="|"+"|".join(erklaerbaer.DUELLE)+"|",STRING2=b.join("|",b.join(b.v("Phase"),"|")))))
+    places=[b.iff(b.eq(b.v("Phase"),key),[b.go(x,y)]) for key,(x,y) in erklaerbaer.PLATZ.items()]
+    b.recv("render",[setl("Neues Thema",b.v("Phase")),
+        b.iff(b.both(verhext(b),b.eq(b.v("Phase"),"Karte")),[setl("Neues Thema","Karte Verhext")]),
+        b.iff(b.both(gate,has("Erklärbär Texte",head("Neues Thema"))),[
             b.iff(b.neg(b.eq(var("Neues Thema"),var("Thema"))),[
                 setl("Thema",var("Neues Thema")),setl("Seite",0),b.say(""),b.go(*erklaerbaer.PLATZ_STANDARD),*places,b.show(),
-                # First visit per player: the bear hops to invite a tap. Only listed
-                # scenes speak by themselves: a bubble swallows taps on what lies below.
-                b.iff(b.neg(has("Erklärbär gesehen",seen_key())),[
-                    b.new("data_addtolist",{"ITEM":seen_key()},{"LIST":["Erklärbär gesehen",ll["Erklärbär gesehen"]]}),
-                    b.iff(has("Erklärbär von selbst",var("Thema")),[setl("Seite",1),b.call("Seite zeigen")],[b.send("erklaerbaer",wait=False)])])],[b.show()])],
-            [setl("Thema",""),setl("Seite",0),b.say(""),b.show(False)])],y=520)
-    b.hat("event_whenthisspriteclicked",[chg("Seite",1),b.call("Seite zeigen")],y=860)
-    # Bubble closes by itself after reading time, unless the child turned the page.
-    # A tap anywhere else closes it at once: the bubble must not hide a button for long.
-    mouse=lambda:("bool",b.new("sensing_mousedown"))
-    touching=lambda:b.boolean("sensing_touchingobject",TOUCHINGOBJECTMENU=b.menu("sensing_touchingobjectmenu","TOUCHINGOBJECTMENU","_mouse_"))
-    timer=lambda:("rep",b.new("sensing_timer"))
-    hop=[b.repeat(3,[b.new("motion_changeyby",{"DY":7}),b.wait(.12),b.new("motion_changeyby",{"DY":-7}),b.wait(.12)])]
-    b.recv("erklaerbaer",[b.iff(b.eq(var("Seite"),0),hop,[setl("Gezeigt",b.join(var("Thema"),var("Seite"))),
-        setl("Bis",b.plus(timer(),b.plus(6,b.div(b.strlen(var("Text")),9)))),
-        b.waituntil(b.either(b.neg(mouse()),b.gt(timer(),var("Bis")))),
-        b.waituntil(b.either(b.both(mouse(),b.neg(touching())),b.gt(timer(),var("Bis")))),
-        b.iff(b.eq(b.join(var("Thema"),var("Seite")),var("Gezeigt")),[setl("Seite",0),b.say("")])])],y=960)
-    b.hat("event_whenflagclicked",[b.show(False),b.say(""),setl("Thema",""),setl("Seite",0),
-        b.new("data_deletealloflist",fields={"LIST":["Erklärbär gesehen",ll["Erklärbär gesehen"]]})],y=1120)
+                # Only the start screen speaks by itself; elsewhere the bear hops.
+                # A bubble swallows taps on what lies below it.
+                b.iff(b.eq(var("Thema"),"Modus"),[setl("Seite",1)]),b.call("Seite zeigen")])],
+            [setl("Thema",""),b.say(""),b.show(False)])],y=420)
+    # Each tap turns the page; after the last one the bubble closes.
+    b.hat("event_whenthisspriteclicked",[chg("Seite",1),b.call("Seite zeigen"),b.iff(b.eq(var("Text"),""),[setl("Seite",0)])],y=820)
+    # A tap anywhere else closes the bubble.
+    hop=b.repeat(3,[b.new("motion_changeyby",{"DY":7}),b.wait(.12),b.new("motion_changeyby",{"DY":-7}),b.wait(.12)])
+    b.recv("erklaerbaer",[b.iff(b.eq(var("Text"),""),[hop],[b.waituntil(b.both(("bool",b.new("sensing_mousedown")),
+        b.neg(b.boolean("sensing_touchingobject",TOUCHINGOBJECTMENU=b.menu("sensing_touchingobjectmenu","TOUCHINGOBJECTMENU","_mouse_"))))),
+        setl("Seite",0),b.say("")])],y=960)
+    b.hat("event_whenflagclicked",[b.show(False),b.say(""),setl("Thema",""),setl("Seite",0)],y=1080)
     t=sprite("Erklärbär",b,[costume("Erklärbär",40,44,BEAR_ART)],*erklaerbaer.PLATZ_STANDARD,layer=90)
     t["size"]=90
     t["variables"]={k:[n,""] for n,k in lv.items()}
-    rows=erklaerbaer.zeilen()
-    t["lists"]={ll["Erklärbär Thema"]:["Erklärbär Thema",[k for k,_ in rows]],ll["Erklärbär Text"]:["Erklärbär Text",[x for _,x in rows]],
-                ll["Erklärbär von selbst"]:["Erklärbär von selbst",list(erklaerbaer.VON_SELBST)],ll["Erklärbär gesehen"]:["Erklärbär gesehen",[]]}
+    t["lists"]={ll["Erklärbär Texte"]:["Erklärbär Texte",erklaerbaer.liste()]}
     return t
 
 FUNDE_MAX=99

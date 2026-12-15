@@ -5,7 +5,7 @@ Der Erklärbär erklärt jede Spielszene in kurzen Sätzen für Kinder der
 Textkostüme, also keine längere Editor-Ladezeit). Die Texte landen als Listen
 in der Figur "Erklärbär" und lassen sich dort im Editor ändern.
 
-Schlüssel ist der Wert der Variablen Phase. "Karte Verhext" ist die Karte in
+Schlüssel ist der Wert der Variablen Phase (PLATZ ebenso). "Karte Verhext" ist die Karte in
 der Gegnerstufe Verhext. Jede Zeile ist eine Seite der Sprechblase; ein
 Antippen des Bären zeigt die nächste Seite, nach der letzten schließt sie.
 
@@ -35,18 +35,13 @@ TEXTE = {
         "Wähle, wie stark er spielt. Für den Anfang ist Leicht gut.",
         "Verhext ist sehr schwer. Dort brauchst du einen Zauber, den du selbst programmierst.",
     ],
-    "Heldenstart": [
-        "Hier kannst du deinen Helden selbst malen. Das musst du nicht. Mit Spielen geht es gleich los.",
-    ],
-    "Heldenwerkstatt": [
-        "Hier kannst du deinen Helden umgestalten. Das ist freiwillig. Es kostet keinen Zug.",
-    ],
     "Karte": KARTE,
     "Karte Verhext": [
         "Verhext: Antibald hat schon viele Orte entgeistert. Zu dunklen Orten kommst du nur mit einem Zauber.",
         "Siehst du ein lila Schloss? Tippe darauf. Dann baust du einen Schild oder einen Zauberstab.",
         "Ist dein Zauber angelegt? Tippe ein leuchtendes rotes Ziel an. Dein Programm wird jedes Mal getestet.",
-        *KARTE[1:],
+        KARTE[1],
+        KARTE[-1],
     ],
     "Kampfarten": [
         "Hier steht, was die Buchstaben an den Orten bedeuten. Jeder Buchstabe ist eine andere Art Duell.",
@@ -56,8 +51,7 @@ TEXTE = {
         "Tipp gibt dir einen Hinweis. Das kostet nichts. Blume öffnet die Buchstabiene.",
     ],
     "Feedback": [
-        "Richtig gelöst? Dann gehört der Ort jetzt dir. Nicht gelöst? Dann bleibt alles, wie es war.",
-        "Du kannst später wiederkommen und es noch einmal versuchen.",
+        "Richtig gelöst? Dann gehört der Ort dir. Sonst bleibt alles, wie es war. Du kannst wiederkommen.",
     ],
     "Muffins": [
         "Lies den Auftrag oben genau. Lege die Muffins mit Plus und Minus in die Körbe.",
@@ -83,9 +77,6 @@ TEXTE = {
         "Bilde Wörter aus den Buchstaben. Der Buchstabe in der Mitte muss immer dabei sein.",
         "Ein Wort braucht mindestens 3 Buchstaben. Jedes neue Wort gibt dir einen Honig.",
         "Mit Blüte bekommst du andere Buchstaben. Die Buchstabiene kostet keinen Zug.",
-    ],
-    "Wortsammlung": [
-        "Hier stehen die Wörter, die du mit dieser Blüte schon gefunden hast.",
     ],
     "Schmiede": [
         "In der Schmiede baust du selbst. Du programmierst echt in Scratch. Das kostet keinen Zug.",
@@ -120,32 +111,8 @@ TEXTE = {
         "Hier kannst du kleine Programme ausprobieren. Das ist freiwillig.",
         "Tippe auf ein Beispiel. Unter der Bühne steht dann die passende Figur mit Nummer.",
     ],
-    "SchmiedeHallo": [
-        "Wähle unter der Bühne die Figur 01 Hallo in deiner Farbe. Ändere im Code die Begrüßung. Tippe dann auf deinen Geist.",
-    ],
-    "SchmiedeBewegung": [
-        "Wähle die Figur 02 Bewegung. Ändere eine Zahl im Code. Tippe dann auf den Geist und schau zu.",
-    ],
-    "SchmiedeTanz": [
-        "Wähle die Figur 03 Tanz. Tippe auf den Geist. Zähle, wie oft er springt.",
-    ],
-    "SchmiedeCode": [
-        "Wähle die Figur 04 Rechnen. Im Code heißt 1 Plus und 2 Mal. Ändere die Regel und teste.",
-    ],
-    "SchmiedeText": [
-        "Wähle die Figur 05 Frage. Erfinde eine Frage und die Antwort dazu.",
-    ],
-    "SchmiedeLogik": [
-        "Wähle die Figur 06 Logik. Eine Zahl kommt nur durch, wenn beide Regeln stimmen.",
-    ],
-    "SchmiedeMuster": [
-        "Wähle die Figur 07 Muster. Ändere Start und Schrittweite. Sage vorher, welche Zahl kommt.",
-    ],
     "GeistProbe": [
         "Jetzt wird dein Geist geprüft. Probiere eine richtige und eine falsche Antwort.",
-    ],
-    "GeistTextProbe": [
-        "Dein Geist hat eine falsche Antwort getestet. Gib jetzt die richtige ein.",
     ],
     "ZauberBeispiel": [
         "Das ist nur ein Beispiel. Ändere bei Figur 09 Schild oder 10 Stab eine Zahl und teste.",
@@ -157,15 +124,6 @@ TEXTE = {
     ],
     "DuellCode": [
         "Hier kannst du deinen Duellplan programmieren. Wähle die Figur 11 Duell. Das ist freiwillig.",
-    ],
-    "DuellAuflösung": [
-        "Jetzt laufen beide Pläne gleichzeitig. Schau zu, wer die Runen holt.",
-    ],
-    "Uebergabe": [
-        "Gib das Gerät jetzt dem anderen Kind.",
-    ],
-    "DuellUebergabe": [
-        "Gib das Gerät jetzt dem anderen Kind. Dein Plan bleibt geheim.",
     ],
     "GeistPlatz": [
         "Tippe auf einen deiner Orte. Dort passt dein Geist ab jetzt auf.",
@@ -216,25 +174,33 @@ TEXTE = {
     ],
 }
 
-# Nur hier spricht der Bär von selbst. Überall sonst hüpft er beim ersten
-# Besuch und spricht erst beim Antippen: Eine Scratch-Sprechblase fängt Tipps
-# auf Knöpfe und Orte darunter ab (der Tipp ginge verloren). Der Startbildschirm
-# hat unter der Blase keine Knöpfe.
-VON_SELBST = ["Modus"]
+# Nur auf dem Startbild ("Modus") spricht der Bär von selbst. Sonst hüpft er
+# beim Szenenwechsel und spricht erst beim Antippen: Eine Scratch-Sprechblase
+# fängt Tipps auf Knöpfe und Orte darunter ab (der Tipp ginge verloren).
 
 # Szenen, in denen auch während Antibalds Zug ein Mensch mitspielt.
-DUELLE = ["DuellPlan", "DuellCode", "DuellUebergabe", "DuellAuflösung", "DuellErgebnis", "MuffinDuell", "GansenDuell", "ZahlenDuell",
+DUELLE = ["DuellPlan", "DuellCode", "DuellErgebnis", "MuffinDuell", "GansenDuell", "ZahlenDuell",
           "WortDuell", "NaturDuell"]
 
 # Standardplatz oben rechts; nur wo dort etwas liegt, steht der Bär woanders.
 PLATZ_STANDARD = (214, 157)
 PLATZ = {
     "Karte": (-108, -133),
-    "Karte Verhext": (-108, -133),
     "Logical": (217, -100),
 }
 
 
-def zeilen():
-    """(Thema, Text) in Listenreihenfolge."""
-    return [(thema, text) for thema, seiten in TEXTE.items() for text in seiten]
+def liste():
+    """Die Liste im Spiel: "#Szene", danach ihre Seiten mit Zähler."""
+    rows = []
+    for thema, seiten in TEXTE.items():
+        rows.append("#" + thema)
+        rows += [t + (f" ({i} von {len(seiten)})" if len(seiten) > 1 else "") for i, t in enumerate(seiten, 1)]
+    return rows
+
+
+def zeilen(zaehler=False):
+    """(Thema, Text) in Listenreihenfolge; mit zaehler wie im Spiel: "(1 von 3)"
+    zeigt bei mehreren Seiten, dass Antippen weiterblättert."""
+    return [(thema, text + (f" ({i} von {len(seiten)})" if zaehler and len(seiten) > 1 else ""))
+            for thema, seiten in TEXTE.items() for i, text in enumerate(seiten, 1)]

@@ -29,11 +29,9 @@ class Erklaerbaer(unittest.TestCase):
 
     def test_listen_im_spiel_entsprechen_den_texten(self):
         lists = self.lists()
-        rows = eb.zeilen()
-        self.assertEqual(lists["Erklärbär Thema"], [k for k, _ in rows])
-        self.assertEqual(lists["Erklärbär Text"], [t for _, t in rows])
-        self.assertEqual(lists["Erklärbär von selbst"], eb.VON_SELBST)
-        self.assertEqual(lists["Erklärbär gesehen"], [])
+        self.assertEqual(lists["Erklärbär Texte"], eb.liste())
+        # Seiten beginnen nie mit "#": Das Zeichen markiert den Anfang einer Szene.
+        self.assertFalse(any(t.startswith("#") for _, t in eb.zeilen()))
 
     def test_kurze_saetze_fuer_klasse_4(self):
         for thema, text in eb.zeilen():
@@ -47,7 +45,7 @@ class Erklaerbaer(unittest.TestCase):
 
     def test_jede_szene_mit_eigener_bedienung_wird_erklaert(self):
         # Alle Szenen, in denen ein Kind etwas entscheidet oder baut.
-        pflicht = {"Modus", "Gegnerwahl", "Heldenstart", "Karte", "Karte Verhext", "Kampfarten",
+        pflicht = {"Modus", "Gegnerwahl", "Karte", "Karte Verhext", "Kampfarten",
                    "Aufgabe", "Feedback", "Muffins", "Gans", "Logical", "GeistDuell", "Ungeist",
                    "Blume", "Schmiede", "WerkGeist", "WerkSchild", "WerkStab", "WerkFrei",
                    "WerkStiefel", "SchmiedeBeispiele", "GeistPlatz", "DuellPlan", "DuellErgebnis",
@@ -60,7 +58,7 @@ class Erklaerbaer(unittest.TestCase):
             if thema == "Karte Verhext":
                 continue
             self.assertRegex(BUILD, r'["\']' + re.escape(thema) + r'["\']', thema)
-        self.assertLessEqual(set(eb.VON_SELBST) | set(eb.PLATZ) | set(eb.DUELLE), set(eb.TEXTE))
+        self.assertLessEqual(set(eb.PLATZ) | set(eb.DUELLE), set(eb.TEXTE))
 
     def test_genannte_knoepfe_gibt_es(self):
         knoepfe = ["Prüfen", "Tipp", "Blume", "Passen", "Fertig", "Warten", "Zurücksetzen",

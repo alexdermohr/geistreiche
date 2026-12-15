@@ -534,14 +534,14 @@ async function game(hotseat,school=false){
     await phase('Feedback');
   };
   if(school==='erklaerbaer'){
-    // Explainer bear: native speech bubble, first visit opens page 1 by itself,
-    // taps turn pages and close; no game state changes, not shown to Antibald.
+    // Explainer bear: native speech bubble, opened and turned by taps, closed after
+    // the last page or a scene change; no game state changes, not shown to Antibald.
     const bear=findTarget(rt,'Erklärbär'),bubble=()=>String(bear.getCustomState('Scratch.looks')?.text??'');
-    const texts=bear.lookupVariableByNameAndType('Erklärbär Text','list').value,topics=bear.lookupVariableByNameAndType('Erklärbär Thema','list').value;
-    const pages=k=>texts.filter((_,i)=>topics[i]===k);
+    const rows=bear.lookupVariableByNameAndType('Erklärbär Texte','list').value;
+    const pages=k=>{const i=rows.indexOf('#'+k);assert(i>=0,k);const out=[];for(let j=i+1;j<rows.length&&!rows[j].startsWith('#');j++)out.push(rows[j]);return out};
     const snapshot=()=>JSON.stringify(Object.values(stage.variables).map(v=>[v.name,v.value]));
     // Outside the start screen a bubble would swallow taps on what lies below:
-    // the bear only hops on a first visit and speaks when tapped.
+    // the bear only hops on a scene change and speaks when tapped.
     assert(bear.visible);await sleep(100);assert.equal(bubble(),'','No automatic bubble on the map');
     await wait(()=>bear.x===-108&&bear.y===-133);
     const before=snapshot();
@@ -561,7 +561,8 @@ async function game(hotseat,school=false){
       return botSeen&&Number(get('Spieler'))===1&&get('Phase')==='Karte'},30000);
     assert(botHidden,'Bear hidden in Antibald\'s turn');
     await wait(()=>bear.visible);
-    console.log('PASS Erklärbär: no blocking bubble, tap opens, page turning, closing, quiet revisit, no game state, hidden during Antibald');return;
+    vm.greenFlag();await phase('Modus');await wait(()=>bear.visible&&bubble().startsWith(pages('Modus')[0]));
+    console.log('PASS Erklärbär: greeting on the start screen only, no blocking bubble, tap opens, page turning, closing, quiet revisit, no game state, hidden during Antibald');return;
   }
   if(school==='held-start-jubel'){
     assert(hotseat);
