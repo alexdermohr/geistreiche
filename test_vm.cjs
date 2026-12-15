@@ -533,6 +533,37 @@ async function game(hotseat,school=false){
     }else if(get('Phase')==='GeistDuell')await click('Geist Antwort '+Number(get('GeistRichtig')));
     await phase('Feedback');
   };
+  if(school==='erklaerbaer'){
+    // Explainer bear: native speech bubble, opened and turned by taps, closed after
+    // the last page or a scene change; no game state changes, not shown to Antibald.
+    const bear=findTarget(rt,'Erklärbär'),bubble=()=>String(bear.getCustomState('Scratch.looks')?.text??'');
+    const rows=bear.lookupVariableByNameAndType('Erklärbär Texte','list').value;
+    const pages=k=>{const i=rows.indexOf('#'+k);assert(i>=0,k);const out=[];for(let j=i+1;j<rows.length&&!rows[j].startsWith('#');j++)out.push(rows[j]);return out};
+    const snapshot=()=>JSON.stringify(Object.values(stage.variables).map(v=>[v.name,v.value]));
+    // Outside the start screen a bubble would swallow taps on what lies below:
+    // the bear only hops on a scene change and speaks when tapped.
+    assert(bear.visible);await sleep(100);assert.equal(bubble(),'','No automatic bubble on the map');
+    await wait(()=>bear.x===-108&&bear.y===-133);
+    const before=snapshot();
+    rt.startHats('event_whenthisspriteclicked',null,bear);await wait(()=>bubble().startsWith(pages('Karte')[0]));
+    const n=pages('Karte').length;assert(n>1&&bubble().endsWith('(1 von '+n+')'));
+    for(let i=2;i<=n;i++){rt.startHats('event_whenthisspriteclicked',null,bear);await wait(()=>bubble().startsWith(pages('Karte')[i-1]))}
+    rt.startHats('event_whenthisspriteclicked',null,bear);await wait(()=>bubble()==='');
+    assert.equal(snapshot(),before,'Erklärbär changes no game state');
+    await click('Geistschmiede');await phase('Schmiede');await sleep(100);assert.equal(bubble(),'');
+    rt.startHats('event_whenthisspriteclicked',null,bear);await wait(()=>bubble().startsWith(pages('Schmiede')[0]));
+    await click('Schmiede zurück');await phase('Karte');await sleep(100);
+    assert(bear.visible);assert.equal(bubble(),'','Leaving a scene closes its bubble');
+    rt.startHats('event_whenthisspriteclicked',null,bear);await wait(()=>bubble().startsWith(pages('Karte')[0]));
+    await click('Passen');
+    let botSeen=false,botHidden=false;
+    await wait(()=>{if(Number(get('Spieler'))===2){botSeen=true;botHidden||=!bear.visible}
+      return botSeen&&Number(get('Spieler'))===1&&get('Phase')==='Karte'},30000);
+    assert(botHidden,'Bear hidden in Antibald\'s turn');
+    await wait(()=>bear.visible);
+    vm.greenFlag();await phase('Modus');await wait(()=>bear.visible&&bubble().startsWith(pages('Modus')[0]));
+    console.log('PASS Erklärbär: greeting on the start screen only, no blocking bubble, tap opens, page turning, closing, quiet revisit, no game state, hidden during Antibald');return;
+  }
   if(school==='held-start-jubel'){
     assert(hotseat);
     const blue=findTarget(rt,'08 Held Blau'),red=findTarget(rt,'08 Held Rot');
@@ -3300,5 +3331,5 @@ async function entryAndEnd(){
     assert.equal(Number(get('Runde')),1);assert.equal(Number(get('Sieg')),0);
   }finally{vm.stopAll();vm.quit()}
 }
-const scenarios={'burgsieg-solo':()=>game(false,'burgsieg-solo'),'burgsieg':()=>game(true,'burgsieg'),'boots':()=>game(true,'boots'),'verhext':()=>game(false,'verhext'),'staff-transfer':()=>game(true,'staff-transfer'),'held-start-jubel':()=>game(true,'held-start-jubel'),'interactive-adventure':()=>game(true,'interactive-adventure'),'goose-transfer':()=>game(false,'goose-transfer'),'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-card-catalog':()=>game(false,'repair-card-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
+const scenarios={'erklaerbaer':()=>game(false,'erklaerbaer'),'burgsieg-solo':()=>game(false,'burgsieg-solo'),'burgsieg':()=>game(true,'burgsieg'),'boots':()=>game(true,'boots'),'verhext':()=>game(false,'verhext'),'staff-transfer':()=>game(true,'staff-transfer'),'held-start-jubel':()=>game(true,'held-start-jubel'),'interactive-adventure':()=>game(true,'interactive-adventure'),'goose-transfer':()=>game(false,'goose-transfer'),'start-end':entryAndEnd,'world-duels-solo':()=>game(false,'world-duels-solo'),'world-duels':()=>game(true,'world-duels'),'own-works-wind':()=>game(true,'own-works-wind'),'own-works-more':()=>game(true,'own-works-more'),'own-works-solo':()=>game(false,'own-works-solo'),'own-works':()=>game(true,'own-works'),'strategy-probe':()=>game(false,'strategy-probe'),'public-gear':()=>game(false,'public-gear'),'public-gear-hotseat':()=>game(true,'public-gear-hotseat'),magic:()=>game(true,'magic'),'staff-benefit':()=>game(false,'staff-benefit'),'duell-code':()=>game(true,'duell-code'),'runenbogen':()=>game(true,'runenbogen'),'runenbogen-blocked':()=>game(true,'runenbogen-blocked'),'bot-magic-shield':()=>game(false,'bot-magic-shield'),'bot-magic-staff':()=>game(false,'bot-magic-staff'),'bot-magic-bad':()=>game(false,'bot-magic-bad'),'duel-balance':()=>game(false,'duel-balance'),duel:()=>game(true,'duel'),'duel-solo':()=>game(false,'duel-solo'),'muffin-duel':()=>game(true,'muffin-duel'),'muffin-duel-solo':()=>game(false,'muffin-duel-solo'),'gans-duel':()=>game(true,'gans-duel'),'gans-duel-solo':()=>game(false,'gans-duel-solo'),arena:()=>game(true,'arena'),'goose-timeout':()=>game(true,'goose-timeout'),transport:()=>game(true,'transport'),'movement-progress':()=>game(true,'movement-progress'),'movement-solo':()=>game(false,'movement-solo'),'heldenwerkstatt':()=>game(true,'heldenwerkstatt'),'heldenwerkstatt-solo':()=>game(false,'heldenwerkstatt'),'repair-catalog':()=>game(false,'repair-catalog'),'repair-card-catalog':()=>game(false,'repair-card-catalog'),'repair-v2':()=>game(false,'repair-v2'),opponent:()=>game(false,'opponent'),hotseat:()=>game(true),solo:()=>game(false),'forge-timeout':()=>game(true,'forge-timeout'),guard:()=>game(true,'guard'),humor:()=>game(true,'humor'),step:()=>game(true,'step'),logical:()=>game(true,'logical'),flower:()=>game(true,'flower'),entgeisterung:()=>game(false,'entgeisterung'),mustergeist:()=>game(false,'mustergeist'),'repair-muffin':()=>game(false,'repair-muffin'),'repair-goose':()=>game(false,'repair-goose'),'repair-runes':()=>game(false,'repair-runes')};
 (async()=>{for(const scenario of process.argv.length>2?process.argv.slice(2):Object.keys(scenarios).filter(x=>x!=='strategy-probe')){assert(scenarios[scenario],'Unknown scenario: '+scenario);await scenarios[scenario]()}})().catch(e=>{console.error(e);process.exit(1)});
