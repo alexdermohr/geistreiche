@@ -1585,6 +1585,14 @@ async function game(hotseat,school=false){
     assert.deepEqual(get('DuellOrt').map(Number),[7,9]);assert.deepEqual(get('DuellRunen').map(Number),[0,0,0]);assert.equal(Number(get('DuellSieger')),1);
     await click('Duell weiter');await phase('Uebergabe');assert.deepEqual(get('Ort').map(Number),[5,2],'Beaten attacker falls back, too');assert.equal(Number(get('Besitz')[4]),1);
     await click('Übergabe');await phase('Karte');
+    // Beaten at 11, own site 4 lies nearer to the enemy castle (8 < 9 ways):
+    // Blue falls back to the own castle instead of being carried forward.
+    await click('Passen');await phase('Uebergabe');await click('Übergabe');await phase('Karte');assert.equal(Number(get('Spieler')),2);
+    vars.Ort.value=[11,3];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[3]=1;vars.Besitz.value[10]=1;await refresh();
+    await click(dest(11));await phase('DuellPlan');await hotseatAttackerWins();
+    await wait(()=>get('Phase')!=='DuellErgebnis');
+    const ways=(p,q)=>Number(get('Kartendistanzen')[(p-1)*30+q-1]),fled=Number(get('Ort')[0]);
+    assert.equal(fled,1,'Never carried towards the enemy castle');assert(ways(2,fled)>=ways(2,11)&&ways(2,4)<ways(2,11));
     console.log('PASS Hotseat duel: private planning, native simultaneous collision, three runes, defender tie, retreat and separate guard');return;
   }
   if(school==='arena'){

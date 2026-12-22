@@ -8,21 +8,23 @@
 
 | | vorher | nachher |
 |---|---|---|
-| Duelle insgesamt | 802 | 332 |
-| meiste Duelle in einer Partie | 55 | 33 |
-| Partien ohne Ende | 11 | 9 |
+| Duelle insgesamt | 802 | 220 |
+| meiste Duelle in einer Partie | 55 | 14 |
+| nach Runde 32 noch offen | 11 | 1 |
 | Leicht: gewonnen / verloren / offen | 12 / 1 / 2 | 15 / 0 / 0 |
-| Normal | 7 / 9 / 4 | 7 / 11 / 2 |
-| Knifflig | 0 / 25 / 5 | 1 / 23 / 6 |
-| Verhext | 2 / 6 / 0 | 1 / 6 / 1 |
+| Normal | 7 / 9 / 4 | 7 / 13 / 0 |
+| Knifflig | 0 / 25 / 5 | 1 / 28 / 1 |
+| Verhext | 2 / 6 / 0 | 1 / 7 / 0 |
 
-Alle fünf offenen Partien der angreifenden Politik `rush` enden jetzt. Offen bleiben acht Partien der Politik `counter` (davon fünf mit Geistern an der eigenen Burg) mit 6 bis 19 Duellen und eine Verhext-Partie mit 33 Duellen, in der Blau mit ein bis zwei Orten an der eigenen Burg belagert wird. Ein Belagerungspatt ist also weiterhin möglich. Der Schwierigkeitssprung zu Knifflig ist nicht behoben.
+Eine Partie auf Knifflig war nach Runde 32 noch offen (10 Duelle). Der Schwierigkeitssprung zu Knifflig ist nicht behoben: Partien, die früher offen blieben, gehen dort jetzt verloren.
+
+Die erste Fassung prüfte die Entfernung zur eigenen statt zur gegnerischen Burg und konnte den Verlierer vorwärts tragen (Kampf an 11, Flucht nach 4). Mit ihr blieben neun Partien offen; `node test_vm.cjs duel` prüft diesen Fall.
 
 **Antworten:** In den 123 gestellten Auswahlfragen lag die Lösung 54-, 53- und 16-mal auf Platz 1, 2, 3; jetzt je 41-mal (`balance_answers`, fest beim Bau, nicht je Partie gemischt). Schriftgröße und -stärke sind je Aufgabe für alle drei Antworten gleich.
 
-**Platz:** Fünf der sechs Bann-Arenen waren unerreichbar und sind samt Routenbanken entfernt. Gespeichertes project.json nach Spielstart (`vm.toJSON()`): vorher 4.997.473 Byte, jetzt 4.974.601 Byte (Grenze 5.000.000).
+**Platz:** Fünf der sechs Bann-Arenen waren unerreichbar und sind samt Routenbanken entfernt. Gespeichertes project.json nach Spielstart (`vm.toJSON()`): vorher 4.997.473 Byte, jetzt 4.974.479 Byte (Grenze 5.000.000).
 
-Prüfung: 69 Python-Tests und alle 57 nativen VM-Szenarien der Testdatei bestanden. SB3 SHA-256 `f6108e39d57b5fcbbd67a5941cfb1ecca2627b69671efaa06b562b061d7d2dd0`. Die 73 Partien liefen auf einem Build mit gleicher Spiellogik; danach wurden nur Antwortschrift und eine Hilfezeile geändert. Touch und Hotseat am Gerät nicht geprüft.
+Prüfung: 69 Python-Tests und alle 57 nativen VM-Szenarien der Testdatei bestanden. SB3 SHA-256 `ce5210737f20d482bbd89b4242ea25cf320a5b9a0f71ed570c662a0d0c641172`. Die 73 Partien liefen auf genau diesem Build. Touch und Hotseat am Gerät nicht geprüft.
 
 ## Erklärbär – 15. Dezember 2026
 

@@ -3518,7 +3518,7 @@ def duel_retreat():
                     b.change("DuellDistanzKandidat",100),
                     b.iff(b.neg(b.eq(item("Besitz",candidate()),0)),[b.change("DuellDistanzKandidat",100)])]),
                 # Never forward: a lost duel must not carry a hero towards the enemy castle.
-                b.iff(b.neg(b.lt(distance(loser()),item("Kartendistanzen",b.plus(b.times(b.minus(loser(),1),N),v("Ziel"))))),
+                b.iff(b.lt(distance(v("DuellSieger")),item("Kartendistanzen",b.plus(b.times(b.minus(v("DuellSieger"),1),N),v("Ziel")))),
                     [b.change("DuellDistanzKandidat",300)]),
                 b.iff(b.lt(v("DuellDistanzKandidat"),v("DuellDistanz")),[
                     setv("DuellDistanz",v("DuellDistanzKandidat")),setv("DuellRückzug",candidate())])]),b.change("DuellSuche",1)]),
