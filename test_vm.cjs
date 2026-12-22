@@ -53,11 +53,11 @@ const arenaScore=(a,b)=>{let x=6,y=10,s=0,t=0;const runes=new Set([3,8,13]);for(
 // Antibald's public route distribution for the current arena, role and level
 // (native lists DuellBank*), never the already locked hidden DuellPlanRot.
 function publicBotRoutes(get){
-  const arena=Number(get('DuellArena')),role=Number(get('DuellAngreifer')),level=Math.min(3,Number(get('GegnerStufe')));
+  const role=Number(get('DuellAngreifer')),level=Math.min(3,Number(get('GegnerStufe')));
   const gear=Number(get('Ausgeruestet')[1]);
   const usable=level===3&&(gear===2||gear===3)&&Number(get(gear===2?'Schutzmagie':'Runenmagie')[1])===1;
-  // Nine public banks per arena; 6-9 are the hard banks with Antibald's own learned spell.
-  const key=(arena-1)*9+(usable?5+(role-1)*2+gear-1:level===1?1:level===2?1+role:3+role);
+  // Nine public banks; 6-9 are the hard banks with Antibald's own learned spell.
+  const key=(usable?5+(role-1)*2+gear-1:level===1?1:level===2?1+role:3+role);
   const bank=get('DuellBank').map(Number),start=Number(get('DuellBankStart')[key-1]),n=Number(get('DuellBankAnzahl')[key-1]);
   return Array.from({length:n},(_,i)=>({plan:bank.slice(start-1+5*i,start+4+5*i),weight:1/n}));
 }
@@ -1289,17 +1289,14 @@ async function game(hotseat,school=false){
   if(school==='duel-balance'){
     // Independent exhaustive test oracle over the native public arena and bank lists.
     const all=ordinaryPlans(),bank=get('DuellBank').map(Number),starts=get('DuellBankStart').map(Number),counts=get('DuellBankAnzahl').map(Number);
-    const curses=get('DuellArenaFlüche').map(Number),siteArena=get('DuellOrtArena').map(Number);
-    const arenas=counts.length/9;assert.equal(arenas,6);assert.equal(siteArena.length,30);
-    assert.deepEqual([1,2,3,5].map(n=>siteArena[n-1]),[1,1,1,1],'Castles and starting fronts use the classic arena');
-    for(let a=1;a<=arenas;a++)assert(siteArena.filter(x=>x===a).length>=3,'Every arena appears on the map');
+    assert.equal(counts.length,9);
     const routes=key=>Array.from({length:counts[key-1]},(_,i)=>bank.slice(starts[key-1]-1+5*i,starts[key-1]+4+5*i));
     const cover=(plans,rs,role)=>Math.max(...plans.map(p=>rs.filter(r=>arenaScore(p,r)>=(role===1?1:0)).length))/rs.length;
     const report=[];
-    for(let a=1;a<=arenas;a++){
-      arenaCurses=curses.slice((a-1)*4,a*4).filter(Boolean);
+    {
+      syncArena(get);
       assert(arenaCurses.every(c=>arenaCurses.includes(16-c))&&!arenaCurses.some(c=>[3,6,8,10,13].includes(c)),'Point-symmetric public arena');
-      const k=(a-1)*9,easy=routes(k+1),nd=routes(k+2),na=routes(k+3),hd=routes(k+4),ha=routes(k+5);
+      const k=0,easy=routes(k+1),nd=routes(k+2),na=routes(k+3),hd=routes(k+4),ha=routes(k+5);
       for(const r of [...easy,...nd,...na,...hd,...ha])assert(r.length===5&&r.every(d=>d>=1&&d<=5));
       const v={easyA:cover(all,easy,1),easyD:cover(all,easy,2),normalA:cover(all,nd,1),normalD:cover(all,na,2),hardA:cover(all,hd,1),hardD:cover(all,ha,2)};
       // Leicht is learnable; Normal and Schwer have no universal route.
@@ -1317,9 +1314,9 @@ async function game(hotseat,school=false){
         const extra=routes(k+i);
         for(const r of extra){assert(r.filter(d=>d>5).length<=1);assert(r.every(d=>d<=5||(kind===2?d<=9:d>=10&&d<=13)))}
         const c=cover(all,extra,role);spellCover.push(c);
-        assert(c<=cover(all,base,role)+1e-9,'Spell bank more exploitable: arena '+a+' bank '+i);
+        assert(c<=cover(all,base,role)+1e-9,'Spell bank more exploitable: bank '+i);
       }
-      report.push(a+': '+[v.hardA,v.hardD,v.normalA,v.normalD,staffA,shieldA,...spellCover].map(x=>x.toFixed(2)).join('/'));
+      report.push([v.hardA,v.hardD,v.normalA,v.normalD,staffA,shieldA,...spellCover].map(x=>x.toFixed(2)).join('/'));
     }
     console.log('Arena coverage hardA/hardD/normalA/normalD/staffA/shieldA/botSpell(D2,D3,A2,A3): '+report.join('; '));
     // Verify the live native selection for hard defence at the classic site 5.
@@ -1328,7 +1325,7 @@ async function game(hotseat,school=false){
     vars.GegnerStufe.value=3;
     pick=counts[3];vars.Ort.value=[3,5];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[2]=1;vars.Besitz.value[4]=2;
     vars.Ausgeruestet.value[1]=0;vars.GegnerLetztesZiel.value=0;await refresh();
-    await click(dest(5));await phase('DuellPlan');assert.equal(Number(get('DuellArena')),1);
+    await click(dest(5));await phase('DuellPlan');
     assert.deepEqual(get('DuellPlanRot').map(Number),routes(4)[pick-1]);
     await planDuel(beatPlan(get));await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);
     // Both locked plans are public in the result review.
@@ -1336,7 +1333,7 @@ async function game(hotseat,school=false){
       const t=findTarget(rt,'Duellrückblick '+color+' '+i);
       assert(t.visible);assert.equal(t.getCostumes()[t.currentCostume].name,'V'+String(get(plan)[i-1]??''));
     }
-    console.log('PASS public arenas: six point-symmetric layouts, exhaustive 3125-route coverage per level and role, no universal route on normal/hard, optional magic, bot spell banks not more exploitable, native hard bank selection');return;
+    console.log('PASS public arena: point-symmetric layout, exhaustive 3125-route coverage per level and role, no universal route on normal/hard, optional magic, bot spell banks not more exploitable, native hard bank selection');return;
   }
     const editNumber=(name,opcode,input,oldValue,newValue)=>{
       const t=rt.targets.find(x=>x.getName()===name);assert(t);const blocks=t.blocks._blocks;
@@ -1521,7 +1518,7 @@ async function game(hotseat,school=false){
     const skill=staff?'Runenmagie':'Schutzmagie',gear=staff?'Stab':'Schild';
     const rnd=rt._primitives.operator_random;
     // Antibald attacks: hard bank 8 (shield) or 9 (staff) of the current arena; pick its first spell route.
-    const spellKey=()=>(Number(get('DuellArena'))-1)*9+8+(staff?1:0);
+    const spellKey=()=>8+(staff?1:0);
     const spellRoutes=()=>{const k=spellKey(),st=Number(get('DuellBankStart')[k-1]),n=Number(get('DuellBankAnzahl')[k-1]),bank=get('DuellBank').map(Number);return Array.from({length:n},(_,i)=>bank.slice(st-1+5*i,st+4+5*i))};
     const spellCount=()=>bad?-1:spellRoutes().length;
     // Where no shield mixture beats the ordinary hard bank, bank 8 is that ordinary bank.
@@ -1576,42 +1573,42 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('DuellSieger')),1);assert.deepEqual(get('DuellRunen').map(Number),[1,1,1]);assert.equal(Number(get('DuellBlauPunkte')),3);
     assert.deepEqual(get('Ort').map(Number),[3,5]);assert.equal(Number(get('Besitz')[4]),2);
     await click('Duell weiter');await solveScene();await phase('GeistDuell');
-    assert.equal(Number(get('Ort')[1]),17);assert.equal(Number(get('Besitz')[4]),2);
-    await solveSpirit();assert.equal(Number(get('Besitz')[4]),1);assert.deepEqual(get('Ort').map(Number),[5,17]);
+    // Site 17 is owned but only one way off: the loser falls back at least three ways.
+    assert.equal(Number(get('Ort')[1]),2);assert.equal(Number(get('Besitz')[4]),2);
+    await solveSpirit();assert.equal(Number(get('Besitz')[4]),1);assert.deepEqual(get('Ort').map(Number),[5,2]);
     await click('Nächster Zug');await phase('Uebergabe');await click('Übergabe');await phase('Karte');
+    vars.Ort.value=[5,17];await refresh();
     await click(dest(5));await phase('DuellPlan');assert.equal(Number(get('DuellAngreifer')),2);
     await planDuel([4,4]);await phase('DuellUebergabe');await click('Duell Übergabe');await phase('DuellPlan');
     await planDuel([2,2]);await phase('DuellErgebnis');
     // Simultaneous center collision leaves both at their preceding fields.
     assert.deepEqual(get('DuellOrt').map(Number),[7,9]);assert.deepEqual(get('DuellRunen').map(Number),[0,0,0]);assert.equal(Number(get('DuellSieger')),1);
-    await click('Duell weiter');await phase('Uebergabe');assert.deepEqual(get('Ort').map(Number),[5,17]);assert.equal(Number(get('Besitz')[4]),1);
+    await click('Duell weiter');await phase('Uebergabe');assert.deepEqual(get('Ort').map(Number),[5,2],'Beaten attacker falls back, too');assert.equal(Number(get('Besitz')[4]),1);
     await click('Übergabe');await phase('Karte');
     console.log('PASS Hotseat duel: private planning, native simultaneous collision, three runes, defender tie, retreat and separate guard');return;
   }
   if(school==='arena'){
-    // A non-classic public arena: Eckenfluch at site 6 has curses on cells 1 and 15.
+    // The one public castle arena has curses on cells 2 and 14.
     vars.Ort.value=[4,6];vars.Besitz.value=[1,2,...Array(28).fill(0)];vars.Besitz.value[3]=1;vars.Besitz.value[5]=2;
     await refresh();await click(dest(6));await phase('DuellPlan');
-    assert.equal(Number(get('DuellArena')),Number(get('DuellOrtArena')[5]));assert.equal(Number(get('DuellArena')),3);
-    assert.deepEqual(get('DuellFluchFeld').map(Number),[1,15,0,0]);
+    assert.deepEqual(get('DuellFluchFeld').map(Number),[2,14]);
     const target=n=>findTarget(rt,n);
-    assert(target('Duellfluch 1').visible&&target('Duellfluch 2').visible&&!target('Duellfluch 3').visible&&!target('Duellfluch 4').visible);
-    assert.deepEqual([target('Duellfluch 1').x,target('Duellfluch 1').y],[-128,45]);
-    assert.deepEqual([target('Duellfluch 2').x,target('Duellfluch 2').y],[128,-57]);
-    assert(target('Duell Arena').visible);assert.equal(target('Duell Arena').getCostumes()[target('Duell Arena').currentCostume].name,'V3');
-    // Blue's first step up hits the curse on cell 1; Red's first step down hits cell 15.
-    await planDuel([1,2,2,1,4]);await phase('DuellUebergabe');await click('Duell Übergabe');await phase('DuellPlan');
+    assert(target('Duellfluch 1').visible&&target('Duellfluch 2').visible);
+    assert.deepEqual([target('Duellfluch 1').x,target('Duellfluch 1').y],[-64,45]);
+    assert.deepEqual([target('Duellfluch 2').x,target('Duellfluch 2').y],[64,-57]);
+    // Blue's second step hits the curse on cell 2, Red's second step the one on cell 14.
+    await planDuel([1,2,2,3,2]);await phase('DuellUebergabe');await click('Duell Übergabe');await phase('DuellPlan');
     await planDuel([3,4,4,4,4]);await phase('DuellErgebnis');
-    syncArena(get);const score=arenaScore([1,2,2,1,4],[3,4,4,4,4]);
+    syncArena(get);const score=arenaScore([1,2,2,3,2],[3,4,4,4,4]);
     assert.equal(Number(get('DuellBlauPunkte'))-Number(get('DuellRotPunkte')),score);
     assert.equal(Number(get('DuellSieger')),score>0?1:2);
-    arenaCurses=[2,14];assert.notEqual(arenaScore([1,2,2,1,4],[3,4,4,4,4]),score,'The arena changes the outcome');
+    arenaCurses=[];assert.notEqual(arenaScore([1,2,2,3,2],[3,4,4,4,4]),score,'The curses change the outcome');syncArena(get);
     assert(['Duellrückblick Blau 1','Duellrückblick Rot 5'].every(n=>target(n).visible));
     assert(!target('Duellfluch 1').visible||get('Phase')==='DuellErgebnis');
     await click('Duell weiter');
     await wait(()=>!['DuellErgebnis','DuellPlan'].includes(get('Phase')),25000);
     assert(!target('Duellfluch 1').visible&&!target('Duellrückblick Blau 1').visible);
-    console.log('PASS site-bound public arena: native curse list, curse sprites, changed outcome, both plans reviewed after locking');return;
+    console.log('PASS public arena: native curse list, curse sprites, changed outcome, both plans reviewed after locking');return;
   }
   if(school==='muffin-duel'||school==='muffin-duel-solo'){
     // Force only this fixture's public layout and physical draw indices.
@@ -1650,7 +1647,7 @@ async function game(hotseat,school=false){
       await playMuffin();assert.equal(Number(get('DuellBlauPunkte')),Number(get('DuellRotPunkte')));assert.equal(Number(get('DuellSieger')),2);
       assert.equal(Number(get('OrtsduellAnzeige')),4);
       await click('Muffinduell weiter');await phase('Uebergabe');
-      assert.deepEqual(get('Ort').map(Number),[1,3],'Lost attacker stays');assert.equal(Number(get('Besitz')[2]),0);
+      assert.deepEqual(get('Ort').map(Number),[1,3],'Beaten attacker without another own site falls back to the castle');assert.equal(Number(get('Besitz')[2]),0);
       await click('Übergabe');await phase('Karte');assert.equal(Number(get('Spieler')),2);
       forced=2;setup(3,11,[]);vars.Spieler.value=2;await refresh();
       await click(dest(3));await phase('MuffinDuell');await muffinSettled();
@@ -1827,11 +1824,11 @@ async function game(hotseat,school=false){
     assert.equal(Number(get('Spieler')),2);assert.equal(Number(get('DuellPlaner')),1);assert.equal(Number(get('DuellAngreifer')),2);
     const botPlan=get('DuellPlanRot').slice();assert.equal(botPlan.length,5);assert.deepEqual(get('DuellPlanBlau'),[]);
     // First public attack route for the chosen level in the classic arena (castle-adjacent front).
-    assert.equal(Number(get('DuellArena')),1);
     assert.deepEqual(botPlan.map(Number),publicBotRoutes(get)[0].plan);
     const answer=beatPlan(get);await planDuel(answer);await phase('DuellErgebnis');assert.deepEqual(get('DuellPlanRot'),botPlan);
     assert.equal(Number(get('DuellSieger')),1);assert(arenaScore(answer,botPlan.map(Number))>=0);
-    await click('Duell weiter');await actorRound(2);assert.deepEqual(get('Ort').map(Number),[5,17]);
+    await click('Duell weiter');await actorRound(2);assert.deepEqual(get('Ort').map(Number),[5,2],'Beaten Antibald falls back');
+    vars.Ort.value=[5,17];await refresh();
     await click(dest(17));await phase('DuellPlan');assert.equal(Number(get('DuellAngreifer')),1);
     await planDuel(['adaptive','defend','counter'].includes(probe?.policy)?publicDuelPlan(get):beatPlan(get));await phase('DuellErgebnis');assert.equal(Number(get('DuellSieger')),1);
     await click('Duell weiter');await solveScene();await solveSpirit();
@@ -2758,12 +2755,15 @@ await phase('Feedback');assert.equal(Number(get('Besitz')[spec.site-1]),2);asser
       assert.equal(Number(get('LernCodeFertig')),1);
       assert.equal(Number(get('DuellMagieGenutzt')[0]),1);
     };
+    const duelStart=get('Ort').map(Number);
     sb[threshold].fields.NUM.value='2';shield.blocks.resetCache();
     await cast();
     assert.equal(Number(get('ZauberAntwort')),0);
     assert.deepEqual(get('DuellRunen').map(Number),[0,0,0],'Edited live rule cannot cross the curse with old equipment permission');
     assert.equal(Number(get('DuellSieger')),2);
     await click('Duell weiter');await phase('Uebergabe');await click('Übergabe');await phase('Karte');await pass();
+    // The beaten attacker fell back; same start for the second attempt.
+    vars.Ort.value=[...duelStart];await refresh();
     sb[threshold].fields.NUM.value='1';shield.blocks.resetCache();
     await cast();
     assert.equal(Number(get('ZauberAntwort')),1);
@@ -2947,10 +2947,14 @@ await phase('Feedback');assert.equal(Number(get('Besitz')[spec.site-1]),2);asser
          assert.equal(Number(get('GeistArtAmOrt')[12]),0);
      assert(!rt.targets.find(x=>x.getName()==='Geist stationieren').visible);
      await click('Zur Werkstatt');await phase('SchmiedeBeispiele');await click('Beispiele zurück');await phase('Schmiede');await click('Schmiede zurück');await phase('Karte');
-     await pass();assert.equal(Number(get('Ort')[0]),17);
+     await pass();
+     // Own site 17 is too close to the lost duel at 13; Blue fell back to 19.
+     {const d=(a,b)=>Number(get('Kartendistanzen')[(a-1)*30+b-1]);assert(d(13,17)<3&&d(13,19)>=3);}
+     assert.equal(Number(get('Ort')[0]),19);vars.Ort.value[0]=17;await refresh();
      await task(13);await phase('Feedback');assert.equal(Number(get('Besitz')[12]),1);assert.equal(Number(get('GeistArtAmOrt')[12]),0);
      console.log('PASS native text exercise, typed answer and no blocking guard');
-await turn();await task(13);await phase('Feedback');await turn();await pass();await task(17);await phase('GeistDuell');
+    // Beaten Red fell back as well; return it next to 13 for the logic guard.
+    await turn();vars.Ort.value[1]=14;await refresh();await task(13);await phase('Feedback');await turn();await pass();await task(17);await phase('GeistDuell');
     assert.equal(Number(get('GeistArt')),4);assert.equal(get('GeistFrage'),'Größer als 8 UND ungerade');
     assert.equal(Number(get('Besitz')[16]),1);assert.equal(Number(get('GeistA')),4);assert.equal(Number(get('GeistB')),2);
     await click('Geist Antwort '+Number(get('GeistRichtig')));await phase('Feedback');
@@ -3119,7 +3123,7 @@ await turn();await task(13);await phase('Feedback');await turn();await pass();aw
     }
     want.push(expected[0]);wantScenes.push(wantScenes[0]==='Logical'?'Logical':'Aufloesung');
     assert.deepEqual(ids,want);assert.deepEqual(scenes,wantScenes);
-    assert.deepEqual(expected.map(id=>[get('Option1')[id-1],get('Option2')[id-1],get('Option3')[id-1]]).filter(o=>o[1]==='Biene'),[['Bine','Biene','Bihne']]);
+    assert.deepEqual(expected.map(id=>[get('Option1')[id-1],get('Option2')[id-1],get('Option3')[id-1]].sort()).filter(o=>o.includes('Biene')),[['Biene','Bihne','Bine']]);
     console.log('PASS complete native library rotation with authored riddles and per-player cycle');return;
   }
   // Neutral, common central flower; opening never changes strategic turn.

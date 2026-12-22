@@ -1,5 +1,29 @@
 # Geistreiche – technischer Spielstand
 
+## Duell-Rückzug, Antwortlagen und Platz – 22. Dezember 2026
+
+**Rückzug:** Bisher wich nur ein geschlagener Verteidiger, oft auf den Nachbarort; ein geschlagener Angreifer blieb stehen. Dadurch trafen beide Helden Runde für Runde wieder aufeinander. Jetzt weicht der Unterlegene in jeder Rolle (`duel_retreat` in `build.py`): nächste eigene Stätte mit mindestens drei Wegen Abstand zum Kampfort, sonst die entfernteste nähere eigene, dann neutral, zuletzt fremd. Orte, die näher an der gegnerischen Burg liegen als der Kampfort, kommen nur in Frage, wenn es keinen anderen gibt.
+
+**Messung** mit `strategy-probe`, dieselben 73 Einstellungen vorher und nachher, Abbruch nach Runde 32. Der Testspieler löst jede Aufgabe richtig und zieht nach festen einfachen Regeln; das ist keine Kindererprobung. Die geänderten Antwortlagen verändern auch den Zufallsverlauf, einzelne Partien sind daher nicht direkt vergleichbar.
+
+| | vorher | nachher |
+|---|---|---|
+| Duelle insgesamt | 802 | 332 |
+| meiste Duelle in einer Partie | 55 | 33 |
+| Partien ohne Ende | 11 | 9 |
+| Leicht: gewonnen / verloren / offen | 12 / 1 / 2 | 15 / 0 / 0 |
+| Normal | 7 / 9 / 4 | 7 / 11 / 2 |
+| Knifflig | 0 / 25 / 5 | 1 / 23 / 6 |
+| Verhext | 2 / 6 / 0 | 1 / 6 / 1 |
+
+Alle fünf offenen Partien der angreifenden Politik `rush` enden jetzt. Offen bleiben acht Partien der Politik `counter` (davon fünf mit Geistern an der eigenen Burg) mit 6 bis 19 Duellen und eine Verhext-Partie mit 33 Duellen, in der Blau mit ein bis zwei Orten an der eigenen Burg belagert wird. Ein Belagerungspatt ist also weiterhin möglich. Der Schwierigkeitssprung zu Knifflig ist nicht behoben.
+
+**Antworten:** In den 123 gestellten Auswahlfragen lag die Lösung 54-, 53- und 16-mal auf Platz 1, 2, 3; jetzt je 41-mal (`balance_answers`, fest beim Bau, nicht je Partie gemischt). Schriftgröße und -stärke sind je Aufgabe für alle drei Antworten gleich.
+
+**Platz:** Fünf der sechs Bann-Arenen waren unerreichbar und sind samt Routenbanken entfernt. Gespeichertes project.json nach Spielstart (`vm.toJSON()`): vorher 4.997.473 Byte, jetzt 4.974.601 Byte (Grenze 5.000.000).
+
+Prüfung: 69 Python-Tests und alle 57 nativen VM-Szenarien der Testdatei bestanden. SB3 SHA-256 `f6108e39d57b5fcbbd67a5941cfb1ecca2627b69671efaa06b562b061d7d2dd0`. Die 73 Partien liefen auf einem Build mit gleicher Spiellogik; danach wurden nur Antwortschrift und eine Hilfezeile geändert. Touch und Hotseat am Gerät nicht geprüft.
+
 ## Erklärbär – 15. Dezember 2026
 
 Neue technische Figur **Erklärbär** (ein kleines Vektorbild ohne Text, Ebene über allen Anzeigen). Sie erklärt 35 Spielszenen mit 84 Sprechblasenseiten aus `erklaerbaer.py`; im Spiel liegen sie in der Liste „Erklärbär Texte“ (Zeile „#Szene“, danach deren Seiten). Szenen, deren Bühnentext schon Schritt für Schritt anleitet (nummerierte Übungen, Spielerwechsel), haben keinen eigenen Text. Thema ist der Wert von `Phase`, auf Verhext die eigene Karte „Karte Verhext“. Von selbst spricht er nur auf dem Startbild; sonst hüpft er bei jedem Szenenwechsel und spricht erst auf Antippen. Grund: Der erste CI-Lauf des deutschen Editor-Proofs scheiterte, weil eine automatische Blase auf der Karte den Tipp auf die Buchstabiene verschluckte. Antippen blättert, nach der letzten Seite schließt die Blase. Sie schließt bei einem Tipp neben den Bären, weil eine Scratch-Sprechblase Klicks auf darunterliegende Knöpfe abfängt. Kein Spielzustand, kein `Klick`, keine Zugempfehlung; während Antibalds Zug ausgeblendet. Platz oben rechts, auf der Karte unten links in der Buchstabienen-Leiste, bei Logicals unten rechts.
@@ -142,7 +166,7 @@ Abnahme des reproduzierbaren Artefakts 61d701f75b6c7774a28ef79c08fbe888f45af027b
 - Sichtbare Gegnerzüge auf der Karte; die interne Aufgabenbearbeitung und Rückmeldung bleiben verborgen. 28 anklickbare Wachen sind native Klone einer einzigen Figurenimplementierung; der lokale Ortsindex wählt die gemeinsame Geist-/Besitzliste aus.
 
 - Territoriale Bewegung mit einem Bewegungspunkt pro Zug, mit Siebenmeilenstiefeln zwei. Eigene gegnerfreie Zielkanten kosten 0,5, alle anderen 1. Dazwischen liegen eigene gegnerfreie Orte. Die einzige Ausnahme ist der live geprüfte Zweikantenangriff in Verhext. Karte, Klick, Bot und Schulmission nutzen dieselbe Regie.
-- Begegnungsduelle in beiden Richtungen: 5×3-Runenarena mit drei einmalig sicherbaren Runen in der Mittelspalte, **ortsgebundener öffentlicher Fluchvariante** (sechs punktsymmetrische Arenen, `duellarenen.py`), fünf verdeckt geplanten Befehlen, simultaner Auflösung, Kollision/Platztausch und Verteidigervorteil bei Gleichstand. Antibald wählt aus vorberechneten öffentlichen Routenbanken je Arena, Rolle und Stufe (`duellbanken.py`); Normal/Schwer ohne sichere Universalroute. Nach dem Festlegen sind beide Pläne zur Nachbesprechung sichtbar. Unterlegener Verteidiger wird regelgebunden zurückgezogen; kein Besitzwechsel ohne reguläre Aufgabe und Schutzgeist. Schulmission bleibt bewusst vereinfacht.
+- Begegnungsduelle in beiden Richtungen: 5×3-Runenarena mit drei einmalig sicherbaren Runen in der Mittelspalte, öffentlichen Flüchen auf Feld 2 und 14 (eine punktsymmetrische Arena, `duellarenen.py`), fünf verdeckt geplanten Befehlen, simultaner Auflösung, Kollision/Platztausch und Verteidigervorteil bei Gleichstand. Antibald wählt aus vorberechneten öffentlichen Routenbanken je Rolle und Stufe (`duellbanken.py`); Normal/Schwer ohne sichere Universalroute. Nach dem Festlegen sind beide Pläne zur Nachbesprechung sichtbar. Der Unterlegene weicht regelgebunden zurück, auch als Angreifer; kein Besitzwechsel ohne reguläre Aufgabe und Schutzgeist. Schulmission bleibt bewusst vereinfacht.
 - Runenausrüstung: Schild/Stab mit je eigener leerer nativer Werkfigur pro Farbe (alte Lernfiguren freiwillige Beispiele), echte Bedingungs- und Folgenprüfungen, gemeinsamer Ausrüstungsplatz, einmalige Spezialaktion im Burg-Bann-Duell. Unabhängiger Kampfrichter, keine zusätzliche Engine. Antibald nutzt auf schwer bei öffentlicher Nähe (bis zwei Kanten) eigene native Schild-/Stabprogramme und dieselben Fertigkeitsprüfer und Ausrüstungs-/Duellgrenzen. Sein verdeckt festgelegter Plan erweitert die normalen drei Rollenrouten um eine zusätzliche Ausrüstungsroute; kein Zugriff auf den menschlichen Plan. Weitere offene Vertiefungen: strategische Stättenfunktionen, individuelle Zauberparameter, weitere Gegenstände/Ausbauten und empirische Balance. Keine Behauptung vollständiger Masterplan-Umsetzung.
 
 - Muffin-Duell 3.1: zwei angebotene Portionen, öffentlicher Nachschub, 36 Korbpermutationen aus sechs Startlagen; Antibald nutzt ausschließlich öffentliches Angebot, Reserve, Restkapazitäten, Punktedifferenz und Rolle. Details unten.

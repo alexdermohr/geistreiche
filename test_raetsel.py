@@ -4,8 +4,10 @@ Geprüft wird, was beim Lektorat wiederholt auffiel: Tipps, die die Lösung
 verraten oder nichts sagen, doppelte Fragen und Rückmeldungen, die nach
 einem Fehler die richtige Antwort zeigen.
 """
+import json
 import re
 import unittest
+import zipfile
 from pathlib import Path
 
 import entgeisterung
@@ -119,6 +121,29 @@ class RaetselInhaltTest(unittest.TestCase):
                 self.assertGreater(len(hint.split()), 3)
                 self.assertNotEqual(hint, "Schau dir den Hinweis noch einmal an.")
         self.assertEqual(len(set(LOGICAL_HELP.values())), len(LOGICAL_HELP))
+
+class AntwortlagenTest(unittest.TestCase):
+    """Kinder merken schnell, wenn ein Antwortplatz fast nie stimmt."""
+
+    @classmethod
+    def setUpClass(cls):
+        with zipfile.ZipFile(Path(__file__).with_name("Geistreiche.sb3")) as z:
+            stage = json.loads(z.read("project.json"))["targets"][0]
+        cls.lists = {name: values for name, values in stage["lists"].values()}
+
+    def quizze(self):
+        """Tatsächlich gestellte Auswahlfragen (ohne Logicals und Handlungsaufgaben)."""
+        handlung = {3, 8, 60, 65}
+        return [int(k) for k in self.lists["Aufgabenpool"]
+                if int(k) not in handlung and not self.lists["LogikHilfe"][int(k) - 1]]
+
+    def test_loesungen_gleichmaessig_verteilt(self):
+        plaetze = [int(self.lists["Loesung"][k - 1]) for k in self.quizze()]
+        anteile = [plaetze.count(i) / len(plaetze) for i in (1, 2, 3)]
+        self.assertGreater(len(plaetze), 100)
+        for anteil in anteile:
+            self.assertAlmostEqual(anteil, 1 / 3, delta=0.08, msg=str(anteile))
+
 
 if __name__ == "__main__":
     unittest.main()

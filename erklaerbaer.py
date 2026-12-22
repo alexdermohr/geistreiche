@@ -20,7 +20,7 @@ KARTE = [
     "Orte mit goldenem Rand erreichst du jetzt. Tippe einen an. Löse dort die Aufgabe. Dann gehört der Ort dir.",
     "Ein blauer Rand heißt: Da kommst du auch hin. Über deine eigenen freien Orte kommst du weiter.",
     "Dunkle Orte hat Antibald entgeistert. Löse dort die Aufgabe. Dann leuchten sie wieder.",
-    "Triffst du deinen Gegner, gibt es ein Duell. Der Buchstabe am Ort zeigt die Art. Mehr steht in der Kartenhilfe.",
+    "Triffst du deinen Gegner, gibt es ein Duell. Der Buchstabe am Ort zeigt die Art. Wer verliert, muss zurückweichen.",
     "In der Mitte ist die Buchstabiene. Bilde Wörter. Jedes neue Wort gibt dir einen Honig. Das kostet keinen Zug.",
     "In der Schmiede baust du Geister, Schilde und Zauberstäbe. Passen beendet deinen Zug.",
 ]

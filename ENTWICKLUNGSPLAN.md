@@ -179,7 +179,7 @@ Befund am bisherigen Stand (vollständige Enumeration aller 3125 × 3125 Fünf-B
 - Bedienung: zwei gleich aussehende „←“-Tasten (Richtung und Löschen); nach dem Duell blieb der gegnerische Plan unsichtbar, also kein Lernen aus dem Ergebnis; Duellcode nur mit Zahlencodes.
 
 Umgesetzt (SPIELSTAND.md):
-1. **Ortsgebundene öffentliche Arenen:** sechs punktsymmetrische Fluchvarianten mit Runen in der Mittelspalte, jede Stätte hat ihre feste Arena (Burgen und Startfronten klassisch). Angriffswert jeder Arena 0,32–0,35; Unentschiedenanteil 63–68 %.
+1. **Ortsgebundene öffentliche Arenen** (am 22.12.2026 auf die klassische Arena reduziert: seit Kampfmechanik 4 gab es das Bann-Duell nur noch an den Burgen, fünf Arenen waren unerreichbar): sechs punktsymmetrische Fluchvarianten mit Runen in der Mittelspalte, jede Stätte hat ihre feste Arena (Burgen und Startfronten klassisch). Angriffswert jeder Arena 0,32–0,35; Unentschiedenanteil 63–68 %.
 2. **Antibald aus Gleichgewichtsbanken** je Arena, Rolle und Stufe (`tools/duell_analyse.py`, Multiplicative-Weights, ganzzahlig quantisiert): Schwer erlaubt dem besten menschlichen Einzelplan höchstens 35–42 % der Angriffe bzw. 69–71 % der Verteidigungen; Normal 47–55 % bzw. 73–79 %; Leicht bleibt mit kürzesten Runenwegen vollständig erlernbar. Weiterhin keine Einsicht in menschliche Pläne.
 3. **Nachbesprechung:** beide festgelegten Pläne erscheinen während der Auflösung und im Ergebnis nebeneinander.
 4. **Bedienung/Lesbarkeit:** Löschen als ⌫; Duellprogramm versteht hoch/rechts/runter/links/warten (Zahlen bleiben gültig).

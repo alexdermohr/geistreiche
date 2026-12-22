@@ -1,9 +1,9 @@
-"""Erzeugt duellbanken.py: Antibalds öffentliche Routenbanken je Arena.
+"""Erzeugt duellbanken.py: Antibalds öffentliche Routenbanken für das Bann-Duell der Burgen.
 
 Entwicklungswerkzeug (benötigt numpy), nicht Teil des Builds. Aufruf:
     python3 tools/duell_analyse.py
 
-Vorgehen je Arena (punktsymmetrisch, Blau startet links, Rot rechts):
+Vorgehen (punktsymmetrisch, Blau startet links, Rot rechts):
 1. Vollständige Matrix aller 3125 x 3125 gewöhnlichen Pläne (Angreifer Blau).
 2. Gleichgewicht des Nullsummenspiels "Angreifer gewinnt" per
    Multiplicative-Weights; Wertschranken werden ausgegeben.
@@ -27,7 +27,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from duellarenen import (ARENEN, RUNEN, START, alle_plaene, simuliere, sieger,
+from duellarenen import (FLUECHE, RUNEN, START, alle_plaene, simuliere, sieger,
                          drehe, naive_routen, kandidat)
 
 PLANS = np.array(alle_plaene(), np.int16)
@@ -170,47 +170,47 @@ def zauberbank(flueche, rolle_bot, art, basis, slots=24, runden=5, top=60):
 
 
 def main():
-    out, bericht = {}, []
-    for nr, (name, flueche) in enumerate(ARENEN, 1):
-        a, b = matrix(flueche)
-        att = a > b            # Blau greift an und gewinnt
-        hold = a >= b          # Blau verteidigt erfolgreich
-        lo, hi, prow, pcol = gleichgewicht(att)
-        naive = naive_routen(flueche)
-        # Antibald verteidigt: Spaltenstrategie (Rot-Sicht direkt).
-        for slots in (12, 16, 20, 24):
-            verteidigung = quantisiere(pcol, slots)
-            angriff = [drehe(r) for r in quantisiere(prow, slots)]
-            ea = ausnutzbarkeit(att, verteidigung)
-            ed = 1 - ausnutzbarkeit(hold, angriff)
-            if ea <= hi + 0.04 and ed >= lo - 0.04:
-                break
-        # Normal: Gleichgewicht plus doppelt gewichtete kürzeste Wege (wird im Build
-        # aus schwer + leicht zusammengesetzt, hier nur zur Auswertung).
-        normal_v = verteidigung + naive * 2
-        normal_a = angriff + naive * 2
-        e = lambda bank: ausnutzbarkeit(att, bank)
-        h = lambda bank: ausnutzbarkeit(hold, bank)
-        zeile = (f"Arena {nr} {name} Flüche {flueche}: Angriffswert {lo:.3f}..{hi:.3f}; "
-                 f"bester Mensch als Angreifer gegen leicht/normal/schwer: {e(naive):.2f}/{e(normal_v):.2f}/{e(verteidigung):.2f}; "
-                 f"als Verteidiger: {h(naive):.2f}/{h(normal_a):.2f}/{h(angriff):.2f}; Bankgröße {len(verteidigung)}")
-        print(zeile, flush=True)
-        bericht.append(zeile)
+    bericht = []
+    flueche = FLUECHE
+    a, b = matrix(flueche)
+    att = a > b            # Blau greift an und gewinnt
+    hold = a >= b          # Blau verteidigt erfolgreich
+    lo, hi, prow, pcol = gleichgewicht(att)
+    naive = naive_routen(flueche)
+    # Antibald verteidigt: Spaltenstrategie (Rot-Sicht direkt).
+    for slots in (12, 16, 20, 24):
+        verteidigung = quantisiere(pcol, slots)
+        angriff = [drehe(r) for r in quantisiere(prow, slots)]
+        ea = ausnutzbarkeit(att, verteidigung)
+        ed = 1 - ausnutzbarkeit(hold, angriff)
+        if ea <= hi + 0.04 and ed >= lo - 0.04:
+            break
+    # Normal: Gleichgewicht plus doppelt gewichtete kürzeste Wege (wird im Build
+    # aus schwer + leicht zusammengesetzt, hier nur zur Auswertung).
+    normal_v = verteidigung + naive * 2
+    normal_a = angriff + naive * 2
+    e = lambda bank: ausnutzbarkeit(att, bank)
+    h = lambda bank: ausnutzbarkeit(hold, bank)
+    zeile = (f"Flüche {flueche}: Angriffswert {lo:.3f}..{hi:.3f}; "
+             f"bester Mensch als Angreifer gegen leicht/normal/schwer: {e(naive):.2f}/{e(normal_v):.2f}/{e(verteidigung):.2f}; "
+             f"als Verteidiger: {h(naive):.2f}/{h(normal_a):.2f}/{h(angriff):.2f}; Bankgröße {len(verteidigung)}")
+    print(zeile, flush=True)
+    bericht.append(zeile)
 
-        zauber = {}
-        for rolle, basis in (("verteidigung", verteidigung), ("angriff", angriff)):
-            for art in (2, 3):
-                bank, e, e0, (zlo, zhi) = zauberbank(flueche, rolle, art, basis)
-                nimm = e <= e0 + 1e-9
-                zauber[f"{rolle}_{art}"] = tuple(bank) if nimm else tuple(basis)
-                bericht.append(f"  Zauberbank Antibald {rolle} {'Schild' if art == 2 else 'Stab'}: "
-                               f"bester Mensch gewinnt {e:.2f} (ohne Magie {e0:.2f}, Wert {zlo:.3f}..{zhi:.3f}); "
-                               f"{'übernommen' if nimm else 'verworfen, gewöhnliche Bank'}; "
-                               f"{sum(any(x > 5 for x in r) for r in bank)}/{len(bank)} Zauberrouten")
-                print(bericht[-1], flush=True)
-        out[nr] = dict(name=name, flueche=tuple(flueche), wert=(round(lo, 3), round(hi, 3)),
-                       leicht=tuple(naive),
-                       schwer_verteidigung=tuple(verteidigung), schwer_angriff=tuple(angriff), zauber=zauber)
+    zauber = {}
+    for rolle, basis in (("verteidigung", verteidigung), ("angriff", angriff)):
+        for art in (2, 3):
+            bank, e, e0, (zlo, zhi) = zauberbank(flueche, rolle, art, basis)
+            nimm = e <= e0 + 1e-9
+            zauber[f"{rolle}_{art}"] = tuple(bank) if nimm else tuple(basis)
+            bericht.append(f"  Zauberbank Antibald {rolle} {'Schild' if art == 2 else 'Stab'}: "
+                           f"bester Mensch gewinnt {e:.2f} (ohne Magie {e0:.2f}, Wert {zlo:.3f}..{zhi:.3f}); "
+                           f"{'übernommen' if nimm else 'verworfen, gewöhnliche Bank'}; "
+                           f"{sum(any(x > 5 for x in r) for r in bank)}/{len(bank)} Zauberrouten")
+            print(bericht[-1], flush=True)
+    out = dict(flueche=tuple(flueche), wert=(round(lo, 3), round(hi, 3)),
+                   leicht=tuple(naive),
+                   schwer_verteidigung=tuple(verteidigung), schwer_angriff=tuple(angriff), zauber=zauber)
     text = '"""Generiert von tools/duell_analyse.py – nicht von Hand bearbeiten.\n\n' + "\n".join(bericht) + '\n"""\nBANKEN = ' + repr(out) + "\n"
     (ROOT / "duellbanken.py").write_text(text, encoding="utf-8")
 
