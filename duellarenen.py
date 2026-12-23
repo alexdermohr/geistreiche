@@ -14,22 +14,14 @@ BREITE, HOEHE = 5, 3
 START = (6, 10)  # Blau links, Rot rechts – unabhängig von der Angreiferrolle
 SCHRITTE = 5
 
-# Alle Arenen sind punktsymmetrisch (Feld c <-> 16-c), damit keine Farbe
-# bevorzugt wird. Die Runen stehen immer in der Mittelspalte: Die vollständige
-# Analyse aller punktsymmetrischen Aufstellungen ergab nur dort einen echten
-# Angriffswert (ca. 1/3 im Gleichgewicht); sonst hält der Verteidiger fast
-# sicher. Abwechslung entsteht durch die Fluchfelder.
+# Das Feld ist punktsymmetrisch (Feld c <-> 16-c), damit keine Farbe bevorzugt
+# wird. Die Runen stehen in der Mittelspalte: Die vollständige Analyse aller
+# punktsymmetrischen Aufstellungen ergab nur dort einen echten Angriffswert
+# (ca. 1/3 im Gleichgewicht); sonst hält der Verteidiger fast sicher.
+# Seit Kampfmechanik 4 gibt es das Bann-Duell nur noch an den beiden Burgen,
+# deshalb nur diese eine Arena.
 RUNEN = (3, 8, 13)
-ARENEN = (
-    # (Name, Fluchfelder)
-    ("Klassische Arena", (2, 14)),
-    ("Spiegelarena", (4, 12)),
-    ("Eckenfluch", (1, 15)),
-    ("Offene Arena", ()),
-    ("Torarena", (5, 11)),
-    ("Doppelfluch", (1, 15, 4, 12)),
-)
-MAX_FLUECHE = 4
+FLUECHE = (2, 14)
 
 
 def richtung(d):

@@ -4,13 +4,13 @@
 No import from the old game regie. Python is build-time only. The generated
 Scratch project owns the map, game state, path search and all interactions.
 """
-import hashlib, html, json, math, zipfile
+import hashlib, html, json, math, random, zipfile
 from pathlib import Path
 import textwrap
 import fluchwerk
 import erklaerbaer
 from world_map import landscape, landmark
-from duellarenen import ARENEN, RUNEN as DUEL_RUNES, MAX_FLUECHE, SCHRITTE as DUEL_STEPS, START as DUEL_START
+from duellarenen import FLUECHE as DUEL_CURSES, RUNEN as DUEL_RUNES, SCHRITTE as DUEL_STEPS, START as DUEL_START
 from duellbanken import BANKEN
 from schutzgeister import (LOGIC_KIND, LOGIC_PROMPTS, logic_rule, logic_workshop,
     logic_solution, logic_parameters_valid, logic_question,
@@ -216,6 +216,21 @@ REPAIR_POOLS=pack_pools(REPAIR_TASKS,REPAIR_QUIZ_IDS,{p["site"]:k for k,(p,_) in
 REPAIR_ALL={k for pool in REPAIR_POOLS for k in pool}
 from raetselwerkstatt import order_pools
 order_pools(TASK_POOLS)
+# Children notice a rarely used answer place. Swap the correct option into an
+# evenly spread place per site; IDs, texts and the other options stay as authored.
+ACTIVITY_TASKS={3,GOOSE_TASK,GOOSE_DETOUR_TASK,REST_TASK,PACK_TASK}
+def balance_answers(pools,seed):
+    rng=random.Random(seed);done=set();total=[0,0,0]
+    for pool in pools:
+        local=[0,0,0]
+        for k in pool:
+            if k in done or k in LOGICALS or k in ACTIVITY_TASKS:continue
+            done.add(k);place=min(range(3),key=lambda i:(local[i],total[i],rng.random()))
+            local[place]+=1;total[place]+=1
+            prompt,options,correct,*rest=TASKS[k-1];options=list(options)
+            options[correct-1],options[place]=options[place],options[correct-1]
+            TASKS[k-1]=(prompt,options,place+1,*rest)
+balance_answers(TASK_POOLS,41);balance_answers(REPAIR_POOLS,42)
 TASK_POOL=[];TASK_OFFSETS=[];TASK_COUNTS=[]
 for pool in TASK_POOLS:
     TASK_OFFSETS.append(len(TASK_POOL)+1)
@@ -288,41 +303,29 @@ VARS.update({"WegeTraining":0,"WerkstattMeldung":"",
 LISTS.update({"Ausgeruestet":[0,0]})
 # Public 5x3 arenas (duellarenen.py). Each map site has one fixed arena;
 # curses differ, the three runes always stand in the middle column.
-# Antibald's routes are precomputed public banks per arena, role and level
+# Antibald's routes are precomputed public banks per role and level
 # (tools/duell_analyse.py); no human plan is ever inspected.
-DUEL_SITE_ARENA=[0]*30
-_cycle=[a for a in range(2,len(ARENEN)+1)]+[1]
-_k=0
-for _site in range(1,31):
-    if _site in (1,2,3,5):DUEL_SITE_ARENA[_site-1]=1   # castles and the two starting fronts: classic arena
-    else:DUEL_SITE_ARENA[_site-1]=_cycle[_k%len(_cycle)];_k+=1
 DUEL_BANK=[];DUEL_BANK_START=[];DUEL_BANK_COUNT=[]
-DUEL_BANKS_PER_ARENA=9
-for _nr in range(1,len(ARENEN)+1):
-    _data=BANKEN[_nr]
-    assert tuple(_data["flueche"])==tuple(ARENEN[_nr-1][1])
-    _z=_data["zauber"]
-    _banks=((_data["leicht"],0),                                     # 1 leicht
-            (_data["schwer_verteidigung"]+_data["leicht"]*2,0),          # 2 normal, Antibald verteidigt
-            (_data["schwer_angriff"]+_data["leicht"]*2,0),               # 3 normal, Antibald greift an
-            (_data["schwer_verteidigung"],0),(_data["schwer_angriff"],0), # 4/5 schwer
-            # 6-9 schwer mit eigenem gelernten und angelegten Schild (2) oder Stab (3)
-            (_z["verteidigung_2"],2),(_z["verteidigung_3"],3),(_z["angriff_2"],2),(_z["angriff_3"],3))
-    assert len(_banks)==DUEL_BANKS_PER_ARENA
-    for _bank,_kind in _banks:
-        DUEL_BANK_START.append(len(DUEL_BANK)+1);DUEL_BANK_COUNT.append(len(_bank))
-        for _route in _bank:
-            assert len(_route)==DUEL_STEPS and all(1<=c<=5 or (_kind==2 and 6<=c<=9) or (_kind==3 and 10<=c<=13) for c in _route)
-            assert sum(1 for c in _route if c>5)<=1;DUEL_BANK.extend(_route)
+_z=BANKEN["zauber"]
+assert tuple(BANKEN["flueche"])==DUEL_CURSES
+for _bank,_kind in ((BANKEN["leicht"],0),                                  # 1 leicht
+        (BANKEN["schwer_verteidigung"]+BANKEN["leicht"]*2,0),               # 2 normal, Antibald verteidigt
+        (BANKEN["schwer_angriff"]+BANKEN["leicht"]*2,0),                    # 3 normal, Antibald greift an
+        (BANKEN["schwer_verteidigung"],0),(BANKEN["schwer_angriff"],0),     # 4/5 schwer
+        # 6-9 schwer mit eigenem gelernten und angelegten Schild (2) oder Stab (3)
+        (_z["verteidigung_2"],2),(_z["verteidigung_3"],3),(_z["angriff_2"],2),(_z["angriff_3"],3)):
+    DUEL_BANK_START.append(len(DUEL_BANK)+1);DUEL_BANK_COUNT.append(len(_bank))
+    for _route in _bank:
+        assert len(_route)==DUEL_STEPS and all(1<=c<=5 or (_kind==2 and 6<=c<=9) or (_kind==3 and 10<=c<=13) for c in _route)
+        assert sum(1 for c in _route if c>5)<=1;DUEL_BANK.extend(_route)
 VARS.update({"DuellAktiv":0,"DuellPlaner":1,"DuellAngreifer":0,"DuellSieger":0,
     "DuellSchritt":0,"DuellSeite":0,"DuellRichtung":5,"DuellFeld":0,"DuellNeu":0,
     "DuellX":0,"DuellY":0,"DuellBlauPunkte":0,"DuellRotPunkte":0,
     "DuellBotWahl":0,"DuellRückzug":0,"DuellDistanz":999,"DuellSuche":0,"DuellDistanzKandidat":0})
-VARS.update({"DuellArena":1,"DuellBankSchlüssel":0,"DuellBotStart":0,"DuellCodeRichtung":0,"DuellCodeErste":0})
+VARS.update({"DuellBankSchlüssel":0,"DuellBotStart":0,"DuellCodeRichtung":0,"DuellCodeErste":0})
 LISTS.update({"DuellPlanBlau":[],"DuellPlanRot":[],"DuellOrt":list(DUEL_START),"DuellVorschlag":list(DUEL_START),
-    "DuellRunen":[0,0,0],"DuellFluchFeld":[0]*MAX_FLUECHE,
-    "DuellArenaFlüche":[c for _,curses in ARENEN for c in (list(curses)+[0]*MAX_FLUECHE)[:MAX_FLUECHE]],
-    "DuellOrtArena":DUEL_SITE_ARENA,"DuellBank":DUEL_BANK,"DuellBankStart":DUEL_BANK_START,
+    "DuellRunen":[0,0,0],"DuellFluchFeld":list(DUEL_CURSES),
+    "DuellBank":DUEL_BANK,"DuellBankStart":DUEL_BANK_START,
     "DuellBankAnzahl":DUEL_BANK_COUNT,
     "Kartendistanzen":[n for i in range(1,N+1) for n in distances(i)]})
 # Equipment slot: 0 none, 2 shield, 3 staff; learned spells only.
@@ -1527,7 +1530,13 @@ def muffin_stock():
         cs.append(costume("V"+str(n),334,31,body))
     b.recv("render",[b.iff(phase(b,"Muffins"),[b.costume(b.join("V",b.v("MuffinVorrat"))),b.show()],[b.show(False)])])
     return sprite("Muffinvorrat",b,cs,34,69,layer=65)
-def option_art(value):
+def option_lines(value):
+    return textwrap.wrap(value,width=12,break_long_words=False,break_on_hyphens=False) if len(value)>12 else [value]
+def option_size(values):
+    """One font size for all options of a task: type must not hint at the answer."""
+    rows=[option_lines(v) for v in values]
+    return min(14 if any(len(r)>1 for r in rows) else 25,176/max(len(p) for r in rows for p in r))
+def option_art(value,size=14):
     if value.startswith("pic:"):
         kind=value[4:]
         if kind=="mouse":
@@ -1549,11 +1558,8 @@ def option_art(value):
     if value.startswith("shape:"):
         s=value[6:]
         return circle(56,41,26,BLUE,INK,2) if s=="circle" else rect(30,15,52,52,BLUE,4,INK,2) if s=="square" else path("M56 12L84 68H28Z",BLUE,INK,2)
-    if len(value)>12:
-        parts=textwrap.wrap(value,width=12,break_long_words=False,break_on_hyphens=False)
-        size=min(14, 176/max(len(p) for p in parts))
-        return lines(56,44-9*(len(parts)-1),"|".join(parts),size,18)
-    return text(56,47,value,25 if len(value)<6 else min(15,176/len(value)),INK,700)
+    parts=option_lines(value);top=47 if len(parts)==1 else 44-9*(len(parts)-1)
+    return "".join(text(56,top+i*18,p,size,INK,700) for i,p in enumerate(parts))
 def logical_cards():
     # Identical labels share one visual; selection uses native size/tint.
     cs=[]
@@ -1592,7 +1598,7 @@ def answer_sprite(i):
     for k,t in enumerate(TASKS,1):
         # Logicals never enter the answer phase; their cards have own costumes.
         if k in LOGICALS:continue
-        cs.append(costume("A"+str(k),114,90,rect(1,1,112,88,"#fff3d4",11,INK,2)+option_art(t[1][i-1])))
+        cs.append(costume("A"+str(k),114,90,rect(1,1,112,88,"#fff3d4",11,INK,2)+option_art(t[1][i-1],option_size(t[1]))))
     b.recv("render",[b.iff(phase(b,"Aufgabe"),[b.costume(b.join("A",b.v("Aufgabe"))),b.show()],[b.show(False)])])
     b.hat("event_whenthisspriteclicked",[b.iff(b.both(b.eq(b.v("Klick"),0),b.both(phase(b,"Aufgabe"),ishuman(b))),[b.set("Klick",20+i)])],y=160)
     return sprite("Antwort "+str(i),b,cs,-136+(i-1)*136,-14,layer=40)
@@ -1831,7 +1837,7 @@ def kampflegende():
         body+=circle(x,y,13,ok.FARBEN[art],INK,1)+text(x,y+5,ok.ZEICHEN[art],14,"white",700)
         a,b=rows[art].split(": ",1)
         body+=text(x+21,y-2,a,13,INK,700,"start")+text(x+21,y+13,b,10,INK,500,"start")
-    return backdrop("Kampfarten",body+lines(240,271,"Freie eigene Stätte: ½ Punkt · sonst: 1 Punkt.|Pro Zug 1 Punkt · mit Stiefeln 2.|Treffen: Duell. Rätsel lösen befreit dunkle Orte.",12,16))
+    return backdrop("Kampfarten",body+lines(240,271,"Freie eigene Stätte: ½ Punkt · sonst: 1 Punkt.|Pro Zug 1 Punkt · mit Stiefeln 2.|Treffen: Duell. Wer verliert, muss zurückweichen.|Rätsel lösen befreit dunkle Orte.",12,16))
 def mini_backdrop(art,variant):
     name={ok.ZAHL:"ZahlenDuell",ok.WORT:"WortDuell",ok.NATUR:"NaturDuell"}[art]
     ort=ok.GRUPPEN[art][variant-1]
@@ -1861,7 +1867,7 @@ def wort_backdrop(layout):
     return backdrop("Wortbrücke "+str(layout),body)
 
 def arena_backdrop(title,subtitle):
-    # Curses differ per arena and are separate native sprites (Duellfluch 1–4).
+    # Curses are separate native sprites (Duellfluch 1–2).
     return panel(title,subtitle)+"".join(
         rect(82+64*((i-1)%5),110+51*((i-1)//5),60,47,"#d2ddba",5,INK,.7) for i in range(1,16))
 def duel_phase(q):
@@ -2897,12 +2903,12 @@ def bot_copy_plan():
 @native_routine("Antibald plant unabhängig")
 def duel_bot_plan():
     # Only the public arena, role, level and own learned equipment. The human
-    # plan has not been entered. Banks per arena: 1 leicht, 2/3 normal, 4/5 schwer
+    # plan has not been entered. Banks: 1 leicht, 2/3 normal, 4/5 schwer
     # (Antibald verteidigt / greift an), 6-9 schwer mit eigenem Schild/Stab,
     # precomputed equilibrium banks in duellbanken.py.
     role=lambda:b.minus(v("DuellAngreifer"),1)
     return [b.clear("DuellPlanRot"),
-        setv("DuellBankSchlüssel",b.plus(b.times(b.minus(v("DuellArena"),1),DUEL_BANKS_PER_ARENA),1)),
+        setv("DuellBankSchlüssel",1),
         b.iff(eq("GegnerStufe",2),[b.change("DuellBankSchlüssel",b.plus(1,role()))]),
         b.iff(b.gt(v("GegnerStufe"),2),[
             b.iff(bot_spell_available(),
@@ -3370,8 +3376,6 @@ def duel_start():
         b.iff(eq("DuellArt",ok.MENGE),muffin_start(),[b.iff(eq("DuellArt",ok.WIND),gans_start(),[
         b.iff(b.gt(v("DuellArt"),ok.WIND),mini_start(),[
         # Only the two castle sites retain the native Bann-Duell.
-        setv("DuellArena",item("DuellOrtArena",v("Ziel"))),
-        *[b.replace("DuellFluchFeld",i,item("DuellArenaFlüche",b.plus(b.times(b.minus(v("DuellArena"),1),MAX_FLUECHE),i))) for i in range(1,MAX_FLUECHE+1)],
         b.iff(eq("Hotseat",1),[setv("DuellPlaner",v("Spieler"))],[setv("DuellPlaner",1),*duel_bot_plan()]),
         setv("DuellSchritt",0),*screen("DuellPlan")])])])]
 def duel_edit(direction):
@@ -3495,26 +3499,34 @@ def duel_resolve():
 def duel_lock():
     return [setv("DuellZauberWahl",0),setv("DuellPlanZauber",0),b.iff(b.both(eq("Hotseat",1),eq("DuellPlaner",v("DuellAngreifer"))),
         [setv("DuellPlaner",b.minus(3,v("DuellPlaner"))),*screen("DuellUebergabe")],duel_resolve())]
+DUEL_RETREAT_WAYS=3
 @native_routine("Unterlegenen Held zurückziehen")
 def duel_retreat():
-    # Prefer nearest own site, then neutral, then a non-castle fallback.
-    # The defender cannot retreat onto the attacker's pending route.
-    return [*goal_route(),setv("Andere",b.minus(3,v("Spieler"))),setv("DuellRückzug",0),setv("DuellDistanz",999),setv("DuellSuche",1),
+    # The loser of every encounter, attacker or defender, falls back towards
+    # the own castle: nearest own site at least three ways from the duel, else
+    # the farthest own site closer by, else neutral, else foreign. Without the
+    # minimum distance both heroes met again every turn and games never ended.
+    loser=lambda:v("Andere");candidate=lambda:v("DuellSuche")
+    distance=lambda start:item("Kartendistanzen",b.plus(b.times(b.minus(start,1),N),candidate()))
+    return [*goal_route(),setv("Andere",b.minus(3,v("DuellSieger"))),setv("DuellRückzug",0),setv("DuellDistanz",999),setv("DuellSuche",1),
         b.repeat(N,[
-            b.iff(b.both(b.neg(b.has("Route",v("DuellSuche"))),b.both(b.neg(eq("DuellSuche",v("Startort"))),
-                b.either(b.gt(v("DuellSuche"),2),eq("DuellSuche",v("Andere"))))),[
-                setv("DuellDistanzKandidat",item("Kartendistanzen",b.plus(b.times(b.minus(v("Ziel"),1),N),v("DuellSuche")))),
-                b.iff(b.neg(b.eq(item("Besitz",v("DuellSuche")),v("Andere"))),[
+            b.iff(b.both(b.neg(b.has("Route",candidate())),b.both(b.neg(b.eq(candidate(),item("Ort",v("DuellSieger")))),
+                b.either(b.gt(candidate(),2),b.eq(candidate(),loser())))),[
+                setv("DuellDistanzKandidat",distance(v("Ziel"))),
+                b.iff(b.lt(v("DuellDistanzKandidat"),DUEL_RETREAT_WAYS),[setv("DuellDistanzKandidat",b.minus(50,v("DuellDistanzKandidat")))]),
+                b.iff(b.neg(b.eq(item("Besitz",candidate()),loser())),[
                     b.change("DuellDistanzKandidat",100),
-                    b.iff(b.neg(b.eq(item("Besitz",v("DuellSuche")),0)),[b.change("DuellDistanzKandidat",100)])]),
+                    b.iff(b.neg(b.eq(item("Besitz",candidate()),0)),[b.change("DuellDistanzKandidat",100)])]),
+                # Never forward: a lost duel must not carry a hero towards the enemy castle.
+                b.iff(b.lt(distance(v("DuellSieger")),item("Kartendistanzen",b.plus(b.times(b.minus(v("DuellSieger"),1),N),v("Ziel")))),
+                    [b.change("DuellDistanzKandidat",300)]),
                 b.iff(b.lt(v("DuellDistanzKandidat"),v("DuellDistanz")),[
-                    setv("DuellDistanz",v("DuellDistanzKandidat")),setv("DuellRückzug",v("DuellSuche"))])]),b.change("DuellSuche",1)]),
-        b.iff(b.gt(v("DuellRückzug"),0),[b.replace("Ort",v("Andere"),v("DuellRückzug"))])]
+                    setv("DuellDistanz",v("DuellDistanzKandidat")),setv("DuellRückzug",candidate())])]),b.change("DuellSuche",1)]),
+        b.iff(b.gt(v("DuellRückzug"),0),[b.replace("Ort",loser(),v("DuellRückzug"))])]
 @native_routine("Duell abschließen")
 def duel_finish():
-    return [setv("DuellAktiv",0),
+    return [setv("DuellAktiv",0),*duel_retreat(),
         b.iff(eq("DuellSieger",v("Spieler")),[
-            *duel_retreat(),
             b.iff(ishuman(b),[b.iff(b.eq(item("Besitz",v("Ziel")),v("Spieler")),move_owned(),human_unowned_target())],opponent_attack())],
             next_turn())]
 def bot_magic(kind):
@@ -4101,7 +4113,7 @@ _who=lambda side,solo:("Blau" if side==1 else "Antibald" if solo else "Rot")
 targets += [
  # Shared by the site duels (Muffinbank, Gansenpost); only the place differs.
  hud_display("Ortsduell Anzeige","OrtsduellAnzeige",range(1,9),list(ORTS_PHASES),0,58,236,24,
-    lambda n:(_who(1+(n-1)%2,n>4)+(" ist am Zug" if (n-1)%4<2 else " gewinnt das Duell")),places=[("MuffinDuell",0,58),("GansenDuell",0,72),*[(ph,0,72) for ph in MINI_PHASES]]),
+    lambda n:(_who(1+(n-1)%2,n>4)+(" ist am Zug" if (n-1)%4<2 else " gewinnt · "+_who(1+n%2,n>4)+" weicht")),places=[("MuffinDuell",0,58),("GansenDuell",0,72),*[(ph,0,72) for ph in MINI_PHASES]]),
  hud_display("Ortsduell Rolle","DuellAngreifer",[1,2],list(ORTS_PHASES),-172,58,100,32,
     lambda n:("Blau" if n==1 else "Rot")+" greift an|Gleichstand: "+("Rot" if n==1 else "Blau"),places=[("MuffinDuell",-172,58),("GansenDuell",-172,72),*[(ph,-172,72) for ph in MINI_PHASES]]),
  hud_display("Ortsduell Stand","OrtsduellStand",[a*10+c for a in range(6) for c in range(6)],list(ORTS_PHASES),172,58,100,24,
@@ -4162,13 +4174,12 @@ targets += [
  public_gear("Gegner Ausrüstung Karte","Karte",207,167,60,22),
  public_gear("Gegner Ausrüstung Duell","Duell",-198,-25,76,34),
   *[arena_rune(i,cell) for i,cell in enumerate(DUEL_RUNES,1)],
-  *[arena_curse(i) for i in range(1,MAX_FLUECHE+1)],
+  *[arena_curse(i) for i in range(1,len(DUEL_CURSES)+1)],
   arena_plan_slots(),arena_review_slots(),
-  hud_display("Duell Arena","DuellArena",range(1,len(ARENEN)+1),["DuellPlan","DuellAuflösung","DuellErgebnis"],-198,40,76,34,lambda n:ARENEN[n-1][0].replace(" ","|")),
   hud_display("Duell Planer","DuellPlaner",[1,2],["DuellPlan","DuellUebergabe"],176,-103,84,25,lambda n:"Blau plant" if n==1 else "Rot plant"),
   hud_display("Duell Punkte Blau","DuellBlauPunkte",range(4),["DuellAuflösung","DuellErgebnis"],-153,-105,110,28,lambda n:"Blau: "+str(n)),
   hud_display("Duell Punkte Rot","DuellRotPunkte",range(4),["DuellAuflösung","DuellErgebnis"],153,-105,110,28,lambda n:"Rot: "+str(n)),
-  hud_display("Duell Gewinner","DuellSieger",[1,2],["DuellErgebnis"],0,-105,182,28,lambda n:("Blau" if n==1 else "Rot")+" gewinnt"),
+  hud_display("Duell Gewinner","DuellSieger",[1,2],["DuellErgebnis"],0,-105,182,28,lambda n:("Blau gewinnt · Rot weicht" if n==1 else "Rot gewinnt · Blau weicht")),
   hud_display("Werkstatt Rückmeldung","WerkstattMeldung",["","Gans am Ziel!"],["SchmiedeBeispiele"],-118,-48,150,22),
  hud_display("Zuganzeige","Spieler",[1,2],["Karte"],-120,167,84,22,lambda n:"Blau am Zug" if n==1 else "Rot am Zug"),
  hud_display("Reiseanzeige","Spieler",[1,2],["Reise"],-120,167,84,22,lambda n:"Blau zieht" if n==1 else "Rot zieht"),
